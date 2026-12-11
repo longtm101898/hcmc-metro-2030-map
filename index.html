@@ -59,11 +59,14 @@
       <section class="control-section projects-section" aria-labelledby="projects-title">
         <div class="section-heading">
           <h2 id="projects-title">Tuyến</h2>
-          <button id="resetFilters" type="button" class="text-button">Đặt lại</button>
+          <div class="section-actions">
+            <button id="shareMap" type="button" class="text-button">Chia sẻ</button>
+            <button id="resetFilters" type="button" class="text-button">Đặt lại</button>
+          </div>
         </div>
         <div class="search-field">
           <svg class="search-icon" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.2"></circle><path d="m11.7 11.7 4 4"></path></svg>
-          <input id="projectSearch" type="search" placeholder="Tìm tuyến hoặc ga…" autocomplete="off" aria-label="Tìm tuyến hoặc ga" />
+          <input id="projectSearch" type="search" placeholder="Tìm tuyến hoặc ga…" autocomplete="off" aria-label="Tìm tuyến hoặc ga" role="combobox" aria-controls="searchResults" aria-expanded="false" />
         </div>
         <div id="searchResults" class="search-results" hidden></div>
         <div id="projectList" class="project-list"></div>

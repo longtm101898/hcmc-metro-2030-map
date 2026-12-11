@@ -52,6 +52,10 @@ const INITIAL_MOBILE_VIEW_PROJECTS = new Set(["H.1a", "H.2a1", "H.2a2", "H.6a"])
 
 let useSmartInitialFit = true;
 let activeSearchResults = [];
+let activeSearchIndex = 0;
+let initialUrlView = null;
+let urlStateReady = false;
+let urlSyncTimer = null;
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -129,6 +133,7 @@ function linePopup(props) {
       ${rows.map(([key, value]) => `<dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd>`).join("")}
     </dl>
     ${sourceLink}
+    <div class="popup-actions"><button class="popup-action" type="button" data-focus-project="${escapeHtml(props.project_code)}">${state.focusProject === props.project_code ? "Bỏ zoom tuyến" : "Zoom tuyến"}</button></div>
     <p class="popup-note">Geometry là lớp quy hoạch/thiết kế tham khảo; không dùng như tim tuyến thi công hoặc ranh thu hồi.</p>
   `;
 }
@@ -157,6 +162,7 @@ function stationPopup(props) {
     <dl class="popup-grid">
       ${rows.map(([key, value]) => `<dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd>`).join("")}
     </dl>
+    <div class="popup-actions"><button class="popup-action" type="button" data-focus-project="${escapeHtml(props.project_code)}">${state.focusProject === props.project_code ? "Bỏ zoom tuyến" : "Zoom tuyến"}</button></div>
     <p class="popup-note">${escapeHtml(note)}</p>
   `;
 }
@@ -241,6 +247,7 @@ function renderMap() {
     useSmartInitialFit = false;
   }
   syncStationLabelVisibility();
+  scheduleUrlSync();
 }
 
 function syncStationLabelVisibility() {
@@ -249,6 +256,8 @@ function syncStationLabelVisibility() {
   if (!visible) return;
 
   const viewport = map.getBounds().pad(0.25);
+  const mapSize = map.getSize();
+  const placedBoxes = [];
   for (const feature of stationsData.features) {
     const props = feature.properties;
     if (!props.station_name || !featureVisible(props)) continue;
@@ -256,15 +265,26 @@ function syncStationLabelVisibility() {
     const [lon, lat] = feature.geometry.coordinates;
     const latLng = L.latLng(lat, lon);
     if (!viewport.contains(latLng)) continue;
+
+    const content = stationLabelText(props);
+    const point = map.latLngToContainerPoint(latLng);
+    const width = Math.min(190, Math.max(58, content.length * 5.8 + 16));
+    const direction = point.x + width + 24 > mapSize.x ? "left" : "right";
+    const x1 = direction === "right" ? point.x + 8 : point.x - width - 8;
+    const box = { x1, y1: point.y - 10, x2: x1 + width, y2: point.y + 10 };
+    const overlaps = placedBoxes.some((placed) => box.x1 < placed.x2 && box.x2 > placed.x1 && box.y1 < placed.y2 && box.y2 > placed.y1);
+    if (overlaps) continue;
+    placedBoxes.push(box);
+
     L.tooltip({
       permanent: true,
-      direction: "right",
-      offset: [8, 0],
+      direction,
+      offset: [direction === "right" ? 8 : -8, 0],
       className: "station-label",
       interactive: false,
     })
       .setLatLng(latLng)
-      .setContent(stationLabelText(props))
+      .setContent(content)
       .addTo(stationLabelLayer);
   }
 }
@@ -280,6 +300,72 @@ function fitPadding() {
     paddingTopLeft: [collapsed ? 24 : 430, 24],
     paddingBottomRight: [30, 70],
   };
+}
+
+function applyInitialUrlState() {
+  const hash = window.location.hash.replace(/^#/, "");
+  if (!hash) return;
+  const params = new URLSearchParams(hash);
+
+  const selectedStages = (params.get("stages") || "").split(",").filter((stage) => stageOrder.includes(stage));
+  if (params.has("stages")) {
+    for (const stage of stageOrder) {
+      state.stages[stage] = selectedStages.includes(stage);
+    }
+  }
+
+  const hiddenProjects = new Set((params.get("hide") || "").split(",").filter(Boolean));
+  if (hiddenProjects.size) {
+    for (const project of projects) {
+      state.projects[project.code] = !hiddenProjects.has(project.code);
+    }
+  }
+
+  if (params.get("stations") === "0") {
+    state.showStations = false;
+    document.getElementById("stationToggle").checked = false;
+  }
+  if (params.get("fit") === "0") {
+    state.autoFit = false;
+    document.getElementById("fitToggle").checked = false;
+  }
+
+  const focus = params.get("focus");
+  if (focus && projectByCode(focus)) {
+    revealProject(focus);
+    state.focusProject = focus;
+    useSmartInitialFit = false;
+  }
+
+  const lat = Number(params.get("lat"));
+  const lng = Number(params.get("lng"));
+  const zoom = Number(params.get("z"));
+  if (Number.isFinite(lat) && Number.isFinite(lng) && Number.isFinite(zoom) && zoom >= 8 && zoom <= 19) {
+    initialUrlView = { lat, lng, zoom };
+    useSmartInitialFit = false;
+  }
+}
+
+function scheduleUrlSync() {
+  if (!urlStateReady) return;
+  clearTimeout(urlSyncTimer);
+  urlSyncTimer = setTimeout(syncUrlState, 140);
+}
+
+function syncUrlState() {
+  if (!urlStateReady) return;
+  const params = new URLSearchParams();
+  const center = map.getCenter();
+  params.set("z", String(Math.round(map.getZoom())));
+  params.set("lat", center.lat.toFixed(5));
+  params.set("lng", center.lng.toFixed(5));
+  params.set("stages", stageOrder.filter((stage) => state.stages[stage]).join(","));
+  const hidden = projects.filter((project) => state.projects[project.code] === false).map((project) => project.code);
+  if (hidden.length) params.set("hide", hidden.join(","));
+  if (state.focusProject) params.set("focus", state.focusProject);
+  if (!state.showStations) params.set("stations", "0");
+  if (!state.autoFit) params.set("fit", "0");
+  window.history.replaceState(null, "", `${window.location.pathname}#${params.toString()}`);
 }
 
 function renderStageControls() {
@@ -380,8 +466,10 @@ function renderSearchResults() {
   const query = normalizeText(state.searchQuery.trim());
   container.innerHTML = "";
   activeSearchResults = [];
+  activeSearchIndex = 0;
   if (!query) {
     container.hidden = true;
+    updateSearchAria();
     return;
   }
 
@@ -401,6 +489,7 @@ function renderSearchResults() {
   if (!activeSearchResults.length) {
     container.innerHTML = '<p class="search-empty">Không tìm thấy tuyến hoặc ga phù hợp.</p>';
     container.hidden = false;
+    updateSearchAria();
     return;
   }
 
@@ -408,7 +497,11 @@ function renderSearchResults() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "search-result";
+    button.classList.toggle("is-active", index === activeSearchIndex);
     button.dataset.resultIndex = index;
+    button.id = `search-result-${index}`;
+    button.setAttribute("role", "option");
+    button.setAttribute("aria-selected", String(index === activeSearchIndex));
     if (result.type === "project") {
       const project = result.project;
       button.innerHTML = `
@@ -425,6 +518,33 @@ function renderSearchResults() {
     container.appendChild(button);
   });
   container.hidden = false;
+  updateSearchAria();
+}
+
+function updateSearchAria() {
+  const input = document.getElementById("projectSearch");
+  const container = document.getElementById("searchResults");
+  if (!input || !container) return;
+  input.setAttribute("aria-expanded", String(!container.hidden));
+  if (!container.hidden && activeSearchResults.length) {
+    input.setAttribute("aria-activedescendant", `search-result-${activeSearchIndex}`);
+  } else {
+    input.removeAttribute("aria-activedescendant");
+  }
+}
+
+function updateActiveSearchResult(nextIndex) {
+  if (!activeSearchResults.length) return;
+  activeSearchIndex = (nextIndex + activeSearchResults.length) % activeSearchResults.length;
+  document.querySelectorAll(".search-result").forEach((button, index) => {
+    const active = index === activeSearchIndex;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-selected", String(active));
+    if (active) {
+      button.scrollIntoView({ block: "nearest" });
+    }
+  });
+  updateSearchAria();
 }
 
 function revealProject(code) {
@@ -557,6 +677,43 @@ function resetFilters() {
   renderMap();
 }
 
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error;
+    }
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  document.execCommand("copy");
+  textarea.remove();
+}
+
+function setupShareButton() {
+  const button = document.getElementById("shareMap");
+  const originalText = button.textContent;
+  button.addEventListener("click", async () => {
+    syncUrlState();
+    button.textContent = "Đang chép…";
+    try {
+      await copyText(window.location.href);
+      button.textContent = "Đã chép";
+    } catch {
+      button.textContent = "Chép từ thanh địa chỉ";
+    }
+    setTimeout(() => {
+      button.textContent = originalText;
+    }, 1600);
+  });
+}
+
 function setupSearch() {
   const input = document.getElementById("projectSearch");
   const results = document.getElementById("searchResults");
@@ -579,9 +736,14 @@ function setupSearch() {
       renderProjectList();
       renderSearchResults();
     }
+    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && activeSearchResults.length) {
+      event.preventDefault();
+      updateActiveSearchResult(activeSearchIndex + (event.key === "ArrowDown" ? 1 : -1));
+      return;
+    }
     if (event.key === "Enter" && activeSearchResults.length) {
       event.preventDefault();
-      chooseSearchResult(0);
+      chooseSearchResult(activeSearchIndex);
     }
   });
   results.addEventListener("click", (event) => {
@@ -625,6 +787,14 @@ function setupPanel() {
   map.on("movestart", closeOnMapClick);
 
   window.addEventListener("keydown", (event) => {
+    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
+    if (event.key === "/" && !typing) {
+      event.preventDefault();
+      sidebar.classList.remove("is-collapsed");
+      sync();
+      document.getElementById("projectSearch").focus();
+      return;
+    }
     if (event.key === "Escape" && !sidebar.classList.contains("is-collapsed")) {
       sidebar.classList.add("is-collapsed");
       sync();
@@ -660,15 +830,32 @@ async function loadData() {
 async function init() {
   try {
     await loadData();
+    applyInitialUrlState();
     setupPanel();
     renderStageControls();
     renderProjectList();
     renderSearchResults();
     setupSearch();
+    setupShareButton();
     renderMap();
+    if (initialUrlView) {
+      map.setView([initialUrlView.lat, initialUrlView.lng], initialUrlView.zoom, { animate: false });
+      initialUrlView = null;
+    }
+    urlStateReady = true;
+    syncUrlState();
     syncStationLabelVisibility();
     map.on("zoomend", syncStationLabelVisibility);
-    map.on("moveend", syncStationLabelVisibility);
+    map.on("moveend", () => {
+      syncStationLabelVisibility();
+      scheduleUrlSync();
+    });
+    map.getContainer().addEventListener("click", (event) => {
+      const button = event.target.closest("[data-focus-project]");
+      if (!button) return;
+      event.preventDefault();
+      focusProject(button.dataset.focusProject, { toggle: true });
+    });
 
     document.getElementById("stationToggle").addEventListener("change", (event) => {
       state.showStations = event.target.checked;
@@ -676,6 +863,11 @@ async function init() {
     });
     document.getElementById("fitToggle").addEventListener("change", (event) => {
       state.autoFit = event.target.checked;
+      if (state.autoFit) {
+        renderMap();
+      } else {
+        scheduleUrlSync();
+      }
     });
     document.getElementById("resetFilters").addEventListener("click", resetFilters);
   } catch (error) {
