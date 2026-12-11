@@ -240,6 +240,7 @@ function renderProjectList() {
 
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
+    checkbox.className = "project-checkbox";
     checkbox.setAttribute("aria-label", `Hiển thị ${project.name}`);
     checkbox.checked = state.projects[project.code] !== false;
     checkbox.addEventListener("change", () => {
@@ -283,18 +284,21 @@ function resetFilters() {
 function setupPanel() {
   const sidebar = document.getElementById("sidebar");
   const toggle = document.getElementById("panelToggle");
+  const close = document.getElementById("panelClose");
   const sync = () => {
     const collapsed = sidebar.classList.contains("is-collapsed");
+    sidebar.toggleAttribute("inert", collapsed);
+    sidebar.setAttribute("aria-hidden", String(collapsed));
     toggle.classList.toggle("is-visible", collapsed);
     toggle.setAttribute("aria-expanded", String(!collapsed));
     toggle.setAttribute("aria-label", collapsed ? "Mở bảng điều khiển" : "Đóng bảng điều khiển");
   };
   toggle.addEventListener("click", () => {
-    if (window.innerWidth < 760) {
-      sidebar.classList.toggle("is-collapsed");
-    } else {
-      sidebar.classList.remove("is-collapsed");
-    }
+    sidebar.classList.remove("is-collapsed");
+    sync();
+  });
+  close.addEventListener("click", () => {
+    sidebar.classList.add("is-collapsed");
     sync();
   });
 
@@ -311,8 +315,8 @@ function setupPanel() {
   map.on("movestart", closeOnMapClick);
 
   window.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      sidebar.classList.toggle("is-collapsed");
+    if (event.key === "Escape" && !sidebar.classList.contains("is-collapsed")) {
+      sidebar.classList.add("is-collapsed");
       sync();
     }
   });
