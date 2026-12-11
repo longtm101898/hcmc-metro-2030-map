@@ -2,6 +2,10 @@
 
 Interactive reference map for Ho Chi Minh City urban rail/metro corridors, focused on the projects grouped by the official HCMC planning GIS as “Giai đoạn đến năm 2030”.
 
+## Production
+
+https://hcmc-metro-2030-map.vercel.app
+
 ## Live data source
 
 The GeoJSON files in `data/` were extracted on 2026-12-11 from the public planning GIS service:
