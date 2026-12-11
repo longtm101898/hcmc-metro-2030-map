@@ -9,6 +9,8 @@
       content="Bản đồ tham khảo các tuyến metro và đường sắt đô thị TP.HCM theo lớp dữ liệu GIS HCM/GTCC của Sở Quy hoạch - Kiến trúc TP.HCM."
     />
     <meta name="theme-color" content="#007aff" />
+    <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+    <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
     <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
     <link rel="dns-prefetch" href="https://server.arcgisonline.com" />
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
@@ -66,9 +68,9 @@
         </div>
         <div class="search-field">
           <svg class="search-icon" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.2"></circle><path d="m11.7 11.7 4 4"></path></svg>
-          <input id="projectSearch" type="search" placeholder="Tìm tuyến hoặc ga…" autocomplete="off" aria-label="Tìm tuyến hoặc ga" role="combobox" aria-controls="searchResults" aria-expanded="false" />
+          <input id="projectSearch" type="search" placeholder="Tìm tuyến hoặc ga…" autocomplete="off" aria-label="Tìm tuyến hoặc ga" role="combobox" aria-controls="searchResults" aria-expanded="false" aria-autocomplete="list" />
         </div>
-        <div id="searchResults" class="search-results" hidden></div>
+        <div id="searchResults" class="search-results" role="listbox" aria-label="Kết quả tìm kiếm" hidden></div>
         <div id="projectList" class="project-list"></div>
       </section>
 

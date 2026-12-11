@@ -42,6 +42,7 @@ input {
 
 button:focus-visible,
 input:focus-visible,
+a:focus-visible,
 .project-item:focus-within {
   outline: 3px solid rgba(0, 122, 255, 0.34);
   outline-offset: 2px;
@@ -91,11 +92,11 @@ input:focus-visible,
 }
 
 .panel-close {
-  position: absolute;
+  position: sticky;
   z-index: 2;
-  top: 14px;
-  right: 14px;
+  top: 8px;
   display: grid;
+  margin: -8px 0 -36px auto;
   width: 44px;
   height: 44px;
   padding: 0 0 2px;
@@ -321,6 +322,7 @@ h2 {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 10px;
+  padding-right: 60px;
 }
 
 .section-heading h2 {
@@ -339,7 +341,7 @@ h2 {
   border: 0;
   border-radius: 9px;
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 12px;
   font-weight: 650;
   cursor: pointer;
@@ -522,14 +524,14 @@ h2 {
   border: 0;
   border-radius: 10px;
   background: rgba(0, 122, 255, 0.09);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
 }
 
 .project-focus[aria-pressed="true"] {
-  background: var(--accent);
+  background: var(--accent-ink);
   color: #fff;
 }
 
@@ -736,6 +738,24 @@ h2 {
   letter-spacing: -0.01em;
 }
 
+.leaflet-popup-close-button {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--muted) !important;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.leaflet-popup-close-button:hover {
+  background: rgba(120, 120, 128, 0.12);
+  color: var(--ink) !important;
+}
+
 .popup-grid {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -763,7 +783,7 @@ h2 {
   border: 0;
   border-radius: 999px;
   background: rgba(0, 122, 255, 0.1);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-family: inherit;
   font-size: 11px;
   font-weight: 700;
@@ -829,12 +849,32 @@ h2 {
   }
 
   .sheet-handle {
+    position: relative;
     display: block;
-    width: 36px;
+    width: 64px;
+    height: 28px;
+    margin: -4px auto 2px;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .sheet-handle::before {
+    position: absolute;
+    top: 8px;
+    right: 14px;
+    left: 14px;
     height: 5px;
-    margin: 0 auto 9px;
     border-radius: 999px;
     background: rgba(60, 60, 67, 0.28);
+    content: "";
+  }
+
+  .sheet-handle:active {
+    cursor: grabbing;
+  }
+
+  .sidebar.is-dragging {
+    transition: none;
   }
 
   .panel-close {
@@ -864,13 +904,26 @@ h2 {
   }
 
   .text-button,
-  .project-focus {
+  .project-focus,
+  .popup-action {
     min-height: 44px;
   }
 
   .search-field,
   .search-field input {
     min-height: 44px;
+  }
+
+  .leaflet-touch .leaflet-bar a,
+  .leaflet-bar a {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+  }
+
+  .leaflet-popup-close-button {
+    width: 44px !important;
+    height: 44px !important;
   }
 }
 

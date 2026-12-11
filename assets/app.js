@@ -18,6 +18,7 @@ const state = {
 const map = L.map("map", {
   zoomControl: false,
   preferCanvas: true,
+  zoomAnimation: !prefersReducedMotion(),
 });
 
 L.control.zoom({ position: "bottomright" }).addTo(map);
@@ -43,6 +44,8 @@ const stationLabelLayer = L.layerGroup().addTo(map);
 let linesData;
 let stationsData;
 let projects = [];
+const projectIndex = new Map();
+const stationSearchTextCache = new WeakMap();
 
 const fmtKm = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 
@@ -71,16 +74,17 @@ function normalizeText(value) {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[đĐ]/g, "d")
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/\s+/g, " ");
 }
 
 function stationDisplayName(props) {
   return props.station_name || `${props.project_code} · ${props.station_category || "Ga"}`;
 }
 
-function stationLabelText(props) {
+function stationLabelText(props, { detailed = true } = {}) {
   return props.station_name
-    ? `${props.station_code ? `${props.station_code} · ` : ""}${props.station_name}`
+    ? `${detailed && props.station_code ? `${props.station_code} · ` : ""}${props.station_name}`
     : stationDisplayName(props);
 }
 
@@ -91,6 +95,23 @@ function projectLength(code) {
 
 function featureVisible(props) {
   return Boolean(state.stages[props.stage] && state.projects[props.project_code] !== false);
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function popupMaxWidth() {
+  return Math.min(340, Math.max(230, window.innerWidth - 84));
+}
+
+function popupOptions() {
+  const padding = fitPadding();
+  return {
+    maxWidth: popupMaxWidth(),
+    autoPanPaddingTopLeft: L.point(...padding.paddingTopLeft),
+    autoPanPaddingBottomRight: L.point(...padding.paddingBottomRight),
+  };
 }
 
 function lineStyle(props, casing = false) {
@@ -174,7 +195,7 @@ function includeInSmartInitialView(projectCode) {
   return !INITIAL_VIEW_EXCLUDED_PROJECTS.has(projectCode);
 }
 
-function renderMap() {
+function renderMap({ skipFit = false } = {}) {
   map.closePopup();
   lineLayer.clearLayers();
   stationLayer.clearLayers();
@@ -189,13 +210,17 @@ function renderMap() {
     !state.stages["2045"] &&
     !state.stages.reference;
 
-  for (const feature of linesData.features) {
+  const popupLayerOptions = popupOptions();
+  const visibleLineFeatures = linesData.features
+    .filter((feature) => featureVisible(feature.properties))
+    .sort((a, b) => Number(a.properties.project_code === state.focusProject) - Number(b.properties.project_code === state.focusProject));
+
+  for (const feature of visibleLineFeatures) {
     const props = feature.properties;
-    if (!featureVisible(props)) continue;
 
     const casing = L.geoJSON(feature, { style: lineStyle(props, true), interactive: false });
     const layer = L.geoJSON(feature, { style: lineStyle(props) });
-    layer.bindPopup(linePopup(props), { maxWidth: 340 });
+    layer.bindPopup(linePopup(props), popupLayerOptions);
     casing.addTo(lineLayer);
     layer.addTo(lineLayer);
 
@@ -208,9 +233,12 @@ function renderMap() {
   }
 
   if (state.showStations) {
-    for (const feature of stationsData.features) {
+    const visibleStationFeatures = stationsData.features
+      .filter((feature) => featureVisible(feature.properties))
+      .sort((a, b) => Number(a.properties.project_code === state.focusProject) - Number(b.properties.project_code === state.focusProject));
+
+    for (const feature of visibleStationFeatures) {
       const props = feature.properties;
-      if (!featureVisible(props)) continue;
       const [lon, lat] = feature.geometry.coordinates;
       const active = props.stage === "2030";
       const focused = !state.focusProject || props.project_code === state.focusProject;
@@ -222,13 +250,13 @@ function renderMap() {
         fillColor: props.color || "#ffffff",
         fillOpacity: focused ? 0.95 : 0.24,
       });
-      marker.bindTooltip(stationLabelText(props), {
+      marker.bindTooltip(escapeHtml(stationLabelText(props)), {
         direction: "top",
         offset: [0, -5],
         permanent: false,
         className: props.station_name ? "station-label station-hover-label" : undefined,
       });
-      marker.bindPopup(stationPopup(props), { maxWidth: 340 });
+      marker.bindPopup(stationPopup(props), popupLayerOptions);
       marker.addTo(stationLayer);
 
       const includeInFit =
@@ -240,13 +268,15 @@ function renderMap() {
     }
   }
 
-  if ((state.autoFit || state.focusProject || smartInitialFit) && bounds.isValid()) {
+  if (!skipFit && (state.autoFit || state.focusProject || smartInitialFit) && bounds.isValid()) {
     map.fitBounds(bounds.pad(0.08), { animate: false, ...fitPadding() });
   }
   if (smartInitialFit) {
     useSmartInitialFit = false;
   }
-  syncStationLabelVisibility();
+  if (!skipFit) {
+    syncStationLabelVisibility();
+  }
   scheduleUrlSync();
 }
 
@@ -258,15 +288,29 @@ function syncStationLabelVisibility() {
   const viewport = map.getBounds().pad(0.25);
   const mapSize = map.getSize();
   const placedBoxes = [];
-  for (const feature of stationsData.features) {
+  const candidates = stationsData.features
+    .filter((feature) => {
+      const props = feature.properties;
+      if (!props.station_name || !featureVisible(props)) return false;
+      return !state.focusProject || props.project_code === state.focusProject;
+    })
+    .sort((a, b) => {
+      const aProject = projectByCode(a.properties.project_code);
+      const bProject = projectByCode(b.properties.project_code);
+      const stageDelta = stageOrder.indexOf(a.properties.stage) - stageOrder.indexOf(b.properties.stage);
+      if (stageDelta) return stageDelta;
+      const orderDelta = (aProject?.display_order ?? 999) - (bProject?.display_order ?? 999);
+      if (orderDelta) return orderDelta;
+      return (a.properties.station_order ?? 999) - (b.properties.station_order ?? 999);
+    });
+
+  for (const feature of candidates) {
     const props = feature.properties;
-    if (!props.station_name || !featureVisible(props)) continue;
-    if (state.focusProject && props.project_code !== state.focusProject) continue;
     const [lon, lat] = feature.geometry.coordinates;
     const latLng = L.latLng(lat, lon);
     if (!viewport.contains(latLng)) continue;
 
-    const content = stationLabelText(props);
+    const content = stationLabelText(props, { detailed: map.getZoom() >= 15 });
     const point = map.latLngToContainerPoint(latLng);
     const width = Math.min(190, Math.max(58, content.length * 5.8 + 16));
     const direction = point.x + width + 24 > mapSize.x ? "left" : "right";
@@ -284,7 +328,7 @@ function syncStationLabelVisibility() {
       interactive: false,
     })
       .setLatLng(latLng)
-      .setContent(content)
+      .setContent(escapeHtml(content))
       .addTo(stationLabelLayer);
   }
 }
@@ -330,6 +374,12 @@ function applyInitialUrlState() {
     document.getElementById("fitToggle").checked = false;
   }
 
+  const query = params.get("q");
+  if (query) {
+    state.searchQuery = query;
+    document.getElementById("projectSearch").value = query;
+  }
+
   const focus = params.get("focus");
   if (focus && projectByCode(focus)) {
     revealProject(focus);
@@ -363,6 +413,7 @@ function syncUrlState() {
   const hidden = projects.filter((project) => state.projects[project.code] === false).map((project) => project.code);
   if (hidden.length) params.set("hide", hidden.join(","));
   if (state.focusProject) params.set("focus", state.focusProject);
+  if (state.searchQuery.trim()) params.set("q", state.searchQuery.trim());
   if (!state.showStations) params.set("stations", "0");
   if (!state.autoFit) params.set("fit", "0");
   window.history.replaceState(null, "", `${window.location.pathname}#${params.toString()}`);
@@ -403,13 +454,16 @@ function sortedProjects() {
 }
 
 function projectByCode(code) {
-  return projects.find((project) => project.code === code);
+  return projectIndex.get(code);
 }
 
 function stationSearchText(feature) {
+  if (stationSearchTextCache.has(feature)) {
+    return stationSearchTextCache.get(feature);
+  }
   const props = feature.properties;
   const project = projectByCode(props.project_code);
-  return normalizeText([
+  const text = normalizeText([
     props.station_name,
     props.station_code,
     props.chainage,
@@ -418,6 +472,8 @@ function stationSearchText(feature) {
     props.project_name,
     project?.name,
   ].filter(Boolean).join(" "));
+  stationSearchTextCache.set(feature, text);
+  return text;
 }
 
 function projectMatches(project, query) {
@@ -560,6 +616,9 @@ function focusProject(code, { toggle = false } = {}) {
     revealProject(nextFocus);
   }
   state.focusProject = nextFocus;
+  if (nextFocus && window.innerWidth < 760) {
+    setPanelCollapsed(true);
+  }
   useSmartInitialFit = false;
   renderStageControls();
   renderProjectList();
@@ -572,14 +631,17 @@ function focusStation(index) {
   const props = feature.properties;
   revealProject(props.project_code);
   state.focusProject = props.project_code;
+  if (window.innerWidth < 760) {
+    setPanelCollapsed(true);
+  }
   useSmartInitialFit = false;
   renderStageControls();
   renderProjectList();
-  renderMap();
+  renderMap({ skipFit: true });
   const [lon, lat] = feature.geometry.coordinates;
   const latLng = L.latLng(lat, lon);
-  map.setView(latLng, Math.max(map.getZoom(), 15), { animate: true });
-  L.popup({ maxWidth: 340 }).setLatLng(latLng).setContent(stationPopup(props)).openOn(map);
+  map.setView(latLng, Math.max(map.getZoom(), 15), { animate: !prefersReducedMotion() });
+  L.popup(popupOptions()).setLatLng(latLng).setContent(stationPopup(props)).openOn(map);
 }
 
 function chooseSearchResult(index) {
@@ -679,12 +741,14 @@ function resetFilters() {
 
 async function copyText(text) {
   if (navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return;
-    } catch (error) {
-      if (!(error instanceof DOMException)) throw error;
-    }
+    const copied = await Promise.race([
+      navigator.clipboard.writeText(text).then(
+        () => true,
+        () => false,
+      ),
+      new Promise((resolve) => setTimeout(() => resolve(false), 700)),
+    ]);
+    if (copied) return;
   }
   const textarea = document.createElement("textarea");
   textarea.value = text;
@@ -692,8 +756,11 @@ async function copyText(text) {
   textarea.style.opacity = "0";
   document.body.appendChild(textarea);
   textarea.select();
-  document.execCommand("copy");
+  const copied = document.execCommand("copy");
   textarea.remove();
+  if (!copied) {
+    throw new Error("Clipboard unavailable");
+  }
 }
 
 function setupShareButton() {
@@ -706,7 +773,7 @@ function setupShareButton() {
       await copyText(window.location.href);
       button.textContent = "Đã chép";
     } catch {
-      button.textContent = "Chép từ thanh địa chỉ";
+      button.textContent = "Không chép được";
     }
     setTimeout(() => {
       button.textContent = originalText;
@@ -722,6 +789,7 @@ function setupSearch() {
     state.searchQuery = input.value;
     renderProjectList();
     renderSearchResults();
+    scheduleUrlSync();
   });
   input.addEventListener("focus", () => {
     if (input.value.trim()) {
@@ -730,11 +798,13 @@ function setupSearch() {
   });
   input.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+      if (!input.value && results.hidden) return;
       event.stopPropagation();
       input.value = "";
       state.searchQuery = "";
       renderProjectList();
       renderSearchResults();
+      scheduleUrlSync();
     }
     if ((event.key === "ArrowDown" || event.key === "ArrowUp") && activeSearchResults.length) {
       event.preventDefault();
@@ -753,26 +823,66 @@ function setupSearch() {
   });
 }
 
+function syncPanelState() {
+  const sidebar = document.getElementById("sidebar");
+  const toggle = document.getElementById("panelToggle");
+  const collapsed = sidebar.classList.contains("is-collapsed");
+  sidebar.toggleAttribute("inert", collapsed);
+  sidebar.setAttribute("aria-hidden", String(collapsed));
+  toggle.classList.toggle("is-visible", collapsed);
+  toggle.setAttribute("aria-expanded", String(!collapsed));
+  toggle.setAttribute("aria-label", collapsed ? "Mở bảng điều khiển" : "Đóng bảng điều khiển");
+}
+
+function setPanelCollapsed(collapsed, { moveFocus = false } = {}) {
+  const sidebar = document.getElementById("sidebar");
+  const toggle = document.getElementById("panelToggle");
+  const hadFocus = sidebar.contains(document.activeElement);
+  sidebar.classList.toggle("is-collapsed", collapsed);
+  syncPanelState();
+  if (collapsed && moveFocus && hadFocus) {
+    toggle.focus();
+  }
+}
+
 function setupPanel() {
   const sidebar = document.getElementById("sidebar");
   const toggle = document.getElementById("panelToggle");
   const close = document.getElementById("panelClose");
-  const sync = () => {
-    const collapsed = sidebar.classList.contains("is-collapsed");
-    sidebar.toggleAttribute("inert", collapsed);
-    sidebar.setAttribute("aria-hidden", String(collapsed));
-    toggle.classList.toggle("is-visible", collapsed);
-    toggle.setAttribute("aria-expanded", String(!collapsed));
-    toggle.setAttribute("aria-label", collapsed ? "Mở bảng điều khiển" : "Đóng bảng điều khiển");
-  };
   toggle.addEventListener("click", () => {
-    sidebar.classList.remove("is-collapsed");
-    sync();
+    setPanelCollapsed(false);
   });
   close.addEventListener("click", () => {
-    sidebar.classList.add("is-collapsed");
-    sync();
+    setPanelCollapsed(true, { moveFocus: true });
   });
+
+  const handle = sidebar.querySelector(".sheet-handle");
+  let dragStartY = null;
+  let dragDelta = 0;
+  const endDrag = () => {
+    if (dragStartY === null) return;
+    dragStartY = null;
+    sidebar.classList.remove("is-dragging");
+    sidebar.style.transform = "";
+    if (dragDelta > 72) {
+      setPanelCollapsed(true);
+    }
+    dragDelta = 0;
+  };
+  handle.addEventListener("pointerdown", (event) => {
+    if (window.innerWidth >= 760) return;
+    dragStartY = event.clientY;
+    dragDelta = 0;
+    sidebar.classList.add("is-dragging");
+    handle.setPointerCapture(event.pointerId);
+  });
+  handle.addEventListener("pointermove", (event) => {
+    if (dragStartY === null) return;
+    dragDelta = Math.max(0, event.clientY - dragStartY);
+    sidebar.style.transform = `translateY(${dragDelta}px)`;
+  });
+  handle.addEventListener("pointerup", endDrag);
+  handle.addEventListener("pointercancel", endDrag);
 
   if (window.innerWidth < 760) {
     sidebar.classList.add("is-collapsed");
@@ -780,27 +890,25 @@ function setupPanel() {
 
   const closeOnMapClick = () => {
     if (window.innerWidth < 760) {
-      sidebar.classList.add("is-collapsed");
-      sync();
+      setPanelCollapsed(true);
     }
   };
-  map.on("movestart", closeOnMapClick);
+  map.on("dragstart", closeOnMapClick);
+  map.on("click", closeOnMapClick);
 
   window.addEventListener("keydown", (event) => {
     const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
     if (event.key === "/" && !typing) {
       event.preventDefault();
-      sidebar.classList.remove("is-collapsed");
-      sync();
+      setPanelCollapsed(false);
       document.getElementById("projectSearch").focus();
       return;
     }
     if (event.key === "Escape" && !sidebar.classList.contains("is-collapsed")) {
-      sidebar.classList.add("is-collapsed");
-      sync();
+      setPanelCollapsed(true, { moveFocus: true });
     }
   });
-  sync();
+  syncPanelState();
 }
 
 async function loadData() {
@@ -821,6 +929,10 @@ async function loadData() {
     features: features.filter((feature) => feature.properties?.feature_type === "station"),
   };
   projects = bundle.metadata?.projects || [];
+  projectIndex.clear();
+  for (const project of projects) {
+    projectIndex.set(project.code, project);
+  }
   if (!linesData.features.length || !projects.length) {
     throw new Error("Dữ liệu bản đồ không hợp lệ");
   }
