@@ -926,6 +926,9 @@ function setupPanel() {
   const toggle = document.getElementById("panelToggle");
   const close = document.getElementById("panelClose");
   toggle.addEventListener("click", (event) => {
+    if (isMobileLayout()) {
+      map.closePopup();
+    }
     setPanelCollapsed(false);
     if (event.detail === 0) {
       close.focus();
