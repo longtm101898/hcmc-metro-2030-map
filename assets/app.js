@@ -64,11 +64,12 @@ function featureVisible(props) {
 function lineStyle(props, casing = false) {
   const active = props.stage === "2030";
   const weight = active ? 5 : 4;
+  const depotConnection = props.line_role === "depot_connection";
   return {
     color: casing ? "rgba(255,255,255,.86)" : props.color || "#607d8b",
-    weight: casing ? weight + 4 : weight,
-    opacity: casing ? 0.75 : props.stage === "reference" ? 0.55 : 0.9,
-    dashArray: casing ? null : props.stage === "2030" ? null : props.stage === "reference" ? "3 8" : "9 7",
+    weight: casing ? weight + 4 : depotConnection ? Math.max(2, weight - 1.5) : weight,
+    opacity: casing ? 0.75 : depotConnection ? 0.62 : props.stage === "reference" ? 0.55 : 0.9,
+    dashArray: casing ? null : depotConnection ? "5 7" : props.stage === "2030" ? null : props.stage === "reference" ? "3 8" : "9 7",
     lineCap: "round",
     lineJoin: "round",
     interactive: !casing,
@@ -79,34 +80,47 @@ function linePopup(props) {
   const rows = [
     ["Mã tuyến", props.project_code],
     ["Giai đoạn", props.stage === "reference" ? "Tham khảo" : `Đến ${props.stage}`],
-    ["Chiều dài", props.length_km_source ? `${fmtKm.format(props.length_km_source)} km` : "—"],
+    ["Chiều dài", props.length_km_source ? `${fmtKm.format(props.length_km_source)} km` : props.length_km_geometry_rounded ? `≈${fmtKm.format(props.length_km_geometry_rounded)} km` : "—"],
     ["Tiến độ", props.schedule || "—"],
     ["Trạng thái", props.status || "—"],
     ["Quyết định", props.approval_decision || "—"],
   ];
+  if (props.passenger_geometry_length_km) {
+    rows.splice(3, 0, ["Geometry đoạn chở khách", `≈${fmtKm.format(props.passenger_geometry_length_km)} km`]);
+    rows.splice(4, 0, ["Nhánh depot", `≈${fmtKm.format(props.depot_connection_length_km)} km`]);
+  }
+  const sourceLink = props.source_url?.startsWith("https://")
+    ? `<p class="popup-note">Nguồn chi tiết: <a href="${escapeHtml(props.source_url)}" target="_blank" rel="noreferrer">${escapeHtml(props.source || "tài liệu nguồn")}</a>.</p>`
+    : "";
   return `
-    <h3 class="popup-title">${escapeHtml(props.project_name || props.line_name)}</h3>
+    <h3 class="popup-title">${escapeHtml(props.line_name || props.project_name)}</h3>
     <dl class="popup-grid">
       ${rows.map(([key, value]) => `<dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd>`).join("")}
     </dl>
-    <p class="popup-note">Geometry là lớp quy hoạch tham khảo; không dùng như tim tuyến thi công hoặc ranh thu hồi.</p>
+    ${sourceLink}
+    <p class="popup-note">Geometry là lớp quy hoạch/thiết kế tham khảo; không dùng như tim tuyến thi công hoặc ranh thu hồi.</p>
   `;
 }
 
 function stationPopup(props) {
   const rows = [
+    ["Tên ga", props.station_name || "—"],
+    ["Mã ga", props.station_code || "—"],
     ["Tuyến", `${props.project_code} · ${props.project_name}`],
     ["Loại", props.station_category || "—"],
     ["Kết cấu", props.station_structure?.trim() || "—"],
     ["Giai đoạn", props.stage === "reference" ? "Tham khảo" : `Đến ${props.stage}`],
     ["Quyết định", props.approval_decision || "—"],
   ];
+  const note = props.station_name
+    ? `${props.source || "Nguồn bổ sung"}; ${props.position_method || "vị trí tham khảo"}.`
+    : "Lớp GIS không cung cấp tên ga cho điểm này.";
   return `
-    <h3 class="popup-title">Điểm ga/stop</h3>
+    <h3 class="popup-title">${escapeHtml(props.station_name || "Điểm ga/stop")}</h3>
     <dl class="popup-grid">
       ${rows.map(([key, value]) => `<dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd>`).join("")}
     </dl>
-    <p class="popup-note">Lớp GIS không cung cấp tên ga cho điểm này.</p>
+    <p class="popup-note">${escapeHtml(note)}</p>
   `;
 }
 
@@ -141,9 +155,14 @@ function renderMap() {
         fillColor: props.color || "#ffffff",
         fillOpacity: 0.95,
       });
-      marker.bindTooltip(`${props.project_code} · ${props.station_category || "Ga"}`, {
-        direction: "top",
-        offset: [0, -5],
+      const tooltip = props.station_name
+        ? `${props.station_code ? `${props.station_code} · ` : ""}${props.station_name}`
+        : `${props.project_code} · ${props.station_category || "Ga"}`;
+      marker.bindTooltip(tooltip, {
+        direction: props.station_name ? "right" : "top",
+        offset: props.station_name ? [8, 0] : [0, -5],
+        permanent: Boolean(props.station_name),
+        className: props.station_name ? "station-label" : undefined,
       });
       marker.bindPopup(stationPopup(props), { maxWidth: 340 });
       marker.addTo(stationLayer);
@@ -154,6 +173,11 @@ function renderMap() {
   if (state.autoFit && bounds.isValid()) {
     map.fitBounds(bounds.pad(0.08), { animate: false, ...fitPadding() });
   }
+  syncStationLabelVisibility();
+}
+
+function syncStationLabelVisibility() {
+  document.getElementById("map").classList.toggle("station-labels-hidden", map.getZoom() < 14);
 }
 
 function fitPadding() {
@@ -191,9 +215,16 @@ function renderProjectList() {
   const container = document.getElementById("projectList");
   container.innerHTML = "";
 
+  const preferred2030Order = ["H.1a", "H.2a", "H.12", "TT.LT", "H.6a", "B.1"];
   const sorted = [...projects].sort((a, b) => {
     const stageDelta = stageOrder.indexOf(a.stage) - stageOrder.indexOf(b.stage);
-    return stageDelta || a.code.localeCompare(b.code, "vi");
+    if (stageDelta) return stageDelta;
+    const aPreferred = preferred2030Order.indexOf(a.code);
+    const bPreferred = preferred2030Order.indexOf(b.code);
+    if (aPreferred !== -1 || bPreferred !== -1) {
+      return (aPreferred === -1 ? 999 : aPreferred) - (bPreferred === -1 ? 999 : bPreferred);
+    }
+    return a.code.localeCompare(b.code, "vi", { numeric: true });
   });
 
   for (const project of sorted) {
@@ -249,9 +280,14 @@ function setupPanel() {
     const collapsed = sidebar.classList.contains("is-collapsed");
     toggle.classList.toggle("is-visible", collapsed);
     toggle.setAttribute("aria-expanded", String(!collapsed));
+    toggle.setAttribute("aria-label", collapsed ? "Mở bảng điều khiển" : "Đóng bảng điều khiển");
   };
   toggle.addEventListener("click", () => {
-    sidebar.classList.remove("is-collapsed");
+    if (window.innerWidth < 760) {
+      sidebar.classList.toggle("is-collapsed");
+    } else {
+      sidebar.classList.remove("is-collapsed");
+    }
     sync();
   });
 
@@ -277,15 +313,32 @@ function setupPanel() {
 }
 
 async function loadData() {
-  const [lineResponse, stationResponse] = await Promise.all([
+  const [lineResponse, stationResponse, ttltResponse, h1aResponse] = await Promise.all([
     fetch("./data/metro-lines-official-gis.geojson"),
     fetch("./data/metro-stations-official-gis.geojson"),
+    fetch("./data/ttlt-feed-2026.geojson"),
+    fetch("./data/h1a-stations-osm-supplement.geojson"),
   ]);
-  if (!lineResponse.ok || !stationResponse.ok) {
+  if (!lineResponse.ok || !stationResponse.ok || !ttltResponse.ok || !h1aResponse.ok) {
     throw new Error("Không tải được dữ liệu GeoJSON");
   }
   linesData = await lineResponse.json();
   stationsData = await stationResponse.json();
+  const ttltData = await ttltResponse.json();
+  const h1aData = await h1aResponse.json();
+
+  const ttltFeatures = ttltData.features || [];
+  const ttltLine = ttltFeatures.filter((feature) => feature.properties.feature_type === "line");
+  const ttltStations = ttltFeatures.filter((feature) => feature.properties.feature_type === "station");
+  linesData.features = [
+    ...linesData.features.filter((feature) => feature.properties.project_code !== "TT.LT"),
+    ...ttltLine,
+  ];
+  stationsData.features = [
+    ...stationsData.features.filter((feature) => !["TT.LT", "H.1a"].includes(feature.properties.project_code)),
+    ...ttltStations,
+    ...(h1aData.features || []),
+  ];
 
   projects = [...(linesData.metadata.projects || [])];
   if (!projects.some((project) => project.code === "DSQG")) {
@@ -306,6 +359,8 @@ async function init() {
     renderProjectList();
     renderMap();
     setupPanel();
+    syncStationLabelVisibility();
+    map.on("zoomend", syncStationLabelVisibility);
 
     document.getElementById("stationToggle").addEventListener("change", (event) => {
       state.showStations = event.target.checked;

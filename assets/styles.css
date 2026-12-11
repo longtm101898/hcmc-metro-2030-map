@@ -364,13 +364,36 @@ h2 {
   }
 
   .panel-toggle {
+    display: block;
+    top: 10px;
     right: 10px;
-    bottom: 10px;
+    bottom: auto;
     left: auto;
-    top: auto;
   }
 
   .segmented {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.station-label {
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.16);
+  color: #172033;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 3px 7px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.station-label::before {
+  display: none;
+}
+
+.station-labels-hidden .station-label {
+  display: none;
 }

@@ -8,12 +8,7 @@
       name="description"
       content="Bản đồ tham khảo các tuyến metro và đường sắt đô thị TP.HCM theo lớp dữ liệu GIS HCM/GTCC của Sở Quy hoạch - Kiến trúc TP.HCM."
     />
-    <link
-      rel="stylesheet"
-      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
-      crossorigin=""
-    />
+    <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
     <link rel="stylesheet" href="./assets/styles.css" />
   </head>
   <body>
@@ -28,8 +23,8 @@
         <p class="eyebrow">TP.HCM · tham khảo quy hoạch</p>
         <h1>Metro đến 2030</h1>
         <p class="summary">
-          Dữ liệu chính từ lớp GIS <strong>HCM/GTCC</strong> của Sở Quy hoạch - Kiến trúc TP.HCM,
-          trích xuất ngày 11/12/2026.
+          Dữ liệu chính từ lớp GIS <strong>HCM/GTCC</strong> của Sở Quy hoạch - Kiến trúc TP.HCM;
+          tuyến Thủ Thiêm–Long Thành dùng thiết kế FEED/tham vấn công chúng 2026 chi tiết hơn.
         </p>
       </header>
 
@@ -67,9 +62,10 @@
       <section class="control-section data-notes" aria-labelledby="notes-title">
         <h2 id="notes-title">Nguồn & giới hạn</h2>
         <ul>
-          <li>Nguồn geometry: Sở QHKT TP.HCM, service <code>HCM/GTCC</code>.</li>
+          <li>Nguồn geometry chính: Sở QHKT TP.HCM, service <code>HCM/GTCC</code>.</li>
+          <li>Thủ Thiêm–Long Thành: hồ sơ thiết kế FEED/tham vấn công chúng của Đồng Nai (04/2026), 47,7 km, vị trí S01–S20 tham khảo; đoạn nét đứt nâu sau S20 là nhánh depot.</li>
           <li>Nền bản đồ: Esri World Light Gray Canvas / © OpenStreetMap contributors.</li>
-          <li>Lớp ga của GIS không cung cấp tên ga; popup chỉ hiện loại ga và tuyến.</li>
+          <li>Tên ga Metro số 1 được bổ sung từ OpenStreetMap; tên/vị trí ga Thủ Thiêm–Long Thành từ CAD FEED. Các tuyến còn lại vẫn chưa có tên ga trong GIS chính thức.</li>
           <li>Một số linestring gồm nhiều đoạn/depot hoặc hướng tuyến tổng hợp; chiều dài hiển thị theo thuộc tính nguồn, không tính lại từ geometry.</li>
         </ul>
       </section>
@@ -77,11 +73,7 @@
 
     <div id="loading" class="loading">Đang tải dữ liệu bản đồ…</div>
 
-    <script
-      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
-      crossorigin=""
-    ></script>
+    <script src="./vendor/leaflet/leaflet.js"></script>
     <script src="./assets/app.js"></script>
   </body>
 </html>

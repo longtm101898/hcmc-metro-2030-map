@@ -1,0 +1,4 @@
+ezdxf>=1.4
+pyproj>=3.7
+python-socketio>=5.11
+requests>=2.32
