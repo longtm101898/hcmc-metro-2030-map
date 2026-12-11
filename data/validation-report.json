@@ -1,0 +1,176 @@
+{
+  "projects": [
+    {
+      "code": "H.1a",
+      "name": "Tuyến Metro số 1 (đoạn Bến Thành-Suối Tiên)",
+      "stage": "2030",
+      "line_features": 1,
+      "station_features": 15,
+      "source_length_km": 19.7,
+      "geometry_length_km_including_all_parts": 20.2
+    },
+    {
+      "code": "H.2a",
+      "name": "Tuyến Metro số 2 (đoạn Tham Lương-Bến Thành-Thủ Thiêm)",
+      "stage": "2030",
+      "line_features": 1,
+      "station_features": 14,
+      "source_length_km": 16.95,
+      "geometry_length_km_including_all_parts": 17.37
+    },
+    {
+      "code": "H.6a",
+      "name": "Tuyến Metro số 6 (đoạn Tân Sơn Nhất-Phú Hữu)",
+      "stage": "2030",
+      "line_features": 1,
+      "station_features": 19,
+      "source_length_km": 22.85,
+      "geometry_length_km_including_all_parts": 32.47
+    },
+    {
+      "code": "H.12",
+      "name": "Tuyến Metro số 12 (Bến Thành-Cần Giờ)",
+      "stage": "2030",
+      "line_features": 1,
+      "station_features": 4,
+      "source_length_km": 54,
+      "geometry_length_km_including_all_parts": 54.21
+    },
+    {
+      "code": "TT.LT",
+      "name": "Tuyến Metro Thủ Thiêm-Long Thành",
+      "stage": "2030",
+      "line_features": 1,
+      "station_features": 7,
+      "source_length_km": 41.83,
+      "geometry_length_km_including_all_parts": 31.67
+    },
+    {
+      "code": "B.1",
+      "name": "Tuyến Metro TP mới Bình Dương-Suối Tiên",
+      "stage": "2030",
+      "line_features": 1,
+      "station_features": 0,
+      "source_length_km": 31.6,
+      "geometry_length_km_including_all_parts": 32.05
+    },
+    {
+      "code": "H.1b",
+      "name": "Tuyến Metro số 1 (đoạn Bến Thành-An Hạ)",
+      "stage": "2035",
+      "line_features": 1,
+      "station_features": 16,
+      "source_length_km": 21.1,
+      "geometry_length_km_including_all_parts": 23.02
+    },
+    {
+      "code": "H.2b",
+      "name": "Tuyến Metro số 2 (đoạn Tham Lương-Củ Chi)",
+      "stage": "2035",
+      "line_features": 1,
+      "station_features": 24,
+      "source_length_km": 45.24,
+      "geometry_length_km_including_all_parts": 27.74
+    },
+    {
+      "code": "H.3",
+      "name": "Tuyến ĐSĐT số 3 (Hiệp Bình Phước-An Hạ)",
+      "stage": "2035",
+      "line_features": 1,
+      "station_features": 39,
+      "source_length_km": 45.8,
+      "geometry_length_km_including_all_parts": 47.18
+    },
+    {
+      "code": "H.4",
+      "name": "Tuyến Metro số 4 (Đông Thạnh-Hiệp Phước)",
+      "stage": "2035",
+      "line_features": 1,
+      "station_features": 41,
+      "source_length_km": 47.3,
+      "geometry_length_km_including_all_parts": 46.06
+    },
+    {
+      "code": "H.6b",
+      "name": "Tuyến Metro số 6 (đoạn còn lại Vành đai trong)",
+      "stage": "2035",
+      "line_features": 1,
+      "station_features": 17,
+      "source_length_km": 30.95,
+      "geometry_length_km_including_all_parts": 19.16
+    },
+    {
+      "code": "H.7a",
+      "name": "Tuyến Metro số 7 (đoạn Thủ Thiêm-Vinhomes GP)",
+      "stage": "2035",
+      "line_features": 1,
+      "station_features": 21,
+      "source_length_km": 21.2,
+      "geometry_length_km_including_all_parts": 24.49
+    },
+    {
+      "code": "B.2",
+      "name": "Tuyến Metro Thủ Dầu Một-TP.HCM",
+      "stage": "2035",
+      "line_features": 1,
+      "station_features": 0,
+      "source_length_km": 23.5,
+      "geometry_length_km_including_all_parts": 22.83
+    },
+    {
+      "code": "V.3",
+      "name": "Tuyến Metro Vũng Tàu-Bà Rịa-Phú Mỹ",
+      "stage": "2035",
+      "line_features": 1,
+      "station_features": 0,
+      "source_length_km": 40,
+      "geometry_length_km_including_all_parts": 41.32
+    },
+    {
+      "code": "H.5",
+      "name": "Tuyến Metro số 5 (Long Trường-Đa Phước)",
+      "stage": "2045",
+      "line_features": 1,
+      "station_features": 41,
+      "source_length_km": 53.9,
+      "geometry_length_km_including_all_parts": 53.41
+    },
+    {
+      "code": "H.7b",
+      "name": "Tuyến Metro số 7 (đoạn Tân Kiên-Thủ Thiêm)",
+      "stage": "2045",
+      "line_features": 1,
+      "station_features": 21,
+      "source_length_km": 30,
+      "geometry_length_km_including_all_parts": 30.56
+    },
+    {
+      "code": "H.8",
+      "name": "Tuyến Metro số 8 (Đa Phước-Bình Mỹ)",
+      "stage": "2045",
+      "line_features": 1,
+      "station_features": 39,
+      "source_length_km": 42.8,
+      "geometry_length_km_including_all_parts": 48.44
+    },
+    {
+      "code": "H.9",
+      "name": "Tuyến Metro số 9 (An Hạ-Bình Triệu)",
+      "stage": "2045",
+      "line_features": 1,
+      "station_features": 23,
+      "source_length_km": 28.3,
+      "geometry_length_km_including_all_parts": 30.94
+    },
+    {
+      "code": "H.10",
+      "name": "Tuyến Metro số 10 (Vành đai ngoài)",
+      "stage": "2045",
+      "line_features": 1,
+      "station_features": 69,
+      "source_length_km": 83.9,
+      "geometry_length_km_including_all_parts": 87.1
+    }
+  ],
+  "errors": []
+}

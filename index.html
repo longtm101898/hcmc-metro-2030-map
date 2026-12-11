@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bản đồ metro TP.HCM đến 2030</title>
+    <meta
+      name="description"
+      content="Bản đồ tham khảo các tuyến metro và đường sắt đô thị TP.HCM theo lớp dữ liệu GIS HCM/GTCC của Sở Quy hoạch - Kiến trúc TP.HCM."
+    />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+    <link rel="stylesheet" href="./assets/styles.css" />
+  </head>
+  <body>
+    <div id="map" aria-label="Bản đồ metro TP.HCM"></div>
+
+    <button id="panelToggle" class="panel-toggle" type="button" aria-controls="sidebar" aria-expanded="true">
+      ☰
+    </button>
+
+    <aside id="sidebar" class="sidebar" aria-label="Bộ lọc bản đồ">
+      <header class="sidebar__header">
+        <p class="eyebrow">TP.HCM · tham khảo quy hoạch</p>
+        <h1>Metro đến 2030</h1>
+        <p class="summary">
+          Dữ liệu chính từ lớp GIS <strong>HCM/GTCC</strong> của Sở Quy hoạch - Kiến trúc TP.HCM,
+          trích xuất ngày 11/12/2026.
+        </p>
+      </header>
+
+      <section class="notice" aria-label="Lưu ý dữ liệu">
+        <strong>Kiểm tra dữ liệu:</strong> GIS chính thức hiện nhóm 6 dự án vào giai đoạn đến 2030.
+        Một số tuyến báo chí đề cập như mục tiêu 2030 (ví dụ Thủ Dầu Một – TP.HCM, Tham Lương – Củ Chi)
+        đang nằm trong nhóm 2035 của GIS. Hình học quy hoạch có thể là hướng tuyến tổng hợp, không phải tim tuyến thi công.
+      </section>
+
+      <section class="control-section" aria-labelledby="stage-title">
+        <h2 id="stage-title">Giai đoạn</h2>
+        <div id="stageControls" class="segmented" role="group" aria-label="Chọn giai đoạn"></div>
+      </section>
+
+      <section class="control-section" aria-labelledby="display-title">
+        <h2 id="display-title">Hiển thị</h2>
+        <label class="switch-row">
+          <input id="stationToggle" type="checkbox" checked />
+          <span>Điểm ga/stop trong lớp GIS</span>
+        </label>
+        <label class="switch-row">
+          <input id="fitToggle" type="checkbox" checked />
+          <span>Tự động zoom theo lựa chọn</span>
+        </label>
+      </section>
+
+      <section class="control-section projects-section" aria-labelledby="projects-title">
+        <div class="section-heading">
+          <h2 id="projects-title">Tuyến</h2>
+          <button id="resetFilters" type="button" class="text-button">Đặt lại</button>
+        </div>
+        <div id="projectList" class="project-list"></div>
+      </section>
+
+      <section class="control-section data-notes" aria-labelledby="notes-title">
+        <h2 id="notes-title">Nguồn & giới hạn</h2>
+        <ul>
+          <li>Nguồn geometry: Sở QHKT TP.HCM, service <code>HCM/GTCC</code>.</li>
+          <li>Nền bản đồ: Esri World Light Gray Canvas / © OpenStreetMap contributors.</li>
+          <li>Lớp ga của GIS không cung cấp tên ga; popup chỉ hiện loại ga và tuyến.</li>
+          <li>Một số linestring gồm nhiều đoạn/depot hoặc hướng tuyến tổng hợp; chiều dài hiển thị theo thuộc tính nguồn, không tính lại từ geometry.</li>
+        </ul>
+      </section>
+    </aside>
+
+    <div id="loading" class="loading">Đang tải dữ liệu bản đồ…</div>
+
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+    <script src="./assets/app.js"></script>
+  </body>
+</html>
