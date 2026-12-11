@@ -208,6 +208,7 @@ function renderStageControls() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "stage-button";
+    button.dataset.stage = stage;
     button.textContent = stageLabels[stage];
     button.setAttribute("aria-pressed", String(state.stages[stage]));
     button.addEventListener("click", () => {
