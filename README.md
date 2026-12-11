@@ -1,47 +1,79 @@
 # HCMC Metro 2030 Map
 
-Interactive reference map for Ho Chi Minh City urban rail/metro corridors, focused on the projects grouped by the official HCMC planning GIS as “Giai đoạn đến năm 2030”.
+Interactive reference map of Ho Chi Minh City's priority urban-rail/metro network toward 2030, reviewed against public information available on 2026-12-11.
 
 ## Production
 
 https://hcmc-metro-2030-map.vercel.app
 
-## Live data source
+## What is shown in the 2030 layer
 
-Most GeoJSON files in `data/` were extracted on 2026-12-11 from the public planning GIS service:
+The December 2026 review follows the city's stated target of about **255 km of metro by 2030**: operating Metro line 1 plus eight priority lines/sections. The app currently shows:
 
-- Source service: `https://api-gisxaydung.tphcm.gov.vn/arcgis/rest/services/HCM/GTCC`
-- Source organization: Sở Quy hoạch - Kiến trúc TP.HCM
+1. H.1a — Metro số 1, Bến Thành – Suối Tiên
+2. H.2a1 — Metro số 2, Bến Thành – Tham Lương
+3. H.2a2 — Metro số 2, Bến Thành – Thủ Thiêm
+4. H.2b — Metro số 2, Tham Lương – An Hạ/2S
+5. B.1 — Metro số 1 extension, TP mới Bình Dương – Suối Tiên
+6. B.2 — Metro số 2, Thủ Dầu Một – TP.HCM
+7. H.6a — Metro số 6 phase 1, Tân Sơn Nhất – Phú Hữu
+8. H.12 — Bến Thành – Cần Giờ
+9. TT.LT — Thủ Thiêm – Long Thành
+
+Network review reference: [Dân trí, 19/11/2026](https://dantri.com.vn/thoi-su/tphcm-hoan-thien-mang-luoi-metro-huong-tam-xuyen-tam-va-vanh-dai-nam-2030-20261119183010533.htm).
+
+The app still retains 2035/2045/reference GIS layers behind the stage filter so users can compare the wider planning network.
+
+## Data sources
+
+### Official HCMC planning GIS
+
+Most baseline corridors and future-stage layers were extracted from the public planning GIS service:
+
+- Service: `https://api-gisxaydung.tphcm.gov.vn/arcgis/rest/services/HCM/GTCC`
+- Organization: Sở Quy hoạch - Kiến trúc TP.HCM
 - Coordinate system: WGS84 / EPSG:4326
-- Basemap: Esri World Light Gray Canvas, with OpenStreetMap contributor attribution
+- Extractor: `scripts/extract_official_gtcc.py`
 
-For Thủ Thiêm–Long Thành, the app replaces the generalized GIS geometry with the newer public FEED/consultation CAD data published by Đồng Nai in April 2026:
+### Thủ Thiêm–Long Thành FEED geometry
 
-- Consultation page: https://longthanh.dongnai.gov.vn/vi/lay-y-kien-nhan-dan/detail/Thuc-hien-tham-van-cong-dong-doi-voi-ho-so-thiet-ke-FEED-ve-phuong-an-tuyen-cong-trinh-va-vi-tri-cong-trinh-tren-tuyen-cua-Du-an-tuyen-duong-sat-Thu-Thiem-Long-Thanh-13/
-- Extracted reference length: 47.7 km in the report; simplified geometry is about 47.34 km total, split into about 41.45 km passenger mainline (S01-S20) plus 5.89 km depot connection
-- Stations: CAD labels S01–S20, including Ga Thủ Thiêm; report text counts 19 project stations because Ga Thủ Thiêm belongs to Metro line 2
-- Extraction method: paired track centerlines averaged for a visual centerline; station positions are centroids of CAD station coordinate labels
+The generalized GIS geometry for Thủ Thiêm–Long Thành is replaced by the newer public FEED/consultation CAD data published by Đồng Nai in April 2026:
+
+- [Public consultation page](https://longthanh.dongnai.gov.vn/vi/lay-y-kien-nhan-dan/detail/Thuc-hien-tham-van-cong-dong-doi-voi-ho-so-thiet-ke-FEED-ve-phuong-an-tuyen-cong-trinh-va-vi-tri-cong-trinh-tren-tuyen-cua-Du-an-tuyen-duong-sat-Thu-Thiem-Long-Thanh-13/)
+- Reported length: 47.7 km; simplified extracted geometry is about 47.34 km, split into about 41.45 km passenger mainline (S01–S20) plus 5.89 km depot connection
+- Stations: CAD labels S01–S20; report text counts 19 project stations because Ga Thủ Thiêm belongs to Metro line 2
 - Source CRS: VN-2000 / TM-3 105-45 (EPSG:9210), converted to WGS84 / EPSG:4326
-- CAD variant used: the 2-track concept; the separate 4-track reserve concept was not used for the passenger map
+- Extractor: `scripts/extract_ttlt_feed.py`
 
-## Important verification notes
+### OSM-derived supplement for the newest 2030 projects
 
-The source was checked before publishing. Key findings:
+Open, detailed design geometry is not yet published for every priority project. For Bến Thành–Tham Lương, Bến Thành–Thủ Thiêm, B.1 and B.2, the app uses community-maintained OpenStreetMap track/station geometry cross-checked against the newest public reports and environmental consultation documents. For Tham Lương–An Hạ/2S, it uses a routed OSM road reference along Trường Chinh–QL22 fitted to the station chainages published in the November 2026 environmental consultation dossier.
 
-1. The official GIS currently groups **6 projects** under “Giai đoạn đến năm 2030”:
-   - H.1a — Metro số 1, Bến Thành – Suối Tiên
-   - H.2a — Metro số 2, Tham Lương – Bến Thành – Thủ Thiêm
-   - H.6a — Metro số 6, Tân Sơn Nhất – Phú Hữu
-   - H.12 — Bến Thành – Cần Giờ
-   - TT.LT — Thủ Thiêm – Long Thành
-   - B.1 — TP mới Bình Dương – Suối Tiên
-2. Some projects discussed in news coverage as 2030 aspirations — including Tham Lương – Củ Chi (`H.2b`) and Thủ Dầu Một – TP.HCM (`B.2`) — are grouped by this GIS under **2035**, so the app does not show them as official 2030 projects.
-3. The GIS station layers do **not** include station names. They only include point locations and attributes such as station category/structure. Some projects have no station layer. For Thủ Thiêm–Long Thành, named station reference points come from the separate FEED CAD file; for operating Metro line 1, names/positions are supplemented from OpenStreetMap.
-4. The original GIS version of Thủ Thiêm–Long Thành is incomplete/outdated for the current map: it has a 41.83 km generalized line and only 7 unnamed station points. The app therefore uses the newer FEED public consultation geometry instead.
-5. Several corridor geometries are multi-part or generalized planning geometries. The geometric length can differ materially from the official length attribute, so the UI displays the source length (`ChieuDaiKm`) rather than recomputing length from geometry.
-6. This is a planning/reference visualization. It must not be used as an approved construction centerline, land acquisition boundary, or legal planning certificate.
+- Input snapshots: `sources/osm-lines-2026-12-11.geojson`, `sources/osm-stations-2026-12-11.geojson`, `sources/ql22-osrm-reference-2026-12-11.geojson`
+- Output: `data/latest-osm-supplement.geojson`
+- Extractor: `scripts/extract_latest_osm_supplement.py`
+- License: OSM-derived geometry is subject to the [Open Database License](https://opendatacommons.org/licenses/odbl/); keep © OpenStreetMap contributors attribution
+- Method: paired OSM track ways are assembled and averaged into visual centerlines; the H.2 extension is routed along the OSM road network and trimmed/interpolated using chainage AK17+250–AK50+114, then lightly simplified in EPSG:32648 meters
 
-See `data/validation-report.json` for feature counts and geometry-length checks.
+Additional project references:
+
+- B.1: [HCMC environmental consultation dossier](https://sonnmt.hochiminhcity.gov.vn/draftdocument?item=97fdd61d87022d448645ce3d766ba02a)
+- B.2: [HCMC environmental consultation dossier](https://sonnmt.hochiminhcity.gov.vn/draftdocument?item=066ef649dd49df4e2c3a2c4d019416b8)
+- H.2 Bến Thành–Tham Lương: [Dân trí station-location report](https://dantri.com.vn/thoi-su/lo-dien-11-vi-tri-nha-ga-tuyen-metro-so-2-tu-ben-thanh-den-tham-luong-20260124230140908.htm)
+- H.2 Bến Thành–Thủ Thiêm: [VietnamNet station-location report](https://vietnamnet.vn/vi-tri-6-nha-ga-cua-tuyen-metro-ben-thanh-thu-thiem-2509879.html)
+- H.2 Tham Lương–An Hạ/2S: [HCMC environmental consultation dossier](https://sonnmt.hochiminhcity.gov.vn/draftdocument?item=b2bfa53f6b49a7531b94c40405080025) and [Tuổi Trẻ alignment report](https://tuoitre.vn/ngam-toan-canh-huong-tuyen-metro-dai-34km-noi-tham-luong-den-giap-ranh-tay-ninh-100261205114612312.htm)
+
+## Important caveats
+
+1. This is a planning/reference visualization, not an approved construction centerline, land-acquisition boundary, or legal planning certificate.
+2. OSM-derived geometry is community-maintained and approximate where public CAD/GIS design data is unavailable.
+3. The H.2 Bến Thành–Tham Lương OSM visual centerline is about 10.2 km while project reporting gives 11.3 km; the difference may reflect depot/ramp scope, design chainage, or incomplete community geometry. Bến Thành–Thủ Thiêm similarly measures about 5.78 km versus a reported 6.2 km.
+4. B.1/B.2 lengths vary slightly across public documents and press reports depending on whether depot/access sections are included. The app uses 30.66 km for B.1 and 33.2 km for B.2 from the environmental consultation documents.
+5. Tham Lương–An Hạ/2S station points S01–S26 are reference positions interpolated from the published station-center chainages in the 2026 dossier onto the OSM/OSRM road reference. They are not authoritative CAD coordinates, and the road carriageway may differ slightly from the final median-viaduct centerline.
+6. Station positions for B.1/B.2 use station codes S0A/S0B/S1–S17 and C0–C23 from the public reports. Bến Thành–Tham Lương and Bến Thành–Thủ Thiêm station points do not use invented station codes because official codes have not been published in the reviewed sources.
+7. Several GIS corridors are multi-part or generalized planning geometries. The UI displays source/project lengths rather than treating simplified geometry as legally exact.
+
+See `data/validation-report.json` for extraction counts and geometry-length checks of the official GIS baseline.
 
 ## Run locally
 
@@ -60,6 +92,7 @@ python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
 python scripts/extract_official_gtcc.py --output-dir data
+python scripts/extract_latest_osm_supplement.py
 ```
 
 `extract_ttlt_feed.py` expects a DXF converted from the public consultation DWG (for example with ODA File Converter), then writes `data/ttlt-feed-2026.geojson`. The CAD/PDF source files are linked above rather than committed.
@@ -75,22 +108,22 @@ vercel --prod
 ## Repository contents
 
 - `index.html` — application shell
-- `assets/app.js` — map rendering and filtering logic
+- `assets/app.js` — map rendering, filtering and December 2026 merge logic
 - `assets/styles.css` — responsive UI styling
 - `vendor/leaflet/` — self-hosted Leaflet 1.9.4 assets for reproducible static deployment
 - `data/metro-lines-official-gis.geojson` — official GIS line/corridor geometries
 - `data/metro-stations-official-gis.geojson` — official GIS station/point geometries
-- `data/ttlt-feed-2026.geojson` — newer Thủ Thiêm–Long Thành FEED reference line and named station points
+- `data/ttlt-feed-2026.geojson` — Thủ Thiêm–Long Thành FEED reference line and named station points
 - `data/h1a-stations-osm-supplement.geojson` — named operating Metro line 1 station positions from OpenStreetMap
-- `data/validation-report.json` — extraction validation summary for the official GIS data
-- `scripts/extract_official_gtcc.py` — reproducible extractor for the official GIS layers
-- `scripts/extract_ttlt_feed.py` — extractor for the converted Thủ Thiêm–Long Thành FEED DXF
-- `requirements.txt` — Python dependencies for the extraction scripts
+- `data/latest-osm-supplement.geojson` — latest reviewed OSM-derived 2030-project lines/stations
+- `sources/` — immutable OSM input snapshots used for the latest supplement
+- `scripts/` — reproducible extraction scripts
 
 ## Attribution
 
-When reusing the map, keep both attributions visible:
+When reusing the map, keep these attributions visible:
 
 - Sở Quy hoạch - Kiến trúc TP.HCM / public GIS service `HCM/GTCC`
 - Đồng Nai public consultation materials for the Thủ Thiêm–Long Thành FEED design
-- Esri World Light Gray Canvas / © OpenStreetMap contributors
+- © OpenStreetMap contributors, ODbL, for OSM-derived line/station geometry and basemap attribution
+- Esri World Light Gray Canvas

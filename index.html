@@ -23,15 +23,15 @@
         <p class="eyebrow">TP.HCM · tham khảo quy hoạch</p>
         <h1>Metro đến 2030</h1>
         <p class="summary">
-          Dữ liệu chính từ lớp GIS <strong>HCM/GTCC</strong> của Sở Quy hoạch - Kiến trúc TP.HCM;
-          tuyến Thủ Thiêm–Long Thành dùng thiết kế FEED/tham vấn công chúng 2026 chi tiết hơn.
+          Dữ liệu kết hợp GIS <strong>HCM/GTCC</strong> của Sở Quy hoạch - Kiến trúc TP.HCM,
+          hồ sơ FEED/ĐTM công bố 2026 và geometry OpenStreetMap được đối chiếu theo thông tin mới nhất.
         </p>
       </header>
 
       <section class="notice" aria-label="Lưu ý dữ liệu">
-        <strong>Kiểm tra dữ liệu:</strong> GIS chính thức hiện nhóm 6 dự án vào giai đoạn đến 2030.
-        Một số tuyến báo chí đề cập như mục tiêu 2030 (ví dụ Thủ Dầu Một – TP.HCM, Tham Lương – Củ Chi)
-        đang nằm trong nhóm 2035 của GIS. Hình học quy hoạch có thể là hướng tuyến tổng hợp, không phải tim tuyến thi công.
+        <strong>Cập nhật 11/12/2026:</strong> bản đồ đã phản ánh mục tiêu mới nhất của TP.HCM gồm Metro số 1
+        đang vận hành và 8 tuyến/đoạn ưu tiên đến 2030. B.1, B.2 và các đoạn Metro số 2 dùng geometry OSM/OSRM
+        được đối chiếu hồ sơ/báo cáo 2026; đây vẫn là dữ liệu tham khảo, không phải tim tuyến pháp lý.
       </section>
 
       <section class="control-section" aria-labelledby="stage-title">
@@ -43,7 +43,7 @@
         <h2 id="display-title">Hiển thị</h2>
         <label class="switch-row">
           <input id="stationToggle" type="checkbox" checked />
-          <span>Điểm ga/stop trong lớp GIS</span>
+          <span>Điểm ga/stop</span>
         </label>
         <label class="switch-row">
           <input id="fitToggle" type="checkbox" checked />
@@ -65,8 +65,8 @@
           <li>Nguồn geometry chính: Sở QHKT TP.HCM, service <code>HCM/GTCC</code>.</li>
           <li>Thủ Thiêm–Long Thành: hồ sơ thiết kế FEED/tham vấn công chúng của Đồng Nai (04/2026), 47,7 km, vị trí S01–S20 tham khảo; đoạn nét đứt nâu sau S20 là nhánh depot.</li>
           <li>Nền bản đồ: Esri World Light Gray Canvas / © OpenStreetMap contributors.</li>
-          <li>Tên ga Metro số 1 được bổ sung từ OpenStreetMap; tên/vị trí ga Thủ Thiêm–Long Thành từ CAD FEED. Các tuyến còn lại vẫn chưa có tên ga trong GIS chính thức.</li>
-          <li>Một số linestring gồm nhiều đoạn/depot hoặc hướng tuyến tổng hợp; chiều dài hiển thị theo thuộc tính nguồn, không tính lại từ geometry.</li>
+          <li>Tên/vị trí ga Metro số 1, Metro số 2 Bến Thành–Thủ Thiêm, B.1 và B.2 bổ sung từ OpenStreetMap (ODbL), có hiệu chỉnh/đối chiếu hồ sơ công bố 2026; tên/vị trí ga Thủ Thiêm–Long Thành từ CAD FEED.</li>
+          <li>Metro số 2 Tham Lương–An Hạ/2S có 26 ga S01–S26 nội suy theo lý trình tim ga trong ĐTM 11/2026, đặt trên geometry đường Trường Chinh–QL22 từ OSM/OSRM. Đây là vị trí tham khảo, chưa phải tọa độ tim ga CAD được duyệt.</li>
         </ul>
       </section>
     </aside>

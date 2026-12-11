@@ -1,0 +1,2302 @@
+{
+  "type": "FeatureCollection",
+  "name": "HCMC metro/urban rail named stations and stops from OpenStreetMap",
+  "metadata": {
+    "generated": "2026-12-11",
+    "source": "OpenStreetMap via Overpass API",
+    "license": "ODbL 1.0 - © OpenStreetMap contributors",
+    "note": "Includes operating, construction and proposed stations; future station locations may be approximate/unofficial."
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7422454,
+          10.8021394
+        ]
+      },
+      "properties": {
+        "name": "An Phú",
+        "station_node_count": 3,
+        "refs": [
+          "L107"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7084061,
+          10.7820344
+        ]
+      },
+      "properties": {
+        "name": "Ba Son",
+        "station_node_count": 2,
+        "refs": [
+          "L103"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7857087,
+          10.6462318
+        ]
+      },
+      "properties": {
+        "name": "Bình Khánh",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7639004,
+          10.8326637
+        ]
+      },
+      "properties": {
+        "name": "Bình Thái",
+        "station_node_count": 3,
+        "refs": [
+          "L110"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6968203,
+          10.7707064
+        ]
+      },
+      "properties": {
+        "name": "Bến Thành",
+        "station_node_count": 6,
+        "refs": [
+          "L101"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.8141102,
+          10.8795749
+        ]
+      },
+      "properties": {
+        "name": "Bến xe Suối Tiên",
+        "station_node_count": 3,
+        "refs": [
+          "L114"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.715507,
+          10.7960609
+        ]
+      },
+      "properties": {
+        "name": "Công viên Văn Thánh",
+        "station_node_count": 3,
+        "refs": [
+          "L104"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.692086,
+          10.962092
+        ]
+      },
+      "properties": {
+        "name": "Ga An Thạnh",
+        "station_node_count": 2,
+        "refs": [
+          "C5"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7246995,
+          10.6678932
+        ]
+      },
+      "properties": {
+        "name": "Ga Bà Chiêm",
+        "station_node_count": 2,
+        "refs": [
+          "ST.24",
+          "ST.30"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6355,
+          10.8048374
+        ]
+      },
+      "properties": {
+        "name": "Ga Bà Quẹo",
+        "station_node_count": 4,
+        "refs": [
+          "ST01"
+        ],
+        "networks": [
+          "Route 2;Route 6"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7326492,
+          10.6049942
+        ]
+      },
+      "properties": {
+        "name": "Ga Bàu Le",
+        "station_node_count": 2,
+        "refs": [
+          "ST.29"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7129773,
+          10.9152159
+        ]
+      },
+      "properties": {
+        "name": "Ga Bình Hòa",
+        "station_node_count": 2,
+        "refs": [
+          "C9"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7359091,
+          10.7800942
+        ]
+      },
+      "properties": {
+        "name": "Ga Bình Khánh",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7647597,
+          10.8319854
+        ]
+      },
+      "properties": {
+        "name": "Ga Bình Thái",
+        "station_node_count": 2,
+        "refs": [
+          "ST12"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7232879,
+          10.8364827
+        ]
+      },
+      "properties": {
+        "name": "Ga Bình Triệu",
+        "station_node_count": 4,
+        "refs": [
+          "C16",
+          "ST09"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.653391,
+          10.7928966
+        ]
+      },
+      "properties": {
+        "name": "Ga Bảy Hiền",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6979999,
+          10.7709363
+        ]
+      },
+      "properties": {
+        "name": "Ga Bến Thành",
+        "station_node_count": 2,
+        "refs": [
+          "ST.15"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7124342,
+          10.8114081
+        ]
+      },
+      "properties": {
+        "name": "Ga Bến Xe Miền Đông",
+        "station_node_count": 2,
+        "refs": [
+          "C18"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7287366,
+          10.7763874
+        ]
+      },
+      "properties": {
+        "name": "Ga Bệnh Viện Quốc Tế",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Route 2"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7227279,
+          10.7732897
+        ]
+      },
+      "properties": {
+        "name": "Ga Cung Thiếu Nhi",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6766232,
+          10.8137884
+        ]
+      },
+      "properties": {
+        "name": "Ga Công viên Gia Định",
+        "station_node_count": 2,
+        "refs": [
+          "ST04"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6988639,
+          10.7583228
+        ]
+      },
+      "properties": {
+        "name": "Ga Công viên Khánh Hội",
+        "station_node_count": 2,
+        "refs": [
+          "ST.16"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6928776,
+          10.7872146
+        ]
+      },
+      "properties": {
+        "name": "Ga Công viên Lê Văn Tám",
+        "station_node_count": 2,
+        "refs": [
+          "ST.13"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7435108,
+          10.6238596
+        ]
+      },
+      "properties": {
+        "name": "Ga Công viên Thể Thao",
+        "station_node_count": 2,
+        "refs": [
+          "ST.27"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7154925,
+          10.8265754
+        ]
+      },
+      "properties": {
+        "name": "Ga Cầu Bình Lợi",
+        "station_node_count": 2,
+        "refs": [
+          "ST08"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7145149,
+          10.8284776
+        ]
+      },
+      "properties": {
+        "name": "Ga Cầu Bình Triệu",
+        "station_node_count": 2,
+        "refs": [
+          "C17"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7386365,
+          10.8387798
+        ]
+      },
+      "properties": {
+        "name": "Ga Cầu Gò Dưa",
+        "station_node_count": 2,
+        "refs": [
+          "ST10"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7924244,
+          10.8137607
+        ]
+      },
+      "properties": {
+        "name": "Ga Cầu Phú Hữu",
+        "station_node_count": 2,
+        "refs": [
+          "ST15"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7053639,
+          10.7139768
+        ]
+      },
+      "properties": {
+        "name": "Ga Cầu Số 1",
+        "station_node_count": 2,
+        "refs": [
+          "ST.20"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.711593,
+          10.9018192
+        ]
+      },
+      "properties": {
+        "name": "Ga Cầu Ông Bố",
+        "station_node_count": 2,
+        "refs": [
+          "C10"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6816716,
+          10.7778262
+        ]
+      },
+      "properties": {
+        "name": "Ga Dân Chủ",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Route 2"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6842414,
+          10.8166444
+        ]
+      },
+      "properties": {
+        "name": "Ga Gò Vấp",
+        "station_node_count": 2,
+        "refs": [
+          "ST05"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6662893,
+          10.9831539
+        ]
+      },
+      "properties": {
+        "name": "Ga Gò Đậu",
+        "station_node_count": 2,
+        "refs": [
+          "C3"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7253347,
+          10.8469103
+        ]
+      },
+      "properties": {
+        "name": "Ga Hiệp Bình",
+        "station_node_count": 2,
+        "refs": [
+          "C15"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.72805,
+          10.8589057
+        ]
+      },
+      "properties": {
+        "name": "Ga Hiệp Bình Phước",
+        "station_node_count": 2,
+        "refs": [
+          "C14"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7323871,
+          10.5937408
+        ]
+      },
+      "properties": {
+        "name": "Ga Hiệp Phước",
+        "station_node_count": 2,
+        "refs": [
+          "ST.30"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6602112,
+          10.9919206
+        ]
+      },
+      "properties": {
+        "name": "Ga Hiệp Thành",
+        "station_node_count": 2,
+        "refs": [
+          "C2"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6738778,
+          10.7820006
+        ]
+      },
+      "properties": {
+        "name": "Ga Hoà Hưng",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7045737,
+          10.7708025
+        ]
+      },
+      "properties": {
+        "name": "Ga Hàm Nghi",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7114385,
+          10.8033035
+        ]
+      },
+      "properties": {
+        "name": "Ga Hàng Xanh",
+        "station_node_count": 2,
+        "refs": [
+          "C19"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7029702,
+          10.9541525
+        ]
+      },
+      "properties": {
+        "name": "Ga Hưng Định",
+        "station_node_count": 2,
+        "refs": [
+          "C6"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7193629,
+          10.6888732
+        ]
+      },
+      "properties": {
+        "name": "Ga Kho B",
+        "station_node_count": 2,
+        "refs": [
+          "ST.22"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7898212,
+          10.821283
+        ]
+      },
+      "properties": {
+        "name": "Ga Khu Công nghệ cao",
+        "station_node_count": 2,
+        "refs": [
+          "ST14"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7520295,
+          10.8349791
+        ]
+      },
+      "properties": {
+        "name": "Ga Linh Đông",
+        "station_node_count": 2,
+        "refs": [
+          "ST11"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7922923,
+          10.8035138
+        ]
+      },
+      "properties": {
+        "name": "Ga Liên Phường",
+        "station_node_count": 2,
+        "refs": [
+          "ST16"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6659648,
+          10.7862365
+        ]
+      },
+      "properties": {
+        "name": "Ga Lê Thị Riêng",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6437885,
+          10.798072
+        ]
+      },
+      "properties": {
+        "name": "Ga Nguyễn Hồng Đào",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "route 2"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7015229,
+          10.7431793
+        ]
+      },
+      "properties": {
+        "name": "Ga Nguyễn Thị Thập",
+        "station_node_count": 2,
+        "refs": [
+          "ST.17"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7000271,
+          10.732896
+        ]
+      },
+      "properties": {
+        "name": "Ga Nguyễn Văn Linh",
+        "station_node_count": 2,
+        "refs": [
+          "ST.18"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7032509,
+          10.8230663
+        ]
+      },
+      "properties": {
+        "name": "Ga Nguyễn Xí",
+        "station_node_count": 2,
+        "refs": [
+          "ST07"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7209038,
+          10.874795
+        ]
+      },
+      "properties": {
+        "name": "Ga Ngã Tư Bình Phước",
+        "station_node_count": 2,
+        "refs": [
+          "C12"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6969737,
+          10.781683
+        ]
+      },
+      "properties": {
+        "name": "Ga Nhà Thờ Đức Bà",
+        "station_node_count": 2,
+        "refs": [
+          "C22"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6978264,
+          10.7805756
+        ]
+      },
+      "properties": {
+        "name": "Ga Nhà Văn hóa Thanh Niên",
+        "station_node_count": 2,
+        "refs": [
+          "ST.14"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7409935,
+          10.6344486
+        ]
+      },
+      "properties": {
+        "name": "Ga Phan Văn Bảy",
+        "station_node_count": 2,
+        "refs": [
+          "ST.26"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6927398,
+          10.8202765
+        ]
+      },
+      "properties": {
+        "name": "Ga Phan Văn Trị",
+        "station_node_count": 2,
+        "refs": [
+          "ST06"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.673397,
+          10.971467
+        ]
+      },
+      "properties": {
+        "name": "Ga Phú Hòa",
+        "station_node_count": 2,
+        "refs": [
+          "C4"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7967229,
+          10.7940424
+        ]
+      },
+      "properties": {
+        "name": "Ga Phú Hữu",
+        "station_node_count": 3,
+        "refs": [
+          "ST17"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7226574,
+          10.676692
+        ]
+      },
+      "properties": {
+        "name": "Ga Phước Kiển",
+        "station_node_count": 2,
+        "refs": [
+          "ST.23"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.633075,
+          10.812857
+        ]
+      },
+      "properties": {
+        "name": "Ga Phạm Văn Bạch",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6600653,
+          10.7893695
+        ]
+      },
+      "properties": {
+        "name": "Ga Phạm Văn Hai",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.701162,
+          10.7214997
+        ]
+      },
+      "properties": {
+        "name": "Ga Rạch Đĩa",
+        "station_node_count": 2,
+        "refs": [
+          "ST.19"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6984288,
+          11.0665165
+        ]
+      },
+      "properties": {
+        "name": "Ga S0A",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7122547,
+          11.0677486
+        ]
+      },
+      "properties": {
+        "name": "Ga S0B",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6880343,
+          11.0602641
+        ]
+      },
+      "properties": {
+        "name": "Ga S1",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7314049,
+          10.9547781
+        ]
+      },
+      "properties": {
+        "name": "Ga S10",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7403685,
+          10.9458231
+        ]
+      },
+      "properties": {
+        "name": "Ga S11",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7533327,
+          10.9330853
+        ]
+      },
+      "properties": {
+        "name": "Ga S12",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.76411,
+          10.9255436
+        ]
+      },
+      "properties": {
+        "name": "Ga S13",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.774762,
+          10.9189608
+        ]
+      },
+      "properties": {
+        "name": "Ga S14",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7959333,
+          10.9076945
+        ]
+      },
+      "properties": {
+        "name": "Ga S15",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.8091674,
+          10.9028684
+        ]
+      },
+      "properties": {
+        "name": "Ga S16",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.82024,
+          10.8950807
+        ]
+      },
+      "properties": {
+        "name": "Ga S17",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.680729,
+          11.0499988
+        ]
+      },
+      "properties": {
+        "name": "Ga S2",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6771216,
+          11.0394914
+        ]
+      },
+      "properties": {
+        "name": "Ga S3",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6781595,
+          11.0264131
+        ]
+      },
+      "properties": {
+        "name": "Ga S4",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6762422,
+          11.0176148
+        ]
+      },
+      "properties": {
+        "name": "Ga S5",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.682312,
+          10.9974896
+        ]
+      },
+      "properties": {
+        "name": "Ga S6",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6894564,
+          10.9883574
+        ]
+      },
+      "properties": {
+        "name": "Ga S7",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7048903,
+          10.9781468
+        ]
+      },
+      "properties": {
+        "name": "Ga S8",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7205589,
+          10.9643349
+        ]
+      },
+      "properties": {
+        "name": "Ga S9",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6497583,
+          10.8110684
+        ]
+      },
+      "properties": {
+        "name": "Ga T3",
+        "station_node_count": 2,
+        "refs": [
+          "ST02"
+        ],
+        "networks": [],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7253551,
+          10.8670724
+        ]
+      },
+      "properties": {
+        "name": "Ga Tam Bình",
+        "station_node_count": 2,
+        "refs": [
+          "C13"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.689832,
+          10.7733935
+        ]
+      },
+      "properties": {
+        "name": "Ga Tao Đàn",
+        "station_node_count": 4,
+        "refs": [
+          "C23"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7108001,
+          10.9312829
+        ]
+      },
+      "properties": {
+        "name": "Ga Thuận An Hòa",
+        "station_node_count": 2,
+        "refs": [
+          "C8"
+        ],
+        "networks": [],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7078793,
+          10.9436487
+        ]
+      },
+      "properties": {
+        "name": "Ga Thuận Giao",
+        "station_node_count": 2,
+        "refs": [
+          "C7"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7024568,
+          10.7874938
+        ]
+      },
+      "properties": {
+        "name": "Ga Thảo Cầm Viên",
+        "station_node_count": 2,
+        "refs": [
+          "C21"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7089228,
+          10.7943314
+        ]
+      },
+      "properties": {
+        "name": "Ga Thị Nghè",
+        "station_node_count": 2,
+        "refs": [
+          "C20"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7453532,
+          10.7868056
+        ]
+      },
+      "properties": {
+        "name": "Ga Thủ Thiêm",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7375229,
+          10.6147022
+        ]
+      },
+      "properties": {
+        "name": "Ga Trung tâm Hiệp Phước",
+        "station_node_count": 2,
+        "refs": [
+          "ST.28"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.630236,
+          10.8219541
+        ]
+      },
+      "properties": {
+        "name": "Ga Tân Bình",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6640714,
+          10.8147739
+        ]
+      },
+      "properties": {
+        "name": "Ga Tân Sơn Nhất",
+        "station_node_count": 2,
+        "refs": [
+          "ST03"
+        ],
+        "networks": [],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.778847,
+          10.8296544
+        ]
+      },
+      "properties": {
+        "name": "Ga Tăng Nhơn Phú",
+        "station_node_count": 2,
+        "refs": [
+          "ST13"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7158927,
+          10.7720524
+        ]
+      },
+      "properties": {
+        "name": "Ga Tố Hữu",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7138203,
+          10.8871526
+        ]
+      },
+      "properties": {
+        "name": "Ga Vĩnh Phú",
+        "station_node_count": 2,
+        "refs": [
+          "C11"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7127128,
+          10.7040194
+        ]
+      },
+      "properties": {
+        "name": "Ga Vĩnh Phước",
+        "station_node_count": 2,
+        "refs": [
+          "ST.21"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6679488,
+          11.0070917
+        ]
+      },
+      "properties": {
+        "name": "Ga Định Hòa",
+        "station_node_count": 2,
+        "refs": [
+          "C1"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.6762416,
+          11.0176165
+        ]
+      },
+      "properties": {
+        "name": "Ga Đồng Cây Viết",
+        "station_node_count": 2,
+        "refs": [
+          "C0"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7888326,
+          10.8589921
+        ]
+      },
+      "properties": {
+        "name": "Khu Công Nghệ Cao",
+        "station_node_count": 3,
+        "refs": [
+          "L112"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7325671,
+          10.651062
+        ]
+      },
+      "properties": {
+        "name": "Long Thoi Station",
+        "station_node_count": 2,
+        "refs": [
+          "ST25"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7326685,
+          10.6899366
+        ]
+      },
+      "properties": {
+        "name": "Nhà Bè",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7022043,
+          10.7755703
+        ]
+      },
+      "properties": {
+        "name": "Nhà Hát Thành Phố",
+        "station_node_count": 2,
+        "refs": [
+          "L102"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7581807,
+          10.8214267
+        ]
+      },
+      "properties": {
+        "name": "Phước Long",
+        "station_node_count": 3,
+        "refs": [
+          "L109"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7552681,
+          10.8085484
+        ]
+      },
+      "properties": {
+        "name": "Rạch Chiếc",
+        "station_node_count": 3,
+        "refs": [
+          "L108"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7336503,
+          10.8004897
+        ]
+      },
+      "properties": {
+        "name": "Thảo Điền",
+        "station_node_count": 3,
+        "refs": [
+          "L106"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7716504,
+          10.8464069
+        ]
+      },
+      "properties": {
+        "name": "Thủ Đức",
+        "station_node_count": 3,
+        "refs": [
+          "L111"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7233054,
+          10.7985983
+        ]
+      },
+      "properties": {
+        "name": "Tân Cảng",
+        "station_node_count": 5,
+        "refs": [
+          "L105"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.7245891,
+          10.7242275
+        ]
+      },
+      "properties": {
+        "name": "Tân Thuận",
+        "station_node_count": 2,
+        "refs": [],
+        "networks": [],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          106.8012009,
+          10.8663015
+        ]
+      },
+      "properties": {
+        "name": "Đại học Quốc gia",
+        "station_node_count": 3,
+        "refs": [
+          "L113"
+        ],
+        "networks": [
+          "Ho Chi Minh City Metro"
+        ],
+        "source": "OpenStreetMap contributors",
+        "data_quality": "Point averaged from one or more OSM stop/station nodes with the same name"
+      }
+    }
+  ]
+}
