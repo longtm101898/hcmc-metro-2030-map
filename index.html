@@ -2,7 +2,7 @@
 <html lang="vi">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Bản đồ metro TP.HCM đến 2030</title>
     <meta
       name="description"
@@ -17,16 +17,19 @@
     <link rel="stylesheet" href="./assets/styles.css" />
   </head>
   <body>
-    <div id="map" aria-label="Bản đồ metro TP.HCM"></div>
+    <div id="map" role="region" aria-label="Bản đồ metro TP.HCM"></div>
 
     <button id="panelToggle" class="panel-toggle" type="button" aria-controls="sidebar" aria-expanded="true">
       <span class="panel-toggle__lines" aria-hidden="true"></span>
     </button>
 
     <aside id="sidebar" class="sidebar" aria-label="Bộ lọc bản đồ">
-      <div class="sheet-handle" aria-hidden="true"></div>
-      <button id="panelClose" class="panel-close" type="button" aria-label="Đóng bảng điều khiển">×</button>
-      <header class="sidebar__header">
+      <div class="sidebar-topbar">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <button id="panelClose" class="panel-close" type="button" aria-label="Đóng bảng điều khiển">×</button>
+      </div>
+      <div class="sidebar-scroll">
+        <header class="sidebar__header">
         <p class="eyebrow">TP.HCM · tham khảo quy hoạch</p>
         <h1>Metro đến 2030</h1>
         <p class="summary">
@@ -85,6 +88,7 @@
           <li>Geometry hiển thị được đơn giản hóa trong ngưỡng 1 m và tọa độ runtime làm tròn khoảng 1 m để tối ưu tốc độ; file nguồn đầy đủ vẫn được giữ trong repository.</li>
         </ul>
       </section>
+      </div>
     </aside>
 
     <div id="loading" class="loading"><span class="loading-spinner" aria-hidden="true"></span>Đang tải dữ liệu bản đồ…</div>
