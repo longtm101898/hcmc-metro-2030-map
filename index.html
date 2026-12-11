@@ -8,6 +8,9 @@
       name="description"
       content="Bản đồ tham khảo các tuyến metro và đường sắt đô thị TP.HCM theo lớp dữ liệu GIS HCM/GTCC của Sở Quy hoạch - Kiến trúc TP.HCM."
     />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
+    <link rel="dns-prefetch" href="https://server.arcgisonline.com" />
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
     <link rel="stylesheet" href="./assets/styles.css" />
   </head>
@@ -67,13 +70,14 @@
           <li>Nền bản đồ: Esri World Light Gray Canvas / © OpenStreetMap contributors.</li>
           <li>Tên/vị trí ga Metro số 1, Metro số 2 Bến Thành–Thủ Thiêm, B.1 và B.2 bổ sung từ OpenStreetMap (ODbL), có hiệu chỉnh/đối chiếu hồ sơ công bố 2026; tên/vị trí ga Thủ Thiêm–Long Thành từ CAD FEED.</li>
           <li>Metro số 2 Tham Lương–An Hạ/2S có 26 ga S01–S26 nội suy theo lý trình tim ga trong ĐTM 11/2026, đặt trên geometry đường Trường Chinh–QL22 từ OSM/OSRM. Đây là vị trí tham khảo, chưa phải tọa độ tim ga CAD được duyệt.</li>
+          <li>Geometry hiển thị được đơn giản hóa trong ngưỡng 1 m và tọa độ runtime làm tròn khoảng 1 m để tối ưu tốc độ; file nguồn đầy đủ vẫn được giữ trong repository.</li>
         </ul>
       </section>
     </aside>
 
     <div id="loading" class="loading">Đang tải dữ liệu bản đồ…</div>
 
-    <script src="./vendor/leaflet/leaflet.js"></script>
-    <script src="./assets/app.js"></script>
+    <script src="./vendor/leaflet/leaflet.js" defer></script>
+    <script src="./assets/app.js" defer></script>
   </body>
 </html>

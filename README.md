@@ -63,6 +63,18 @@ Additional project references:
 - H.2 Bến Thành–Thủ Thiêm: [VietnamNet station-location report](https://vietnamnet.vn/vi-tri-6-nha-ga-cua-tuyen-metro-ben-thanh-thu-thiem-2509879.html)
 - H.2 Tham Lương–An Hạ/2S: [HCMC environmental consultation dossier](https://sonnmt.hochiminhcity.gov.vn/draftdocument?item=b2bfa53f6b49a7531b94c40405080025) and [Tuổi Trẻ alignment report](https://tuoitre.vn/ngam-toan-canh-huong-tuyen-metro-dai-34km-noi-tham-luong-den-giap-ranh-tay-ninh-100261205114612312.htm)
 
+## Optimized runtime bundle
+
+The browser loads one standardized bundle, `data/metro-network-bundle.geojson`, instead of merging five source files at runtime. `scripts/build_network_bundle.py`:
+
+- removes superseded planning features once, rather than in browser code;
+- applies the December 2026 project-status corrections in the data pipeline;
+- normalizes line/station properties and project display ordering;
+- simplifies line geometry with a 1 m visual tolerance in EPSG:32648;
+- rounds runtime coordinates to 5 decimal places (about 1 m at this latitude).
+
+The bundle currently contains 69 line features, 496 station features and about 5,700 line vertices across all stages. Source GeoJSON files remain in `data/` as the auditable, less-compressed inputs.
+
 ## Important caveats
 
 1. This is a planning/reference visualization, not an approved construction centerline, land-acquisition boundary, or legal planning certificate.
@@ -72,6 +84,7 @@ Additional project references:
 5. Tham Lương–An Hạ/2S station points S01–S26 are reference positions interpolated from the published station-center chainages in the 2026 dossier onto the OSM/OSRM road reference. They are not authoritative CAD coordinates, and the road carriageway may differ slightly from the final median-viaduct centerline.
 6. Station positions for B.1/B.2 use station codes S0A/S0B/S1–S17 and C0–C23 from the public reports. Bến Thành–Tham Lương and Bến Thành–Thủ Thiêm station points do not use invented station codes because official codes have not been published in the reviewed sources.
 7. Several GIS corridors are multi-part or generalized planning geometries. The UI displays source/project lengths rather than treating simplified geometry as legally exact.
+8. The runtime bundle is a visualization layer: line geometry is simplified within a 1 m tolerance and coordinates are rounded to about 1 m. Use the unoptimized source files and original project documents for detailed review.
 
 See `data/validation-report.json` for extraction counts and geometry-length checks of the official GIS baseline.
 
@@ -93,6 +106,7 @@ python3 -m venv .venv
 pip install -r requirements.txt
 python scripts/extract_official_gtcc.py --output-dir data
 python scripts/extract_latest_osm_supplement.py
+python scripts/build_network_bundle.py
 ```
 
 `extract_ttlt_feed.py` expects a DXF converted from the public consultation DWG (for example with ODA File Converter), then writes `data/ttlt-feed-2026.geojson`. The CAD/PDF source files are linked above rather than committed.
@@ -108,7 +122,7 @@ vercel --prod
 ## Repository contents
 
 - `index.html` — application shell
-- `assets/app.js` — map rendering, filtering and December 2026 merge logic
+- `assets/app.js` — map rendering and filtering
 - `assets/styles.css` — responsive UI styling
 - `vendor/leaflet/` — self-hosted Leaflet 1.9.4 assets for reproducible static deployment
 - `data/metro-lines-official-gis.geojson` — official GIS line/corridor geometries
@@ -116,6 +130,7 @@ vercel --prod
 - `data/ttlt-feed-2026.geojson` — Thủ Thiêm–Long Thành FEED reference line and named station points
 - `data/h1a-stations-osm-supplement.geojson` — named operating Metro line 1 station positions from OpenStreetMap
 - `data/latest-osm-supplement.geojson` — latest reviewed OSM-derived 2030-project lines/stations
+- `data/metro-network-bundle.geojson` — optimized normalized runtime bundle loaded by the app
 - `sources/` — immutable OSM input snapshots used for the latest supplement
 - `scripts/` — reproducible extraction scripts
 

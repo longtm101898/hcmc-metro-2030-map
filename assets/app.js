@@ -43,26 +43,7 @@ let projects = [];
 
 const fmtKm = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 
-const december2026StatusOverrides = {
-  "H.1a": {
-    schedule: "Đã hoàn thành",
-    status: "Đang vận hành thương mại từ 22/12/2024",
-  },
-  "H.6a": {
-    schedule: "2026 - 2030",
-    status: "Đang hoàn thiện thủ tục và giải phóng mặt bằng; hướng khởi công cuối 2026/đầu 2027",
-    source_url: "https://htv.vn/metro-so-6-day-nhanh-giai-phong-mat-bang-huong-den-khoi-cong-dong-loat-222261203121836595.htm",
-  },
-  "H.12": {
-    schedule: "2026 - 2030",
-    status: "Đã động thổ 19/12/2025; thi công đồng loạt các hạng mục trọng điểm từ 30/10/2026",
-    source_url: "https://tuoitre.vn/vinspeed-thong-bao-khoi-cong-duong-sat-ben-thanh-can-gio-ngay-30-10-100261024160139434.htm",
-  },
-  "TT.LT": {
-    status: "Hồ sơ FEED/tham vấn 04/2026; dự kiến khởi công cuối 2026/đầu 2027 theo phương thức PPP",
-    source_url: "https://thanhnien.vn/tphcm-khoi-cong-nhieu-tuyen-duong-sat-do-thi-trong-thang-12-185261127113151681.htm",
-  },
-};
+const NETWORK_BUNDLE_URL = "./data/metro-network-bundle.geojson";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -101,7 +82,7 @@ function linePopup(props) {
   const rows = [
     ["Mã tuyến", props.project_code],
     ["Giai đoạn", props.stage === "reference" ? "Tham khảo" : `Đến ${props.stage}`],
-    ["Chiều dài", props.length_km_source ? `${fmtKm.format(props.length_km_source)} km` : props.length_km_geometry_rounded ? `≈${fmtKm.format(props.length_km_geometry_rounded)} km` : "—"],
+    ["Chiều dài", props.length_km_source ? `${fmtKm.format(props.length_km_source)} km` : props.geometry_length_km ? `≈${fmtKm.format(props.geometry_length_km)} km` : "—"],
     ["Tiến độ", props.schedule || "—"],
     ["Trạng thái", props.status || "—"],
     ["Quyết định", props.approval_decision || "—"],
@@ -242,25 +223,23 @@ function renderProjectList() {
   const container = document.getElementById("projectList");
   container.innerHTML = "";
 
-  const preferred2030Order = ["H.1a", "H.2a1", "H.2a2", "H.2b", "B.1", "B.2", "H.6a", "H.12", "TT.LT"];
   const sorted = [...projects].sort((a, b) => {
     const stageDelta = stageOrder.indexOf(a.stage) - stageOrder.indexOf(b.stage);
     if (stageDelta) return stageDelta;
-    const aPreferred = preferred2030Order.indexOf(a.code);
-    const bPreferred = preferred2030Order.indexOf(b.code);
-    if (aPreferred !== -1 || bPreferred !== -1) {
-      return (aPreferred === -1 ? 999 : aPreferred) - (bPreferred === -1 ? 999 : bPreferred);
-    }
+    const orderDelta = (a.display_order ?? 999) - (b.display_order ?? 999);
+    if (orderDelta) return orderDelta;
     return a.code.localeCompare(b.code, "vi", { numeric: true });
   });
 
   for (const project of sorted) {
     const label = document.createElement("label");
     label.className = "project-item";
+    label.dataset.project = project.code;
     label.style.setProperty("--project-color", project.color);
 
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
+    checkbox.setAttribute("aria-label", `Hiển thị ${project.name}`);
     checkbox.checked = state.projects[project.code] !== false;
     checkbox.addEventListener("change", () => {
       state.projects[project.code] = checkbox.checked;
@@ -340,64 +319,25 @@ function setupPanel() {
 }
 
 async function loadData() {
-  const [lineResponse, stationResponse, ttltResponse, h1aResponse, latestResponse] = await Promise.all([
-    fetch("./data/metro-lines-official-gis.geojson"),
-    fetch("./data/metro-stations-official-gis.geojson"),
-    fetch("./data/ttlt-feed-2026.geojson"),
-    fetch("./data/h1a-stations-osm-supplement.geojson"),
-    fetch("./data/latest-osm-supplement.geojson"),
-  ]);
-  if (!lineResponse.ok || !stationResponse.ok || !ttltResponse.ok || !h1aResponse.ok || !latestResponse.ok) {
+  const response = await fetch(NETWORK_BUNDLE_URL);
+  if (!response.ok) {
     throw new Error("Không tải được dữ liệu GeoJSON");
   }
-  linesData = await lineResponse.json();
-  stationsData = await stationResponse.json();
-  const ttltData = await ttltResponse.json();
-  const h1aData = await h1aResponse.json();
-  const latestData = await latestResponse.json();
-
-  const ttltFeatures = ttltData.features || [];
-  const ttltLine = ttltFeatures.filter((feature) => feature.properties.feature_type === "line");
-  const ttltStations = ttltFeatures.filter((feature) => feature.properties.feature_type === "station");
-  const latestFeatures = latestData.features || [];
-  const latestLines = latestFeatures.filter((feature) => feature.properties.feature_type === "line");
-  const latestStations = latestFeatures.filter((feature) => feature.properties.feature_type === "station");
-  const supersededProjects = new Set(["TT.LT", "H.2a", "H.2b", "B.1", "B.2"]);
-  linesData.features = [
-    ...linesData.features.filter((feature) => !supersededProjects.has(feature.properties.project_code)),
-    ...ttltLine,
-    ...latestLines,
-  ];
-  stationsData.features = [
-    ...stationsData.features.filter((feature) => !["TT.LT", "H.1a", "H.2a", "H.2b", "B.1", "B.2"].includes(feature.properties.project_code)),
-    ...ttltStations,
-    ...(h1aData.features || []),
-    ...latestStations,
-  ];
-
-  for (const feature of linesData.features) {
-    const override = december2026StatusOverrides[feature.properties.project_code];
-    if (override) {
-      Object.assign(feature.properties, override, { latest_review_date: "2026-12-11" });
-    }
-  }
-
-  const latestProjectMetadata = new Map((latestData.metadata?.projects || []).map((project) => [project.code, project]));
-  projects = (linesData.metadata.projects || [])
-    .filter((project) => !["H.2a", "H.2b", "B.1", "B.2"].includes(project.code))
-    .map((project) => latestProjectMetadata.get(project.code) || project);
-  for (const project of latestProjectMetadata.values()) {
-    if (!projects.some((item) => item.code === project.code)) {
-      projects.push(project);
-    }
-  }
-  if (!projects.some((project) => project.code === "DSQG")) {
-    projects.push({
-      code: "DSQG",
-      name: "Đường sắt quốc gia/depot",
-      stage: "reference",
-      color: "#616161",
-    });
+  const bundle = await response.json();
+  const features = bundle.features || [];
+  linesData = {
+    type: "FeatureCollection",
+    metadata: bundle.metadata || {},
+    features: features.filter((feature) => feature.properties?.feature_type === "line"),
+  };
+  stationsData = {
+    type: "FeatureCollection",
+    metadata: bundle.metadata || {},
+    features: features.filter((feature) => feature.properties?.feature_type === "station"),
+  };
+  projects = bundle.metadata?.projects || [];
+  if (!linesData.features.length || !projects.length) {
+    throw new Error("Dữ liệu bản đồ không hợp lệ");
   }
   state.projects = Object.fromEntries(projects.map((project) => [project.code, true]));
 }

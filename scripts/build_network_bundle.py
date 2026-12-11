@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+"""Build the optimized, standardized runtime GeoJSON bundle for the static app.
+
+Source GeoJSON files remain the audit trail. This bundle removes superseded source
+features, applies December 2026 status corrections once, normalizes properties,
+simplifies line geometry for web display, and reduces coordinate precision to a
+documented visualization precision.
+"""
+
+import argparse
+import copy
+import json
+from pathlib import Path
+
+from geo_utils import line_length, rdp, round_coordinates
+from pyproj import Transformer
+
+GENERATED_AT = "2026-12-11"
+SCHEMA_VERSION = "hcmc-metro-network/v1"
+COORDINATE_PRECISION_DIGITS = 5
+SIMPLIFY_TOLERANCE_M = 1.0
+
+SUPERSEDED_LINE_PROJECTS = {"TT.LT", "H.2a", "H.2b", "B.1", "B.2"}
+SUPERSEDED_STATION_PROJECTS = {"TT.LT", "H.1a", "H.2a", "H.2b", "B.1", "B.2"}
+
+LINE_PROPERTIES = {
+    "feature_type",
+    "line_role",
+    "project_code",
+    "project_name",
+    "line_code",
+    "line_name",
+    "stage",
+    "color",
+    "length_km_source",
+    "geometry_length_km",
+    "passenger_geometry_length_km",
+    "depot_connection_length_km",
+    "schedule",
+    "status",
+    "approval_decision",
+    "source",
+    "source_url",
+    "source_quality",
+    "latest_review_date",
+}
+
+STATION_PROPERTIES = {
+    "feature_type",
+    "project_code",
+    "project_name",
+    "stage",
+    "color",
+    "station_code",
+    "station_name",
+    "station_category",
+    "station_structure",
+    "station_order",
+    "chainage",
+    "location_note",
+    "source",
+    "source_url",
+    "source_quality",
+    "position_method",
+    "latest_review_date",
+    "approval_decision",
+}
+
+STATUS_OVERRIDES = {
+    "H.1a": {
+        "schedule": "Đã hoàn thành",
+        "status": "Đang vận hành thương mại từ 22/12/2024",
+    },
+    "H.6a": {
+        "schedule": "2026 - 2030",
+        "status": "Đang hoàn thiện thủ tục và giải phóng mặt bằng; hướng khởi công cuối 2026/đầu 2027",
+        "source_url": "https://htv.vn/metro-so-6-day-nhanh-giai-phong-mat-bang-huong-den-khoi-cong-dong-loat-222261203121836595.htm",
+    },
+    "H.12": {
+        "schedule": "2026 - 2030",
+        "status": "Đã động thổ 19/12/2025; thi công đồng loạt các hạng mục trọng điểm từ 30/10/2026",
+        "source_url": "https://tuoitre.vn/vinspeed-thong-bao-khoi-cong-duong-sat-ben-thanh-can-gio-ngay-30-10-100261024160139434.htm",
+    },
+    "TT.LT": {
+        "status": "Hồ sơ FEED/tham vấn 04/2026; dự kiến khởi công cuối 2026/đầu 2027 theo phương thức PPP",
+        "source_url": "https://thanhnien.vn/tphcm-khoi-cong-nhieu-tuyen-duong-sat-do-thi-trong-thang-12-185261127113151681.htm",
+    },
+}
+
+PRIORITY_2030_ORDER = {
+    "H.1a": 10,
+    "H.2a1": 20,
+    "H.2a2": 30,
+    "H.2b": 40,
+    "B.1": 50,
+    "B.2": 60,
+    "H.6a": 70,
+    "H.12": 80,
+    "TT.LT": 90,
+}
+
+
+def load_json(path):
+    return json.loads(path.read_text())
+
+
+def geometry_lines(geometry):
+    if geometry["type"] == "LineString":
+        return [geometry["coordinates"]]
+    if geometry["type"] == "MultiLineString":
+        return geometry["coordinates"]
+    return []
+
+
+def simplify_line_geometry(geometry, transformer, inverse_transformer, tolerance_m):
+    def simplify_line(line):
+        projected = [transformer.transform(lon, lat) for lon, lat in line]
+        simplified = rdp(projected, tolerance_m)
+        return [inverse_transformer.transform(x, y) for x, y in simplified]
+
+    if geometry["type"] == "LineString":
+        return {"type": "LineString", "coordinates": simplify_line(geometry["coordinates"])}
+    if geometry["type"] == "MultiLineString":
+        return {"type": "MultiLineString", "coordinates": [simplify_line(line) for line in geometry["coordinates"]]}
+    return copy.deepcopy(geometry)
+
+
+def prune_properties(properties, allowed):
+    return {key: value for key, value in properties.items() if key in allowed and value not in (None, "")}
+
+
+def geometry_length_km(geometry, transformer):
+    total = 0.0
+    for line in geometry_lines(geometry):
+        projected = [transformer.transform(lon, lat) for lon, lat in line]
+        total += line_length(projected)
+    return round(total / 1000, 2)
+
+
+def normalize_feature(feature, feature_type, transformer, inverse_transformer, simplify_tolerance_m):
+    normalized = {
+        "type": "Feature",
+        "geometry": copy.deepcopy(feature["geometry"]),
+        "properties": prune_properties(feature.get("properties", {}), LINE_PROPERTIES if feature_type == "line" else STATION_PROPERTIES),
+    }
+    props = normalized["properties"]
+    props["feature_type"] = feature_type
+    if feature_type == "line":
+        props["line_code"] = props.get("line_code") or props.get("project_code")
+        props["line_name"] = props.get("line_name") or props.get("project_name")
+        normalized["geometry"] = simplify_line_geometry(normalized["geometry"], transformer, inverse_transformer, simplify_tolerance_m)
+    normalized["geometry"]["coordinates"] = round_coordinates(normalized["geometry"]["coordinates"], COORDINATE_PRECISION_DIGITS)
+    if feature_type == "line":
+        normalized["properties"]["geometry_length_km"] = geometry_length_km(normalized["geometry"], transformer)
+    return normalized
+
+
+def apply_status_overrides(features):
+    for feature in features:
+        override = STATUS_OVERRIDES.get(feature["properties"].get("project_code"))
+        if override:
+            feature["properties"].update(override)
+            feature["properties"]["latest_review_date"] = GENERATED_AT
+
+
+def feature_type_features(collection, feature_type):
+    return [feature for feature in collection.get("features", []) if feature.get("properties", {}).get("feature_type") == feature_type]
+
+
+def build_projects(lines_data, latest_data):
+    projects = []
+    seen = set()
+    excluded = {"H.2a", "H.2b", "B.1", "B.2"}
+    for project in lines_data.get("metadata", {}).get("projects", []):
+        if project["code"] in excluded:
+            continue
+        item = {key: project[key] for key in ("code", "name", "stage", "color") if key in project}
+        projects.append(item)
+        seen.add(item["code"])
+    for project in latest_data.get("metadata", {}).get("projects", []):
+        item = {key: project[key] for key in ("code", "name", "stage", "color") if key in project}
+        if item["code"] in seen:
+            index = next(i for i, existing in enumerate(projects) if existing["code"] == item["code"])
+            projects[index] = item
+        else:
+            projects.append(item)
+            seen.add(item["code"])
+    if "DSQG" not in seen:
+        projects.append({"code": "DSQG", "name": "Đường sắt quốc gia/depot", "stage": "reference", "color": "#616161"})
+    for index, project in enumerate(projects, 1):
+        project["display_order"] = PRIORITY_2030_ORDER.get(project["code"], 100 + index)
+    return projects
+
+
+def validate_bundle(features, projects):
+    project_codes = {project["code"] for project in projects}
+    missing_metadata = sorted({feature["properties"].get("project_code") for feature in features} - project_codes)
+    if missing_metadata:
+        raise ValueError(f"Missing project metadata for {missing_metadata}")
+    required = {"feature_type", "project_code", "project_name", "stage", "color"}
+    missing_required = []
+    for feature in features:
+        missing = sorted(key for key in required if not feature["properties"].get(key))
+        if missing:
+            missing_required.append((feature["properties"].get("project_code"), missing))
+        if feature["geometry"]["type"] not in {"LineString", "MultiLineString", "Point"}:
+            raise ValueError(f"Unsupported geometry type {feature['geometry']['type']}")
+    if missing_required:
+        raise ValueError(f"Features missing required properties: {missing_required[:5]}")
+
+
+def main():
+    repo_root = Path(__file__).resolve().parents[1]
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--data-dir", type=Path, default=repo_root / "data")
+    parser.add_argument("--output", type=Path, default=repo_root / "data/metro-network-bundle.geojson")
+    parser.add_argument("--simplify-tolerance-m", type=float, default=SIMPLIFY_TOLERANCE_M)
+    args = parser.parse_args()
+
+    lines_data = load_json(args.data_dir / "metro-lines-official-gis.geojson")
+    stations_data = load_json(args.data_dir / "metro-stations-official-gis.geojson")
+    ttlt_data = load_json(args.data_dir / "ttlt-feed-2026.geojson")
+    h1a_data = load_json(args.data_dir / "h1a-stations-osm-supplement.geojson")
+    latest_data = load_json(args.data_dir / "latest-osm-supplement.geojson")
+
+    raw_lines = [
+        *[feature for feature in lines_data["features"] if feature["properties"].get("project_code") not in SUPERSEDED_LINE_PROJECTS],
+        *feature_type_features(ttlt_data, "line"),
+        *feature_type_features(latest_data, "line"),
+    ]
+    raw_stations = [
+        *[feature for feature in stations_data["features"] if feature["properties"].get("project_code") not in SUPERSEDED_STATION_PROJECTS],
+        *feature_type_features(ttlt_data, "station"),
+        *feature_type_features(h1a_data, "station"),
+        *feature_type_features(latest_data, "station"),
+    ]
+    apply_status_overrides(raw_lines)
+
+    transformer = Transformer.from_crs("EPSG:4326", "EPSG:32648", always_xy=True)
+    inverse_transformer = Transformer.from_crs("EPSG:32648", "EPSG:4326", always_xy=True)
+    line_features = [normalize_feature(feature, "line", transformer, inverse_transformer, args.simplify_tolerance_m) for feature in raw_lines]
+    station_features = [normalize_feature(feature, "station", transformer, inverse_transformer, args.simplify_tolerance_m) for feature in raw_stations]
+    features = [*line_features, *station_features]
+    projects = build_projects(lines_data, latest_data)
+    validate_bundle(features, projects)
+
+    vertex_count = 0
+    for feature in line_features:
+        vertex_count += sum(len(line) for line in geometry_lines(feature["geometry"]))
+    collection = {
+        "type": "FeatureCollection",
+        "metadata": {
+            "schema_version": SCHEMA_VERSION,
+            "generated_at": GENERATED_AT,
+            "coordinate_precision_digits": COORDINATE_PRECISION_DIGITS,
+            "simplify_tolerance_m": args.simplify_tolerance_m,
+            "feature_counts": {
+                "lines": len(line_features),
+                "stations": len(station_features),
+                "line_vertices": vertex_count,
+                "stations_2030": sum(1 for feature in station_features if feature["properties"].get("stage") == "2030"),
+            },
+            "projects": projects,
+            "attributions": [
+                "Sở Quy hoạch - Kiến trúc TP.HCM / HCM-GTCC",
+                "Đồng Nai public consultation materials for Thủ Thiêm-Long Thành FEED",
+                "© OpenStreetMap contributors, ODbL",
+                "Esri World Light Gray Canvas",
+            ],
+            "caveat": "Optimized visualization bundle; use the original source files and official project documents for audit, legal boundaries, or construction design.",
+        },
+        "features": features,
+    }
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(collection, ensure_ascii=False, separators=(",", ":"))
+    args.output.write_text(text)
+    print(f"bundle={args.output} bytes={len(text.encode('utf-8'))} lines={len(line_features)} stations={len(station_features)} vertices={vertex_count}")
+
+
+if __name__ == "__main__":
+    main()
