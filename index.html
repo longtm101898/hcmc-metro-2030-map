@@ -14,7 +14,8 @@
     <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
     <link rel="dns-prefetch" href="https://server.arcgisonline.com" />
     <script>
-      window.metroBundlePromise = fetch("./data/metro-network-bundle.geojson").then((response) => {
+      window.METRO_NETWORK_BUNDLE_URL = "./data/metro-network-bundle.geojson?v=e577d36d3b5e";
+      window.metroBundlePromise = fetch(window.METRO_NETWORK_BUNDLE_URL).then((response) => {
         if (!response.ok) throw new Error("Không tải được dữ liệu GeoJSON");
         return response.json();
       });

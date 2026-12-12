@@ -50,7 +50,7 @@ const stationSearchTextCache = new WeakMap();
 
 const fmtKm = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 
-const NETWORK_BUNDLE_URL = "./data/metro-network-bundle.geojson";
+const NETWORK_BUNDLE_URL = window.METRO_NETWORK_BUNDLE_URL || "./data/metro-network-bundle.geojson";
 const INITIAL_VIEW_EXCLUDED_PROJECTS = new Set(["H.12"]);
 const INITIAL_MOBILE_VIEW_PROJECTS = new Set(["H.1a", "H.2a1", "H.2a2", "H.6a"]);
 
