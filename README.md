@@ -71,7 +71,8 @@ The browser loads one standardized bundle, `data/metro-network-bundle.geojson`, 
 - applies the December 2026 project-status corrections in the data pipeline;
 - normalizes line/station properties and project display ordering;
 - simplifies line geometry with a 1 m visual tolerance in EPSG:32648;
-- rounds runtime coordinates to 5 decimal places (about 1 m at this latitude).
+- rounds runtime coordinates to 5 decimal places (about 1 m at this latitude);
+- refreshes the content-hash query string in `index.html` so the browser can cache the immutable bundle safely.
 
 The bundle currently contains 69 line features, 496 station features and about 5,700 line vertices across all stages. Source GeoJSON files remain in `data/` as the auditable, less-compressed inputs.
 

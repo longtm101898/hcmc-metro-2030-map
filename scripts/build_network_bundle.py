@@ -9,7 +9,9 @@ documented visualization precision.
 
 import argparse
 import copy
+import hashlib
 import json
+import re
 from pathlib import Path
 
 from geo_utils import line_length, rdp, round_coordinates
@@ -127,6 +129,17 @@ def simplify_line_geometry(geometry, transformer, inverse_transformer, tolerance
 
 def prune_properties(properties, allowed):
     return {key: value for key, value in properties.items() if key in allowed and value not in (None, "")}
+
+
+def update_index_bundle_url(index_path, digest):
+    text = index_path.read_text()
+    pattern = r'window\.METRO_NETWORK_BUNDLE_URL = "\./data/metro-network-bundle\.geojson(?:\?v=[a-f0-9]{12})?"'
+    replacement = f'window.METRO_NETWORK_BUNDLE_URL = "./data/metro-network-bundle.geojson?v={digest}"'
+    updated, count = re.subn(pattern, replacement, text, count=1)
+    if count != 1:
+        raise ValueError(f"Could not update bundle URL in {index_path}")
+    if updated != text:
+        index_path.write_text(updated)
 
 
 def geometry_length_km(geometry, transformer):
@@ -274,7 +287,9 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(collection, ensure_ascii=False, separators=(",", ":"))
     args.output.write_text(text)
-    print(f"bundle={args.output} bytes={len(text.encode('utf-8'))} lines={len(line_features)} stations={len(station_features)} vertices={vertex_count}")
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+    update_index_bundle_url(repo_root / "index.html", digest)
+    print(f"bundle={args.output} bytes={len(text.encode('utf-8'))} lines={len(line_features)} stations={len(station_features)} vertices={vertex_count} digest={digest}")
 
 
 if __name__ == "__main__":
