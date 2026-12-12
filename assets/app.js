@@ -96,6 +96,13 @@ function projectLength(code) {
   return feature?.properties?.length_km_source;
 }
 
+function geometryToLatLngs(geometry) {
+  const convertLine = (line) => line.map(([lon, lat]) => [lat, lon]);
+  if (geometry.type === "LineString") return convertLine(geometry.coordinates);
+  if (geometry.type === "MultiLineString") return geometry.coordinates.map(convertLine);
+  return [];
+}
+
 function featureVisible(props) {
   return Boolean(state.stages[props.stage] && state.projects[props.project_code] !== false);
 }
@@ -224,32 +231,36 @@ function renderMap({ skipFit = false } = {}) {
     !state.stages["2045"] &&
     !state.stages.reference;
 
+  const shouldFit = !skipFit && (state.autoFit || state.focusProject || smartInitialFit);
   const popupLayerOptions = popupOptions();
-  const visibleLineFeatures = linesData.features
-    .filter((feature) => featureVisible(feature.properties))
-    .sort((a, b) => Number(a.properties.project_code === state.focusProject) - Number(b.properties.project_code === state.focusProject));
+  const visibleLineFeatures = linesData.features.filter((feature) => featureVisible(feature.properties));
+  if (state.focusProject) {
+    visibleLineFeatures.sort((a, b) => Number(a.properties.project_code === state.focusProject) - Number(b.properties.project_code === state.focusProject));
+  }
 
   for (const feature of visibleLineFeatures) {
     const props = feature.properties;
 
-    const casing = L.geoJSON(feature, { style: lineStyle(props, true), interactive: false });
-    const layer = L.geoJSON(feature, { style: lineStyle(props) });
-    layer.bindPopup(linePopup(props), popupLayerOptions);
+    const latLngs = geometryToLatLngs(feature.geometry);
+    const casing = L.polyline(latLngs, { ...lineStyle(props, true), interactive: false });
+    const layer = L.polyline(latLngs, lineStyle(props));
+    layer.bindPopup(() => linePopup(props), popupLayerOptions);
     casing.addTo(lineCasingLayer);
     layer.addTo(lineLayer);
 
     const includeInFit =
       (!state.focusProject || props.project_code === state.focusProject) &&
       (!smartInitialFit || includeInSmartInitialView(props.project_code));
-    if (includeInFit) {
+    if (shouldFit && includeInFit) {
       bounds.extend(layer.getBounds());
     }
   }
 
   if (state.showStations) {
-    const visibleStationFeatures = stationsData.features
-      .filter((feature) => featureVisible(feature.properties))
-      .sort((a, b) => Number(a.properties.project_code === state.focusProject) - Number(b.properties.project_code === state.focusProject));
+    const visibleStationFeatures = stationsData.features.filter((feature) => featureVisible(feature.properties));
+    if (state.focusProject) {
+      visibleStationFeatures.sort((a, b) => Number(a.properties.project_code === state.focusProject) - Number(b.properties.project_code === state.focusProject));
+    }
 
     for (const feature of visibleStationFeatures) {
       const props = feature.properties;
@@ -270,19 +281,19 @@ function renderMap({ skipFit = false } = {}) {
         permanent: false,
         className: props.station_name ? "station-label station-hover-label" : undefined,
       });
-      marker.bindPopup(stationPopup(props), popupLayerOptions);
+      marker.bindPopup(() => stationPopup(props), popupLayerOptions);
       marker.addTo(stationLayer);
 
       const includeInFit =
         (!state.focusProject || props.project_code === state.focusProject) &&
         (!smartInitialFit || includeInSmartInitialView(props.project_code));
-      if (includeInFit) {
+      if (shouldFit && includeInFit) {
         bounds.extend([lat, lon]);
       }
     }
   }
 
-  if (!skipFit && (state.autoFit || state.focusProject || smartInitialFit) && bounds.isValid()) {
+  if (shouldFit && bounds.isValid()) {
     map.fitBounds(bounds.pad(0.08), { animate: false, ...fitPadding() });
   }
   if (smartInitialFit) {
@@ -999,12 +1010,16 @@ function setupPanel() {
   syncPanelState();
 }
 
-async function loadData() {
+async function fetchNetworkBundle() {
   const response = await fetch(NETWORK_BUNDLE_URL);
   if (!response.ok) {
     throw new Error("Không tải được dữ liệu GeoJSON");
   }
-  const bundle = await response.json();
+  return response.json();
+}
+
+async function loadData() {
+  const bundle = await (window.metroBundlePromise || fetchNetworkBundle());
   const features = bundle.features || [];
   linesData = {
     type: "FeatureCollection",

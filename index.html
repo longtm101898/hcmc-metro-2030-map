@@ -13,6 +13,12 @@
     <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
     <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
     <link rel="dns-prefetch" href="https://server.arcgisonline.com" />
+    <script>
+      window.metroBundlePromise = fetch("./data/metro-network-bundle.geojson").then((response) => {
+        if (!response.ok) throw new Error("Không tải được dữ liệu GeoJSON");
+        return response.json();
+      });
+    </script>
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
     <link rel="stylesheet" href="./assets/styles.css" />
   </head>
