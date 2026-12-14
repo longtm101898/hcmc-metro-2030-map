@@ -253,6 +253,19 @@ def find_station(lookup, name):
     return feature
 
 
+# Published construction/project codes, not passenger signage.
+VERIFIED_H2_BT_TL_PROJECT_STATION_CODES = {
+    "Ga Nguyễn Hồng Đào": (
+        "ST08",
+        "https://htv.vn/thi-cong-metro-mot-doan-truong-chinh-chi-con-mot-chieu-222261126090108953.htm",
+    ),
+    "Ga Bà Quẹo": (
+        "ST09",
+        "https://hdnd.hochiminhcity.gov.vn/tin-tuc/tin-tong-hop/loat-tuyen-metro-o-tp-ho-chi-minh-khoi-cong-cuoi-nam-2026",
+    ),
+}
+
+
 def h2_bt_tl_stations(lookup, config):
     names = [
         "Bến Thành",
@@ -272,7 +285,12 @@ def h2_bt_tl_stations(lookup, config):
         feature = find_station(lookup, name)
         display = name if name.startswith("Ga ") else f"Ga {name}"
         structure = "trên cao" if name == "Ga Tân Bình" else "ngầm"
-        output.append(make_station(feature, "H.2a1", config["name"], config["color"], index, None, display, structure, config["source_url"], "OSM station/stop position; không gán mã ga vì chưa có mã chính thức công bố"))
+        station = make_station(feature, "H.2a1", config["name"], config["color"], index, None, display, structure, config["source_url"], "Vị trí ga/điểm dừng tham khảo từ OSM")
+        if name in VERIFIED_H2_BT_TL_PROJECT_STATION_CODES:
+            code, code_source = VERIFIED_H2_BT_TL_PROJECT_STATION_CODES[name]
+            station["properties"]["project_station_code"] = code
+            station["properties"]["project_station_code_source_url"] = code_source
+        output.append(station)
     return output
 
 
@@ -282,7 +300,7 @@ def h2_bt_tt_stations(lookup, config):
     for index, name in enumerate(names, 1):
         feature = find_station(lookup, name)
         display = name if name.startswith("Ga ") else f"Ga {name}"
-        output.append(make_station(feature, "H.2a2", config["name"], config["color"], index, None, display, "tham khảo", config["source_url"], "OSM station/stop position; không gán mã ga vì chưa có mã chính thức công bố"))
+        output.append(make_station(feature, "H.2a2", config["name"], config["color"], index, None, display, "tham khảo", config["source_url"], "Vị trí ga/điểm dừng tham khảo từ OSM"))
     return output
 
 

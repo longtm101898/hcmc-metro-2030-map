@@ -54,6 +54,8 @@ STATION_PROPERTIES = {
     "stage",
     "color",
     "station_code",
+    "project_station_code",
+    "project_station_code_source_url",
     "station_name",
     "station_category",
     "station_structure",
@@ -162,9 +164,10 @@ def normalize_feature(feature, feature_type, transformer, inverse_transformer, s
         props["line_code"] = props.get("line_code") or props.get("project_code")
         props["line_name"] = props.get("line_name") or props.get("project_name")
         normalized["geometry"] = simplify_line_geometry(normalized["geometry"], transformer, inverse_transformer, simplify_tolerance_m)
-    normalized["geometry"]["coordinates"] = round_coordinates(normalized["geometry"]["coordinates"], COORDINATE_PRECISION_DIGITS)
     if feature_type == "line":
+        # Measure the simplified geometry before reducing precision for display.
         normalized["properties"]["geometry_length_km"] = geometry_length_km(normalized["geometry"], transformer)
+    normalized["geometry"]["coordinates"] = round_coordinates(normalized["geometry"]["coordinates"], COORDINATE_PRECISION_DIGITS)
     return normalized
 
 

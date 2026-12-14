@@ -63,6 +63,19 @@ Additional project references:
 - H.2 Bến Thành–Thủ Thiêm: [VietnamNet station-location report](https://vietnamnet.vn/vi-tri-6-nha-ga-cua-tuyen-metro-ben-thanh-thu-thiem-2509879.html)
 - H.2 Tham Lương–An Hạ/2S: [HCMC environmental consultation dossier](https://sonnmt.hochiminhcity.gov.vn/draftdocument?item=b2bfa53f6b49a7531b94c40405080025) and [Tuổi Trẻ alignment report](https://tuoitre.vn/ngam-toan-canh-huong-tuyen-metro-dai-34km-noi-tham-luong-den-giap-ranh-tay-ninh-100261205114612312.htm)
 
+## Status and station evidence
+
+Status labels describe the December 11, 2026 snapshot, separately from the planning horizons. Labels are shown in project cards, search results and station popups:
+
+- **Operating (H.1a):** [HURC operator site and December 2026 timetable notice](https://hurc.metrohcm.ttgt.vn/trang-chu?lang=vi-vn&tenant=hurc).
+- **Under construction (H.2a1, H.12):** [HCMC Council site visit to Bến Thành–Tham Lương, April 3, 2026](https://hdnd.hochiminhcity.gov.vn/tin-tuc/ban-kinh-te-ngan-sach/khao-sat-tuyen-metro-so-2-day-nhanh-tien-do-bao-dam-tinh-dong-bo-he-thong); [Government Portal account of construction works for Bến Thành–Cần Giờ, October 30, 2026](https://tphcm.baochinhphu.vn/tang-toc-thi-cong-tuyen-duong-sat-ben-thanh-can-gio-101261030163133862.htm).
+- **Groundbreaking held (H.2a2):** [HCMC Investment Hub, April 29, 2026 milestone](https://investhub.hochiminhcity.gov.vn/vi/projects/9fd91bfc-3562-447c-99d9-91c1dad0ff66). This does not imply all works have begun.
+- **Preparing to break ground (H.2b, B.1, B.2, H.6a, TT.LT):** [December 10, 2026 update on the HCMC Council portal](https://hdnd.hochiminhcity.gov.vn/tin-tuc/tin-tong-hop/ky-luc-chua-tung-co-tp-hcm-du-kien-khoi-cong-5-tuyen-metro-trong-thang-nay). Planning horizons and targets are not passenger opening guarantees.
+
+**Bến Thành–Cần Giờ (H.12):** The phase-one passenger endpoints are Bến Thành and Cần Giờ. The four named intermediate stations in phase two are conditional. Sources: [government report of the investment approval, December 8, 2025](https://tphcm.baochinhphu.vn/tphcm-chap-thuan-nha-dau-tu-tuyen-metro-ben-thanh-can-gio-101251208152338709.htm), [VinSpeed public EIA consultation, November 2025, §5.1.2](https://thamvan.mae.gov.vn/Uploads/07112025/C87.11.2025.%C4%90TM%20%C4%90%C6%B0%E1%BB%9Dng%20s%E1%BA%AFt%20HCM-C%E1%BA%A7n%20Gi%E1%BB%9D%20V3.pdf#page=42), and [HCMC media center report on the May 2026 alignment approval](https://ttbc-hcm.gov.vn/tphcm-phe-duyet-huong-tuyen-metro-ben-thanh-can-gio-1021372.html). The [October government update](https://tphcm.baochinhphu.vn/tang-toc-thi-cong-tuyen-duong-sat-ben-thanh-can-gio-101261030163133862.htm) identifies the planned connection to Metro 1 at Bến Thành. The map retains the generalized GIS corridor rather than substituting unverified design geometry. It does not plot the four anonymous GIS points as stations or infer their identities or endpoint coordinates.
+
+**Bến Thành–Tham Lương (H.2a1) search aliases:** ST08 is Nguyễn Hồng Đào ([HTV, November 26, 2026, including a city Department of Construction diagram](https://htv.vn/thi-cong-metro-mot-doan-truong-chinh-chi-con-mot-chieu-222261126090108953.htm)); ST09 is Bà Quẹo ([HCMC Council, October 4, 2026](https://hdnd.hochiminhcity.gov.vn/tin-tuc/tin-tong-hop/loat-tuyen-metro-o-tp-ho-chi-minh-khoi-cong-cuoi-nam-2026)). These are published project codes, not verified passenger signage.
+
 ## Optimized runtime bundle
 
 The browser loads one standardized bundle, `data/metro-network-bundle.geojson`, instead of merging five source files at runtime. `scripts/build_network_bundle.py`:
@@ -83,7 +96,7 @@ The bundle currently contains 69 line features, 496 station features and about 5
 3. The H.2 Bến Thành–Tham Lương OSM visual centerline is about 10.2 km while project reporting gives 11.3 km; the difference may reflect depot/ramp scope, design chainage, or incomplete community geometry. Bến Thành–Thủ Thiêm similarly measures about 5.78 km versus a reported 6.2 km.
 4. B.1/B.2 lengths vary slightly across public documents and press reports depending on whether depot/access sections are included. The app uses 30.66 km for B.1 and 33.2 km for B.2 from the environmental consultation documents.
 5. Tham Lương–An Hạ/2S station points S01–S26 are reference positions interpolated from the published station-center chainages in the 2026 dossier onto the OSM/OSRM road reference. They are not authoritative CAD coordinates, and the road carriageway may differ slightly from the final median-viaduct centerline.
-6. Station positions for B.1/B.2 use station codes S0A/S0B/S1–S17 and C0–C23 from the public reports. Bến Thành–Tham Lương and Bến Thành–Thủ Thiêm station points do not use invented station codes because official codes have not been published in the reviewed sources.
+6. Station positions for B.1/B.2 use station codes S0A/S0B/S1–S17 and C0–C23 from the public reports. For the Bến Thành–Tham Lương and Bến Thành–Thủ Thiêm OSM supplements, codes are left blank unless individually sourced as a project-code alias.
 7. Several GIS corridors are multi-part or generalized planning geometries. The UI displays source/project lengths rather than treating simplified geometry as legally exact.
 8. The runtime bundle is a visualization layer: line geometry is simplified within a 1 m tolerance and coordinates are rounded to about 1 m. Use the unoptimized source files and original project documents for detailed review.
 
@@ -111,6 +124,12 @@ python scripts/build_network_bundle.py
 ```
 
 `extract_ttlt_feed.py` expects a DXF converted from the public consultation DWG (for example with ODA File Converter), then writes `data/ttlt-feed-2026.geojson`. The CAD/PDF source files are linked above rather than committed.
+
+## Regression checks
+
+- Data helper: `python3 -m unittest discover -s scripts`.
+- Browser: with Node 20+, Playwright and Chromium available, run `node --test tests/runtime-regressions.cjs`. Set `CHROMIUM_BIN` to use an existing executable. The test server runs on loopback and stubs basemap tiles.
+- With the same Python/pyproj/PROJ toolchain and source snapshots, a second bundle build should produce identical bytes and the same URL hash. Tiny rounding differences across toolchain versions are possible.
 
 ## Deploy to Vercel
 
