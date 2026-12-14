@@ -34,42 +34,124 @@ const state = {
   autoFit: true,
   searchQuery: "",
   focusProject: null,
+  mode: "planning",
 };
 
 const mapZoomLimits = { minZoom: 0, maxZoom: 20 };
-const map = L.map("map", {
-  ...mapZoomLimits,
-  zoomControl: false,
-  preferCanvas: true,
-  zoomAnimation: !prefersReducedMotion(),
-});
+let map;
+let lineCasingLayer;
+let lineLayer;
+let stationLayer;
+let stationLabelLayer;
+const basemapLayers = [];
+const basemapLayerStatus = new Map();
 
-L.control.zoom({ position: "bottomright" }).addTo(map);
-L.control.scale({ position: "bottomright", imperial: false }).addTo(map);
+function setupMap() {
+  map = L.map("map", {
+    ...mapZoomLimits,
+    zoomControl: false,
+    preferCanvas: true,
+    zoomAnimation: !prefersReducedMotion(),
+  });
+  L.control.zoom({ position: "bottomright" }).addTo(map);
+  L.control.scale({ position: "bottomright", imperial: false }).addTo(map);
+  const esriAttribution =
+    'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
+  // HCMC-area native coverage was verified through 16. Higher Esri levels can serve
+  // a valid placeholder image rather than a tile error; keep vector and URL zoom at 20.
+  const rasterOptions = { ...mapZoomLimits, maxNativeZoom: 16 };
+  for (const name of ["Base", "Reference"]) {
+    const layer = L.tileLayer(
+      `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_${name}/MapServer/tile/{z}/{y}/{x}`,
+      name === "Base" ? { ...rasterOptions, attribution: esriAttribution } : rasterOptions,
+    );
+    const status = { failed: false, cycleErrors: 0, cycleSuccesses: 0 };
+    basemapLayers.push(layer);
+    basemapLayerStatus.set(layer, status);
+    layer.on("loading", () => {
+      status.cycleErrors = 0;
+      status.cycleSuccesses = 0;
+    });
+    layer.on("tileerror", () => {
+      status.cycleErrors += 1;
+      status.failed = true;
+      syncBasemapNotice();
+    });
+    layer.on("tileload", () => { status.cycleSuccesses += 1; });
+    layer.on("load", () => {
+      if (status.cycleSuccesses > 0 && status.cycleErrors === 0) status.failed = false;
+      syncBasemapNotice();
+    });
+  }
+  L.layerGroup(basemapLayers).addTo(map);
+  lineCasingLayer = L.layerGroup().addTo(map);
+  lineLayer = L.layerGroup().addTo(map);
+  stationLayer = L.layerGroup().addTo(map);
+  stationLabelLayer = L.layerGroup().addTo(map);
+  document.getElementById("retryBasemap").addEventListener("click", retryBasemap);
+  window.addEventListener("online", () => {
+    if (hasBasemapFailures()) retryBasemap();
+  });
+}
 
-const esriAttribution =
-  'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
-L.layerGroup([
-  L.tileLayer(
-    "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
-    { ...mapZoomLimits, attribution: esriAttribution },
-  ),
-  L.tileLayer(
-    "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
-    mapZoomLimits,
-  ),
-]).addTo(map);
+function hasBasemapFailures() {
+  return [...basemapLayerStatus.values()].some((status) => status.failed);
+}
 
-const lineCasingLayer = L.layerGroup().addTo(map);
-const lineLayer = L.layerGroup().addTo(map);
-const stationLayer = L.layerGroup().addTo(map);
-const stationLabelLayer = L.layerGroup().addTo(map);
+function syncBasemapNotice() {
+  const notice = document.getElementById("basemapNotice");
+  const button = document.getElementById("retryBasemap");
+  const failed = hasBasemapFailures();
+  if (!failed && document.activeElement === button) map.getContainer().focus({ preventScroll: true });
+  notice.hidden = !failed;
+  if (failed) {
+    const busy = basemapLayers.some((layer) => layer.isLoading());
+    document.getElementById("basemapMessage").textContent = busy
+      ? "Đang tải lại nền đường phố…"
+      : "Nền đường phố chưa tải được. Vẫn có thể dùng bản đồ metro.";
+  }
+}
+
+function retryBasemap() {
+  if (!Number.isFinite(map.getZoom())) return;
+  for (const layer of basemapLayers) {
+    if (basemapLayerStatus.get(layer).failed) layer.redraw();
+  }
+  syncBasemapNotice();
+}
 
 let linesData;
 let stationsData;
 let projects = [];
 const projectIndex = new Map();
-const stationSearchTextCache = new WeakMap();
+const stationSearchCache = new WeakMap();
+const projectSearchCache = new WeakMap();
+const HURC_URL = "https://hurc.metrohcm.ttgt.vn/";
+const MAUR_STATION_CODES_URL = "https://tphcm.chinhphu.vn/chuan-bi-khoi-cong-them-3-tuyen-metro-dai-gan-91-km-101261002170840728.htm";
+const METRO_2_DOCUMENT_CODES = new Map([
+  ["tao dan", "ST02"],
+  ["pham van hai", "ST06"],
+  ["bay hien", "ST07"],
+  ["pham van bach", "ST10"],
+]);
+const METRO_1_SEARCH_ALIASES = new Map([
+  // Operator shorthand and English landmarks, not replacements for display names.
+  ["L101", ["Ben Thanh Market", "Chợ Bến Thành"]],
+  ["L102", ["Opera House", "Saigon Opera House"]],
+  ["L104", ["Ga Văn Thánh"]],
+  ["L113", ["Suoi Tien Theme Park", "Công viên văn hóa Suối Tiên"]],
+  ["L114", ["Ga Suối Tiên"]],
+]);
+const ROUTE_SEARCH_ALIASES = new Map([
+  ["H.6a", ["Sân bay Tân Sơn Nhất", "Tan Son Nhat Airport"]],
+  ["TT.LT", ["Sân bay Long Thành", "Long Thanh Airport"]],
+  ["H.12", ["Bến Thành Cần Giờ", "Ga Cần Giờ"]],
+]);
+const PROGRESS_SOURCE_LABELS = new Map([
+  ["H.6a", "HTV"],
+  ["H.12", "Tuổi Trẻ"],
+  ["TT.LT", "Thanh Niên"],
+]);
 
 const fmtKm = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 
@@ -83,6 +165,7 @@ let activeSearchIndex = 0;
 let initialUrlView = null;
 let urlStateReady = false;
 let urlSyncTimer = null;
+let renderedHash = "";
 let activePopup = null;
 let focusSequence = 0;
 
@@ -101,7 +184,8 @@ function normalizeText(value) {
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[đĐ]/g, "d")
     .toLowerCase()
-    .replace(/\s+/g, " ");
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 }
 
 function stationDisplayName(props) {
@@ -127,7 +211,10 @@ function geometryToLatLngs(geometry) {
 }
 
 function featureVisible(props) {
-  return Boolean(state.stages[props.stage] && state.projects[props.project_code] !== false);
+  const scopeVisible = state.mode === "service"
+    ? projectStatus(props.project_code, props.stage) === "Đang vận hành"
+    : state.stages[props.stage];
+  return Boolean(scopeVisible && state.projects[props.project_code] !== false);
 }
 
 function prefersReducedMotion() {
@@ -138,16 +225,17 @@ function isMobileLayout() {
   return window.matchMedia("(max-width: 760px)").matches;
 }
 
-function popupMaxWidth() {
-  return Math.min(340, Math.max(230, window.innerWidth - 84));
-}
-
 function popupOptions() {
-  const padding = fitPadding();
+  const { paddingTopLeft, paddingBottomRight } = fitPadding();
+  const size = map.getSize();
+  const maxWidth = Math.max(90, Math.min(340, size.x - paddingTopLeft[0] - paddingBottomRight[0] - 40));
+  const maxHeight = Math.max(52, Math.min(420, size.y - paddingTopLeft[1] - paddingBottomRight[1] - 52));
   return {
-    maxWidth: popupMaxWidth(),
-    autoPanPaddingTopLeft: L.point(...padding.paddingTopLeft),
-    autoPanPaddingBottomRight: L.point(...padding.paddingBottomRight),
+    maxWidth,
+    minWidth: Math.min(230, maxWidth),
+    maxHeight,
+    autoPanPaddingTopLeft: L.point(...paddingTopLeft),
+    autoPanPaddingBottomRight: L.point(...paddingBottomRight),
   };
 }
 
@@ -175,42 +263,79 @@ function lineStyle(props, casing = false) {
   };
 }
 
-function linePopup(props) {
+function lineDetails(props) {
   const rows = [
     ["Mã tuyến", props.project_code],
     ["Mốc quy hoạch", props.stage === "reference" ? "Tham khảo" : `Đến ${props.stage}`],
     ["Chiều dài", props.length_km_source ? `${fmtKm.format(props.length_km_source)} km` : props.geometry_length_km ? `≈${fmtKm.format(props.geometry_length_km)} km` : "—"],
-    ["Tiến độ", props.schedule || "—"],
-    ["Trạng thái", props.status || "—"],
+    ["Tiến độ trong hồ sơ", props.schedule || "—"],
+    ["Trạng thái tuyến", projectStatus(props.project_code, props.stage)],
     ["Quyết định", props.approval_decision || "—"],
   ];
   if (props.passenger_geometry_length_km) {
-    rows.splice(3, 0, ["Geometry đoạn chở khách", `≈${fmtKm.format(props.passenger_geometry_length_km)} km`]);
+    rows.splice(3, 0, ["Chiều dài vẽ đoạn chở khách", `≈${fmtKm.format(props.passenger_geometry_length_km)} km`]);
     rows.splice(4, 0, ["Nhánh depot", `≈${fmtKm.format(props.depot_connection_length_km)} km`]);
   }
   const phaseNote = props.project_code === CAN_GIO_PROJECT
     ? `<p class="popup-note">${CAN_GIO_PHASE_ONE} ${CAN_GIO_TRANSFER} Bốn điểm GIS không tên chưa đối chiếu được với hồ sơ dự án nên không hiển thị. <a href="https://tphcm.baochinhphu.vn/tphcm-chap-thuan-nha-dau-tu-tuyen-metro-ben-thanh-can-gio-101251208152338709.htm" target="_blank" rel="noreferrer">Phạm vi đầu tư</a> · <a href="https://tphcm.baochinhphu.vn/tang-toc-thi-cong-tuyen-duong-sat-ben-thanh-can-gio-101261030163133862.htm" target="_blank" rel="noreferrer">Kết nối Bến Thành</a>.</p>`
     : "";
+  const attributedSource = props.source ? `<p class="popup-note">Nguồn hình học: ${escapeHtml(props.source)}.</p>` : "";
+  const progressSource = PROGRESS_SOURCE_LABELS.get(props.project_code);
   const sourceLink = props.source_url?.startsWith("https://")
-    ? `<p class="popup-note">Nguồn chi tiết: <a href="${escapeHtml(props.source_url)}" target="_blank" rel="noreferrer">${escapeHtml(props.source || "tài liệu nguồn")}</a>.</p>`
+    ? `<p class="popup-note">${progressSource ? "Tin tiến độ" : "Tài liệu đối chiếu"}: <a href="${escapeHtml(props.source_url)}" target="_blank" rel="noreferrer">${escapeHtml(progressSource || "Xem tài liệu")}</a>.</p>`
     : "";
+  const interchange = ["H.6a", "TT.LT"].includes(props.project_code)
+    ? `<p class="popup-note">Dự kiến kết nối Metro số 6 với tuyến Thủ Thiêm–Long Thành tại Phú Hữu. <a href="${MAUR_STATION_CODES_URL}" target="_blank" rel="noreferrer">Nguồn kế hoạch</a>.</p>`
+    : "";
+  const operatingStops = props.project_code === "H.1a" ? metro1StopList() : "";
   return `
-    <h3 class="popup-title">${escapeHtml(props.line_name || props.project_name)}</h3>
     <dl class="popup-grid">
       ${rows.map(([key, value]) => `<dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd>`).join("")}
     </dl>
+    ${attributedSource}
     ${sourceLink}
     ${phaseNote}
-    <div class="popup-actions"><button class="popup-action" type="button" data-focus-project="${escapeHtml(props.project_code)}">${state.focusProject === props.project_code ? "Bỏ zoom tuyến" : "Zoom tuyến"}</button></div>
-    <p class="popup-note">Geometry là lớp quy hoạch/thiết kế tham khảo; không dùng như tim tuyến thi công hoặc ranh thu hồi.</p>
+    ${interchange}
+    ${operatingStops}
+    <p class="popup-note">Hình học để tham khảo, không phải tim tuyến thi công hay ranh thu hồi.</p>
   `;
 }
 
-function stationPopup(props) {
+function linePopup(props) {
+  return `
+    <h3 class="popup-title">${escapeHtml(props.line_name || props.project_name)}</h3>
+    ${lineDetails(props)}
+    <div class="popup-actions"><button class="popup-action" type="button" data-focus-project="${escapeHtml(props.project_code)}">${state.focusProject === props.project_code ? "Bỏ zoom tuyến" : "Zoom tuyến"}</button></div>
+  `;
+}
+
+function metro1StopList() {
+  const stops = stationsData.features.filter(({ properties }) =>
+    properties.project_code === "H.1a" && properties.station_name && properties.station_order != null,
+  ).sort((a, b) => a.properties.station_order - b.properties.station_order);
+  return `
+    <details class="metro-1-stops">
+      <summary>Danh sách ${stops.length} ga Metro 1</summary>
+      <ol aria-label="Ga Metro 1 theo chiều Bến Thành đến Suối Tiên">
+        ${stops.map(({ properties }) => `<li>${escapeHtml(properties.station_name)} <small>${escapeHtml(properties.station_code)}</small></li>`).join("")}
+      </ol>
+      <p class="popup-note"><a href="${HURC_URL}" target="_blank" rel="noreferrer">Xem lịch tàu, giá vé và thông tin ga tại HURC</a></p>
+    </details>
+  `;
+}
+
+function projectStationCode(props) {
+  return props.project_station_code || (props.project_code === "H.2a1"
+    ? METRO_2_DOCUMENT_CODES.get(normalizeText(props.station_name).replace(/^ga /, ""))
+    : null);
+}
+
+function stationDetails(props) {
+  const code = projectStationCode(props);
   const rows = [
     ["Tên ga", props.station_name || "—"],
-    props.project_station_code
-      ? ["Mã trong hồ sơ dự án", props.project_station_code]
+    code
+      ? ["Mã trong hồ sơ dự án", code]
       : ["Mã ga", props.station_code || "—"],
     ["Tuyến", `${props.project_code} · ${props.project_name}`],
     ["Trạng thái tuyến", projectStatus(props.project_code, props.stage)],
@@ -225,22 +350,85 @@ function stationPopup(props) {
   if (props.location_note) {
     rows.splice(3, 0, ["Vị trí mô tả", props.location_note]);
   }
-  const codeNote = props.project_station_code_source_url?.startsWith("https://")
-    ? `<p class="popup-note"><a href="${escapeHtml(props.project_station_code_source_url)}" target="_blank" rel="noreferrer">Nguồn mã dự án</a>. Mã này không xác nhận ký hiệu trên biển ga khi khai thác.</p>`
+  const codeSource = props.project_station_code_source_url || (code ? MAUR_STATION_CODES_URL : "");
+  const codeNote = codeSource.startsWith("https://")
+    ? `<p class="popup-note"><a href="${escapeHtml(codeSource)}" target="_blank" rel="noreferrer">Nguồn mã dự án</a>. Mã này không xác nhận ký hiệu trên biển ga khi khai thác.</p>`
+    : "";
+  const plannedConnection = props.project_code === "H.2a1" && code === "ST09"
+    ? "Dự kiến kết nối Metro số 6 tại Bà Quẹo."
+    : props.project_code === "H.2a1" && code === "ST02"
+      ? "Dự kiến kết nối tuyến Metro 2 đoạn Thủ Dầu Một–TP.HCM tại Tao Đàn."
+      : props.project_code === "H.1a" && props.station_code === "L101"
+        ? "Dự kiến kết nối tuyến Bến Thành–Cần Giờ tại Bến Thành."
+        : "";
+  const connectionSource = props.project_code === "H.1a"
+    ? "https://tphcm.baochinhphu.vn/tang-toc-thi-cong-tuyen-duong-sat-ben-thanh-can-gio-101261030163133862.htm"
+    : MAUR_STATION_CODES_URL;
+  const connectionNote = plannedConnection
+    ? `<p class="popup-note">${plannedConnection} <a href="${connectionSource}" target="_blank" rel="noreferrer">Nguồn kế hoạch</a>.</p>`
     : "";
   const note = props.station_name
     ? `${props.source || "Nguồn bổ sung"}; ${props.position_method || "vị trí tham khảo"}.`
     : "Lớp GIS không cung cấp tên ga cho điểm này.";
   return `
-    <h3 class="popup-title">${escapeHtml(props.station_name || "Điểm ga/stop")}</h3>
     <dl class="popup-grid">
       ${rows.map(([key, value]) => `<dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd>`).join("")}
     </dl>
     <div class="popup-actions"><button class="popup-action" type="button" data-focus-project="${escapeHtml(props.project_code)}">${state.focusProject === props.project_code ? "Bỏ zoom tuyến" : "Zoom tuyến"}</button></div>
     ${codeNote}
+    ${connectionNote}
     <p class="popup-note">${escapeHtml(note)}</p>
   `;
 }
+
+function stationPopup(props) {
+  return `<h3 class="popup-title">${escapeHtml(props.station_name || "Điểm ga/stop")}</h3>${stationDetails(props)}`;
+}
+
+function groupedStationPopup(features) {
+  const entries = [...features].sort((a, b) =>
+    Number(b.properties.project_code === "H.1a") - Number(a.properties.project_code === "H.1a"),
+  );
+  const sameName = entries[0].properties.station_name && entries.every(({ properties }) =>
+    normalizeText(properties.station_name).replace(/^ga /, "") === normalizeText(entries[0].properties.station_name).replace(/^ga /, ""),
+  );
+  const title = sameName ? entries[0].properties.station_name : "Các ga tại điểm hiển thị này";
+  return `
+    <h3 class="popup-title">${escapeHtml(title)}</h3>
+    <p class="popup-note">Chọn tuyến để xem chi tiết. Các điểm trùng trên bản đồ không xác nhận kết nối giữa các ga.</p>
+    <div class="station-choices">
+      ${entries.map(({ properties: props }) => `
+        <details>
+          <summary>
+            <strong>${escapeHtml(props.project_name || props.project_code)}</strong>
+            <span>${sameName ? "" : `${escapeHtml(stationDisplayName(props))} · `}${escapeHtml(projectStatus(props.project_code, props.stage))} · ${escapeHtml(projectStationCode(props) || props.station_code || props.project_code)}</span>
+          </summary>
+          ${stationDetails(props)}
+        </details>
+      `).join("")}
+    </div>
+  `;
+}
+
+function popupContent(render) {
+  // Reuse this node when Leaflet recalculates popup bounds after a disclosure toggles.
+  let node;
+  return () => {
+    if (!node) {
+      node = document.createElement("div");
+      node.innerHTML = render();
+    }
+    return node;
+  };
+}
+
+document.getElementById("map").addEventListener("toggle", (event) => {
+  const popup = activePopup?.getElement();
+  if (!event.target.matches("details") || !popup?.contains(event.target)) return;
+  const origin = document.activeElement;
+  activePopup.update();
+  if (document.activeElement === document.body && popup.contains(origin)) origin.focus({ preventScroll: true });
+}, true);
 
 function includeInSmartInitialView(projectCode) {
   if (isMobileLayout()) {
@@ -250,6 +438,7 @@ function includeInSmartInitialView(projectCode) {
 }
 
 function renderMap({ skipFit = false, forceFit = false } = {}) {
+  focusSequence += 1; // A filter change cancels a station popup waiting for map movement.
   map.closePopup();
   lineCasingLayer.clearLayers();
   lineLayer.clearLayers();
@@ -259,6 +448,7 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
   const bounds = L.latLngBounds();
   const smartInitialFit =
     useSmartInitialFit &&
+    state.mode === "planning" &&
     !state.focusProject &&
     state.stages["2030"] &&
     !state.stages["2035"] &&
@@ -278,7 +468,7 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
     const latLngs = geometryToLatLngs(feature.geometry);
     const casing = L.polyline(latLngs, { ...lineStyle(props, true), interactive: false });
     const layer = L.polyline(latLngs, lineStyle(props));
-    layer.bindPopup(() => linePopup(props), popupLayerOptions);
+    layer.bindPopup(popupContent(() => linePopup(props)), popupLayerOptions);
     casing.addTo(lineCasingLayer);
     layer.addTo(lineLayer);
 
@@ -298,13 +488,22 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
       visibleStationFeatures.sort((a, b) => Number(a.properties.project_code === state.focusProject) - Number(b.properties.project_code === state.focusProject));
     }
 
+    // Different source records can share an exact displayed position. Keep the geometry
+    // and route visibility intact while giving all visible records one explicit hit target.
+    const groups = new Map();
     for (const feature of visibleStationFeatures) {
-      const props = feature.properties;
-      const [lon, lat] = feature.geometry.coordinates;
-      const active = props.stage === "2030";
-      const focused = !state.focusProject || props.project_code === state.focusProject;
+      const key = feature.geometry.coordinates.join(",");
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(feature);
+    }
+    for (const features of groups.values()) {
+      const representative = features.find(({ properties }) => properties.project_code === state.focusProject)
+        || features.find(({ properties }) => properties.project_code === "H.1a") || features[0];
+      const props = representative.properties;
+      const [lon, lat] = representative.geometry.coordinates;
+      const focused = !state.focusProject || features.some(({ properties }) => properties.project_code === state.focusProject);
       const marker = L.circleMarker([lat, lon], {
-        radius: active ? 5 : 4,
+        radius: features.length > 1 ? 6 : props.stage === "2030" ? 5 : 4,
         color: "#1f2937",
         weight: 1.4,
         opacity: focused ? 1 : 0.22,
@@ -317,13 +516,12 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
         permanent: false,
         className: props.station_name ? "station-label station-hover-label" : undefined,
       });
-      marker.bindPopup(() => stationPopup(props), popupLayerOptions);
+      marker.bindPopup(popupContent(() => features.length > 1 ? groupedStationPopup(features) : stationPopup(props)), popupLayerOptions);
       marker.addTo(stationLayer);
-
-      const includeInFit =
-        (!state.focusProject || props.project_code === state.focusProject) &&
-        (!smartInitialFit || includeInSmartInitialView(props.project_code));
-      if (shouldFit && includeInFit) {
+      if (shouldFit && features.some(({ properties }) =>
+        (!state.focusProject || properties.project_code === state.focusProject) &&
+        (!smartInitialFit || includeInSmartInitialView(properties.project_code)),
+      )) {
         bounds.extend([lat, lon]);
       }
     }
@@ -336,6 +534,7 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
     useSmartInitialFit = false;
   }
   syncStationLabelVisibility();
+  syncVisibilityControls();
   scheduleUrlSync();
 }
 
@@ -394,51 +593,44 @@ function syncStationLabelVisibility() {
 
 function fitPadding() {
   const sidebar = document.getElementById("sidebar");
-  const collapsed = sidebar?.classList.contains("is-collapsed");
+  const open = sidebar && !sidebar.classList.contains("is-collapsed");
   if (isMobileLayout()) {
-    const bottomPanel = collapsed ? 70 : Math.round(window.innerHeight * 0.64) + 28;
-    return { paddingTopLeft: [12, 64], paddingBottomRight: [12, bottomPanel] };
+    const panelHeight = open ? sidebar.getBoundingClientRect().height + 20 : 0;
+    return { paddingTopLeft: [12, 64], paddingBottomRight: [12, Math.max(70, Math.ceil(panelHeight))] };
   }
   return {
-    paddingTopLeft: [collapsed ? 24 : 430, 24],
+    paddingTopLeft: [open ? sidebar.offsetLeft + sidebar.offsetWidth + 2 : 24, 24],
     paddingBottomRight: [30, 70],
   };
 }
 
+function restoreViewDefaults() {
+  state.stages = { "2030": true, "2035": false, "2045": false, reference: false };
+  state.projects = Object.fromEntries(projects.map((project) => [project.code, true]));
+  state.showStations = true;
+  state.autoFit = true;
+  state.searchQuery = "";
+  state.focusProject = null;
+  state.mode = "planning";
+  useSmartInitialFit = true;
+  initialUrlView = null;
+}
+
 function applyInitialUrlState() {
-  const hash = window.location.hash.replace(/^#/, "");
-  if (!hash) return;
-  const params = new URLSearchParams(hash);
-
-  const selectedStages = (params.get("stages") || "").split(",").filter((stage) => stageOrder.includes(stage));
-  if (params.has("stages")) {
-    for (const stage of stageOrder) {
-      state.stages[stage] = selectedStages.includes(stage);
-    }
+  restoreViewDefaults();
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const rawStages = params.get("stages");
+  const selectedStages = (rawStages || "").split(",").filter((stage) => stageOrder.includes(stage));
+  // Preserve deliberately empty layers, but ignore unknown stages in malformed links.
+  if (rawStages === "" || selectedStages.length) {
+    for (const stage of stageOrder) state.stages[stage] = selectedStages.includes(stage);
   }
-
-  const hiddenProjects = new Set((params.get("hide") || "").split(",").filter(Boolean));
-  if (hiddenProjects.size) {
-    for (const project of projects) {
-      state.projects[project.code] = !hiddenProjects.has(project.code);
-    }
-  }
-
-  if (params.get("stations") === "0") {
-    state.showStations = false;
-    document.getElementById("stationToggle").checked = false;
-  }
-  if (params.get("fit") === "0") {
-    state.autoFit = false;
-    document.getElementById("fitToggle").checked = false;
-  }
-
-  const query = params.get("q");
-  if (query) {
-    state.searchQuery = query;
-    document.getElementById("projectSearch").value = query;
-  }
-
+  const hiddenProjects = new Set((params.get("hide") || "").split(","));
+  for (const project of projects) state.projects[project.code] = !hiddenProjects.has(project.code);
+  state.showStations = params.get("stations") !== "0";
+  state.autoFit = params.get("fit") !== "0";
+  state.searchQuery = params.get("q") || "";
+  state.mode = params.get("mode") === "service" ? "service" : "planning";
   const focus = params.get("focus");
   if (focus && projectByCode(focus)) {
     revealProject(focus);
@@ -449,7 +641,7 @@ function applyInitialUrlState() {
   const latParam = params.get("lat");
   const lngParam = params.get("lng");
   const zoomParam = params.get("z");
-  if (latParam && lngParam && zoomParam) {
+  if ([latParam, lngParam, zoomParam].every((value) => value?.trim())) {
     const lat = Number(latParam);
     const lng = Number(lngParam);
     const zoom = Number(zoomParam);
@@ -468,14 +660,45 @@ function applyInitialUrlState() {
   }
 }
 
+function renderLocationView() {
+  clearTimeout(urlSyncTimer);
+  renderedHash = window.location.hash;
+  urlStateReady = false;
+  focusSequence += 1;
+  if (Number.isFinite(map.getZoom())) map.stop();
+  applyInitialUrlState();
+  document.getElementById("stationToggle").checked = state.showStations;
+  document.getElementById("fitToggle").checked = state.autoFit;
+  document.getElementById("projectSearch").value = state.searchQuery;
+  renderStageControls();
+  renderProjectList();
+  renderSearchResults();
+  renderMap({ forceFit: Boolean(state.focusProject), skipFit: Boolean(initialUrlView) });
+  if (initialUrlView) {
+    map.setView([initialUrlView.lat, initialUrlView.lng], initialUrlView.zoom, { animate: false });
+    initialUrlView = null;
+  } else if (!Number.isFinite(map.getZoom()) || (!state.autoFit && !state.focusProject)) {
+    map.setView([10.7769, 106.7009], 11, { animate: false });
+  }
+  syncStationLabelVisibility();
+  urlStateReady = true;
+}
+
+function applyExternalHash() {
+  if (urlStateReady && window.location.hash !== renderedHash) renderLocationView();
+}
+
 function scheduleUrlSync() {
   if (!urlStateReady) return;
   clearTimeout(urlSyncTimer);
-  urlSyncTimer = setTimeout(syncUrlState, 140);
+  urlSyncTimer = setTimeout(() => {
+    if (window.location.hash === renderedHash) syncUrlState();
+  }, 140);
 }
 
 function syncUrlState() {
   if (!urlStateReady) return;
+  applyExternalHash();
   const params = new URLSearchParams();
   const center = map.getCenter();
   params.set("z", String(Math.round(map.getZoom())));
@@ -488,7 +711,56 @@ function syncUrlState() {
   if (state.searchQuery.trim()) params.set("q", state.searchQuery.trim());
   if (!state.showStations) params.set("stations", "0");
   if (!state.autoFit) params.set("fit", "0");
-  window.history.replaceState(null, "", `${window.location.pathname}#${params.toString()}`);
+  if (state.mode === "service") params.set("mode", "service");
+  const nextHash = `#${params.toString()}`;
+  if (window.location.hash !== nextHash) {
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}${nextHash}`);
+  }
+  renderedHash = window.location.hash;
+}
+
+function syncVisibilityControls() {
+  const service = state.mode === "service";
+  document.getElementById("planningMode").setAttribute("aria-pressed", String(!service));
+  document.getElementById("serviceMode").setAttribute("aria-pressed", String(service));
+  document.getElementById("planningLayers").hidden = service;
+  document.getElementById("serviceCaption").hidden = !service;
+  const shortcut = document.getElementById("modeShortcut");
+  shortcut.setAttribute("aria-pressed", String(service));
+  shortcut.textContent = service ? "Chỉ tuyến đang chạy · bật" : "Chỉ tuyến đang chạy";
+  const anyVisible = projects.some(({ code, stage }) => featureVisible({ project_code: code, stage }));
+  document.getElementById("mapEmpty").hidden = anyVisible;
+  document.getElementById("mapEmptyMessage").textContent = anyVisible ? "" : "Không có tuyến đang hiển thị.";
+}
+
+function selectMapMode(mode) {
+  if (state.mode === mode) return;
+  focusSequence += 1;
+  state.mode = mode;
+  state.focusProject = null;
+  useSmartInitialFit = false;
+  if (mode === "service") {
+    for (const project of projects) {
+      if (projectStatus(project.code, project.stage) === "Đang vận hành") state.projects[project.code] = true;
+    }
+  }
+  renderStageControls();
+  renderProjectList();
+  renderMap();
+}
+
+function restoreVisibleLayers() {
+  focusSequence += 1;
+  state.stages = { "2030": true, "2035": false, "2045": false, reference: false };
+  state.projects = Object.fromEntries(projects.map((project) => [project.code, true]));
+  state.focusProject = null;
+  renderStageControls();
+  renderProjectList();
+  renderMap();
+  const focusTarget = document.getElementById("sidebar").classList.contains("is-collapsed")
+    ? document.getElementById("modeShortcut")
+    : document.getElementById(state.mode === "service" ? "serviceMode" : "planningMode");
+  focusTarget.focus();
 }
 
 function renderStageControls() {
@@ -532,95 +804,120 @@ function projectByCode(code) {
   return projectIndex.get(code);
 }
 
-function stationSearchText(feature) {
-  if (stationSearchTextCache.has(feature)) {
-    return stationSearchTextCache.get(feature);
-  }
-  const props = feature.properties;
-  const project = projectByCode(props.project_code);
-  const text = normalizeText([
-    props.station_name,
-    props.station_code,
-    props.project_station_code,
-    props.chainage,
-    props.location_note,
-    props.project_code,
-    props.project_name,
-    project?.name,
-  ].filter(Boolean).join(" "));
-  stationSearchTextCache.set(feature, text);
-  return text;
+const NUMBERED_ROUTE_QUERY = /^(?:(?:tuyen )?(?:metro|dsdt)(?: (?:line|so))?|(?:tuyen|line)(?: so)?) (\d+)(?: (.+))?$/;
+
+function searchQuery(value) {
+  const text = normalizeText(value);
+  const route = NUMBERED_ROUTE_QUERY.exec(text);
+  return { text, routeNumber: route?.[1], detail: route?.[2] || "", compact: text.replaceAll(" ", "") };
 }
 
-function projectMatches(project, query) {
-  if (!query) return true;
-  if (normalizeText(`${project.code} ${project.name}`).includes(query)) return true;
-  return stationsData.features.some((feature) => feature.properties.project_code === project.code && stationSearchText(feature).includes(query));
-}
-
-function matchingStations(query) {
-  return stationsData.features
-    .map((feature, index) => ({ feature, index }))
-    .filter(({ feature }) => {
-      const props = feature.properties;
-      return props.station_name && stationSearchText(feature).includes(query);
-    });
-}
-
-function textMatchScore(text, query) {
-  const value = normalizeText(text);
-  if (!value.includes(query)) return 99;
+function searchFieldScore(value, query) {
+  if (!value || !query) return Infinity;
   if (value === query) return 0;
-  if (value.startsWith(query)) return 1;
-  if (value.split(/[^a-z0-9]+/).some((word) => word.startsWith(query))) return 2;
-  return 3;
+  const parts = query.split(" ");
+  const words = value.split(" ");
+  for (let i = 0; i + parts.length <= words.length; i += 1) {
+    const match = parts.every((part, index) => {
+      const word = words[i + index];
+      // Preserve useful autocomplete prefixes, but 1 should never match 10 or 12.
+      return word === part || (index === parts.length - 1 && !/^\d+$/.test(part) && word.startsWith(part));
+    });
+    if (match) return i === 0 ? 2 : 4;
+  }
+  return Infinity;
+}
+
+function projectSearchFields(project) {
+  if (!projectSearchCache.has(project)) {
+    const name = normalizeText(project.name);
+    projectSearchCache.set(project, {
+      name,
+      compactCode: normalizeText(project.code).replaceAll(" ", ""),
+      number: /\b(?:metro|dsdt) so (\d+)\b/.exec(name)?.[1],
+      aliases: (ROUTE_SEARCH_ALIASES.get(project.code) || []).map(normalizeText),
+    });
+  }
+  return projectSearchCache.get(project);
 }
 
 function projectSearchScore(project, query) {
-  const direct = Math.min(textMatchScore(project.code, query), textMatchScore(project.name, query));
-  if (direct < 99) return direct;
-  return stationsData.features.some((feature) => feature.properties.project_code === project.code && stationSearchText(feature).includes(query)) ? 4 : 99;
+  const info = projectSearchFields(project);
+  if (info.compactCode === query.compact) return -5;
+  if (query.routeNumber) {
+    if (info.number !== query.routeNumber) return Infinity;
+    return query.detail ? searchFieldScore(info.name, query.detail) : 0;
+  }
+  return Math.min(searchFieldScore(info.name, query.text), ...info.aliases.map((alias) => searchFieldScore(alias, query.text)));
+}
+
+function stationSearchFields(feature) {
+  if (!stationSearchCache.has(feature)) {
+    const props = feature.properties;
+    const name = normalizeText(props.station_name);
+    const aliases = (props.project_code === "H.1a" ? METRO_1_SEARCH_ALIASES.get(props.station_code) || [] : []).map(normalizeText);
+    stationSearchCache.set(feature, {
+      codes: [props.station_code, projectStationCode(props)].filter(Boolean).map((code) => normalizeText(code).replaceAll(" ", "")),
+      names: [name, name.replace(/^ga /, ""), ...aliases, ...aliases.map((alias) => alias.replace(/^ga /, ""))],
+      details: [normalizeText(props.chainage), normalizeText(props.location_note)],
+    });
+  }
+  return stationSearchCache.get(feature);
 }
 
 function stationSearchScore(feature, query) {
   const props = feature.properties;
-  return Math.min(
-    textMatchScore(props.station_code, query),
-    textMatchScore(props.project_station_code, query),
-    textMatchScore(props.station_name, query),
-    textMatchScore(props.chainage, query),
-    textMatchScore(props.location_note, query),
-    textMatchScore(props.project_name, query) + 1,
-  );
+  if (!props.station_name) return Infinity;
+  if (query.routeNumber) {
+    const project = projectByCode(props.project_code);
+    if (!query.detail || !project || projectSearchFields(project).number !== query.routeNumber) return Infinity;
+  }
+  const fields = stationSearchFields(feature);
+  if (fields.codes.includes(query.compact)) return -4;
+  if (/^[a-z]+\d+$/.test(query.compact) && fields.codes.some((code) => code.startsWith(query.compact))) return 5;
+  const value = (query.routeNumber ? query.detail : query.text).replace(/^ga /, "");
+  const rank = Math.min(...fields.names.map((name) => searchFieldScore(name, value)));
+  if (Number.isFinite(rank)) return rank;
+  return 6 + Math.min(...fields.details.map((detail) => searchFieldScore(detail, value)));
+}
+
+function projectMatches(project, query) {
+  if (!query.text || Number.isFinite(projectSearchScore(project, query))) return true;
+  return stationsData.features.some((feature) => feature.properties.project_code === project.code &&
+    Number.isFinite(stationSearchScore(feature, query)));
+}
+
+function isOperatingResult(result) {
+  return (result.type === "project" ? result.project.code : result.feature.properties.project_code) === "H.1a";
 }
 
 function renderSearchResults() {
   const container = document.getElementById("searchResults");
-  const query = normalizeText(state.searchQuery.trim());
+  const query = searchQuery(state.searchQuery);
   container.innerHTML = "";
+  container.scrollTop = 0;
   activeSearchResults = [];
   activeSearchIndex = 0;
-  if (!query) {
+  if (!query.text) {
     container.hidden = true;
     updateSearchAria();
     return;
   }
 
   const projectResults = sortedProjects()
-    .filter((project) => projectMatches(project, query))
-    .map((project) => ({ type: "project", project, score: projectSearchScore(project, query) }));
-  const stationResults = matchingStations(query).map(({ feature, index }) => ({
-    type: "station",
-    feature,
-    index,
-    score: stationSearchScore(feature, query),
-  }));
+    .map((project) => ({ type: "project", project, score: projectSearchScore(project, query) }))
+    .filter(({ score }) => Number.isFinite(score));
+  const stationResults = stationsData.features
+    .map((feature, index) => ({ type: "station", feature, index, score: stationSearchScore(feature, query) }))
+    .filter(({ score }) => Number.isFinite(score));
   activeSearchResults = [...projectResults, ...stationResults]
-    .sort((a, b) => a.score - b.score || (a.type === b.type ? 0 : a.type === "project" ? -1 : 1))
+    .sort((a, b) => a.score - b.score ||
+      Number(isOperatingResult(b)) - Number(isOperatingResult(a)) ||
+      (a.type === b.type ? 0 : a.type === "station" ? -1 : 1))
     .slice(0, 8);
 
   if (!activeSearchResults.length) {
-    container.innerHTML = '<p class="search-empty">Không tìm thấy tuyến hoặc ga phù hợp.</p>';
+    container.innerHTML = '<p class="search-empty" aria-hidden="true">Không tìm thấy tuyến hoặc ga phù hợp.</p>';
     container.hidden = false;
     updateSearchAria();
     return;
@@ -630,6 +927,7 @@ function renderSearchResults() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "search-result";
+    button.tabIndex = -1;
     button.classList.toggle("is-active", index === activeSearchIndex);
     button.dataset.resultIndex = index;
     button.id = `search-result-${index}`;
@@ -637,15 +935,16 @@ function renderSearchResults() {
     button.setAttribute("aria-selected", String(index === activeSearchIndex));
     if (result.type === "project") {
       const project = result.project;
+      const isCanGioStation = project.code === CAN_GIO_PROJECT && query.text === "ga can gio";
       button.innerHTML = `
         <span class="result-swatch" style="--result-color:${escapeHtml(project.color)}"></span>
-        <span class="result-main"><strong>${escapeHtml(project.name)}</strong><small>${escapeHtml(projectStatus(project.code, project.stage))} · ${escapeHtml(project.code)}${project.stage === "reference" ? "" : ` · mục tiêu ${escapeHtml(project.stage)}`}</small></span>
+        <span class="result-main"><strong>${escapeHtml(isCanGioStation ? "Ga Cần Giờ (dự kiến)" : project.name)}</strong><small>${isCanGioStation ? "H.12 · Chưa hiển thị vị trí ga; xem tuyến" : `${escapeHtml(projectStatus(project.code, project.stage))} · ${escapeHtml(project.code)}${project.stage === "reference" ? "" : ` · mục tiêu ${escapeHtml(project.stage)}`}`}</small></span>
       `;
     } else {
       const props = result.feature.properties;
       button.innerHTML = `
         <span class="result-swatch result-swatch--station" style="--result-color:${escapeHtml(props.color || "#007aff")}"></span>
-        <span class="result-main"><strong>${escapeHtml(props.station_name)}</strong><small>${escapeHtml(projectStatus(props.project_code, props.stage))} · ${escapeHtml(props.project_station_code || props.station_code || props.project_code)} · ${escapeHtml(props.project_name)}</small></span>
+        <span class="result-main"><strong>${escapeHtml(props.station_name)}</strong><small>${escapeHtml(projectStatus(props.project_code, props.stage))} · ${escapeHtml(projectStationCode(props) || props.station_code || props.project_code)} · ${escapeHtml(props.project_name)}</small></span>
       `;
     }
     container.appendChild(button);
@@ -664,6 +963,11 @@ function updateSearchAria() {
   } else {
     input.removeAttribute("aria-activedescendant");
   }
+  const status = document.getElementById("searchStatus");
+  const message = container.hidden ? "" : activeSearchResults.length
+    ? `${activeSearchResults.length} gợi ý tuyến hoặc ga.`
+    : "Không tìm thấy tuyến hoặc ga phù hợp.";
+  if (status && status.textContent !== message) status.textContent = message;
 }
 
 function clearSearchResults() {
@@ -683,7 +987,11 @@ function updateActiveSearchResult(nextIndex) {
     button.classList.toggle("is-active", active);
     button.setAttribute("aria-selected", String(active));
     if (active) {
-      button.scrollIntoView({ block: "nearest" });
+      const container = button.parentElement;
+      const field = container.getBoundingClientRect();
+      const item = button.getBoundingClientRect();
+      if (item.top < field.top) container.scrollTop -= field.top - item.top;
+      else if (item.bottom > field.bottom) container.scrollTop += item.bottom - field.bottom;
     }
   });
   updateSearchAria();
@@ -692,11 +1000,12 @@ function updateActiveSearchResult(nextIndex) {
 function revealProject(code) {
   const project = projectByCode(code);
   if (!project) return;
+  if (state.mode === "service" && projectStatus(project.code, project.stage) !== "Đang vận hành") state.mode = "planning";
   state.stages[project.stage] = true;
   state.projects[code] = true;
 }
 
-function focusProject(code, { toggle = false } = {}) {
+function focusProject(code, { toggle = false, keyboardOrigin = null } = {}) {
   focusSequence += 1;
   const nextFocus = toggle && state.focusProject === code ? null : code;
   if (nextFocus) {
@@ -704,7 +1013,7 @@ function focusProject(code, { toggle = false } = {}) {
   }
   state.focusProject = nextFocus;
   if (nextFocus && isMobileLayout()) {
-    setPanelCollapsed(true);
+    setPanelCollapsed(true, { moveFocus: Boolean(keyboardOrigin) });
   }
   useSmartInitialFit = false;
   renderStageControls();
@@ -713,8 +1022,6 @@ function focusProject(code, { toggle = false } = {}) {
 }
 
 function focusStation(index, { keyboardOrigin = null } = {}) {
-  focusSequence += 1;
-  const sequence = focusSequence;
   const feature = stationsData.features[index];
   if (!feature) return;
   const props = feature.properties;
@@ -731,6 +1038,7 @@ function focusStation(index, { keyboardOrigin = null } = {}) {
   renderStageControls();
   renderProjectList();
   renderMap({ skipFit: true });
+  const sequence = focusSequence;
   const [lon, lat] = feature.geometry.coordinates;
   const latLng = L.latLng(lat, lon);
   const targetZoom = Math.max(map.getZoom(), 15);
@@ -783,27 +1091,25 @@ function chooseSearchResult(index, { keyboard = false } = {}) {
   const result = activeSearchResults[index];
   if (!result) return;
   const input = document.getElementById("projectSearch");
-  if (keyboard && result.type === "station") {
-    input.focus();
-    clearSearchResults();
-    focusStation(result.index, { keyboardOrigin: input });
-    return;
-  }
-  if (result.type === "project") {
-    focusProject(result.project.code);
-  } else {
-    focusStation(result.index);
-  }
+  if (keyboard) input.focus();
   clearSearchResults();
-  input.blur();
+  if (result.type === "project") {
+    focusProject(result.project.code, { keyboardOrigin: keyboard ? input : null });
+  } else {
+    focusStation(result.index, { keyboardOrigin: keyboard ? input : null });
+  }
+  if (!keyboard) input.blur();
 }
 
 function renderProjectList() {
   const container = document.getElementById("projectList");
   container.innerHTML = "";
 
-  const query = normalizeText(state.searchQuery.trim());
-  const sorted = sortedProjects().filter((project) => projectMatches(project, query));
+  const query = searchQuery(state.searchQuery);
+  const sorted = sortedProjects().filter((project) =>
+    (state.mode !== "service" || projectStatus(project.code, project.stage) === "Đang vận hành") &&
+    projectMatches(project, query),
+  );
 
   if (!sorted.length) {
     container.innerHTML = '<p class="empty-state">Không có tuyến nào khớp với tìm kiếm.</p>';
@@ -823,10 +1129,17 @@ function renderProjectList() {
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.className = "project-checkbox";
-    checkbox.setAttribute("aria-label", `Hiển thị ${project.name}`);
+    const stageOff = state.mode === "planning" && !state.stages[project.stage];
+    checkbox.setAttribute("aria-label", stageOff
+      ? `Bật lớp ${stageLabels[project.stage]} và hiển thị ${project.name}`
+      : `Hiển thị ${project.name}`);
     checkbox.setAttribute("aria-describedby", `project-status-${project.code}`);
-    checkbox.checked = state.projects[project.code] !== false;
+    checkbox.checked = featureVisible({ project_code: project.code, stage: project.stage });
     checkbox.addEventListener("change", () => {
+      if (checkbox.checked && stageOff) {
+        state.stages[project.stage] = true;
+        renderStageControls();
+      }
       state.projects[project.code] = checkbox.checked;
       if (!checkbox.checked && state.focusProject === project.code) {
         state.focusProject = null;
@@ -848,7 +1161,8 @@ function renderProjectList() {
       <span class="project-meta">
         <span class="pill">${escapeHtml(project.code)}</span>
         <span class="pill pill--muted" id="project-status-${escapeHtml(project.code)}">${escapeHtml(statusText)}</span>
-        ${project.stage !== "reference" ? `<span class="pill pill--muted">mục tiêu ${escapeHtml(project.stage)}</span>` : ""}
+        ${project.stage !== "reference" ? `<span class="pill pill--muted">lớp ${escapeHtml(project.stage)}</span>` : ""}
+        ${stageOff ? `<span class="pill pill--muted">Lớp đang tắt</span>` : ""}
         ${length ? `<span class="pill pill--muted">${fmtKm.format(length)} km</span>` : ""}
       </span>
       ${project.code === CAN_GIO_PROJECT ? `<small class="project-meta">${CAN_GIO_PHASE_ONE} ${CAN_GIO_TRANSFER}</small>` : ""}
@@ -860,8 +1174,8 @@ function renderProjectList() {
     focusButton.textContent = state.focusProject === project.code ? "Bỏ zoom" : "Zoom";
     focusButton.setAttribute("aria-pressed", String(state.focusProject === project.code));
     focusButton.setAttribute("aria-label", `${state.focusProject === project.code ? "Bỏ định vị" : "Định vị"} tuyến ${project.name}`);
-    focusButton.addEventListener("click", () => {
-      focusProject(project.code, { toggle: true });
+    focusButton.addEventListener("click", (event) => {
+      focusProject(project.code, { toggle: true, keyboardOrigin: event.detail === 0 ? focusButton : null });
       if (!document.getElementById("sidebar").classList.contains("is-collapsed")) {
         document.querySelector(`.project-item[data-project="${project.code}"] .project-focus`)?.focus();
       }
@@ -869,22 +1183,38 @@ function renderProjectList() {
 
     select.append(checkbox, swatch, content);
     item.append(select, focusButton);
+
+    const line = linesData.features.find(({ properties }) => properties.project_code === project.code);
+    if (line) {
+      const details = document.createElement("details");
+      details.className = "project-details";
+      const summary = document.createElement("summary");
+      summary.textContent = "Chi tiết tuyến";
+      summary.setAttribute("aria-label", `Chi tiết tuyến: ${project.name}`);
+      details.append(summary);
+      // Native disclosure works with keyboard without interacting with map graphics.
+      summary.addEventListener("click", () => {
+        if (!details.open && !details.querySelector(".project-details__body")) {
+          const body = document.createElement("div");
+          body.className = "project-details__body";
+          body.innerHTML = lineDetails(line.properties);
+          details.append(body);
+        }
+      });
+      item.append(details);
+    }
     container.appendChild(item);
   }
 }
 
 function resetFilters() {
-  state.stages = { "2030": true, "2035": false, "2045": false, reference: false };
-  state.projects = Object.fromEntries(projects.map((project) => [project.code, true]));
-  state.showStations = true;
-  state.autoFit = true;
-  state.searchQuery = "";
-  state.focusProject = null;
-  useSmartInitialFit = true;
+  focusSequence += 1;
+  restoreViewDefaults();
   document.getElementById("stationToggle").checked = true;
   document.getElementById("fitToggle").checked = true;
   document.getElementById("projectSearch").value = "";
   clearSearchResults();
+  if (isMobileLayout()) setPanelCollapsed(true, { moveFocus: true });
   renderStageControls();
   renderProjectList();
   renderMap();
@@ -901,40 +1231,62 @@ async function copyText(text) {
     ]);
     if (copied) return;
   }
+  const before = document.activeElement;
   const textarea = document.createElement("textarea");
   textarea.value = text;
   textarea.style.position = "fixed";
   textarea.style.opacity = "0";
+  textarea.tabIndex = -1;
   document.body.appendChild(textarea);
-  textarea.select();
-  const copied = document.execCommand("copy");
-  textarea.remove();
-  if (!copied) {
-    throw new Error("Clipboard unavailable");
+  let copied = false;
+  try {
+    textarea.select();
+    copied = document.execCommand("copy");
+  } finally {
+    textarea.remove();
+    if (document.activeElement === document.body) before?.focus({ preventScroll: true });
   }
+  if (!copied) throw new Error("Clipboard unavailable");
 }
 
 function setupShareButton() {
   const button = document.getElementById("shareMap");
+  const status = document.getElementById("shareMessage");
   const originalText = button.textContent;
+  let resetTextTimer;
   button.addEventListener("click", async () => {
+    if (button.getAttribute("aria-busy") === "true") return;
+    clearTimeout(resetTextTimer);
     syncUrlState();
+    button.setAttribute("aria-busy", "true");
     button.textContent = "Đang chép…";
+    status.textContent = "";
     try {
       await copyText(window.location.href);
       button.textContent = "Đã chép";
+      status.textContent = "Đã chép liên kết bản đồ.";
     } catch {
       button.textContent = "Không chép được";
+      status.textContent = "Không chép được. Bạn có thể sao chép địa chỉ từ thanh trình duyệt.";
+    } finally {
+      button.removeAttribute("aria-busy");
     }
-    setTimeout(() => {
-      button.textContent = originalText;
-    }, 1600);
+    resetTextTimer = setTimeout(() => { button.textContent = originalText; }, 1600);
   });
 }
 
 function setupSearch() {
   const input = document.getElementById("projectSearch");
   const results = document.getElementById("searchResults");
+  // Some browsers make an overflowing listbox tabbable automatically.
+  // Keep the active option in the combobox and let Tab leave the popup.
+  results.tabIndex = -1;
+  const status = document.createElement("span");
+  status.id = "searchStatus";
+  status.className = "search-status";
+  status.setAttribute("role", "status");
+  results.before(status);
+  updateSearchAria();
 
   input.addEventListener("input", () => {
     state.searchQuery = input.value;
@@ -948,6 +1300,10 @@ function setupSearch() {
     }
   });
   input.addEventListener("keydown", (event) => {
+    if (event.key === "Tab" && !results.hidden) {
+      clearSearchResults();
+      return;
+    }
     if (event.key === "Escape") {
       if (!input.value && results.hidden) return;
       event.stopPropagation();
@@ -990,7 +1346,8 @@ function syncPanelState() {
   sidebar.setAttribute("aria-hidden", String(collapsed));
   toggle.classList.toggle("is-visible", collapsed);
   toggle.setAttribute("aria-expanded", String(!collapsed));
-  toggle.setAttribute("aria-label", collapsed ? "Mở bảng điều khiển" : "Đóng bảng điều khiển");
+  toggle.setAttribute("aria-label", collapsed ? "Mở bảng điều khiển: Tìm ga" : "Đóng bảng điều khiển");
+  document.body.classList.toggle("sidebar-collapsed", collapsed);
   const mobileOpen = isMobileLayout() && !collapsed;
   document.body.classList.toggle("panel-open-mobile", mobileOpen);
   document.documentElement.style.setProperty("--mobile-panel-offset", mobileOpen ? `${Math.ceil(sidebar.getBoundingClientRect().height + 20)}px` : "0px");
@@ -1017,9 +1374,9 @@ function setupPanel() {
       map.closePopup();
     }
     setPanelCollapsed(false);
-    if (event.detail === 0) {
-      close.focus();
-    }
+    const input = document.getElementById("projectSearch");
+    if (!input.disabled) input.focus({ preventScroll: true });
+    else if (event.detail === 0) close.focus();
   });
   close.addEventListener("click", () => {
     setPanelCollapsed(true, { moveFocus: true });
@@ -1067,7 +1424,7 @@ function setupPanel() {
 
   window.addEventListener("keydown", (event) => {
     const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
-    if (event.key === "/" && !typing) {
+    if (event.key === "/" && !typing && !document.getElementById("projectSearch").disabled) {
       event.preventDefault();
       setPanelCollapsed(false);
       document.getElementById("projectSearch").focus();
@@ -1095,7 +1452,9 @@ async function fetchNetworkBundle() {
 }
 
 async function loadData() {
-  const bundle = await (window.metroBundlePromise || fetchNetworkBundle());
+  const pending = window.metroBundlePromise;
+  window.metroBundlePromise = null;
+  const bundle = await (pending || fetchNetworkBundle());
   const features = bundle.features || [];
   linesData = {
     type: "FeatureCollection",
@@ -1118,70 +1477,106 @@ async function loadData() {
   state.projects = Object.fromEntries(projects.map((project) => [project.code, true]));
 }
 
-async function init() {
-  try {
-    await loadData();
-    applyInitialUrlState();
-    setupPanel();
-    renderStageControls();
-    renderProjectList();
-    renderSearchResults();
-    setupSearch();
-    setupShareButton();
-    renderMap({ forceFit: Boolean(state.focusProject), skipFit: Boolean(initialUrlView) });
-    if (initialUrlView) {
-      map.setView([initialUrlView.lat, initialUrlView.lng], initialUrlView.zoom, { animate: false });
-      initialUrlView = null;
-    }
-    if (!Number.isFinite(map.getZoom())) {
-      map.setView([10.7769, 106.7009], 11, { animate: false });
-    }
-    urlStateReady = true;
-    syncUrlState();
+function setupLoadedControls() {
+  setupSearch();
+  setupShareButton();
+  map.on("moveend", () => {
     syncStationLabelVisibility();
-    map.on("moveend", () => {
-      syncStationLabelVisibility();
-      scheduleUrlSync();
-    });
-    map.on("popupopen", (event) => {
-      activePopup = event.popup;
+    scheduleUrlSync();
+  });
+  map.on("popupopen", (event) => {
+    activePopup = event.popup;
+    // A tapped feature lives above the drawer; clear the drawer before positioning its details.
+    if (isMobileLayout() && !document.getElementById("sidebar").classList.contains("is-collapsed")) {
+      setPanelCollapsed(true);
+    } else {
       refreshPopupOptions(activePopup);
-    });
-    map.on("popupclose", (event) => {
-      if (activePopup === event.popup) {
-        activePopup = null;
-      }
-    });
-    window.addEventListener("resize", () => {
-      syncPanelState();
-      refreshPopupOptions(activePopup);
-    });
-    map.getContainer().addEventListener("click", (event) => {
-      const button = event.target.closest("[data-focus-project]");
-      if (!button) return;
-      event.preventDefault();
-      focusProject(button.dataset.focusProject, { toggle: true });
-    });
+    }
+  });
+  map.on("popupclose", (event) => {
+    if (activePopup === event.popup) activePopup = null;
+  });
+  window.addEventListener("resize", syncPanelState);
+  window.addEventListener("hashchange", applyExternalHash);
+  window.addEventListener("popstate", applyExternalHash);
+  map.getContainer().addEventListener("click", (event) => {
+    const button = event.target.closest("[data-focus-project]");
+    if (!button) return;
+    event.preventDefault();
+    focusProject(button.dataset.focusProject, { toggle: true });
+  });
 
-    document.getElementById("stationToggle").addEventListener("change", (event) => {
-      state.showStations = event.target.checked;
-      renderMap();
-    });
-    document.getElementById("fitToggle").addEventListener("change", (event) => {
-      state.autoFit = event.target.checked;
-      if (state.autoFit) {
-        renderMap();
-      } else {
-        scheduleUrlSync();
-      }
-    });
-    document.getElementById("resetFilters").addEventListener("click", resetFilters);
-  } catch (error) {
-    console.error(error);
-    document.getElementById("loading").textContent = "Không tải được dữ liệu. Vui lòng thử lại.";
+  document.getElementById("stationToggle").addEventListener("change", (event) => {
+    state.showStations = event.target.checked;
+    renderMap();
+  });
+  document.getElementById("fitToggle").addEventListener("change", (event) => {
+    state.autoFit = event.target.checked;
+    if (state.autoFit) renderMap();
+    else scheduleUrlSync();
+  });
+  document.getElementById("planningMode").addEventListener("click", () => selectMapMode("planning"));
+  document.getElementById("serviceMode").addEventListener("click", () => selectMapMode("service"));
+  document.getElementById("modeShortcut").addEventListener("click", () => {
+    selectMapMode(state.mode === "service" ? "planning" : "service");
+  });
+  document.getElementById("restoreLayers").addEventListener("click", restoreVisibleLayers);
+  document.getElementById("resetFilters").addEventListener("click", resetFilters);
+  for (const id of ["projectSearch", "stationToggle", "fitToggle", "planningMode", "serviceMode", "shareMap", "resetFilters"]) {
+    document.getElementById(id).disabled = false;
+  }
+  document.getElementById("modeShortcut").hidden = false;
+}
+
+function init() {
+  if (!window.L || window.metroStartupFailed) {
+    window.showMetroStartupFailure();
     return;
   }
-  document.getElementById("loading").classList.add("is-hidden");
+  setupMap();
+  setupPanel();
+  const loading = document.getElementById("loading");
+  const message = document.getElementById("loadingMessage");
+  const spinner = document.getElementById("loadingSpinner");
+  const retry = document.getElementById("retryLoad");
+
+  async function loadAndStart() {
+    const focusWasRetry = document.activeElement === retry;
+    retry.disabled = true;
+    spinner.hidden = false;
+    message.textContent = "Đang tải dữ liệu bản đồ…";
+    try {
+      await loadData();
+    } catch (error) {
+      console.warn("Metro bundle unavailable:", error.message);
+      if (window.metroStartupFailed) return;
+      spinner.hidden = true;
+      message.textContent = "Không tải được dữ liệu bản đồ.";
+      retry.disabled = false;
+      retry.hidden = false;
+      if (focusWasRetry && document.activeElement === document.body) retry.focus();
+      return;
+    }
+    if (window.metroStartupFailed) return;
+    try {
+      renderLocationView();
+      setupLoadedControls();
+      syncUrlState();
+      loading.classList.add("is-hidden");
+      if (focusWasRetry && (document.activeElement === document.body || document.activeElement === retry)) {
+        const focusTarget = document.getElementById("sidebar").classList.contains("is-collapsed")
+          ? document.getElementById("panelToggle")
+          : document.getElementById("projectSearch");
+        focusTarget.focus({ preventScroll: true });
+      }
+    } catch (error) {
+      console.error(error);
+      window.showMetroStartupFailure();
+    }
+  }
+
+  retry.addEventListener("click", loadAndStart);
+  loadAndStart();
 }
 
 init();

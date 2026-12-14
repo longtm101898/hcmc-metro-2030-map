@@ -128,7 +128,7 @@ python scripts/build_network_bundle.py
 ## Regression checks
 
 - Data helper: `python3 -m unittest discover -s scripts`.
-- Browser: with Node 20+, Playwright and Chromium available, run `node --test tests/runtime-regressions.cjs`. Set `CHROMIUM_BIN` to use an existing executable. The test server runs on loopback and stubs basemap tiles.
+- Browser: with Node 20+, Playwright and Chromium available, run `node --test --test-concurrency=1 tests/*.cjs`. Set `CHROMIUM_BIN` to use an existing executable. The suites use a local server and controlled basemap responses. With WebKit installed, `METRO_ENGINE=webkit node --test --test-concurrency=1 tests/enduser-*.cjs` runs applicable discovery and resilience checks there.
 - With the same Python/pyproj/PROJ toolchain and source snapshots, a second bundle build should produce identical bytes and the same URL hash. Tiny rounding differences across toolchain versions are possible.
 
 ## Deploy to Vercel
@@ -162,3 +162,10 @@ When reusing the map, keep these attributions visible:
 - Đồng Nai public consultation materials for the Thủ Thiêm–Long Thành FEED design
 - © OpenStreetMap contributors, ODbL, for OSM-derived line/station geometry and basemap attribution
 - Esri World Light Gray Canvas
+
+### Route and station discovery
+
+- Numbered route searches match the full number, not a digit prefix. A general Metro 1 search leads with the operating Bến Thành–Suối Tiên segment while results for the Bình Dương segment remain available.
+- Search accepts the [operator's shorter station names](https://hurc.metrohcm.ttgt.vn/) Ga Văn Thánh (L104) and Ga Suối Tiên (L114), city visitor terms [Opera House](https://hello.hochiminhcity.gov.vn/en/discover/nha-hat-lon-thanh-pho) (L102) and [Ben Thanh Market](https://hello.hochiminhcity.gov.vn/en/discover/cho-ben-thanh) (L101), and Suoi Tien Theme Park ([the park recommends Đại học Quốc gia](https://suoitien.vn/suoi-tien-o-dau-huong-dan-lo-trinh-di-chuyen-nhanh-chong), L113, not L114). Airport terms refer to planned routes; the [City Press Center](https://ttbc-hcm.gov.vn/bi-thu-thanh-uy-tphcm-nam-2026-khoi-cong-tuyen-metro-ket-noi-san-bay-tan-son-nhat-va-san-bay-long-thanh-1020819.html) distinguishes the Tân Sơn Nhất–Phú Hữu and Thủ Thiêm–Long Thành projects. Cần Giờ station is listed as planned without an invented marker.
+- The [October 2026 MAUR briefing](https://tphcm.chinhphu.vn/chuan-bi-khoi-cong-them-3-tuyen-metro-dai-gan-91-km-101261002170840728.htm) identifies ST02 Tao Đàn, ST06 Phạm Văn Hai, ST07 Bảy Hiền and ST10 Phạm Văn Bạch. These aliases apply to the existing H.2a1 records, not to published passenger signage. The same briefing describes planned connections at Bà Quẹo, Tao Đàn and Phú Hữu.
+- When visible station records share an exact display position, the map offers their separate route/status entries rather than silently choosing whichever is painted last. This is not a statement about a physical transfer. In the route card, **Chi tiết tuyến** also exposes route details and the ordered Metro 1 station roster without relying on map clicks.

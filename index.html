@@ -13,27 +13,70 @@
     <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
     <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
     <link rel="dns-prefetch" href="https://server.arcgisonline.com" />
+    <style>
+      [hidden] { display: none !important; }
+      body[data-metro-startup="failed"] #loading {
+        position: fixed; inset: auto 12px; bottom: 12px; top: auto; left: 12px;
+        transform: none; z-index: 2000; padding: 14px;
+        background: #222; color: #fff; border-radius: 10px;
+      }
+    </style>
     <script>
+      window.showMetroStartupFailure = () => {
+        window.metroStartupFailed = true;
+        const showFailure = () => {
+          document.body.dataset.metroStartup = "failed";
+          const loading = document.getElementById("loading");
+          loading.classList.remove("is-hidden");
+          document.getElementById("loadingSpinner").hidden = true;
+          document.getElementById("loadingMessage").textContent = "Không tải được giao diện bản đồ.";
+          document.getElementById("retryLoad").hidden = true;
+          document.getElementById("reloadMetro").hidden = false;
+        };
+        if (document.getElementById("loading")) showFailure();
+        else window.addEventListener("DOMContentLoaded", showFailure, { once: true });
+      };
       window.METRO_NETWORK_BUNDLE_URL = "./data/metro-network-bundle.geojson?v=460dc1d70c09";
       window.metroBundlePromise = fetch(window.METRO_NETWORK_BUNDLE_URL).then((response) => {
         if (!response.ok) throw new Error("Không tải được dữ liệu GeoJSON");
         return response.json();
       });
+      // The deferred app may start after a fast failure; keep the promise for explicit recovery.
+      window.metroBundlePromise.catch(() => {});
     </script>
-    <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="./assets/styles.css" />
+    <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" onerror="window.showMetroStartupFailure()" />
+    <link rel="stylesheet" href="./assets/styles.css?v=cde5c36ea7ac" onerror="window.showMetroStartupFailure()" />
   </head>
   <body>
     <div id="map" role="region" aria-label="Bản đồ metro TP.HCM"></div>
+    <div class="map-quick-actions">
+      <button id="modeShortcut" class="map-action" type="button" aria-pressed="false" hidden>Chỉ tuyến đang chạy</button>
+    </div>
+    <div id="mapEmpty" class="map-empty" hidden>
+      <p id="mapEmptyMessage" role="status">Không có tuyến đang hiển thị.</p>
+      <button id="restoreLayers" class="map-action" type="button">Bật lại lớp mặc định</button>
+    </div>
+    <div id="basemapNotice" class="basemap-notice" hidden>
+      <p id="basemapMessage" role="status"></p>
+      <button id="retryBasemap" class="map-action" type="button">Tải lại nền</button>
+    </div>
 
     <button id="panelToggle" class="panel-toggle" type="button" aria-controls="sidebar" aria-expanded="true">
       <span class="panel-toggle__lines" aria-hidden="true"></span>
+      <span class="panel-toggle__label">Tìm ga</span>
     </button>
 
     <aside id="sidebar" class="sidebar" aria-label="Bộ lọc bản đồ">
       <div class="sidebar-topbar">
         <div class="sheet-handle" aria-hidden="true"></div>
         <button id="panelClose" class="panel-close" type="button" aria-label="Đóng bảng điều khiển">×</button>
+      </div>
+      <div class="panel-search">
+        <div class="search-field">
+          <svg class="search-icon" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.2"></circle><path d="m11.7 11.7 4 4"></path></svg>
+          <input id="projectSearch" type="search" disabled placeholder="Tìm tuyến hoặc ga…" autocomplete="off" aria-label="Tìm tuyến hoặc ga" role="combobox" aria-controls="searchResults" aria-expanded="false" aria-autocomplete="list" />
+        </div>
+        <div id="searchResults" class="search-results" role="listbox" aria-label="Kết quả tìm kiếm" hidden></div>
       </div>
       <div class="sidebar-scroll">
         <header class="sidebar__header">
@@ -52,18 +95,26 @@
       </section>
 
       <section class="control-section" aria-labelledby="stage-title">
-        <h2 id="stage-title">Giai đoạn</h2>
-        <div id="stageControls" class="segmented" role="group" aria-label="Chọn giai đoạn"></div>
+        <h2 id="stage-title">Chế độ bản đồ</h2>
+        <div class="map-modes segmented" role="group" aria-label="Chế độ bản đồ">
+          <button id="planningMode" class="stage-button" type="button" aria-pressed="true" disabled>Quy hoạch</button>
+          <button id="serviceMode" class="stage-button" type="button" aria-pressed="false" disabled>Đang chạy</button>
+        </div>
+        <div id="planningLayers">
+          <p class="layer-caption">Mốc quy hoạch, không phải ngày mở cửa</p>
+          <div id="stageControls" class="segmented" role="group" aria-label="Chọn lớp quy hoạch"></div>
+        </div>
+        <p id="serviceCaption" class="layer-caption" hidden>Chỉ hiển thị tuyến đang chở khách.</p>
       </section>
 
       <section class="control-section" aria-labelledby="display-title">
         <h2 id="display-title">Hiển thị</h2>
         <label class="switch-row">
-          <input id="stationToggle" type="checkbox" checked />
+          <input id="stationToggle" type="checkbox" checked disabled />
           <span>Điểm ga/stop</span>
         </label>
         <label class="switch-row">
-          <input id="fitToggle" type="checkbox" checked />
+          <input id="fitToggle" type="checkbox" checked disabled />
           <span>Tự động zoom theo lựa chọn</span>
         </label>
       </section>
@@ -72,15 +123,11 @@
         <div class="section-heading">
           <h2 id="projects-title">Tuyến</h2>
           <div class="section-actions">
-            <button id="shareMap" type="button" class="text-button">Chia sẻ</button>
-            <button id="resetFilters" type="button" class="text-button">Đặt lại</button>
+            <button id="shareMap" type="button" disabled class="text-button">Chia sẻ</button>
+            <button id="resetFilters" type="button" disabled class="text-button">Đặt lại</button>
+            <span id="shareMessage" class="visually-hidden" role="status"></span>
           </div>
         </div>
-        <div class="search-field">
-          <svg class="search-icon" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.2"></circle><path d="m11.7 11.7 4 4"></path></svg>
-          <input id="projectSearch" type="search" placeholder="Tìm tuyến hoặc ga…" autocomplete="off" aria-label="Tìm tuyến hoặc ga" role="combobox" aria-controls="searchResults" aria-expanded="false" aria-autocomplete="list" />
-        </div>
-        <div id="searchResults" class="search-results" role="listbox" aria-label="Kết quả tìm kiếm" hidden></div>
         <div id="projectList" class="project-list"></div>
       </section>
 
@@ -99,9 +146,15 @@
       </div>
     </aside>
 
-    <div id="loading" class="loading"><span class="loading-spinner" aria-hidden="true"></span>Đang tải dữ liệu bản đồ…</div>
+    <div id="loading" class="loading">
+      <span id="loadingSpinner" class="loading-spinner" aria-hidden="true"></span>
+      <span id="loadingMessage" role="status">Đang tải dữ liệu bản đồ…</span>
+      <button id="retryLoad" class="map-action" type="button" hidden>Thử lại</button>
+      <button id="reloadMetro" class="map-action" type="button" onclick="window.location.reload()" hidden>Tải lại trang</button>
+    </div>
+    <noscript>Bản đồ tương tác cần JavaScript.</noscript>
 
-    <script src="./vendor/leaflet/leaflet.js" defer></script>
-    <script src="./assets/app.js?v=8e703ec3066b" defer></script>
+    <script src="./vendor/leaflet/leaflet.js" defer onerror="window.showMetroStartupFailure()"></script>
+    <script src="./assets/app.js?v=31e710a2c3df" defer onerror="window.showMetroStartupFailure()"></script>
   </body>
 </html>
