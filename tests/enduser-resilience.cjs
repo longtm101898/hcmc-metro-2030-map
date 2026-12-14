@@ -312,17 +312,25 @@ test('native raster cap keeps z20 in URL; base-only retry preserves selected sta
   await page.getByRole('option').filter({hasText:'Ga Ba Son'}).first().tap();
   await page.locator('.leaflet-popup .popup-title').waitFor();
   await page.waitForFunction(() => {
+    // Opening the station may still be auto-panning. The old hash can already
+    // match one animation frame, so require idle pan + the committed address.
+    if (map._panAnim?._inProgress || map._animatingZoom) return false;
     const {lat,lng}=map.getCenter();
     const url=new URLSearchParams(location.hash.slice(1));
     return url.get('lat') === lat.toFixed(5) && url.get('lng') === lng.toFixed(5);
   });
   const former = {url:page.url(), camera:await camera(page)};
+  await page.evaluate(() => {
+    window.retryCameraMoves = 0;
+    map.on('movestart', () => { window.retryCameraMoves += 1; });
+  });
   const requests = seen.length;
   fail=false;
   await page.locator('#retryBasemap').tap();
   await page.locator('#basemapNotice').waitFor({state:'hidden'});
   assert(seen.length>requests);
   assert(seen.slice(requests).every(url => url.includes('_Base/') && url.includes('/tile/16/')));
+  assert.equal(await page.evaluate(() => window.retryCameraMoves), 0);
   assert.deepEqual(await camera(page),former.camera);
   assert.equal(page.url(),former.url);
   assert.equal(await page.locator('.leaflet-popup .popup-title').textContent(),'Ga Ba Son');
