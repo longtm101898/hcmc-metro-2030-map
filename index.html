@@ -14,7 +14,7 @@
     <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
     <link rel="dns-prefetch" href="https://server.arcgisonline.com" />
     <script>
-      window.METRO_NETWORK_BUNDLE_URL = "./data/metro-network-bundle.geojson?v=e577d36d3b5e";
+      window.METRO_NETWORK_BUNDLE_URL = "./data/metro-network-bundle.geojson?v=460dc1d70c09";
       window.metroBundlePromise = fetch(window.METRO_NETWORK_BUNDLE_URL).then((response) => {
         if (!response.ok) throw new Error("Không tải được dữ liệu GeoJSON");
         return response.json();
@@ -46,9 +46,9 @@
       </header>
 
       <section class="notice" aria-label="Lưu ý dữ liệu">
-        <strong>Cập nhật 11/12/2026:</strong> bản đồ đã phản ánh mục tiêu mới nhất của TP.HCM gồm Metro số 1
-        đang vận hành và 8 tuyến/đoạn ưu tiên đến 2030. B.1, B.2 và các đoạn Metro số 2 dùng geometry OSM/OSRM
-        được đối chiếu hồ sơ/báo cáo 2026; đây vẫn là dữ liệu tham khảo, không phải tim tuyến pháp lý.
+        <strong>Đối chiếu 11/12/2026:</strong> Trong lớp 2030, chỉ Metro số 1 đoạn Bến Thành–Suối Tiên đang chở khách.
+        Tám tuyến/đoạn còn lại là dự án ưu tiên; 2030 là mốc quy hoạch, không phải ngày mở cửa.
+        Hướng tuyến và vị trí ga trên bản đồ chỉ để tham khảo.
       </section>
 
       <section class="control-section" aria-labelledby="stage-title">
@@ -89,6 +89,7 @@
         <ul>
           <li>Nguồn geometry chính: Sở QHKT TP.HCM, service <code>HCM/GTCC</code>.</li>
           <li>Thủ Thiêm–Long Thành: hồ sơ thiết kế FEED/tham vấn công chúng của Đồng Nai (04/2026), 47,7 km, vị trí S01–S20 tham khảo; đoạn nét đứt nâu sau S20 là nhánh depot.</li>
+          <li>Bến Thành–Cần Giờ: <a href="https://tphcm.baochinhphu.vn/tphcm-chap-thuan-nha-dau-tu-tuyen-metro-ben-thanh-can-gio-101251208152338709.htm" target="_blank" rel="noreferrer">Giai đoạn 1 gồm ga Bến Thành và ga Cần Giờ</a>. Dự kiến <a href="https://tphcm.baochinhphu.vn/tang-toc-thi-cong-tuyen-duong-sat-ben-thanh-can-gio-101261030163133862.htm" target="_blank" rel="noreferrer">kết nối Metro số 1 tại Bến Thành</a>. Bốn điểm GIS không tên được giữ trong dữ liệu nguồn, không hiển thị như các ga đã duyệt.</li>
           <li>Nền bản đồ: Esri World Light Gray Canvas / © OpenStreetMap contributors.</li>
           <li>Tên/vị trí ga Metro số 1, Metro số 2 Bến Thành–Thủ Thiêm, B.1 và B.2 bổ sung từ OpenStreetMap (ODbL), có hiệu chỉnh/đối chiếu hồ sơ công bố 2026; tên/vị trí ga Thủ Thiêm–Long Thành từ CAD FEED.</li>
           <li>Metro số 2 Tham Lương–An Hạ/2S có 26 ga S01–S26 nội suy theo lý trình tim ga trong ĐTM 11/2026, đặt trên geometry đường Trường Chinh–QL22 từ OSM/OSRM. Đây là vị trí tham khảo, chưa phải tọa độ tim ga CAD được duyệt.</li>
@@ -101,6 +102,6 @@
     <div id="loading" class="loading"><span class="loading-spinner" aria-hidden="true"></span>Đang tải dữ liệu bản đồ…</div>
 
     <script src="./vendor/leaflet/leaflet.js" defer></script>
-    <script src="./assets/app.js" defer></script>
+    <script src="./assets/app.js?v=8e703ec3066b" defer></script>
   </body>
 </html>

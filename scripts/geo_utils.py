@@ -45,7 +45,7 @@ def rdp(points, tolerance):
 
 
 def round_coordinates(value, digits=5):
-    if isinstance(value, list):
+    if isinstance(value, (list, tuple)):
         if value and all(isinstance(item, (int, float)) for item in value):
             return [round(item, digits) for item in value]
         return [round_coordinates(item, digits) for item in value]

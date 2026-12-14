@@ -6,6 +6,27 @@ const stageLabels = {
   reference: "Tham khảo",
 };
 
+// Sourced status snapshot (see “Status and station evidence” in README).
+const AUDITED_PROJECT_STATUS = new Map([
+  ["H.1a", "Đang vận hành"],
+  ["H.2a1", "Đang thi công"],
+  ["H.2a2", "Đã khởi công"],
+  ["H.12", "Đang thi công"],
+  ["H.2b", "Chuẩn bị khởi công"],
+  ["B.1", "Chuẩn bị khởi công"],
+  ["B.2", "Chuẩn bị khởi công"],
+  ["H.6a", "Chuẩn bị khởi công"],
+  ["TT.LT", "Chuẩn bị khởi công"],
+]);
+
+const CAN_GIO_PROJECT = "H.12";
+const CAN_GIO_PHASE_ONE = "Giai đoạn 1: ga Bến Thành và ga Cần Giờ.";
+const CAN_GIO_TRANSFER = "Dự kiến kết nối Metro số 1 tại Bến Thành.";
+
+function projectStatus(projectCode, stage) {
+  return AUDITED_PROJECT_STATUS.get(projectCode) ?? (stage === "reference" ? "Lớp tham khảo" : "Chưa xác minh vận hành");
+}
+
 const state = {
   stages: { "2030": true, "2035": false, "2045": false, reference: false },
   projects: {},
@@ -15,7 +36,9 @@ const state = {
   focusProject: null,
 };
 
+const mapZoomLimits = { minZoom: 0, maxZoom: 20 };
 const map = L.map("map", {
+  ...mapZoomLimits,
   zoomControl: false,
   preferCanvas: true,
   zoomAnimation: !prefersReducedMotion(),
@@ -29,11 +52,11 @@ const esriAttribution =
 L.layerGroup([
   L.tileLayer(
     "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
-    { maxZoom: 20, attribution: esriAttribution },
+    { ...mapZoomLimits, attribution: esriAttribution },
   ),
   L.tileLayer(
     "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
-    { maxZoom: 20 },
+    mapZoomLimits,
   ),
 ]).addTo(map);
 
@@ -155,7 +178,7 @@ function lineStyle(props, casing = false) {
 function linePopup(props) {
   const rows = [
     ["Mã tuyến", props.project_code],
-    ["Giai đoạn", props.stage === "reference" ? "Tham khảo" : `Đến ${props.stage}`],
+    ["Mốc quy hoạch", props.stage === "reference" ? "Tham khảo" : `Đến ${props.stage}`],
     ["Chiều dài", props.length_km_source ? `${fmtKm.format(props.length_km_source)} km` : props.geometry_length_km ? `≈${fmtKm.format(props.geometry_length_km)} km` : "—"],
     ["Tiến độ", props.schedule || "—"],
     ["Trạng thái", props.status || "—"],
@@ -165,6 +188,9 @@ function linePopup(props) {
     rows.splice(3, 0, ["Geometry đoạn chở khách", `≈${fmtKm.format(props.passenger_geometry_length_km)} km`]);
     rows.splice(4, 0, ["Nhánh depot", `≈${fmtKm.format(props.depot_connection_length_km)} km`]);
   }
+  const phaseNote = props.project_code === CAN_GIO_PROJECT
+    ? `<p class="popup-note">${CAN_GIO_PHASE_ONE} ${CAN_GIO_TRANSFER} Bốn điểm GIS không tên chưa đối chiếu được với hồ sơ dự án nên không hiển thị. <a href="https://tphcm.baochinhphu.vn/tphcm-chap-thuan-nha-dau-tu-tuyen-metro-ben-thanh-can-gio-101251208152338709.htm" target="_blank" rel="noreferrer">Phạm vi đầu tư</a> · <a href="https://tphcm.baochinhphu.vn/tang-toc-thi-cong-tuyen-duong-sat-ben-thanh-can-gio-101261030163133862.htm" target="_blank" rel="noreferrer">Kết nối Bến Thành</a>.</p>`
+    : "";
   const sourceLink = props.source_url?.startsWith("https://")
     ? `<p class="popup-note">Nguồn chi tiết: <a href="${escapeHtml(props.source_url)}" target="_blank" rel="noreferrer">${escapeHtml(props.source || "tài liệu nguồn")}</a>.</p>`
     : "";
@@ -174,6 +200,7 @@ function linePopup(props) {
       ${rows.map(([key, value]) => `<dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd>`).join("")}
     </dl>
     ${sourceLink}
+    ${phaseNote}
     <div class="popup-actions"><button class="popup-action" type="button" data-focus-project="${escapeHtml(props.project_code)}">${state.focusProject === props.project_code ? "Bỏ zoom tuyến" : "Zoom tuyến"}</button></div>
     <p class="popup-note">Geometry là lớp quy hoạch/thiết kế tham khảo; không dùng như tim tuyến thi công hoặc ranh thu hồi.</p>
   `;
@@ -182,11 +209,14 @@ function linePopup(props) {
 function stationPopup(props) {
   const rows = [
     ["Tên ga", props.station_name || "—"],
-    ["Mã ga", props.station_code || "—"],
+    props.project_station_code
+      ? ["Mã trong hồ sơ dự án", props.project_station_code]
+      : ["Mã ga", props.station_code || "—"],
     ["Tuyến", `${props.project_code} · ${props.project_name}`],
+    ["Trạng thái tuyến", projectStatus(props.project_code, props.stage)],
     ["Loại", props.station_category || "—"],
     ["Kết cấu", props.station_structure?.trim() || "—"],
-    ["Giai đoạn", props.stage === "reference" ? "Tham khảo" : `Đến ${props.stage}`],
+    ["Mốc quy hoạch", props.stage === "reference" ? "Tham khảo" : `Đến ${props.stage}`],
     ["Quyết định", props.approval_decision || "—"],
   ];
   if (props.chainage) {
@@ -195,6 +225,9 @@ function stationPopup(props) {
   if (props.location_note) {
     rows.splice(3, 0, ["Vị trí mô tả", props.location_note]);
   }
+  const codeNote = props.project_station_code_source_url?.startsWith("https://")
+    ? `<p class="popup-note"><a href="${escapeHtml(props.project_station_code_source_url)}" target="_blank" rel="noreferrer">Nguồn mã dự án</a>. Mã này không xác nhận ký hiệu trên biển ga khi khai thác.</p>`
+    : "";
   const note = props.station_name
     ? `${props.source || "Nguồn bổ sung"}; ${props.position_method || "vị trí tham khảo"}.`
     : "Lớp GIS không cung cấp tên ga cho điểm này.";
@@ -204,6 +237,7 @@ function stationPopup(props) {
       ${rows.map(([key, value]) => `<dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd>`).join("")}
     </dl>
     <div class="popup-actions"><button class="popup-action" type="button" data-focus-project="${escapeHtml(props.project_code)}">${state.focusProject === props.project_code ? "Bỏ zoom tuyến" : "Zoom tuyến"}</button></div>
+    ${codeNote}
     <p class="popup-note">${escapeHtml(note)}</p>
   `;
 }
@@ -215,7 +249,7 @@ function includeInSmartInitialView(projectCode) {
   return !INITIAL_VIEW_EXCLUDED_PROJECTS.has(projectCode);
 }
 
-function renderMap({ skipFit = false } = {}) {
+function renderMap({ skipFit = false, forceFit = false } = {}) {
   map.closePopup();
   lineCasingLayer.clearLayers();
   lineLayer.clearLayers();
@@ -231,7 +265,7 @@ function renderMap({ skipFit = false } = {}) {
     !state.stages["2045"] &&
     !state.stages.reference;
 
-  const shouldFit = !skipFit && (state.autoFit || state.focusProject || smartInitialFit);
+  const shouldFit = !skipFit && (forceFit || state.autoFit || smartInitialFit);
   const popupLayerOptions = popupOptions();
   const visibleLineFeatures = linesData.features.filter((feature) => featureVisible(feature.properties));
   if (state.focusProject) {
@@ -257,7 +291,9 @@ function renderMap({ skipFit = false } = {}) {
   }
 
   if (state.showStations) {
-    const visibleStationFeatures = stationsData.features.filter((feature) => featureVisible(feature.properties));
+    const visibleStationFeatures = stationsData.features.filter(({ properties }) =>
+      featureVisible(properties) && (properties.project_code !== CAN_GIO_PROJECT || properties.station_name),
+    );
     if (state.focusProject) {
       visibleStationFeatures.sort((a, b) => Number(a.properties.project_code === state.focusProject) - Number(b.properties.project_code === state.focusProject));
     }
@@ -420,11 +456,11 @@ function applyInitialUrlState() {
     if (
       Number.isFinite(lat) &&
       Number.isFinite(lng) &&
-      Number.isFinite(zoom) &&
+      Number.isInteger(zoom) &&
       Math.abs(lat) <= 90 &&
       Math.abs(lng) <= 180 &&
-      zoom >= 8 &&
-      zoom <= 19
+      zoom >= map.getMinZoom() &&
+      zoom <= map.getMaxZoom()
     ) {
       initialUrlView = { lat, lng, zoom };
       useSmartInitialFit = false;
@@ -505,6 +541,7 @@ function stationSearchText(feature) {
   const text = normalizeText([
     props.station_name,
     props.station_code,
+    props.project_station_code,
     props.chainage,
     props.location_note,
     props.project_code,
@@ -549,6 +586,7 @@ function stationSearchScore(feature, query) {
   const props = feature.properties;
   return Math.min(
     textMatchScore(props.station_code, query),
+    textMatchScore(props.project_station_code, query),
     textMatchScore(props.station_name, query),
     textMatchScore(props.chainage, query),
     textMatchScore(props.location_note, query),
@@ -601,13 +639,13 @@ function renderSearchResults() {
       const project = result.project;
       button.innerHTML = `
         <span class="result-swatch" style="--result-color:${escapeHtml(project.color)}"></span>
-        <span class="result-main"><strong>${escapeHtml(project.name)}</strong><small>${escapeHtml(project.code)} · tuyến ${escapeHtml(project.stage)}</small></span>
+        <span class="result-main"><strong>${escapeHtml(project.name)}</strong><small>${escapeHtml(projectStatus(project.code, project.stage))} · ${escapeHtml(project.code)}${project.stage === "reference" ? "" : ` · mục tiêu ${escapeHtml(project.stage)}`}</small></span>
       `;
     } else {
       const props = result.feature.properties;
       button.innerHTML = `
         <span class="result-swatch result-swatch--station" style="--result-color:${escapeHtml(props.color || "#007aff")}"></span>
-        <span class="result-main"><strong>${escapeHtml(props.station_name)}</strong><small>${escapeHtml(props.station_code || props.project_code)} · ${escapeHtml(props.project_name)}</small></span>
+        <span class="result-main"><strong>${escapeHtml(props.station_name)}</strong><small>${escapeHtml(projectStatus(props.project_code, props.stage))} · ${escapeHtml(props.project_station_code || props.station_code || props.project_code)} · ${escapeHtml(props.project_name)}</small></span>
       `;
     }
     container.appendChild(button);
@@ -671,10 +709,10 @@ function focusProject(code, { toggle = false } = {}) {
   useSmartInitialFit = false;
   renderStageControls();
   renderProjectList();
-  renderMap();
+  renderMap({ forceFit: Boolean(nextFocus) });
 }
 
-function focusStation(index) {
+function focusStation(index, { keyboardOrigin = null } = {}) {
   focusSequence += 1;
   const sequence = focusSequence;
   const feature = stationsData.features[index];
@@ -687,7 +725,7 @@ function focusStation(index) {
   }
   state.focusProject = props.project_code;
   if (isMobileLayout()) {
-    setPanelCollapsed(true);
+    setPanelCollapsed(true, { moveFocus: Boolean(keyboardOrigin) });
   }
   useSmartInitialFit = false;
   renderStageControls();
@@ -698,7 +736,35 @@ function focusStation(index) {
   const targetZoom = Math.max(map.getZoom(), 15);
   const shouldMove = !map.getCenter().equals(latLng) || map.getZoom() !== targetZoom;
   const openPopup = () => {
-    L.popup(popupOptions()).setLatLng(latLng).setContent(stationPopup(props)).openOn(map);
+    const returnTarget = () => keyboardOrigin?.closest("[inert]")
+      ? document.getElementById("panelToggle")
+      : keyboardOrigin;
+    const originHadFocus = keyboardOrigin && document.activeElement === returnTarget();
+    const popup = L.popup(popupOptions()).setLatLng(latLng).setContent(stationPopup(props)).openOn(map);
+    if (!originHadFocus) return;
+
+    // Leaflet can hide the popup while laying it out. Do not focus a hidden heading.
+    const focusDeadline = performance.now() + 500;
+    const focusHeading = () => {
+      if (!map.hasLayer(popup) || document.activeElement !== returnTarget()) return;
+      const heading = popup.getElement()?.querySelector(".popup-title");
+      if (!heading) return;
+      if (getComputedStyle(heading).visibility !== "visible") {
+        if (performance.now() < focusDeadline) requestAnimationFrame(focusHeading);
+        return;
+      }
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+      if (document.activeElement !== heading) return;
+      popup.once("remove", () => {
+        const active = document.activeElement;
+        if (active !== document.body && !popup.getElement()?.contains(active)) return;
+        const target = returnTarget();
+        target.focus();
+        if (target === keyboardOrigin) clearSearchResults();
+      });
+    };
+    requestAnimationFrame(focusHeading);
   };
   if (shouldMove && !prefersReducedMotion()) {
     map.once("moveend", () => {
@@ -713,16 +779,23 @@ function focusStation(index) {
   }
 }
 
-function chooseSearchResult(index) {
+function chooseSearchResult(index, { keyboard = false } = {}) {
   const result = activeSearchResults[index];
   if (!result) return;
+  const input = document.getElementById("projectSearch");
+  if (keyboard && result.type === "station") {
+    input.focus();
+    clearSearchResults();
+    focusStation(result.index, { keyboardOrigin: input });
+    return;
+  }
   if (result.type === "project") {
     focusProject(result.project.code);
   } else {
     focusStation(result.index);
   }
   clearSearchResults();
-  document.getElementById("projectSearch").blur();
+  input.blur();
 }
 
 function renderProjectList() {
@@ -751,6 +824,7 @@ function renderProjectList() {
     checkbox.type = "checkbox";
     checkbox.className = "project-checkbox";
     checkbox.setAttribute("aria-label", `Hiển thị ${project.name}`);
+    checkbox.setAttribute("aria-describedby", `project-status-${project.code}`);
     checkbox.checked = state.projects[project.code] !== false;
     checkbox.addEventListener("change", () => {
       state.projects[project.code] = checkbox.checked;
@@ -768,14 +842,16 @@ function renderProjectList() {
 
     const content = document.createElement("span");
     const length = projectLength(project.code);
-    const stageText = project.stage === "reference" ? "tham khảo" : `đến ${project.stage}`;
+    const statusText = projectStatus(project.code, project.stage);
     content.innerHTML = `
       <span class="project-title">${escapeHtml(project.name)}</span>
       <span class="project-meta">
         <span class="pill">${escapeHtml(project.code)}</span>
-        <span class="pill pill--muted">${escapeHtml(stageText)}</span>
+        <span class="pill pill--muted" id="project-status-${escapeHtml(project.code)}">${escapeHtml(statusText)}</span>
+        ${project.stage !== "reference" ? `<span class="pill pill--muted">mục tiêu ${escapeHtml(project.stage)}</span>` : ""}
         ${length ? `<span class="pill pill--muted">${fmtKm.format(length)} km</span>` : ""}
       </span>
+      ${project.code === CAN_GIO_PROJECT ? `<small class="project-meta">${CAN_GIO_PHASE_ONE} ${CAN_GIO_TRANSFER}</small>` : ""}
     `;
 
     const focusButton = document.createElement("button");
@@ -888,13 +964,13 @@ function setupSearch() {
     }
     if (event.key === "Enter" && !results.hidden && activeSearchResults.length) {
       event.preventDefault();
-      chooseSearchResult(activeSearchIndex);
+      chooseSearchResult(activeSearchIndex, { keyboard: true });
     }
   });
   results.addEventListener("click", (event) => {
     const button = event.target.closest("[data-result-index]");
     if (!button) return;
-    chooseSearchResult(Number(button.dataset.resultIndex));
+    chooseSearchResult(Number(button.dataset.resultIndex), { keyboard: event.detail === 0 });
   });
   document.addEventListener("pointerdown", (event) => {
     if (results.hidden || event.target.closest(".search-field") || event.target.closest("#searchResults")) return;
@@ -1052,7 +1128,7 @@ async function init() {
     renderSearchResults();
     setupSearch();
     setupShareButton();
-    renderMap();
+    renderMap({ forceFit: Boolean(state.focusProject), skipFit: Boolean(initialUrlView) });
     if (initialUrlView) {
       map.setView([initialUrlView.lat, initialUrlView.lng], initialUrlView.zoom, { animate: false });
       initialUrlView = null;
