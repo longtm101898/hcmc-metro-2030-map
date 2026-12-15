@@ -22,6 +22,8 @@
     let pin = null;
     let circle = null;
     let markerName = "";
+    // Undefined for manual pins, null if the device did not report usable accuracy.
+    let deviceAccuracy;
     let armed = false;
     let reopenAfterPick = false;
     let requestPending = false;
@@ -42,6 +44,7 @@
     function clearPoint() {
       point = null;
       markerName = "";
+      deviceAccuracy = undefined;
       highlight.clearLayers();
       pin = null;
       circle = null;
@@ -96,11 +99,12 @@
       }
     }
 
-    function mark(nextPoint, origin) {
+    function mark(nextPoint, origin, accuracy) {
       const validPoint = model.normalizePoint(nextPoint);
       if (!validPoint) return false;
       point = validPoint;
       markerName = origin;
+      deviceAccuracy = accuracy;
       outcome = "";
       const latLng = [point[1], point[0]];
       if (!pin) {
@@ -164,7 +168,13 @@
       renderList("nearbyPlanning", nearby.planning);
       const inView = map.getBounds().contains([point[1], point[0]]);
       const range = radius === 500 ? "500 m" : "1 km";
-      say(outcome || `${markerName} · ${range}. ${nearby.operating.length} ga đang vận hành, ${nearby.planning.length} ga quy hoạch hoặc chưa vận hành hiển thị.${inView ? "" : " Điểm nằm ngoài khung bản đồ hiện tại."}`);
+      const summary = outcome || `${markerName} · ${range}. ${nearby.operating.length} ga đang vận hành, ${nearby.planning.length} ga quy hoạch hoặc chưa vận hành hiển thị.${inView ? "" : " Điểm nằm ngoài khung bản đồ hiện tại."}`;
+      const caution = deviceAccuracy === null
+        ? "Thiết bị không báo độ chính xác. Kết quả có thể thay đổi; hãy ghim trên bản đồ nếu biết vị trí."
+        : deviceAccuracy >= radius
+          ? "Sai số vị trí có thể bằng hoặc lớn hơn bán kính đã chọn. Kết quả có thể thay đổi; hãy ghim trên bản đồ nếu biết vị trí."
+          : "";
+      say(caution ? `${summary} ${caution}` : summary);
     }
 
     function armPlacement() {
@@ -223,7 +233,8 @@
             return;
           }
           abortLocation();
-          mark([coords.longitude, coords.latitude], "Vị trí của tôi");
+          const accuracy = Number.isFinite(coords.accuracy) && coords.accuracy >= 0 ? coords.accuracy : null;
+          mark([coords.longitude, coords.latitude], "Vị trí của tôi", accuracy);
         }, (error) => fail(error?.code), { enableHighAccuracy: false, timeout: 8000, maximumAge: 0 });
       } catch {
         fail(2);

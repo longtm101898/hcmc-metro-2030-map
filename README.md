@@ -129,7 +129,7 @@ Run `node scripts/configure-basemap.cjs` as an optional build command before ser
 
 ## Nearby stations
 
-Open **Ga gần đây** in the filter drawer. Pick a point on the map, use the center of the visible map, or explicitly request one position from the device. No address search or route planning is performed. The app keeps the chosen point in memory only and does not send, store, or add it to shared links. It does not move the camera to that point.
+Open **Ga gần đây** in the filter drawer. Pick a point on the map, use the center of the visible map, or explicitly request one position from the device. No address search or route planning is performed. The app keeps the chosen point in memory only and does not send, store, or add it to shared links. It does not move the camera to that point. If the device’s reported accuracy is as large as the selected search radius, or unavailable, the results include a caution and suggest a manual pin.
 
 Choose 500 m or 1 km. Results use the active route and stage filters, and show at most three operating and three planned or not-yet-operating stops. Distances are straight lines to mapped station points, not walking distances or station entrances; planned locations are approximate.
 
