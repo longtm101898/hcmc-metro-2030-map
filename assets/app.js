@@ -51,6 +51,7 @@ const defaultBasemap = "gray";
 const basemapIds = ["gray", "streets", "satellite", "none"];
 let basemapPresets;
 let activeBasemap = null;
+let nearbyTool = null;
 
 function setupMap() {
   map = L.map("map", {
@@ -709,6 +710,7 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
   if (Number.isFinite(map.getZoom())) refreshStationMarkerSizes();
   syncStationLabelVisibility();
   syncVisibilityControls();
+  nearbyTool?.refresh();
   scheduleUrlSync();
 }
 
@@ -837,6 +839,7 @@ function applyInitialUrlState() {
 }
 
 function renderLocationView() {
+  nearbyTool?.close();
   clearTimeout(urlSyncTimer);
   renderedHash = window.location.hash;
   urlStateReady = false;
@@ -1443,6 +1446,7 @@ function focusStation(index, { keyboardOrigin = null } = {}) {
 function chooseSearchResult(index, { keyboard = false } = {}) {
   const result = activeSearchResults[index];
   if (!result) return;
+  nearbyTool?.close();
   const input = document.getElementById("projectSearch");
   if (keyboard) input.focus();
   clearSearchResults();
@@ -1574,6 +1578,7 @@ function renderProjectList() {
 }
 
 function resetFilters() {
+  nearbyTool?.close();
   focusSequence += 1;
   restoreViewDefaults();
   if (activeBasemap?.id !== basemapId(defaultBasemap)) unmountBasemap();
@@ -1753,8 +1758,12 @@ function syncPanelState() {
   refreshPopupOptions(activePopup);
 }
 
-function setPanelCollapsed(collapsed, { moveFocus = false } = {}) {
+function setPanelCollapsed(collapsed, { moveFocus = false, preserveNearbyPicking = false } = {}) {
   const sidebar = document.getElementById("sidebar");
+  // On mobile a map drag may request collapse even when picking already closed it.
+  if (collapsed && !preserveNearbyPicking && !sidebar.classList.contains("is-collapsed")) {
+    nearbyTool?.drawerClosed();
+  }
   const toggle = document.getElementById("panelToggle");
   const hadFocus = sidebar.contains(document.activeElement);
   sidebar.classList.toggle("is-collapsed", collapsed);
@@ -1769,6 +1778,7 @@ function setupPanel() {
   const toggle = document.getElementById("panelToggle");
   const close = document.getElementById("panelClose");
   toggle.addEventListener("click", (event) => {
+    nearbyTool?.cancelPlacement();
     if (isMobileLayout()) {
       map.closePopup();
     }
@@ -1825,6 +1835,7 @@ function setupPanel() {
     const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
     if (event.key === "/" && !typing && !document.getElementById("projectSearch").disabled) {
       event.preventDefault();
+      nearbyTool?.cancelPlacement();
       setPanelCollapsed(false);
       document.getElementById("projectSearch").focus();
       return;
@@ -1879,8 +1890,23 @@ async function loadData() {
 function setupLoadedControls() {
   setupSearch();
   setupShareButton();
+  nearbyTool = window.MetroNearby?.create({
+    map,
+    features: stationsData.features,
+    isVisible: featureVisible,
+    isOperating: (props) => projectStatus(props.project_code, props.stage) === "Đang vận hành",
+    stationName: stationDisplayName,
+    stationMeta: (props) => [props.project_code, projectStationCode(props) || props.station_code,
+      projectStatus(props.project_code, props.stage)].filter(Boolean).join(" · "),
+    isMobile: isMobileLayout,
+    centerPoint: freeViewportCenter,
+    showDrawer: () => setPanelCollapsed(false),
+    hideDrawer: () => setPanelCollapsed(true, { preserveNearbyPicking: true }),
+    onOpen: clearDestinationCard,
+  });
   map.on("moveend", () => {
     syncStationLabelVisibility();
+    nearbyTool?.refresh();
     scheduleUrlSync();
   });
   map.on("popupopen", (event) => {

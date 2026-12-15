@@ -127,6 +127,12 @@ The source tree ships an empty basemap configuration. For a static deployment fr
 
 Run `node scripts/configure-basemap.cjs` as an optional build command before serving the static checkout (for Vercel, set the env variable for the appropriate environment and add this Build Command in project settings). Setting a hosting env variable alone does not configure browser JavaScript. To opt into the maintained [MapTiler Dataviz Light](https://docs.maptiler.com/sdk-js/api-reference/variables/Externals.MAP_STYLE_CONFIG/) raster map for **Nền xám**, set `METRO_GRAY_PROVIDER=maptiler` alongside the browser key. With no key, gray remains Esri and satellite is unavailable. The script changes only the inline JSON in `index.html` and logs no configuration values. Run it with both variables unset to restore the empty JSON block in a local checkout, and do not commit the generated key-bearing HTML. Serving the default build needs no Node step or account setup.
 
+## Nearby stations
+
+Open **Ga gần đây** in the filter drawer. Pick a point on the map, use the center of the visible map, or explicitly request one position from the device. No address search or route planning is performed. The app keeps the chosen point in memory only and does not send, store, or add it to shared links. It does not move the camera to that point.
+
+Choose 500 m or 1 km. Results use the active route and stage filters, and show at most three operating and three planned or not-yet-operating stops. Distances are straight lines to mapped station points, not walking distances or station entrances; planned locations are approximate.
+
 ## Rebuild the data
 
 ```bash
@@ -143,7 +149,7 @@ python scripts/build_network_bundle.py
 ## Regression checks
 
 - Data helper: `python3 -m unittest discover -s scripts`.
-- Browser: with Node 20+, Playwright and Chromium available, run `node --test --test-concurrency=1 tests/*.cjs`. Set `CHROMIUM_BIN` to use an existing executable. The suites use a local server and controlled basemap responses. With WebKit installed, `BROWSER_ENGINE=webkit METRO_ENGINE=webkit node --test --test-concurrency=1 tests/enduser-*.cjs tests/ux-pr1.cjs tests/basemap-browser.cjs` runs the applicable browser workflows there.
+- Browser: with Node 20+, Playwright and Chromium available, run `node --test --test-concurrency=1 tests/*.cjs`. Set `CHROMIUM_BIN` to use an existing executable. The suites use a local server and controlled basemap responses. With WebKit installed, `BROWSER_ENGINE=webkit METRO_ENGINE=webkit node --test --test-concurrency=1 tests/enduser-*.cjs tests/ux-pr1.cjs tests/basemap-browser.cjs tests/nearby-browser.cjs` runs the applicable browser workflows there.
 - With the same Python/pyproj/PROJ toolchain and source snapshots, a second bundle build should produce identical bytes and the same URL hash. Tiny rounding differences across toolchain versions are possible.
 
 ## Deploy to Vercel

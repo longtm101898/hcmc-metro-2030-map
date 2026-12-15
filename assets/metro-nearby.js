@@ -1,0 +1,282 @@
+/* A local-only distance tool; points never leave this controller or its map overlay. */
+(() => {
+  const distanceFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
+
+  function create({ map, features, isVisible, isOperating, stationName, stationMeta, isMobile, centerPoint, showDrawer, hideDrawer, onOpen }) {
+    const model = window.MetroNearbyModel;
+    if (!model) return null;
+
+    const get = (id) => document.getElementById(id);
+    const toggle = get("nearbyToggle");
+    const panel = get("nearbyPanel");
+    const heading = get("nearbyHeading");
+    const placement = get("nearbyPlacement");
+    const cancel = get("nearbyCancel");
+    const locate = get("nearbyLocate");
+    const clear = get("nearbyClear");
+    const status = get("nearbyStatus");
+    const results = get("nearbyResults");
+    const highlight = L.layerGroup().addTo(map);
+    let point = null;
+    let radius = 500;
+    let pin = null;
+    let circle = null;
+    let markerName = "";
+    let armed = false;
+    let reopenAfterPick = false;
+    let requestPending = false;
+    let requestSequence = 0;
+    let outcome = "";
+
+    function say(text) {
+      if (status.textContent !== text) status.textContent = text;
+    }
+
+    function abortLocation() {
+      requestSequence += 1;
+      requestPending = false;
+      locate.removeAttribute("aria-busy");
+      locate.textContent = "Vị trí của tôi";
+    }
+
+    function clearPoint() {
+      point = null;
+      markerName = "";
+      highlight.clearLayers();
+      pin = null;
+      circle = null;
+    }
+
+    function showPanel() {
+      onOpen();
+      panel.hidden = false;
+      toggle.setAttribute("aria-expanded", "true");
+      panel.parentElement.scrollTop = 0;
+      heading.focus({ preventScroll: true });
+      refresh();
+    }
+
+    function stopPlacement({ reopen = false, message = "" } = {}) {
+      if (!armed) return;
+      const restoreDrawer = reopenAfterPick;
+      armed = false;
+      reopenAfterPick = false;
+      placement.hidden = true;
+      document.body.classList.remove("nearby-picking");
+      get("nearbyArm").setAttribute("aria-pressed", "false");
+      if (message) {
+        outcome = message;
+        refresh();
+      }
+      if (reopen) {
+        if (restoreDrawer) showDrawer();
+        if (!panel.hidden) heading.focus({ preventScroll: true });
+      }
+    }
+
+    function close({ returnFocus = false } = {}) {
+      abortLocation();
+      stopPlacement();
+      clearPoint();
+      outcome = "";
+      radius = 500;
+      get("nearbyRadius").querySelector('[value="500"]').checked = true;
+      panel.hidden = true;
+      toggle.setAttribute("aria-expanded", "false");
+      if (returnFocus) toggle.focus({ preventScroll: true });
+      refresh();
+    }
+
+    function drawerClosed() {
+      if (armed) stopPlacement({ message: "Đã hủy đặt ghim." });
+      if (requestPending) {
+        abortLocation();
+        outcome = "Đã hủy lấy vị trí. Bạn có thể dùng ghim thủ công.";
+        refresh();
+      }
+    }
+
+    function mark(nextPoint, origin) {
+      const validPoint = model.normalizePoint(nextPoint);
+      if (!validPoint) return false;
+      point = validPoint;
+      markerName = origin;
+      outcome = "";
+      const latLng = [point[1], point[0]];
+      if (!pin) {
+        circle = L.circle(latLng, {
+          radius, interactive: false, className: "nearby-radius",
+          color: "#6b38a8", weight: 2, dashArray: "4 5", fillOpacity: 0.11,
+        }).addTo(highlight);
+        pin = L.circleMarker(latLng, {
+          radius: 7, interactive: false, className: "nearby-pin",
+          color: "#ffffff", weight: 2.5, fillColor: "#6b38a8", fillOpacity: 1,
+        }).addTo(highlight);
+      } else {
+        circle.setLatLng(latLng).setRadius(radius);
+        pin.setLatLng(latLng);
+      }
+      refresh();
+      return true;
+    }
+
+    function renderList(id, stations) {
+      const group = get(id);
+      const list = group.querySelector("ol");
+      const rows = document.createDocumentFragment();
+      for (const { id: key, feature, distanceMeters } of stations) {
+        const props = feature.properties;
+        const row = document.createElement("li");
+        row.dataset.nearbyStation = key;
+        const name = document.createElement("strong");
+        name.textContent = stationName(props);
+        const context = document.createElement("span");
+        context.className = "nearby-station-meta";
+        context.textContent = stationMeta(props);
+        const distance = document.createElement("span");
+        distance.className = "nearby-distance";
+        distance.textContent = distanceMeters >= 995
+          ? distanceFormatter.format(distanceMeters / 1000) + " km"
+          : distanceFormatter.format(Math.round(distanceMeters / 10) * 10) + " m";
+        row.append(name, context, distance);
+        rows.append(row);
+      }
+      list.replaceChildren(rows);
+      list.hidden = !stations.length;
+      group.querySelector(".nearby-empty").hidden = Boolean(stations.length);
+    }
+
+    function refresh() {
+      clear.hidden = !point && !requestPending;
+      clear.textContent = point ? "Xóa ghim" : "Hủy lấy vị trí";
+      results.hidden = !point || panel.hidden;
+      if (results.hidden) {
+        get("nearbyOperating").querySelector("ol").replaceChildren();
+        get("nearbyPlanning").querySelector("ol").replaceChildren();
+        say(panel.hidden ? "" : outcome || "Hãy ghim một điểm hoặc dùng vị trí của bạn.");
+        return;
+      }
+      if (circle.getRadius() !== radius) circle.setRadius(radius);
+      circle.bringToFront();
+      pin.bringToFront();
+      const nearby = model.findNearby(features, { point, radius, isVisible, isOperating });
+      renderList("nearbyOperating", nearby.operating);
+      renderList("nearbyPlanning", nearby.planning);
+      const inView = map.getBounds().contains([point[1], point[0]]);
+      const range = radius === 500 ? "500 m" : "1 km";
+      say(outcome || `${markerName} · ${range}. ${nearby.operating.length} ga đang vận hành, ${nearby.planning.length} ga quy hoạch hoặc chưa vận hành hiển thị.${inView ? "" : " Điểm nằm ngoài khung bản đồ hiện tại."}`);
+    }
+
+    function armPlacement() {
+      if (armed) {
+        stopPlacement({ reopen: true, message: "Đã hủy đặt ghim." });
+        return;
+      }
+      abortLocation();
+      outcome = "Chọn một điểm trên bản đồ để ghim.";
+      armed = true;
+      reopenAfterPick = isMobile();
+      placement.hidden = false;
+      get("nearbyArm").setAttribute("aria-pressed", "true");
+      document.body.classList.add("nearby-picking");
+      if (reopenAfterPick) hideDrawer();
+      cancel.focus({ preventScroll: true });
+      refresh();
+    }
+
+    function chooseMapCenter() {
+      abortLocation();
+      stopPlacement();
+      const center = map.containerPointToLatLng(centerPoint()).wrap();
+      mark([center.lng, center.lat], "Ghim giữa khung bản đồ");
+    }
+
+    function requestLocation() {
+      if (requestPending) return;
+      abortLocation();
+      stopPlacement();
+      const request = requestSequence;
+      requestPending = true;
+      locate.setAttribute("aria-busy", "true");
+      locate.textContent = "Đang lấy vị trí…";
+      outcome = "Đang lấy vị trí từ thiết bị…";
+      refresh();
+      const current = () => request === requestSequence && requestPending && !panel.hidden;
+      const fail = (code) => {
+        if (!current()) return;
+        abortLocation();
+        const message = code === 1 ? "Bạn chưa cấp quyền vị trí." :
+          code === 3 ? "Đã hết thời gian lấy vị trí." : "Không lấy được vị trí trên thiết bị này.";
+        outcome = message + " Hãy ghim thủ công hoặc ghim giữa khung bản đồ.";
+        refresh();
+      };
+      try {
+        if (!navigator.geolocation?.getCurrentPosition) {
+          fail(2);
+          return;
+        }
+        navigator.geolocation.getCurrentPosition((position) => {
+          if (!current()) return;
+          const coords = position?.coords;
+          if (!model.normalizePoint([coords?.longitude, coords?.latitude])) {
+            fail(2);
+            return;
+          }
+          abortLocation();
+          mark([coords.longitude, coords.latitude], "Vị trí của tôi");
+        }, (error) => fail(error?.code), { enableHighAccuracy: false, timeout: 8000, maximumAge: 0 });
+      } catch {
+        fail(2);
+      }
+    }
+
+    toggle.hidden = false;
+    toggle.addEventListener("click", () => {
+      if (panel.hidden) showPanel();
+      else close({ returnFocus: true });
+    });
+    get("nearbyClose").addEventListener("click", () => close({ returnFocus: true }));
+    get("nearbyArm").setAttribute("aria-pressed", "false");
+    get("nearbyArm").addEventListener("click", armPlacement);
+    get("nearbyCenter").addEventListener("click", chooseMapCenter);
+    locate.addEventListener("click", requestLocation);
+    cancel.addEventListener("click", () => stopPlacement({ reopen: true, message: "Đã hủy đặt ghim." }));
+    clear.addEventListener("click", () => {
+      abortLocation();
+      stopPlacement();
+      clearPoint();
+      outcome = "Đã xóa ghim. Bạn có thể chọn điểm khác.";
+      heading.focus({ preventScroll: true });
+      refresh();
+    });
+    get("nearbyRadius").addEventListener("change", (event) => {
+      if (!event.target.matches('[name="nearbyRadius"]:checked')) return;
+      radius = Number(event.target.value);
+      if (!requestPending && !armed) outcome = "";
+      refresh();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      if (armed || (!panel.hidden && panel.contains(event.target))) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (armed) stopPlacement({ reopen: true, message: "Đã hủy đặt ghim." });
+        else close({ returnFocus: true });
+      }
+    }, true);
+    map.getContainer().addEventListener("click", (event) => {
+      if (!armed || event.target.closest(".leaflet-control, .leaflet-popup") ||
+          map.dragging?.moved() || map.boxZoom?.moved()) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const latLng = map.mouseEventToLatLng(event).wrap();
+      stopPlacement({ reopen: true });
+      mark([latLng.lng, latLng.lat], "Điểm đã ghim");
+    }, true);
+
+    const cancelPlacement = () => stopPlacement({ message: "Đã hủy đặt ghim." });
+    return { close, drawerClosed, cancelPlacement, refresh };
+  }
+
+  window.MetroNearby = Object.freeze({ create });
+})();
