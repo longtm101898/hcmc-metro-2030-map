@@ -59,6 +59,9 @@ STATION_PROPERTIES = {
     "station_name",
     "station_category",
     "station_structure",
+    "station_structure_source_url",
+    "route_operation_decision",
+    "route_operation_decision_source_url",
     "station_order",
     "chainage",
     "location_note",
@@ -225,6 +228,27 @@ def validate_bundle(features, projects):
         raise ValueError(f"Features missing required properties: {missing_required[:5]}")
 
 
+
+def enrich_metro1_stations(stations, reference):
+    """Join official attributes by reviewed station code without changing geometry provenance."""
+    structures = reference["station_structure_by_code"]
+    expected_codes = {f"L{index}" for index in range(101, 115)}
+    actual_codes = {feature["properties"].get("station_code") for feature in stations}
+    if len(stations) != len(expected_codes) or actual_codes != expected_codes or set(structures) != expected_codes:
+        raise ValueError("Metro 1 station references must match the 14 named stations L101–L114")
+    for feature in stations:
+        props = feature["properties"]
+        if props.get("project_code") != "H.1a" or not props.get("station_name"):
+            raise ValueError("Expected a named H.1a operating station")
+        props.update({
+            "station_structure": structures[props["station_code"]],
+            "station_structure_source_url": reference["station_structure_source_url"],
+            "route_operation_decision": reference["route_operation_decision"],
+            "route_operation_decision_source_url": reference["route_operation_decision_source_url"],
+        })
+    return stations
+
+
 def main():
     repo_root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser()
@@ -237,6 +261,7 @@ def main():
     stations_data = load_json(args.data_dir / "metro-stations-official-gis.geojson")
     ttlt_data = load_json(args.data_dir / "ttlt-feed-2026.geojson")
     h1a_data = load_json(args.data_dir / "h1a-stations-osm-supplement.geojson")
+    h1a_reference = load_json(args.data_dir / "h1a-station-reference.json")
     latest_data = load_json(args.data_dir / "latest-osm-supplement.geojson")
 
     raw_lines = [
@@ -247,7 +272,7 @@ def main():
     raw_stations = [
         *[feature for feature in stations_data["features"] if feature["properties"].get("project_code") not in SUPERSEDED_STATION_PROJECTS],
         *feature_type_features(ttlt_data, "station"),
-        *feature_type_features(h1a_data, "station"),
+        *enrich_metro1_stations(feature_type_features(h1a_data, "station"), h1a_reference),
         *feature_type_features(latest_data, "station"),
     ]
     apply_status_overrides(raw_lines)

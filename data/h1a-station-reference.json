@@ -1,0 +1,21 @@
+{
+  "station_structure_source_url": "https://tphcm.chinhphu.vn/nguoi-dan-tphcm-hao-huc-trai-nghiem-chuyen-metro-dau-tien-101241222154957649.htm",
+  "route_operation_decision": "5558/QĐ-UBND",
+  "route_operation_decision_source_url": "https://congbao.hochiminhcity.gov.vn/cong-bao/van-ban/quyet-dinh/so/5558-qd-ubnd/ngay/04-12-2024/47224",
+  "station_structure_by_code": {
+    "L101": "Ngầm",
+    "L102": "Ngầm",
+    "L103": "Ngầm",
+    "L104": "Trên cao",
+    "L105": "Trên cao",
+    "L106": "Trên cao",
+    "L107": "Trên cao",
+    "L108": "Trên cao",
+    "L109": "Trên cao",
+    "L110": "Trên cao",
+    "L111": "Trên cao",
+    "L112": "Trên cao",
+    "L113": "Trên cao",
+    "L114": "Trên cao"
+  }
+}

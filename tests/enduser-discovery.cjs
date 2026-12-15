@@ -228,7 +228,7 @@ test('combobox keeps focus and only scrolls the result list; Tab exits its optio
   assert.equal(await input.getAttribute('aria-activedescendant'), 'search-result-5');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'projectSearch');
   assert.equal((await input.boundingBox()).y, y);
-  assert.equal(await page.getByRole('option').count(), 8);
+  assert.equal(await page.getByRole('option').count(), 6); // Three Bến Thành rows now share one result.
   assert(await page.getByRole('option').evaluateAll(options => options.every(option => option.tabIndex === -1)));
   await page.keyboard.press('Tab');
   assert(await page.evaluate(() => document.activeElement.getAttribute('role') !== 'option'));
@@ -480,3 +480,60 @@ for (const [width, height] of [[320, 568], [568, 320]]) {
     assert(!(await card.isVisible()));
   });
 }
+
+test('Bến Thành by name opens one grouped popup while an exact code or share still picks only L101', async t => {
+  const { page } = await setup(t);
+  const input = page.locator('#projectSearch');
+  const options = () => page.getByRole('option').filter({ has: page.getByText('Ga Bến Thành', { exact: true }) });
+  const popup = page.locator('.leaflet-popup');
+  await open(page, '#z=12&lat=10.775&lng=106.703&stages=2030&fit=0&base=none&q=Ga+B%E1%BA%BFn+Th%C3%A0nh');
+  assert.equal(await popup.count(), 0, 'legacy q-only link still does not select a result');
+  await search(page, 'Ga Bến Thành');
+  assert.equal(await options().count(), 1);
+  assert.match(await options().first().innerText(), /L101 · 3 đoạn tuyến tại cùng điểm hiển thị/);
+  await input.press('Enter');
+  await popup.locator('.station-choices').waitFor();
+  await page.waitForFunction(() => document.activeElement?.classList.contains('popup-title'));
+  assert.equal(await popup.locator('details').count(), 3);
+  assert.match(await popup.innerText(), /không xác nhận kết nối giữa các ga/);
+  assert.match(await popup.locator('summary').first().innerText(), /Đang vận hành · L101/);
+  assert.equal(new URL(page.url()).hash.includes('detail='), false);
+  await popup.locator('.leaflet-popup-close-button').click();
+  await popup.locator('.station-choices').waitFor({ state: 'detached' });
+  await search(page, 'L101');
+  await input.press('Enter');
+  await popup.getByRole('button', { name: 'Chia sẻ ga' }).waitFor();
+  assert.equal(await popup.locator('.station-choices').count(), 0);
+  await open(page, '#z=12&lat=10.775&lng=106.703&stages=2030&fit=0&base=none&detail=station%3AH.1a%3AL101');
+  await popup.getByRole('button', { name: 'Chia sẻ ga' }).waitFor();
+  assert.equal(await popup.locator('.station-choices').count(), 0);
+  await search(page, 'Ga Thủ Thiêm');
+  assert.equal(await page.getByRole('option').filter({has: page.getByText('Ga Thủ Thiêm', {exact:true})}).count(), 2,
+    'two distinct displayed coordinates are not merged by name');
+});
+
+test('touch opens only the visible Bến Thành group without re-enabling a hidden line', async t => {
+  const { page } = await setup(t, { touch: true, mobile: true });
+  const popup = page.locator('.leaflet-popup');
+  const hash = '#z=12&lat=10.775&lng=106.703&stages=2030&hide=H.2a2&fit=0&base=none';
+  await open(page, hash);
+  await page.locator('#panelToggle').tap();
+  await search(page, 'Ga Bến Thành');
+  const option = page.getByRole('option').filter({has: page.getByText('Ga Bến Thành', {exact:true})});
+  assert.equal(await option.count(), 1);
+  assert.match(await option.innerText(), /2 đoạn tuyến tại cùng điểm hiển thị/);
+  await option.tap();
+  await popup.locator('.station-choices').waitFor();
+  assert.equal(await popup.locator('details').count(), 2);
+  assert.equal(await page.locator('#sidebar').getAttribute('aria-hidden'), 'true');
+  await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get('z') === '15');
+  assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('hide'), 'H.2a2');
+  await open(page, '#z=12&lat=10.775&lng=106.703&stages=2030&mode=service&fit=0&base=none');
+  await page.locator('#panelToggle').tap();
+  await search(page, 'Ga Bến Thành');
+  assert.equal(await option.count(), 1);
+  await option.tap();
+  await popup.getByRole('button', { name: 'Chia sẻ ga' }).waitFor();
+  assert.equal(await popup.locator('.station-choices').count(), 0);
+  assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('mode'), 'service');
+});
