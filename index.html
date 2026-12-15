@@ -43,7 +43,7 @@
       window.metroBundlePromise.catch(() => {});
     </script>
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" onerror="window.showMetroStartupFailure()" />
-    <link rel="stylesheet" href="./assets/styles.css?v=ef362cfb35d5" onerror="window.showMetroStartupFailure()" />
+    <link rel="stylesheet" href="./assets/styles.css?v=1c04679d63e1" onerror="window.showMetroStartupFailure()" />
   </head>
   <body>
     <div id="map" role="region" aria-label="Bản đồ metro TP.HCM"></div>
@@ -78,6 +78,11 @@
       </div>
     </div>
 
+    <div id="nearbyPlacement" class="nearby-placement" hidden>
+      <p id="nearbyPlacementText" role="status">Chạm hoặc bấm một điểm trên bản đồ để ghim.</p>
+      <button id="nearbyCancel" class="map-action" type="button">Hủy ghim</button>
+    </div>
+
     <button id="panelToggle" class="panel-toggle" type="button" aria-controls="sidebar" aria-expanded="true">
       <span class="panel-toggle__lines" aria-hidden="true"></span>
       <span class="panel-toggle__label">Tìm kiếm</span>
@@ -86,6 +91,7 @@
     <aside id="sidebar" class="sidebar" aria-label="Bộ lọc bản đồ">
       <div class="sidebar-topbar">
         <div class="sheet-handle" aria-hidden="true"></div>
+        <button id="nearbyToggle" class="nearby-toggle" type="button" aria-controls="nearbyPanel" aria-expanded="false" hidden>Ga gần đây</button>
         <button id="panelClose" class="panel-close" type="button" aria-label="Đóng bảng điều khiển">×</button>
       </div>
       <div class="panel-search">
@@ -107,6 +113,39 @@
           <p id="destinationBody" class="destination-card__note" hidden></p>
           <button id="destinationShowStation" type="button" class="destination-card__button" hidden>Xem ga</button>
           <div id="destinationSources" class="destination-card__sources"></div>
+        </section>
+        <section id="nearbyPanel" class="nearby-panel" aria-labelledby="nearbyHeading" hidden>
+          <header class="nearby-panel__heading">
+            <h2 id="nearbyHeading" tabindex="-1">Ga gần đây</h2>
+            <button id="nearbyClose" class="map-action" type="button" aria-label="Đóng Ga gần đây">Đóng</button>
+          </header>
+          <div class="nearby-actions">
+            <button id="nearbyArm" class="map-action" type="button">Ghim trên bản đồ</button>
+            <button id="nearbyCenter" class="map-action" type="button">Ghim ở giữa khung bản đồ</button>
+            <button id="nearbyLocate" class="map-action" type="button" aria-describedby="nearbyPrivacy">Vị trí của tôi</button>
+            <button id="nearbyClear" class="map-action" type="button" hidden>Xóa ghim</button>
+          </div>
+          <p id="nearbyPrivacy" class="nearby-note">Chỉ lấy vị trí khi bạn bấm. Điểm ghim không được lưu, gửi đi hoặc thêm vào liên kết chia sẻ.</p>
+          <fieldset id="nearbyRadius" class="nearby-radius-choice">
+            <legend>Bán kính</legend>
+            <label><input name="nearbyRadius" type="radio" value="500" checked /> 500 m</label>
+            <label><input name="nearbyRadius" type="radio" value="1000" /> 1 km</label>
+          </fieldset>
+          <p id="nearbyStatus" class="nearby-status" role="status"></p>
+          <p id="nearbyHelp" class="nearby-note">Khoảng cách đường chim bay đến điểm ga trên bản đồ, không phải khoảng cách đi bộ hay đến lối vào. Vị trí ga quy hoạch chỉ để tham khảo.</p>
+          <div id="nearbyResults" hidden>
+            <p class="nearby-note">Tối đa 3 ga mỗi nhóm, theo các tuyến và lớp đang bật.</p>
+            <section id="nearbyOperating" aria-labelledby="nearbyOperatingTitle">
+              <h3 id="nearbyOperatingTitle">Đang vận hành</h3>
+              <ol class="nearby-list"></ol>
+              <p class="nearby-empty">Không có ga đang vận hành trong bán kính đã chọn.</p>
+            </section>
+            <section id="nearbyPlanning" aria-labelledby="nearbyPlanningTitle">
+              <h3 id="nearbyPlanningTitle">Quy hoạch / chưa vận hành</h3>
+              <ol class="nearby-list"></ol>
+              <p class="nearby-empty">Không có ga quy hoạch hoặc chưa vận hành trong bán kính đã chọn.</p>
+            </section>
+          </div>
         </section>
         <header class="sidebar__header">
         <p class="eyebrow">TP.HCM · tham khảo quy hoạch</p>
@@ -274,6 +313,8 @@
     <script type="application/json" id="metro-basemap-config">{}</script>
     <script src="./vendor/leaflet/leaflet.js" defer onerror="window.showMetroStartupFailure()"></script>
     <script src="./assets/basemap-presets.js?v=e7033f37657d" defer></script>
-    <script src="./assets/app.js?v=ccca98eabe98" defer onerror="window.showMetroStartupFailure()"></script>
+    <script src="./assets/metro-nearby-model.js?v=fe716a232674" defer></script>
+    <script src="./assets/metro-nearby.js?v=879ac6d5a8d9" defer></script>
+    <script src="./assets/app.js?v=2bf8101a68c6" defer onerror="window.showMetroStartupFailure()"></script>
   </body>
 </html>
