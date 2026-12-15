@@ -272,6 +272,8 @@ let urlStateReady = false;
 let urlSyncTimer = null;
 let renderedHash = "";
 let activePopup = null;
+const stationPopupKeys = new WeakMap();
+const shareableStations = new Map();
 let focusSequence = 0;
 
 function escapeHtml(value) {
@@ -450,7 +452,7 @@ function projectStationCode(props) {
     : null);
 }
 
-function stationDetails(props) {
+function stationDetails(props, { share = false } = {}) {
   const code = projectStationCode(props);
   const rows = [
     ["Tên ga", props.station_name || "—"],
@@ -494,15 +496,39 @@ function stationDetails(props) {
     <dl class="popup-grid">
       ${rows.map(([key, value]) => `<dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd>`).join("")}
     </dl>
-    <div class="popup-actions"><button class="popup-action" type="button" data-focus-project="${escapeHtml(props.project_code)}">${state.focusProject === props.project_code ? "Bỏ zoom tuyến" : "Zoom tuyến"}</button></div>
+    <div class="popup-actions"><button class="popup-action" type="button" data-focus-project="${escapeHtml(props.project_code)}">${state.focusProject === props.project_code ? "Bỏ zoom tuyến" : "Zoom tuyến"}</button>${share ? '<button class="popup-action" type="button" data-share-station>Chia sẻ ga</button>' : ""}</div>
+    ${share ? '<p class="visually-hidden" role="status" data-station-share-status></p>' : ""}
     ${codeNote}
     ${connectionNote}
     <p class="popup-note">${escapeHtml(note)}</p>
   `;
 }
 
-function stationPopup(props) {
-  return `<h3 class="popup-title">${escapeHtml(props.station_name || "Điểm ga/stop")}</h3>${stationDetails(props)}`;
+function stationKey(feature) {
+  const props = feature.properties;
+  const code = props.station_code || projectStationCode(props);
+  if (!/^[a-z0-9.-]+$/i.test(props.project_code ?? "") || !/^[a-z0-9-]+$/i.test(code ?? "")) return null;
+  if (!props.station_name || feature.geometry.type !== "Point" || feature.geometry.coordinates.length !== 2 ||
+      !feature.geometry.coordinates.every(Number.isFinite)) return null;
+  return `station:${props.project_code}:${code}`;
+}
+
+function shareableStationKey(feature) {
+  const key = stationKey(feature);
+  return key && shareableStations.get(key) === feature ? key : null;
+}
+
+function stationPopup(feature) {
+  const { properties: props } = feature;
+  return `<h3 class="popup-title">${escapeHtml(props.station_name || "Điểm ga/stop")}</h3>${stationDetails(props, { share: Boolean(shareableStationKey(feature)) })}`;
+}
+
+function stationMapPopup(feature, options = popupOptions()) {
+  const [lon, lat] = feature.geometry.coordinates;
+  const popup = L.popup(options).setLatLng([lat, lon]).setContent(popupContent(() => stationPopup(feature)));
+  const key = shareableStationKey(feature);
+  if (key) stationPopupKeys.set(popup, key);
+  return popup;
 }
 
 function groupedStationPopup(features) {
@@ -690,7 +716,12 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
         permanent: false,
         className: props.station_name ? "station-label station-hover-label" : undefined,
       });
-      marker.bindPopup(popupContent(() => features.length > 1 ? groupedStationPopup(features) : stationPopup(props)), popupLayerOptions);
+      marker.bindPopup(
+        popupContent(() => features.length > 1 ? groupedStationPopup(features) : stationPopup(representative)),
+        popupLayerOptions,
+      );
+      const key = features.length === 1 && shareableStationKey(representative);
+      if (key) stationPopupKeys.set(marker.getPopup(), key);
       stationMarkerDensity.set(marker, density);
       marker.addTo(stationLayer);
       if (shouldFit && (!state.focusProject || focused)) {
@@ -838,6 +869,53 @@ function applyInitialUrlState() {
   return basemapId(params.get("base"));
 }
 
+function keepRestoredPopupVisible(popup) {
+  // The recipient's viewport can differ from the sender's. Keep the shared
+  // camera unless it would place part of the popup behind the drawer or edge.
+  const rect = popup.getElement().getBoundingClientRect();
+  const view = map.getContainer().getBoundingClientRect();
+  const { paddingTopLeft, paddingBottomRight } = fitPadding();
+  const left = view.left + paddingTopLeft[0];
+  const top = view.top + paddingTopLeft[1];
+  const right = view.right - paddingBottomRight[0];
+  const bottom = view.bottom - paddingBottomRight[1];
+  const dx = rect.left < left ? Math.floor(rect.left - left) : Math.max(0, Math.ceil(rect.right - right));
+  const dy = rect.top < top ? Math.floor(rect.top - top) : Math.max(0, Math.ceil(rect.bottom - bottom));
+  // URL decimal rounding and layout can put a fitted popup a pixel outside
+  // its safety padding without clipping it. Leave that camera unchanged.
+  const panX = Math.abs(dx) > 2 ? dx : 0;
+  const panY = Math.abs(dy) > 2 ? dy : 0;
+  if (panX || panY) map.panBy([panX, panY], { animate: false });
+}
+
+function restoreSharedDetail(params, hasSharedCamera) {
+  const details = params.getAll("detail");
+  if (details.length !== 1) return;
+  const [detail] = details;
+  const station = shareableStations.get(detail);
+  if (station && state.showStations && featureVisible(station.properties)) {
+    clearSearchResults();
+    if (isMobileLayout()) setPanelCollapsed(true);
+    if (!hasSharedCamera) {
+      const [lon, lat] = station.geometry.coordinates;
+      map.setView([lat, lon], Math.max(map.getZoom() || 0, 15), { animate: false });
+    }
+    const popup = stationMapPopup(station, { ...popupOptions(), autoPan: false }).openOn(map);
+    keepRestoredPopupVisible(popup);
+  } else if (detail.startsWith("destination:")) {
+    const card = destinationPilot.cards.find(({ id }) => `destination:${id}` === detail);
+    if (!card) return;
+    clearSearchResults();
+    setPanelCollapsed(false);
+    openDestinationCard(card, { moveFocus: false });
+    if (isMobileLayout()) {
+      const scroll = document.getElementById("destinationCard").parentElement;
+      const answer = document.getElementById(card.exitLabel ? "destinationExit" : "destinationHeadline");
+      scroll.scrollTop += Math.max(0, Math.ceil(answer.getBoundingClientRect().bottom - scroll.getBoundingClientRect().bottom));
+    }
+  }
+}
+
 function renderLocationView() {
   nearbyTool?.close();
   clearTimeout(urlSyncTimer);
@@ -846,6 +924,7 @@ function renderLocationView() {
   focusSequence += 1;
   if (Number.isFinite(map.getZoom())) map.stop();
   const requestedBase = applyInitialUrlState();
+  const hasSharedCamera = Boolean(initialUrlView);
   // Frame the restored view before starting its new provider's tile requests.
   if (activeBasemap?.id !== requestedBase) unmountBasemap();
   document.getElementById("stationToggle").checked = state.showStations;
@@ -863,6 +942,7 @@ function renderLocationView() {
   }
   mountBasemap(requestedBase);
   syncStationLabelVisibility();
+  restoreSharedDetail(new URLSearchParams(renderedHash.slice(1)), hasSharedCamera);
   urlStateReady = true;
 }
 
@@ -886,9 +966,13 @@ function applyExternalHash() {
     renderLocationView();
   }
   const chosen = state.basemap === defaultBasemap || !basemapPresets.gray ? null : state.basemap;
-  if (params.get("base") !== chosen || params.getAll("base").length > 1) {
+  const detail = currentSharedDetail();
+  if (params.get("base") !== chosen || params.getAll("base").length > 1 ||
+      params.get("detail") !== detail || params.getAll("detail").length > 1) {
     params.delete("base");
     if (chosen) params.set("base", chosen);
+    params.delete("detail");
+    if (detail) params.set("detail", detail);
     renderedHash = params.toString() ? `#${params.toString()}` : "";
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}${renderedHash}`);
   }
@@ -900,6 +984,11 @@ function scheduleUrlSync() {
   urlSyncTimer = setTimeout(() => {
     if (window.location.hash === renderedHash) syncUrlState();
   }, 140);
+}
+
+function currentSharedDetail() {
+  if (activeDestination) return `destination:${activeDestination.id}`;
+  return stationPopupKeys.get(activePopup) ?? null;
 }
 
 function mapViewParams() {
@@ -916,6 +1005,8 @@ function mapViewParams() {
   if (!state.showStations) params.set("stations", "0");
   if (!state.autoFit) params.set("fit", "0");
   if (state.mode === "service") params.set("mode", "service");
+  const detail = currentSharedDetail();
+  if (detail) params.set("detail", detail);
   return params;
 }
 
@@ -1166,9 +1257,11 @@ function clearDestinationCard() {
   activeDestination = null;
   document.getElementById("destinationCard").hidden = true;
   syncPanelState();
+  scheduleUrlSync();
 }
 
-function openDestinationCard(card) {
+function openDestinationCard(card, { moveFocus = true } = {}) {
+  map.closePopup();
   focusSequence += 1; // Do not let a previous, still-panning selection open over the card.
   activeDestination = card;
   const panel = document.getElementById("destinationCard");
@@ -1199,7 +1292,8 @@ function openDestinationCard(card) {
   panel.hidden = false;
   panel.parentElement.scrollTop = 0;
   syncPanelState();
-  title.focus({ preventScroll: true });
+  if (moveFocus) title.focus({ preventScroll: true });
+  scheduleUrlSync();
 }
 
 function isOperatingResult(result) {
@@ -1404,7 +1498,7 @@ function focusStation(index, { keyboardOrigin = null } = {}) {
       ? document.getElementById("panelToggle")
       : keyboardOrigin;
     const originHadFocus = keyboardOrigin && document.activeElement === returnTarget();
-    const popup = L.popup(popupOptions()).setLatLng(latLng).setContent(stationPopup(props)).openOn(map);
+    const popup = stationMapPopup(feature).openOn(map);
     if (!originHadFocus) return;
 
     // Leaflet can hide the popup while laying it out. Do not focus a hidden heading.
@@ -1625,30 +1719,33 @@ async function copyText(text) {
   if (!copied) throw new Error("Clipboard unavailable");
 }
 
+const shareTextTimers = new WeakMap();
+
+async function shareCurrentView(button, status) {
+  if (button.getAttribute("aria-busy") === "true") return;
+  clearTimeout(shareTextTimers.get(button));
+  const originalText = button.hasAttribute("data-share-station") ? "Chia sẻ ga" : "Chia sẻ";
+  syncUrlState();
+  button.setAttribute("aria-busy", "true");
+  button.textContent = "Đang chép…";
+  status.textContent = "";
+  try {
+    await copyText(window.location.href);
+    button.textContent = "Đã chép";
+    status.textContent = "Đã chép liên kết bản đồ.";
+  } catch {
+    button.textContent = "Không chép được";
+    status.textContent = "Không chép được. Bạn có thể sao chép địa chỉ từ thanh trình duyệt.";
+  } finally {
+    button.removeAttribute("aria-busy");
+  }
+  shareTextTimers.set(button, setTimeout(() => { button.textContent = originalText; }, 1600));
+}
+
 function setupShareButton() {
   const button = document.getElementById("shareMap");
   const status = document.getElementById("shareMessage");
-  const originalText = button.textContent;
-  let resetTextTimer;
-  button.addEventListener("click", async () => {
-    if (button.getAttribute("aria-busy") === "true") return;
-    clearTimeout(resetTextTimer);
-    syncUrlState();
-    button.setAttribute("aria-busy", "true");
-    button.textContent = "Đang chép…";
-    status.textContent = "";
-    try {
-      await copyText(window.location.href);
-      button.textContent = "Đã chép";
-      status.textContent = "Đã chép liên kết bản đồ.";
-    } catch {
-      button.textContent = "Không chép được";
-      status.textContent = "Không chép được. Bạn có thể sao chép địa chỉ từ thanh trình duyệt.";
-    } finally {
-      button.removeAttribute("aria-busy");
-    }
-    resetTextTimer = setTimeout(() => { button.textContent = originalText; }, 1600);
-  });
+  button.addEventListener("click", () => shareCurrentView(button, status));
 }
 
 function setupSearch() {
@@ -1876,6 +1973,11 @@ async function loadData() {
     metadata: bundle.metadata || {},
     features: features.filter((feature) => feature.properties?.feature_type === "station"),
   };
+  shareableStations.clear();
+  for (const feature of stationsData.features) {
+    const key = stationKey(feature);
+    if (key) shareableStations.set(key, shareableStations.has(key) ? null : feature);
+  }
   projects = bundle.metadata?.projects || [];
   projectIndex.clear();
   for (const project of projects) {
@@ -1918,14 +2020,24 @@ function setupLoadedControls() {
     } else {
       refreshPopupOptions(activePopup);
     }
+    scheduleUrlSync();
   });
   map.on("popupclose", (event) => {
-    if (activePopup === event.popup) activePopup = null;
+    if (activePopup === event.popup) {
+      activePopup = null;
+      scheduleUrlSync();
+    }
   });
   window.addEventListener("resize", syncPanelState);
   window.addEventListener("hashchange", applyExternalHash);
   window.addEventListener("popstate", applyExternalHash);
   map.getContainer().addEventListener("click", (event) => {
+    const share = event.target.closest("[data-share-station]");
+    const popup = activePopup?.getElement();
+    if (share && popup?.contains(share) && stationPopupKeys.has(activePopup)) {
+      shareCurrentView(share, popup.querySelector("[data-station-share-status]"));
+      return;
+    }
     const button = event.target.closest("[data-focus-project]");
     if (!button) return;
     event.preventDefault();
@@ -1988,8 +2100,8 @@ function init() {
     }
     if (window.metroStartupFailed) return;
     try {
-      renderLocationView();
       setupLoadedControls();
+      renderLocationView();
       syncUrlState();
       loading.classList.add("is-hidden");
       if (focusWasRetry && (document.activeElement === document.body || document.activeElement === retry)) {

@@ -376,3 +376,157 @@ test('healthy bundle keeps the immutable warm-cache policy with no duplicate req
   await ready(page);
   assert.equal(counts.get(path),before+1);
 });
+
+const detailOf = url => new URLSearchParams(new URL(url).hash.slice(1)).get('detail');
+
+test('Share reopens the exact selected station and keeps the shared camera', async t => {
+  const { page, context } = await setup(t);
+  await clipboard(page);
+  await ready(page);
+  const search = page.locator('#projectSearch');
+  await search.fill('L101');
+  await search.press('Enter');
+  const popup = page.locator('.leaflet-popup');
+  await popup.waitFor();
+  assert.match(await popup.innerText(), /Ga Bến Thành.*L101/s);
+  await page.waitForFunction(() => !map._panAnim?._inProgress);
+  const url = await share(page);
+  assert.equal(detailOf(url), 'station:H.1a:L101');
+  const hash = new URLSearchParams(new URL(url).hash.slice(1));
+  const previousCamera = ['z', 'lat', 'lng'].map(key => Number(hash.get(key)));
+  const reopened = await context.newPage();
+  await ready(reopened, new URL(url).hash);
+  await reopened.locator('.leaflet-popup').waitFor();
+  assert.match(await reopened.locator('.leaflet-popup').innerText(), /Ga Bến Thành.*L101/s);
+  assert.deepEqual(await camera(reopened), previousCamera);
+  assert.equal(await reopened.evaluate(() => document.activeElement.tagName), 'BODY');
+  await reopened.keyboard.press('Escape');
+  await reopened.locator('.leaflet-popup').waitFor({ state: 'hidden' });
+  await reopened.waitForFunction(() => !new URLSearchParams(location.hash.slice(1)).has('detail'));
+  await reopened.reload();
+  await reopened.locator('#loading').waitFor({ state: 'hidden' });
+  assert.equal(await reopened.locator('.leaflet-popup').count(), 0);
+  assert.equal(await reopened.locator('#projectSearch').inputValue(), 'L101');
+});
+
+test('destination link restores the answer card, while legacy and invalid details do not auto-select', async t => {
+  const { page, context } = await setup(t);
+  await clipboard(page);
+  await ready(page);
+  const input = page.locator('#projectSearch');
+  await input.fill('Chợ Bến Thành');
+  await input.press('Enter');
+  await page.locator('#destinationCard').waitFor();
+  const url = await share(page);
+  assert.equal(detailOf(url), 'destination:ben-thanh-market');
+  const reopened = await context.newPage();
+  await ready(reopened, new URL(url).hash);
+  await reopened.locator('#destinationCard').waitFor();
+  assert.match(await reopened.locator('#destinationExit').textContent(), /Lối 3 · đường Phan Chu Trinh/);
+  assert.equal(await reopened.locator('#searchResults').isVisible(), false);
+  assert.equal(await reopened.evaluate(() => document.activeElement.tagName), 'BODY');
+  assert.deepEqual(await camera(reopened), await camera(page));
+  const params = new URLSearchParams(new URL(url).hash.slice(1));
+  params.delete('detail');
+  await reopened.goto(base + '/#' + params);
+  await reopened.locator('#destinationCard').waitFor({ state: 'hidden' });
+  assert.equal(await reopened.locator('#projectSearch').inputValue(), 'Chợ Bến Thành');
+  await reopened.goBack();
+  await reopened.locator('#destinationCard').waitFor();
+  await reopened.goForward();
+  await reopened.locator('#destinationCard').waitFor({ state: 'hidden' });
+  const wrongDetails = ['', 'detail=destination:no-such-card', 'detail=<img src=x onerror=alert(1)>',
+    'detail=destination:ben-thanh-market&detail=station:H.1a:L101',
+    'detail=station:H.1a:L101&stations=0', 'detail=station:H.1a:L101&hide=H.1a',
+    'detail=station:H.1a:L101&stages=', 'detail=station:H.2a1:ST02&mode=service'];
+  for (const detail of wrongDetails) {
+    await reopened.goto('about:blank');
+    await ready(reopened, '#q=Chợ+Bến+Thành&z=15&lat=10.77071&lng=106.69682&' + detail);
+    assert.equal(await reopened.locator('#destinationCard').isVisible(), false);
+    assert.equal(await reopened.locator('.leaflet-popup').count(), 0);
+    assert.equal(detailOf(reopened.url()), null);
+  }
+});
+
+test('on a narrow touch viewport a station can be shared without closing its popup', async t => {
+  const { page, context } = await setup(t, { width: 390, height: 844, touch: true });
+  await clipboard(page);
+  await ready(page);
+  await page.locator('#panelToggle').tap();
+  await page.locator('#projectSearch').fill('L101');
+  await page.getByRole('option', { name: /Ga Bến Thành.*L101/ }).tap();
+  const popup = page.locator('.leaflet-popup');
+  await popup.waitFor();
+  const button = popup.getByRole('button', { name: 'Chia sẻ ga' });
+  const status = popup.getByRole('status');
+  assert((await button.boundingBox()).height >= 44);
+  assert.equal(await status.evaluate(el => getComputedStyle(el).position), 'absolute');
+  await button.tap();
+  await popup.getByRole('button', { name: 'Đã chép' }).waitFor();
+  assert.match(await status.textContent(), /Đã chép liên kết/);
+  const url = await page.evaluate(() => window.copiedForTest);
+  assert.equal(detailOf(url), 'station:H.1a:L101');
+  assert.equal(await page.locator('#sidebar').getAttribute('aria-hidden'), 'true');
+  const destination = await context.newPage();
+  await ready(destination, new URL(url).hash);
+  await destination.locator('.leaflet-popup').waitFor();
+  assert.match(await destination.locator('.leaflet-popup').innerText(), /Ga Bến Thành.*L101/s);
+});
+
+test('a coded station clicked on the map is shareable without search text', async t => {
+  const { page } = await setup(t);
+  await clipboard(page);
+  await ready(page, '#z=15&lat=10.77636&lng=106.70277&stages=2030');
+  const { x, y } = await page.evaluate(() => {
+    const feature = stationsData.features.find(({ properties }) => properties.station_code === 'L102' &&
+      properties.project_code === 'H.1a');
+    const [lng, lat] = feature.geometry.coordinates;
+    return map.latLngToContainerPoint([lat, lng]).add([
+      map.getContainer().getBoundingClientRect().left, map.getContainer().getBoundingClientRect().top,
+    ]);
+  });
+  await page.mouse.click(x, y);
+  const popup = page.locator('.leaflet-popup');
+  await popup.waitFor();
+  await popup.getByRole('button', { name: 'Chia sẻ ga' }).click();
+  await popup.getByRole('button', { name: 'Đã chép' }).waitFor();
+  const url = await page.evaluate(() => window.copiedForTest);
+  assert.equal(detailOf(url), 'station:H.1a:L102');
+  assert.equal(new URLSearchParams(new URL(url).hash.slice(1)).has('q'), false);
+  await page.reload();
+  await page.locator('#loading').waitFor({ state: 'hidden' });
+  assert.match(await popup.innerText(), /Nhà Hát Thành Phố.*L102/is);
+});
+
+test('desktop links show the shared station heading and exit in short mobile viewports', async t => {
+  const { page } = await setup(t);
+  await clipboard(page);
+  await ready(page);
+  const search = page.locator('#projectSearch');
+  await search.fill('L101');
+  await search.press('Enter');
+  await page.locator('.leaflet-popup').waitFor();
+  await page.waitForFunction(() => !map._panAnim?._inProgress);
+  const stationUrl = await share(page);
+  await search.fill('Chợ Bến Thành');
+  await search.press('Enter');
+  await page.locator('#destinationCard').waitFor();
+  const marketUrl = await share(page);
+  for (const [width, height] of [[390, 844], [568, 320]]) {
+    const { page: mobile } = await setup(t, { width, height, touch: true });
+    await ready(mobile, new URL(stationUrl).hash);
+    const title = mobile.locator('.leaflet-popup .popup-title');
+    await title.waitFor();
+    const station = await title.boundingBox();
+    assert(station.y >= 0 && station.y + station.height <= height, 'station heading stays in viewport');
+    await mobile.goto('about:blank');
+    await ready(mobile, new URL(marketUrl).hash);
+    const exit = mobile.locator('#destinationExit');
+    await exit.waitFor();
+    assert(await exit.evaluate(el => {
+      const answer = el.getBoundingClientRect();
+      const drawer = el.closest('.sidebar-scroll').getBoundingClientRect();
+      return answer.top >= drawer.top && answer.bottom <= drawer.bottom + 1;
+    }), 'exit instructions are visible without scrolling');
+  }
+});
