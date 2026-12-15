@@ -43,6 +43,9 @@ const DOWNTOWN_BOUNDS = [[10.7672, 106.692], [10.7874, 106.7138]];
 let map;
 let StationMarker;
 const stationMarkerDensity = new WeakMap();
+const fittedStationPopups = new WeakSet();
+const markerStationPopups = new WeakSet();
+const minStationMarkerZoom = 11;
 let lineCasingLayer;
 let lineLayer;
 let stationLayer;
@@ -69,6 +72,8 @@ function setupMap() {
   setupBasemapControl();
   lineCasingLayer = L.layerGroup().addTo(map);
   lineLayer = L.layerGroup().addTo(map);
+  // Register after the line renderer so overlapping markers win Canvas hits
+  // even during Leaflet's first load. The overview detaches this group.
   stationLayer = L.layerGroup().addTo(map);
   stationLabelLayer = L.layerGroup().addTo(map);
   StationMarker = L.CircleMarker.extend({
@@ -80,6 +85,7 @@ function setupMap() {
         + (info ? Math.max(0, info.baseRadius - this.getRadius()) : 0);
     },
   });
+  map.on("zoomend", syncStationMarkerLayer);
   map.on("zoomend popupopen popupclose", refreshStationMarkerSizes);
 }
 
@@ -107,15 +113,39 @@ function setupBasemapControl() {
     input.disabled = !basemapPresets[input.value]?.available;
   }
   document.getElementById("basemapSatelliteHint").hidden = Boolean(basemapPresets.satellite?.available);
+  const availableOption = 'input[name="basemap"]:enabled';
+  const close = () => {
+    switcher.open = false;
+    toggle.focus({ preventScroll: true });
+  };
   switcher.addEventListener("change", (event) => {
-    if (event.target.matches('input[name="basemap"]:checked')) chooseBasemap(event.target.value);
+    // Native arrow navigation updates the selection, but leaves the options open.
+    if (event.target.matches(`${availableOption}:checked`)) chooseBasemap(event.target.value);
+  });
+  let navigatingByArrow = false;
+  switcher.addEventListener("click", (event) => {
+    // Browsers can synthesize a click during arrow navigation as well as on
+    // activation. A user reselecting the checked radio has no change event.
+    if (!navigatingByArrow && event.target.matches(availableOption)) {
+      chooseBasemap(event.target.value);
+      close();
+    }
   });
   switcher.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && switcher.open) {
+    if (!switcher.open) return;
+    if (event.key === "Escape") {
       event.stopPropagation();
       event.preventDefault();
-      switcher.open = false;
-      toggle.focus({ preventScroll: true });
+      close();
+    } else if (event.target.matches(availableOption)) {
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+        navigatingByArrow = true;
+        setTimeout(() => { navigatingByArrow = false; }, 0);
+      } else if (["Enter", " "].includes(event.key)) {
+        event.preventDefault();
+        chooseBasemap(event.target.value);
+        close();
+      }
     }
   });
   document.addEventListener("pointerdown", (event) => {
@@ -622,6 +652,19 @@ function stationRadius({ baseRadius, operating, grouped, selected }, zoom) {
   return zoom <= 10 ? overview : overview + (baseRadius - overview) * (zoom - 10) / 3;
 }
 
+function syncStationMarkerLayer() {
+  const showMarkers = state.showStations && map.getZoom() >= minStationMarkerZoom;
+  if (showMarkers === map.hasLayer(stationLayer)) return;
+  if (showMarkers) {
+    stationLayer.addTo(map);
+  } else {
+    // A marker popup loses its anchor when its group goes away. Search and
+    // explicitly shared station details are standalone and are not dismissed.
+    if (markerStationPopups.has(activePopup)) map.closePopup(activePopup);
+    stationLayer.removeFrom(map);
+  }
+}
+
 function refreshStationMarkerSizes() {
   const zoom = map.getZoom();
   stationLayer.eachLayer((marker) => {
@@ -720,6 +763,7 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
         popupContent(() => features.length > 1 ? groupedStationPopup(features) : stationPopup(representative)),
         popupLayerOptions,
       );
+      markerStationPopups.add(marker.getPopup());
       const key = features.length === 1 && shareableStationKey(representative);
       if (key) stationPopupKeys.set(marker.getPopup(), key);
       stationMarkerDensity.set(marker, density);
@@ -738,7 +782,10 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
   if (smartInitialFit) useSmartInitialFit = false;
   const fitNetwork = document.getElementById("fitAllNetwork");
   if (fitNetwork) fitNetwork.disabled = !visibleLineFeatures.length;
-  if (Number.isFinite(map.getZoom())) refreshStationMarkerSizes();
+  if (Number.isFinite(map.getZoom())) {
+    syncStationMarkerLayer();
+    refreshStationMarkerSizes();
+  }
   syncStationLabelVisibility();
   syncVisibilityControls();
   nearbyTool?.refresh();
@@ -869,23 +916,46 @@ function applyInitialUrlState() {
   return basemapId(params.get("base"));
 }
 
-function keepRestoredPopupVisible(popup) {
-  // The recipient's viewport can differ from the sender's. Keep the shared
-  // camera unless it would place part of the popup behind the drawer or edge.
-  const rect = popup.getElement().getBoundingClientRect();
+function openFittedStationPopup(feature) {
+  const popup = stationMapPopup(feature, { ...popupOptions(), autoPan: false });
+  fittedStationPopups.add(popup);
+  popup.openOn(map);
+  keepStationPopupVisible(popup);
+  return popup;
+}
+
+function keepStationPopupVisible(popup) {
+  const node = popup.getElement();
+  if (!node) return;
+  let rect = node.getBoundingClientRect();
   const view = map.getContainer().getBoundingClientRect();
   const { paddingTopLeft, paddingBottomRight } = fitPadding();
   const left = view.left + paddingTopLeft[0];
-  const top = view.top + paddingTopLeft[1];
+  let top = view.top + paddingTopLeft[1];
   const right = view.right - paddingBottomRight[0];
   const bottom = view.bottom - paddingBottomRight[1];
-  const dx = rect.left < left ? Math.floor(rect.left - left) : Math.max(0, Math.ceil(rect.right - right));
-  const dy = rect.top < top ? Math.floor(rect.top - top) : Math.max(0, Math.ceil(rect.bottom - bottom));
-  // URL decimal rounding and layout can put a fitted popup a pixel outside
-  // its safety padding without clipping it. Leave that camera unchanged.
-  const panX = Math.abs(dx) > 2 ? dx : 0;
-  const panY = Math.abs(dy) > 2 ? dy : 0;
-  if (panX || panY) map.panBy([panX, panY], { animate: false });
+  const xOffset = () => rect.left < left ? Math.floor(rect.left - left) : Math.max(0, Math.ceil(rect.right - right));
+  // Test the popup's final horizontal footprint, after moving it out of the
+  // sidebar. The top-corner basemap control sits above the Leaflet popup pane.
+  const basemap = document.getElementById("basemapToggle").getBoundingClientRect();
+  const dx = xOffset();
+  if (basemap.width && rect.left - dx < basemap.right + 4 && rect.right - dx > basemap.left - 4 &&
+      rect.top < basemap.bottom + 4) {
+    top = Math.max(top, basemap.bottom + 4);
+    const maxHeight = Math.max(52, Math.floor(bottom - top - 52));
+    if (maxHeight < popup.options.maxHeight) {
+      popup.options.maxHeight = maxHeight;
+      popup.update();
+      rect = node.getBoundingClientRect();
+    }
+  }
+  const panX = xOffset();
+  const panY = rect.top < top ? Math.floor(rect.top - top) : Math.max(0, Math.ceil(rect.bottom - bottom));
+  // A shared camera may round to a pixel outside its safety margin without
+  // actually clipping the popup. Leave it unchanged in that case.
+  const safeX = Math.abs(panX) > 2 ? panX : 0;
+  const safeY = Math.abs(panY) > 2 ? panY : 0;
+  if (safeX || safeY) map.panBy([safeX, safeY], { animate: false });
 }
 
 function restoreSharedDetail(params, hasSharedCamera) {
@@ -900,8 +970,7 @@ function restoreSharedDetail(params, hasSharedCamera) {
       const [lon, lat] = station.geometry.coordinates;
       map.setView([lat, lon], Math.max(map.getZoom() || 0, 15), { animate: false });
     }
-    const popup = stationMapPopup(station, { ...popupOptions(), autoPan: false }).openOn(map);
-    keepRestoredPopupVisible(popup);
+    openFittedStationPopup(station);
   } else if (detail.startsWith("destination:")) {
     const card = destinationPilot.cards.find(({ id }) => `destination:${id}` === detail);
     if (!card) return;
@@ -1498,7 +1567,7 @@ function focusStation(index, { keyboardOrigin = null } = {}) {
       ? document.getElementById("panelToggle")
       : keyboardOrigin;
     const originHadFocus = keyboardOrigin && document.activeElement === returnTarget();
-    const popup = stationMapPopup(feature).openOn(map);
+    const popup = openFittedStationPopup(feature);
     if (!originHadFocus) return;
 
     // Leaflet can hide the popup while laying it out. Do not focus a hidden heading.
@@ -1853,6 +1922,7 @@ function syncPanelState() {
   document.body.classList.toggle("panel-open-mobile", mobileOpen);
   document.documentElement.style.setProperty("--mobile-panel-offset", mobileOpen ? `${Math.ceil(sidebar.getBoundingClientRect().height + 20)}px` : "0px");
   refreshPopupOptions(activePopup);
+  if (fittedStationPopups.has(activePopup)) keepStationPopupVisible(activePopup);
 }
 
 function setPanelCollapsed(collapsed, { moveFocus = false, preserveNearbyPicking = false } = {}) {
