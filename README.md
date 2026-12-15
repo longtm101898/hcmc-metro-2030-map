@@ -112,6 +112,21 @@ python3 -m http.server 8080
 
 Then open `http://localhost:8080`.
 
+## Basemap providers
+
+- **Xám** defaults to the current Esri Light Gray Canvas raster Base and Reference. Native tiles stop at zoom 16; the map still zooms farther using overzoomed tiles. Esri [plans to retire these exact endpoints in December 2029](https://www.esri.com/arcgis-blog/products/arcgis-living-atlas/announcements/sunsetting-legacy-basemaps). Use the maintained gray alternative below before then, after checking its appearance and coverage in HCMC.
+- **Đường phố** uses [OSM Standard](https://operations.osmfoundation.org/policies/tiles/), with no key. It is an opt-in background and uses local OSM labels where available; Vietnamese coverage or availability is not guaranteed. Keep visible attribution and a valid browser `Referer`, honor provider/browser caching, and do not proxy, preload, bulk download or offer offline tiles. Use a self-hosted or contracted provider if usage outgrows the public service.
+- **Vệ tinh** uses the [MapTiler Satellite raster map](https://docs.maptiler.com/leaflet/examples/detect-retina/) only when a site operator has configured a domain-restricted public browser key. Preserve the attribution and MapTiler logo and follow [provider terms](https://www.maptiler.com/terms/cloud/). MapTiler receives requests directly from browsers; no server cache or proxy is used.
+- **Không nền** makes no raster requests; the metro network, filters, and their attribution still work. This does not create an offline download.
+
+The optional `base` value in a shared map hash is one of `gray`, `streets`, `satellite`, or `none`. Old links without `base` keep the gray default. A missing or invalid deployment key cannot activate satellite, including when opening a shared link. Endpoint and key values are never written into the share URL.
+
+### Optional MapTiler setup
+
+The source tree ships an empty basemap configuration. For a static deployment from a clean build checkout, set `MAP_TILER_PUBLIC_KEY` to a **browser key** restricted to that site's host using the [MapTiler allowed-origin settings](https://docs.maptiler.com/guides/developer/credentials/api-key/). Use separate restricted keys for development, preview and production and a plan that permits the intended usage. The key is visible in the generated HTML and tile requests by design; **never** use an administrative token, a service-account credential or an unrestricted default key.
+
+Run `node scripts/configure-basemap.cjs` as an optional build command before serving the static checkout (for Vercel, set the env variable for the appropriate environment and add this Build Command in project settings). Setting a hosting env variable alone does not configure browser JavaScript. To opt into the maintained [MapTiler Dataviz Light](https://docs.maptiler.com/sdk-js/api-reference/variables/Externals.MAP_STYLE_CONFIG/) raster map for **Nền xám**, set `METRO_GRAY_PROVIDER=maptiler` alongside the browser key. With no key, gray remains Esri and satellite is unavailable. The script changes only the inline JSON in `index.html` and logs no configuration values. Run it with both variables unset to restore the empty JSON block in a local checkout, and do not commit the generated key-bearing HTML. Serving the default build needs no Node step or account setup.
+
 ## Rebuild the data
 
 ```bash
@@ -128,7 +143,7 @@ python scripts/build_network_bundle.py
 ## Regression checks
 
 - Data helper: `python3 -m unittest discover -s scripts`.
-- Browser: with Node 20+, Playwright and Chromium available, run `node --test --test-concurrency=1 tests/*.cjs`. Set `CHROMIUM_BIN` to use an existing executable. The suites use a local server and controlled basemap responses. With WebKit installed, `METRO_ENGINE=webkit node --test --test-concurrency=1 tests/enduser-*.cjs` runs applicable discovery and resilience checks there.
+- Browser: with Node 20+, Playwright and Chromium available, run `node --test --test-concurrency=1 tests/*.cjs`. Set `CHROMIUM_BIN` to use an existing executable. The suites use a local server and controlled basemap responses. With WebKit installed, `BROWSER_ENGINE=webkit METRO_ENGINE=webkit node --test --test-concurrency=1 tests/enduser-*.cjs tests/ux-pr1.cjs tests/basemap-browser.cjs` runs the applicable browser workflows there.
 - With the same Python/pyproj/PROJ toolchain and source snapshots, a second bundle build should produce identical bytes and the same URL hash. Tiny rounding differences across toolchain versions are possible.
 
 ## Deploy to Vercel
@@ -143,6 +158,7 @@ vercel --prod
 
 - `index.html` — application shell
 - `assets/app.js` — map rendering and filtering
+- `assets/basemap-presets.js` — fixed basemap provider definitions
 - `assets/styles.css` — responsive UI styling
 - `vendor/leaflet/` — self-hosted Leaflet 1.9.4 assets for reproducible static deployment
 - `data/metro-lines-official-gis.geojson` — official GIS line/corridor geometries

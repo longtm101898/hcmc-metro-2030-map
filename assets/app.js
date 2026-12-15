@@ -35,6 +35,7 @@ const state = {
   searchQuery: "",
   focusProject: null,
   mode: "planning",
+  basemap: "gray",
 };
 
 const mapZoomLimits = { minZoom: 0, maxZoom: 20 };
@@ -46,8 +47,10 @@ let lineCasingLayer;
 let lineLayer;
 let stationLayer;
 let stationLabelLayer;
-const basemapLayers = [];
-const basemapLayerStatus = new Map();
+const defaultBasemap = "gray";
+const basemapIds = ["gray", "streets", "satellite", "none"];
+let basemapPresets;
+let activeBasemap = null;
 
 function setupMap() {
   map = L.map("map", {
@@ -62,35 +65,7 @@ function setupMap() {
   });
   new FreeViewportZoom({ position: "bottomright" }).addTo(map);
   L.control.scale({ position: "bottomright", imperial: false }).addTo(map);
-  const esriAttribution =
-    'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
-  // HCMC-area native coverage was verified through 16. Higher Esri levels can serve
-  // a valid placeholder image rather than a tile error; keep vector and URL zoom at 20.
-  const rasterOptions = { ...mapZoomLimits, maxNativeZoom: 16 };
-  for (const name of ["Base", "Reference"]) {
-    const layer = L.tileLayer(
-      `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_${name}/MapServer/tile/{z}/{y}/{x}`,
-      name === "Base" ? { ...rasterOptions, attribution: esriAttribution } : rasterOptions,
-    );
-    const status = { failed: false, cycleErrors: 0, cycleSuccesses: 0 };
-    basemapLayers.push(layer);
-    basemapLayerStatus.set(layer, status);
-    layer.on("loading", () => {
-      status.cycleErrors = 0;
-      status.cycleSuccesses = 0;
-    });
-    layer.on("tileerror", () => {
-      status.cycleErrors += 1;
-      status.failed = true;
-      syncBasemapNotice();
-    });
-    layer.on("tileload", () => { status.cycleSuccesses += 1; });
-    layer.on("load", () => {
-      if (status.cycleSuccesses > 0 && status.cycleErrors === 0) status.failed = false;
-      syncBasemapNotice();
-    });
-  }
-  L.layerGroup(basemapLayers).addTo(map);
+  setupBasemapControl();
   lineCasingLayer = L.layerGroup().addTo(map);
   lineLayer = L.layerGroup().addTo(map);
   stationLayer = L.layerGroup().addTo(map);
@@ -105,35 +80,147 @@ function setupMap() {
     },
   });
   map.on("zoomend popupopen popupclose", refreshStationMarkerSizes);
-  document.getElementById("retryBasemap").addEventListener("click", retryBasemap);
-  window.addEventListener("online", () => {
-    if (hasBasemapFailures()) retryBasemap();
-  });
 }
 
-function hasBasemapFailures() {
-  return [...basemapLayerStatus.values()].some((status) => status.failed);
+function loadBasemapPresets() {
+  let config;
+  try {
+    config = JSON.parse(document.getElementById("metro-basemap-config").textContent);
+  } catch { /* The provider registry still offers its default presets. */ }
+  return window.metroBasemapPresets?.create({ mapZoomLimits, config });
+}
+
+function setupBasemapControl() {
+  try {
+    basemapPresets = loadBasemapPresets();
+  } catch { /* A missing optional registry must not block rail overlays. */ }
+  if (!basemapPresets) {
+    basemapPresets = { none: { id: "none", label: "Không nền", available: true, layers: [] } };
+  }
+  const attribution = window.metroBasemapPresets?.overlayAttribution ??
+    '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>';
+  map.attributionControl.addAttribution(attribution);
+  const switcher = document.getElementById("basemapSwitcher");
+  const toggle = document.getElementById("basemapToggle");
+  for (const input of switcher.querySelectorAll('input[name="basemap"]')) {
+    input.disabled = !basemapPresets[input.value]?.available;
+  }
+  document.getElementById("basemapSatelliteHint").hidden = Boolean(basemapPresets.satellite?.available);
+  switcher.addEventListener("change", (event) => {
+    if (event.target.matches('input[name="basemap"]:checked')) chooseBasemap(event.target.value);
+  });
+  switcher.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && switcher.open) {
+      event.stopPropagation();
+      event.preventDefault();
+      switcher.open = false;
+      toggle.focus({ preventScroll: true });
+    }
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (!switcher.contains(event.target)) switcher.open = false;
+  });
+  document.addEventListener("focusin", (event) => {
+    if (!switcher.contains(event.target)) switcher.open = false;
+  });
+  document.getElementById("retryBasemap").addEventListener("click", retryBasemap);
+  for (const [id, preset] of [["useGrayBasemap", "gray"], ["hideBasemap", "none"]]) {
+    document.getElementById(id).addEventListener("click", () => {
+      chooseBasemap(preset);
+      toggle.focus({ preventScroll: true });
+    });
+  }
+}
+
+function basemapId(value) {
+  if (basemapIds.includes(value) && basemapPresets[value]?.available) return value;
+  return basemapPresets.gray ? defaultBasemap : "none";
+}
+
+function chooseBasemap(value) {
+  const preset = basemapId(value);
+  if (preset === state.basemap || !urlStateReady) return;
+  // Commit the outgoing map view before creating one browser-history entry per choice.
+  syncUrlState();
+  mountBasemap(preset, { announce: true });
+  syncUrlState({ push: true });
+}
+
+function unmountBasemap() {
+  const former = activeBasemap;
+  activeBasemap = null; // Ignore any late events from the outgoing provider.
+  if (former) {
+    map.removeLayer(former.group);
+    for (const layer of former.layers) layer.off();
+  }
+}
+
+function mountBasemap(value, { announce = false } = {}) {
+  const id = basemapId(value);
+  state.basemap = id;
+  if (activeBasemap?.id === id) return;
+  unmountBasemap();
+  const context = { id, layers: [], status: new Map() };
+  activeBasemap = context;
+  const preset = basemapPresets[id];
+  for (const { url, maxNativeZoom, attribution } of preset.layers) {
+    const layer = L.tileLayer(url, { ...mapZoomLimits, maxNativeZoom, attribution });
+    const status = { failed: false, errors: 0, successes: 0 };
+    context.layers.push(layer);
+    context.status.set(layer, status);
+    layer.on("loading", () => {
+      if (context !== activeBasemap) return;
+      status.errors = 0;
+      status.successes = 0;
+      syncBasemapNotice();
+    });
+    layer.on("tileerror", () => {
+      if (context !== activeBasemap) return;
+      status.errors += 1;
+      status.failed = true;
+      syncBasemapNotice();
+    });
+    layer.on("tileload", () => {
+      if (context === activeBasemap) status.successes += 1;
+    });
+    layer.on("load", () => {
+      if (context !== activeBasemap) return;
+      if (status.successes > 0 && status.errors === 0) status.failed = false;
+      syncBasemapNotice();
+    });
+  }
+  context.group = L.layerGroup(context.layers).addTo(map);
+  document.getElementById("basemapToggle").setAttribute("aria-label", `Bản đồ nền: ${preset.label}`);
+  document.getElementById("basemapToggleLabel").textContent = preset.label;
+  for (const input of document.querySelectorAll('#basemapSwitcher input[name="basemap"]')) {
+    input.checked = input.value === id;
+  }
+  if (announce) document.getElementById("basemapStatus").textContent = `Bản đồ nền: ${preset.label}.`;
+  syncBasemapNotice();
 }
 
 function syncBasemapNotice() {
   const notice = document.getElementById("basemapNotice");
   const button = document.getElementById("retryBasemap");
-  const failed = hasBasemapFailures();
+  const unavailable = !basemapPresets.gray;
+  const failed = activeBasemap && [...activeBasemap.status.values()].some((status) => status.failed);
   if (!failed && document.activeElement === button) map.getContainer().focus({ preventScroll: true });
-  notice.hidden = !failed;
-  if (failed) {
-    const busy = basemapLayers.some((layer) => layer.isLoading());
-    document.getElementById("basemapMessage").textContent = busy
-      ? "Đang tải lại nền đường phố…"
-      : "Nền đường phố chưa tải được. Vẫn có thể dùng bản đồ metro.";
-  }
+  notice.hidden = !failed && !unavailable;
+  button.hidden = unavailable;
+  document.getElementById("useGrayBasemap").hidden = unavailable || state.basemap === defaultBasemap;
+  document.getElementById("hideBasemap").hidden = unavailable;
+  document.querySelector(".basemap-recovery").hidden = unavailable;
+  const busy = activeBasemap?.layers.some((layer) => layer.isLoading());
+  const message = unavailable ? "Không tải được phần chọn nền. Vẫn có thể xem các tuyến metro." :
+    !failed ? "" : busy ? "Đang tải nền bản đồ…" :
+      `Không tải được nền ${basemapPresets[state.basemap].label.toLocaleLowerCase("vi")}. Vẫn xem được các tuyến metro.`;
+  const status = document.getElementById("basemapMessage");
+  if (status.textContent !== message) status.textContent = message;
 }
 
 function retryBasemap() {
-  if (!Number.isFinite(map.getZoom())) return;
-  for (const layer of basemapLayers) {
-    if (basemapLayerStatus.get(layer).failed) layer.redraw();
-  }
+  if (!Number.isFinite(map.getZoom()) || !activeBasemap) return;
+  for (const [layer, status] of activeBasemap.status) if (status.failed) layer.redraw();
   syncBasemapNotice();
 }
 
@@ -746,6 +833,7 @@ function applyInitialUrlState() {
       useSmartInitialFit = false;
     }
   }
+  return basemapId(params.get("base"));
 }
 
 function renderLocationView() {
@@ -754,7 +842,9 @@ function renderLocationView() {
   urlStateReady = false;
   focusSequence += 1;
   if (Number.isFinite(map.getZoom())) map.stop();
-  applyInitialUrlState();
+  const requestedBase = applyInitialUrlState();
+  // Frame the restored view before starting its new provider's tile requests.
+  if (activeBasemap?.id !== requestedBase) unmountBasemap();
   document.getElementById("stationToggle").checked = state.showStations;
   document.getElementById("fitToggle").checked = state.autoFit;
   document.getElementById("projectSearch").value = state.searchQuery;
@@ -768,12 +858,37 @@ function renderLocationView() {
   } else if (!Number.isFinite(map.getZoom())) {
     fitDowntown();
   }
+  mountBasemap(requestedBase);
   syncStationLabelVisibility();
   urlStateReady = true;
 }
 
+function mapViewKey(params) {
+  const view = new URLSearchParams(params);
+  view.delete("base");
+  view.sort();
+  return view.toString();
+}
+
 function applyExternalHash() {
-  if (urlStateReady && window.location.hash !== renderedHash) renderLocationView();
+  if (!urlStateReady || window.location.hash === renderedHash) return;
+  clearTimeout(urlSyncTimer);
+  const hash = window.location.hash;
+  const params = new URLSearchParams(hash.slice(1));
+  // A just-panned camera can differ from the outgoing hash during URL debounce.
+  if (mapViewKey(params) === mapViewKey(mapViewParams())) {
+    mountBasemap(params.get("base"), { announce: true });
+    renderedHash = hash;
+  } else {
+    renderLocationView();
+  }
+  const chosen = state.basemap === defaultBasemap || !basemapPresets.gray ? null : state.basemap;
+  if (params.get("base") !== chosen || params.getAll("base").length > 1) {
+    params.delete("base");
+    if (chosen) params.set("base", chosen);
+    renderedHash = params.toString() ? `#${params.toString()}` : "";
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}${renderedHash}`);
+  }
 }
 
 function scheduleUrlSync() {
@@ -784,9 +899,7 @@ function scheduleUrlSync() {
   }, 140);
 }
 
-function syncUrlState() {
-  if (!urlStateReady) return;
-  applyExternalHash();
+function mapViewParams() {
   const params = new URLSearchParams();
   const center = map.getCenter();
   params.set("z", String(Math.round(map.getZoom())));
@@ -800,9 +913,18 @@ function syncUrlState() {
   if (!state.showStations) params.set("stations", "0");
   if (!state.autoFit) params.set("fit", "0");
   if (state.mode === "service") params.set("mode", "service");
+  return params;
+}
+
+function syncUrlState({ push = false } = {}) {
+  if (!urlStateReady) return;
+  applyExternalHash();
+  const params = mapViewParams();
+  if (basemapPresets.gray && state.basemap !== defaultBasemap) params.set("base", state.basemap);
   const nextHash = `#${params.toString()}`;
   if (window.location.hash !== nextHash) {
-    window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}${nextHash}`);
+    const method = push ? "pushState" : "replaceState";
+    window.history[method](window.history.state, "", `${window.location.pathname}${window.location.search}${nextHash}`);
   }
   renderedHash = window.location.hash;
 }
@@ -1454,6 +1576,7 @@ function renderProjectList() {
 function resetFilters() {
   focusSequence += 1;
   restoreViewDefaults();
+  if (activeBasemap?.id !== basemapId(defaultBasemap)) unmountBasemap();
   document.getElementById("stationToggle").checked = true;
   document.getElementById("fitToggle").checked = true;
   document.getElementById("projectSearch").value = "";
@@ -1465,6 +1588,7 @@ function resetFilters() {
   renderProjectList();
   document.querySelector(".sidebar-scroll").scrollTop = 0;
   renderMap();
+  mountBasemap(defaultBasemap);
 }
 
 async function copyText(text) {
@@ -1804,6 +1928,7 @@ function setupLoadedControls() {
   }
   document.getElementById("modeShortcut").hidden = false;
   document.getElementById("fitAllNetwork").hidden = false;
+  document.getElementById("basemapSwitcher").hidden = !basemapPresets.gray;
 }
 
 function init() {

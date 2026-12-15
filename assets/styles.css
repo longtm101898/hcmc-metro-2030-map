@@ -1550,3 +1550,170 @@ body:has(.leaflet-popup) .map-quick-actions {
     max-height: clamp(44px, calc(var(--sheet-max) - 90px), 176px);
   }
 }
+
+/* Basemap options are separate from the metro filters and map feature layers. */
+.basemap-switcher {
+  position: fixed;
+  z-index: 1002;
+  top: 72px;
+  right: 18px;
+  max-width: min(260px, calc(100vw - 30px));
+}
+
+.basemap-switcher > summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: max-content;
+  max-width: 100%;
+  list-style: none;
+  box-shadow: 0 3px 16px rgba(60, 60, 67, 0.16);
+}
+
+.basemap-switcher > summary::-webkit-details-marker {
+  display: none;
+}
+
+.basemap-switcher > summary::after {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: -3px 1px 0;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  content: "";
+  transform: rotate(45deg);
+}
+
+.basemap-switcher[open] > summary::after {
+  margin-top: 3px;
+  transform: rotate(225deg);
+}
+
+.basemap-switcher > summary:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+.basemap-toggle-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.basemap-prefix-compact {
+  display: none;
+}
+
+.basemap-options {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  width: min(235px, calc(100vw - 24px));
+  min-width: 0;
+  margin: 0;
+  padding: 4px 8px 7px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: min(290px, calc(100vh - 130px));
+  max-height: min(290px, calc(100dvh - 130px));
+  color: var(--ink);
+  background: var(--panel-strong);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.basemap-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.basemap-options label:has(input:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+
+.basemap-options input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent-ink);
+}
+
+.basemap-hint {
+  margin: -2px 3px 1px 29px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.basemap-recovery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.basemap-recovery .map-action {
+  padding-inline: 9px;
+}
+
+.leaflet-control-attribution img {
+  vertical-align: middle;
+}
+
+@media (max-width: 760px) {
+  .basemap-switcher {
+    top: calc(62px + env(safe-area-inset-top));
+    right: auto;
+    left: calc(10px + env(safe-area-inset-left));
+    max-width: calc(50vw - 14px - env(safe-area-inset-left));
+  }
+
+  body.panel-open-mobile .basemap-switcher {
+    top: calc(46px + env(safe-area-inset-top));
+  }
+
+  .basemap-prefix {
+    display: none;
+  }
+
+  .basemap-prefix-compact {
+    display: inline;
+  }
+
+  .basemap-options {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+  }
+
+  .basemap-notice {
+    max-height: max(75px, calc(100dvh - var(--mobile-panel-offset, 0px) - 115px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (min-width: 500px) and (max-width: 760px) {
+  body.panel-open-mobile .basemap-notice {
+    left: calc(171px + env(safe-area-inset-left));
+    max-width: calc(100vw - 343px);
+  }
+}
+
+@media (forced-colors: active) {
+  .basemap-options {
+    border-color: ButtonText;
+  }
+
+  .basemap-switcher > summary:focus-visible {
+    outline-color: Highlight;
+  }
+}
