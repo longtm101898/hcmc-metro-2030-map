@@ -132,7 +132,12 @@ test('a direct focus link without a camera still frames the route with autoFit o
   await page.locator('.project-item[data-project="H.1a"] .project-focus').click();
   const expected = await camera(page);
   await open(page, '#stages=2030&focus=H.1a&fit=0');
-  assert.deepEqual(await camera(page), expected);
+  assert.equal((await camera(page)).zoom, expected.zoom);
+  // Fitting from an already initialized view can round the pan to a CSS pixel.
+  // This link supplies no coordinates; exact explicit cameras are tested separately.
+  const distance = await page.evaluate(({ lat, lng, zoom }) =>
+    map.project(map.getCenter(), zoom).distanceTo(map.project([lat, lng], zoom)), expected);
+  assert(distance <= 1, `Focused bounds differ by ${distance} CSS px`);
 });
 
 for (const mobile of [false, true]) {

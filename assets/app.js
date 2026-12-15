@@ -38,7 +38,10 @@ const state = {
 };
 
 const mapZoomLimits = { minZoom: 0, maxZoom: 20 };
+const DOWNTOWN_BOUNDS = [[10.7672, 106.692], [10.7874, 106.7138]];
 let map;
+let StationMarker;
+const stationMarkerDensity = new WeakMap();
 let lineCasingLayer;
 let lineLayer;
 let stationLayer;
@@ -53,7 +56,11 @@ function setupMap() {
     preferCanvas: true,
     zoomAnimation: !prefersReducedMotion(),
   });
-  L.control.zoom({ position: "bottomright" }).addTo(map);
+  const FreeViewportZoom = L.Control.Zoom.extend({
+    _zoomIn(event) { if (!this._disabled) changeButtonZoom(1, event); },
+    _zoomOut(event) { if (!this._disabled) changeButtonZoom(-1, event); },
+  });
+  new FreeViewportZoom({ position: "bottomright" }).addTo(map);
   L.control.scale({ position: "bottomright", imperial: false }).addTo(map);
   const esriAttribution =
     'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
@@ -88,6 +95,16 @@ function setupMap() {
   lineLayer = L.layerGroup().addTo(map);
   stationLayer = L.layerGroup().addTo(map);
   stationLabelLayer = L.layerGroup().addTo(map);
+  StationMarker = L.CircleMarker.extend({
+    // Leaflet 1.9.4 Canvas hit testing uses radius + click tolerance. Only
+    // shrink the painted dot at overview zooms, not its existing hit area.
+    _clickTolerance() {
+      const info = stationMarkerDensity.get(this);
+      return L.CircleMarker.prototype._clickTolerance.call(this)
+        + (info ? Math.max(0, info.baseRadius - this.getRadius()) : 0);
+    },
+  });
+  map.on("zoomend popupopen popupclose", refreshStationMarkerSizes);
   document.getElementById("retryBasemap").addEventListener("click", retryBasemap);
   window.addEventListener("online", () => {
     if (hasBasemapFailures()) retryBasemap();
@@ -156,8 +173,6 @@ const PROGRESS_SOURCE_LABELS = new Map([
 const fmtKm = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 
 const NETWORK_BUNDLE_URL = window.METRO_NETWORK_BUNDLE_URL || "./data/metro-network-bundle.geojson";
-const INITIAL_VIEW_EXCLUDED_PROJECTS = new Set(["H.12"]);
-const INITIAL_MOBILE_VIEW_PROJECTS = new Set(["H.1a", "H.2a1", "H.2a2", "H.6a"]);
 
 let useSmartInitialFit = true;
 let activeSearchResults = [];
@@ -247,6 +262,20 @@ function refreshPopupOptions(popup) {
   popup.update();
 }
 
+function lineStroke(props) {
+  const muted = props.stage === "2045" || props.stage === "reference";
+  return {
+    color: muted ? "#56616d" : props.color || "#607d8b",
+    dashArray: props.line_role === "depot_connection" ? "5 7" :
+      props.stage === "2030" ? null : props.stage === "reference" ? "3 8" : props.stage === "2045" ? "6 6" : "9 7",
+  };
+}
+
+function strokeSwatch(props) {
+  const { color, dashArray } = lineStroke(props);
+  return { color, pattern: dashArray ? (props.stage === "reference" ? " dotted" : " dashed") : "" };
+}
+
 function lineStyle(props, casing = false) {
   const active = props.stage === "2030";
   const focused = !state.focusProject || props.project_code === state.focusProject;
@@ -254,11 +283,12 @@ function lineStyle(props, casing = false) {
   const weight = (active ? 5 : 4) + (emphasized ? 1.2 : 0);
   const depotConnection = props.line_role === "depot_connection";
   const baseOpacity = depotConnection ? 0.62 : props.stage === "reference" ? 0.55 : 0.9;
+  const stroke = lineStroke(props);
   return {
-    color: casing ? "rgba(255,255,255,.86)" : props.color || "#607d8b",
+    color: casing ? "rgba(255,255,255,.86)" : stroke.color,
     weight: casing ? weight + 4 : depotConnection ? Math.max(2, weight - 1.5) : focused ? weight : Math.max(2, weight - 1.2),
     opacity: casing ? (focused ? 0.78 : 0.14) : focused ? baseOpacity : 0.16,
-    dashArray: casing ? null : depotConnection ? "5 7" : props.stage === "2030" ? null : props.stage === "reference" ? "3 8" : "9 7",
+    dashArray: casing ? null : stroke.dashArray,
     lineCap: "round",
     lineJoin: "round",
     interactive: !casing,
@@ -432,11 +462,60 @@ document.getElementById("map").addEventListener("toggle", (event) => {
   if (document.activeElement === document.body && popup.contains(origin)) origin.focus({ preventScroll: true });
 }, true);
 
-function includeInSmartInitialView(projectCode) {
+function freeViewportCenter() {
+  const size = map.getSize();
+  const sidebar = document.getElementById("sidebar");
+  if (!sidebar || sidebar.classList.contains("is-collapsed")) return size.divideBy(2);
   if (isMobileLayout()) {
-    return INITIAL_MOBILE_VIEW_PROJECTS.has(projectCode);
+    // offsetTop is the laid-out position, independent of the sheet transition.
+    return L.point(size.x / 2, Math.max(0, Math.min(size.y, sidebar.offsetTop)) / 2);
   }
-  return !INITIAL_VIEW_EXCLUDED_PROJECTS.has(projectCode);
+  const left = Math.max(0, Math.min(size.x, sidebar.offsetLeft + sidebar.offsetWidth));
+  return L.point((left + size.x) / 2, size.y / 2);
+}
+
+function changeButtonZoom(delta, event) {
+  if (!Number.isFinite(map.getZoom())) return;
+  const target = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(),
+    map.getZoom() + delta * map.options.zoomDelta * (event?.shiftKey ? 3 : 1)));
+  if (target === map.getZoom()) return;
+  const viewportCenter = map.getSize().divideBy(2);
+  const offset = freeViewportCenter().subtract(viewportCenter)
+    .multiplyBy(1 - 1 / map.getZoomScale(target));
+  // Same geometry as Leaflet's setZoomAround, but keep the button-derived
+  // longitude canonical if a lowest-zoom move crosses the wrapped world.
+  // Otherwise its share hash would be rejected as an invalid legacy view.
+  const center = map.wrapLatLng(map.containerPointToLatLng(viewportCenter.add(offset)));
+  map.setView(center, target, { zoom: { animate: !prefersReducedMotion() } });
+}
+
+function fitDowntown() {
+  const { x, y } = map.getSize();
+  const maxZoom = isMobileLayout() && y > x ? 13 : 12;
+  map.fitBounds(DOWNTOWN_BOUNDS, { animate: false, maxZoom, ...fitPadding() });
+}
+
+function fitAllVisibleNetwork() {
+  const bounds = L.latLngBounds();
+  lineLayer.eachLayer((line) => bounds.extend(line.getBounds()));
+  stationLayer.eachLayer((station) => bounds.extend(station.getLatLng()));
+  if (bounds.isValid()) map.fitBounds(bounds.pad(0.08), { animate: false, ...fitPadding() });
+}
+
+function stationRadius({ baseRadius, operating, grouped, selected }, zoom) {
+  if (selected || zoom >= 13) return baseRadius;
+  const overview = grouped ? 3.75 : operating ? 3.25 : 2.25;
+  return zoom <= 10 ? overview : overview + (baseRadius - overview) * (zoom - 10) / 3;
+}
+
+function refreshStationMarkerSizes() {
+  const zoom = map.getZoom();
+  stationLayer.eachLayer((marker) => {
+    const info = stationMarkerDensity.get(marker);
+    if (!info) return;
+    const radius = marker.isPopupOpen() ? info.baseRadius : stationRadius(info, zoom);
+    if (radius !== marker.getRadius()) marker.setRadius(radius);
+  });
 }
 
 function renderMap({ skipFit = false, forceFit = false } = {}) {
@@ -452,6 +531,7 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
     useSmartInitialFit &&
     state.mode === "planning" &&
     !state.focusProject &&
+    projects.every(({ code }) => state.projects[code] !== false) &&
     state.stages["2030"] &&
     !state.stages["2035"] &&
     !state.stages["2045"] &&
@@ -474,9 +554,7 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
     casing.addTo(lineCasingLayer);
     layer.addTo(lineLayer);
 
-    const includeInFit =
-      (!state.focusProject || props.project_code === state.focusProject) &&
-      (!smartInitialFit || includeInSmartInitialView(props.project_code));
+    const includeInFit = !state.focusProject || props.project_code === state.focusProject;
     if (shouldFit && includeInFit) {
       bounds.extend(layer.getBounds());
     }
@@ -504,12 +582,18 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
       const props = representative.properties;
       const [lon, lat] = representative.geometry.coordinates;
       const focused = !state.focusProject || features.some(({ properties }) => properties.project_code === state.focusProject);
-      const marker = L.circleMarker([lat, lon], {
-        radius: features.length > 1 ? 6 : props.stage === "2030" ? 5 : 4,
+      const density = {
+        baseRadius: features.length > 1 ? 6 : props.stage === "2030" ? 5 : 4,
+        operating: features.some(({ properties }) => projectStatus(properties.project_code, properties.stage) === "Đang vận hành"),
+        grouped: features.length > 1,
+        selected: Boolean(state.focusProject && focused),
+      };
+      const marker = new StationMarker([lat, lon], {
+        radius: stationRadius(density, Number.isFinite(map.getZoom()) ? map.getZoom() : 13),
         color: "#1f2937",
         weight: 1.4,
         opacity: focused ? 1 : 0.22,
-        fillColor: props.color || "#ffffff",
+        fillColor: lineStroke(props).color,
         fillOpacity: focused ? 0.95 : 0.24,
       });
       marker.bindTooltip(escapeHtml(stationLabelText(props)), {
@@ -519,22 +603,23 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
         className: props.station_name ? "station-label station-hover-label" : undefined,
       });
       marker.bindPopup(popupContent(() => features.length > 1 ? groupedStationPopup(features) : stationPopup(props)), popupLayerOptions);
+      stationMarkerDensity.set(marker, density);
       marker.addTo(stationLayer);
-      if (shouldFit && features.some(({ properties }) =>
-        (!state.focusProject || properties.project_code === state.focusProject) &&
-        (!smartInitialFit || includeInSmartInitialView(properties.project_code)),
-      )) {
+      if (shouldFit && (!state.focusProject || focused)) {
         bounds.extend([lat, lon]);
       }
     }
   }
 
-  if (shouldFit && bounds.isValid()) {
+  if (shouldFit && smartInitialFit && bounds.isValid()) {
+    fitDowntown();
+  } else if (shouldFit && bounds.isValid()) {
     map.fitBounds(bounds.pad(0.08), { animate: false, ...fitPadding() });
   }
-  if (smartInitialFit) {
-    useSmartInitialFit = false;
-  }
+  if (smartInitialFit) useSmartInitialFit = false;
+  const fitNetwork = document.getElementById("fitAllNetwork");
+  if (fitNetwork) fitNetwork.disabled = !visibleLineFeatures.length;
+  if (Number.isFinite(map.getZoom())) refreshStationMarkerSizes();
   syncStationLabelVisibility();
   syncVisibilityControls();
   scheduleUrlSync();
@@ -680,8 +765,8 @@ function renderLocationView() {
   if (initialUrlView) {
     map.setView([initialUrlView.lat, initialUrlView.lng], initialUrlView.zoom, { animate: false });
     initialUrlView = null;
-  } else if (!Number.isFinite(map.getZoom()) || (!state.autoFit && !state.focusProject)) {
-    map.setView([10.7769, 106.7009], 11, { animate: false });
+  } else if (!Number.isFinite(map.getZoom())) {
+    fitDowntown();
   }
   syncStationLabelVisibility();
   urlStateReady = true;
@@ -1075,8 +1160,9 @@ function renderSearchResults() {
     } else if (result.type === "project") {
       const project = result.project;
       const isCanGioStation = project.code === CAN_GIO_PROJECT && query.text === "ga can gio";
+      const swatch = strokeSwatch(project);
       button.innerHTML = `
-        <span class="result-swatch" style="--result-color:${escapeHtml(project.color)}"></span>
+        <span class="result-swatch${swatch.pattern}" style="--result-color:${escapeHtml(swatch.color)}"></span>
         <span class="result-main"><strong>${escapeHtml(isCanGioStation ? "Ga Cần Giờ (dự kiến)" : project.name)}</strong><small>${isCanGioStation ? "H.12 · Chưa hiển thị vị trí ga; xem tuyến" : `${escapeHtml(projectStatus(project.code, project.stage))} · ${escapeHtml(project.code)}${project.stage === "reference" ? "" : ` · mục tiêu ${escapeHtml(project.stage)}`}`}</small></span>
       `;
     } else {
@@ -1084,7 +1170,7 @@ function renderSearchResults() {
       const details = result.label ? "Metro 1 · Đang vận hành · L114" :
         [projectStatus(props.project_code, props.stage), projectStationCode(props) || props.station_code || props.project_code, props.project_name].join(" · ");
       button.innerHTML = `
-        <span class="result-swatch result-swatch--station" style="--result-color:${escapeHtml(props.color || "#007aff")}"></span>
+        <span class="result-swatch result-swatch--station" style="--result-color:${escapeHtml(lineStroke(props).color)}"></span>
         <span class="result-main"><strong>${escapeHtml(result.label || props.station_name)}</strong><small>${escapeHtml(details)}</small></span>
       `;
     }
@@ -1098,6 +1184,7 @@ function updateSearchAria() {
   const input = document.getElementById("projectSearch");
   const container = document.getElementById("searchResults");
   if (!input || !container) return;
+  document.getElementById("clearProjectSearch").hidden = input.value.length === 0;
   input.setAttribute("aria-expanded", String(!container.hidden));
   if (!container.hidden && activeSearchIndex >= 0 && activeSearchResults[activeSearchIndex]) {
     input.setAttribute("aria-activedescendant", `search-result-${activeSearchIndex}`);
@@ -1198,7 +1285,7 @@ function focusStation(index, { keyboardOrigin = null } = {}) {
     // Leaflet can hide the popup while laying it out. Do not focus a hidden heading.
     const focusDeadline = performance.now() + 500;
     const focusHeading = () => {
-      if (!map.hasLayer(popup) || document.activeElement !== returnTarget()) return;
+      if (sequence !== focusSequence || !map.hasLayer(popup) || document.activeElement !== returnTarget()) return;
       const heading = popup.getElement()?.querySelector(".popup-title");
       if (!heading) return;
       if (getComputedStyle(heading).visibility !== "visible") {
@@ -1250,8 +1337,11 @@ function chooseSearchResult(index, { keyboard = false } = {}) {
 }
 
 function renderProjectList() {
-  const container = document.getElementById("projectList");
-  container.innerHTML = "";
+  const current = document.getElementById("currentStageProjects");
+  const offstage = document.getElementById("offstageProjects");
+  const offstageList = document.getElementById("offstageProjectList");
+  current.replaceChildren();
+  offstageList.replaceChildren();
 
   const query = searchQuery(state.searchQuery);
   const sorted = sortedProjects().filter((project) =>
@@ -1259,8 +1349,13 @@ function renderProjectList() {
     projectMatches(project, query),
   );
 
+  const stageOff = (project) => state.mode === "planning" && !state.stages[project.stage];
+  const hiddenCount = sorted.filter(stageOff).length;
+  offstage.hidden = hiddenCount === 0;
+  if (!hiddenCount) offstage.open = false;
+  document.getElementById("offstageCount").textContent = `(${hiddenCount})`;
   if (!sorted.length) {
-    container.innerHTML = '<p class="empty-state">Không có tuyến nào khớp với tìm kiếm.</p>';
+    current.innerHTML = '<p class="empty-state">Không có tuyến nào khớp với tìm kiếm.</p>';
     return;
   }
 
@@ -1269,7 +1364,8 @@ function renderProjectList() {
     item.className = "project-item";
     item.classList.toggle("is-focused", state.focusProject === project.code);
     item.dataset.project = project.code;
-    item.style.setProperty("--project-color", project.color);
+    const swatchStyle = strokeSwatch(project);
+    item.style.setProperty("--project-color", swatchStyle.color);
 
     const select = document.createElement("label");
     select.className = "project-select";
@@ -1277,14 +1373,14 @@ function renderProjectList() {
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.className = "project-checkbox";
-    const stageOff = state.mode === "planning" && !state.stages[project.stage];
-    checkbox.setAttribute("aria-label", stageOff
+    const isOffstage = stageOff(project);
+    checkbox.setAttribute("aria-label", isOffstage
       ? `Bật lớp ${stageLabels[project.stage]} và hiển thị ${project.name}`
       : `Hiển thị ${project.name}`);
     checkbox.setAttribute("aria-describedby", `project-status-${project.code}`);
     checkbox.checked = featureVisible({ project_code: project.code, stage: project.stage });
     checkbox.addEventListener("change", () => {
-      if (checkbox.checked && stageOff) {
+      if (checkbox.checked && isOffstage) {
         state.stages[project.stage] = true;
         renderStageControls();
       }
@@ -1298,7 +1394,7 @@ function renderProjectList() {
     });
 
     const swatch = document.createElement("span");
-    swatch.className = "project-color";
+    swatch.className = "project-color" + swatchStyle.pattern;
     swatch.setAttribute("aria-hidden", "true");
 
     const content = document.createElement("span");
@@ -1310,7 +1406,7 @@ function renderProjectList() {
         <span class="pill">${escapeHtml(project.code)}</span>
         <span class="pill pill--muted" id="project-status-${escapeHtml(project.code)}">${escapeHtml(statusText)}</span>
         ${project.stage !== "reference" ? `<span class="pill pill--muted">lớp ${escapeHtml(project.stage)}</span>` : ""}
-        ${stageOff ? `<span class="pill pill--muted">Lớp đang tắt</span>` : ""}
+        ${isOffstage ? `<span class="pill pill--muted">Lớp đang tắt</span>` : ""}
         ${length ? `<span class="pill pill--muted">${fmtKm.format(length)} km</span>` : ""}
       </span>
       ${project.code === CAN_GIO_PROJECT ? `<small class="project-meta">${CAN_GIO_PHASE_ONE} ${CAN_GIO_TRANSFER}</small>` : ""}
@@ -1351,7 +1447,7 @@ function renderProjectList() {
       });
       item.append(details);
     }
-    container.appendChild(item);
+    (isOffstage ? offstageList : current).append(item);
   }
 }
 
@@ -1362,9 +1458,12 @@ function resetFilters() {
   document.getElementById("fitToggle").checked = true;
   document.getElementById("projectSearch").value = "";
   clearSearchResults();
+  document.getElementById("offstageProjects").open = false;
   if (isMobileLayout()) setPanelCollapsed(true, { moveFocus: true });
+  else document.getElementById("metroTitle").focus({ preventScroll: true });
   renderStageControls();
   renderProjectList();
+  document.querySelector(".sidebar-scroll").scrollTop = 0;
   renderMap();
 }
 
@@ -1455,13 +1554,21 @@ function setupSearch() {
     focusStation(index, { keyboardOrigin });
   });
 
-  input.addEventListener("input", () => {
+  const updateQuery = () => {
+    focusSequence += 1; // A new query supersedes delayed popup movement or focus.
     clearDestinationCard();
     state.searchQuery = input.value;
     renderProjectList();
     renderSearchResults();
     scheduleUrlSync();
-  });
+  };
+  const clearQuery = () => {
+    input.value = "";
+    updateQuery();
+    input.focus({ preventScroll: true });
+  };
+  input.addEventListener("input", updateQuery);
+  document.getElementById("clearProjectSearch").addEventListener("click", clearQuery);
   input.addEventListener("focus", () => {
     if (input.value.trim()) {
       renderSearchResults();
@@ -1474,13 +1581,9 @@ function setupSearch() {
     }
     if (event.key === "Escape") {
       if (!input.value && results.hidden) return;
+      event.preventDefault();
       event.stopPropagation();
-      clearDestinationCard();
-      input.value = "";
-      state.searchQuery = "";
-      renderProjectList();
-      renderSearchResults();
-      scheduleUrlSync();
+      clearQuery();
     }
     if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !results.hidden && activeSearchResults.length) {
       event.preventDefault();
@@ -1557,13 +1660,13 @@ function setupPanel() {
   const handle = sidebar.querySelector(".sheet-handle");
   let dragStartY = null;
   let dragDelta = 0;
-  const endDrag = () => {
+  const endDrag = (event) => {
     if (dragStartY === null) return;
     dragStartY = null;
     sidebar.classList.remove("is-dragging");
     sidebar.style.transform = "";
-    if (dragDelta > 72) {
-      setPanelCollapsed(true);
+    if (event.type === "pointerup" && dragDelta > 72) {
+      setPanelCollapsed(true, { moveFocus: true });
     }
     dragDelta = 0;
   };
@@ -1693,12 +1796,14 @@ function setupLoadedControls() {
   document.getElementById("modeShortcut").addEventListener("click", () => {
     selectMapMode(state.mode === "service" ? "planning" : "service");
   });
+  document.getElementById("fitAllNetwork")?.addEventListener("click", fitAllVisibleNetwork);
   document.getElementById("restoreLayers").addEventListener("click", restoreVisibleLayers);
   document.getElementById("resetFilters").addEventListener("click", resetFilters);
   for (const id of ["projectSearch", "stationToggle", "fitToggle", "planningMode", "serviceMode", "shareMap", "resetFilters"]) {
     document.getElementById(id).disabled = false;
   }
   document.getElementById("modeShortcut").hidden = false;
+  document.getElementById("fitAllNetwork").hidden = false;
 }
 
 function init() {

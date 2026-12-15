@@ -145,6 +145,10 @@ test('default planning mode and off-stage route affordances match the actual map
   await page.locator('[data-stage="2030"]').click();
   assert.equal(await route.isChecked(), false);
   assert.equal(await page.locator('#mapEmpty').isVisible(), true);
+  const offstage = page.locator('#offstageProjects');
+  assert.equal(await offstage.evaluate(el => el.open), false);
+  assert.equal(await route.isVisible(), false);
+  await offstage.locator(':scope > summary').click();
   await route.check();
   assert.equal(await page.locator('[data-stage="2030"]').getAttribute('aria-pressed'), 'true');
   assert.equal(await route.isChecked(), true);
