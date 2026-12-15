@@ -216,6 +216,27 @@ test('station popup and close control fit next to tablet sidebar and short viewp
   }
 });
 
+test('Bến Thành dropdown popup remains in the open desktop sidebar free area and its close button is unobstructed', async t => {
+  for (const [width,height] of [[768,1024],[1280,800]]) {
+    const {page}=await setup(t,{width,height});
+    await ready(page,'#z=10&lat=10.775&lng=106.703&stages=2030&fit=0&base=none');
+    await page.locator('#projectSearch').fill('Ga Bến Thành');
+    await page.getByRole('option').filter({hasText:'L101'}).first().click();
+    await page.locator('.leaflet-popup .popup-title').filter({hasText:'Ga Bến Thành'}).waitFor();
+    await page.waitForFunction(() => {
+      const side = document.querySelector('#sidebar').getBoundingClientRect();
+      const popup = document.querySelector('.leaflet-popup').getBoundingClientRect();
+      const close = document.querySelector('.leaflet-popup-close-button');
+      const b=close.getBoundingClientRect();
+      return popup.left >= side.right && popup.right <= innerWidth &&
+        popup.top >= 0 && popup.bottom <= innerHeight &&
+        close.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+    });
+    await page.locator('.leaflet-popup-close-button').click();
+    await page.locator('.leaflet-popup').waitFor({state:'hidden'});
+  }
+});
+
 test('tap exposed station closes the phone sheet before placing popup above map chrome', async t => {
   for (const [width,height] of [[320,568],[390,844],[568,320]]) {
     const { page } = await setup(t, {width,height,touch:true});

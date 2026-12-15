@@ -87,7 +87,7 @@ async function expectedCamera(page, view) {
 
 async function inspectMarkers(page) {
   return page.evaluate(() => ({
-    radii: stationLayer.getLayers().map(layer => layer.getRadius()),
+    radii: stationLayer.getLayers().filter(layer => map.hasLayer(layer)).map(layer => layer.getRadius()),
     labels: stationLabelLayer.getLayers().length,
   }));
 }
@@ -283,21 +283,33 @@ for (const [width,height] of [[1440,900],...positive]) {
   });
 }
 
-test('outzoom softens markers, zoom restores visibility, keyboard search still reaches station popup', async t => {
+test('overview hides station layers and hit targets through z10 without blocking search', async t => {
   const { page, errors }=await setup(t,{hash:'#z=10&lat=10.78000&lng=106.70000&stages=2030&fit=0'});
   await expectedCamera(page,{z:10,lat:10.78000,lng:106.70000});
-  const low=await inspectMarkers(page);
-  assert(low.radii.length>30,JSON.stringify(low));
-  assert(Math.max(...low.radii)<=4,JSON.stringify(low));
-  assert.equal(low.labels,0);
+  const markerToggle=page.locator('#stationToggle');
+  assert(await markerToggle.isChecked());
+  assert.deepEqual(await inspectMarkers(page),{radii:[],labels:0});
+  await page.locator('[data-stage="2045"]').press('Enter');
+  assert.deepEqual(await inspectMarkers(page),{radii:[],labels:0});
   for(let i=11;i<=13;i++){
     await page.locator('.leaflet-control-zoom-in').press('Enter');
     await page.waitForFunction(z=>map.getZoom()===z,i);
+    assert((await inspectMarkers(page)).radii.length>30);
   }
-  const high=await inspectMarkers(page);
-  assert.equal(high.radii.length,low.radii.length);
-  assert(Math.max(...high.radii)>=5,JSON.stringify(high));
-  assert(high.labels>0,JSON.stringify(high));
+  assert((await inspectMarkers(page)).labels>0);
+  for(let i=12;i>=10;i--){
+    await page.locator('.leaflet-control-zoom-out').press('Enter');
+    await page.waitForFunction(z=>map.getZoom()===z,i);
+  }
+  assert.deepEqual(await inspectMarkers(page),{radii:[],labels:0});
+  await markerToggle.uncheck();
+  await page.locator('.leaflet-control-zoom-in').press('Enter');
+  await page.waitForFunction(()=>map.getZoom()===11);
+  assert.deepEqual(await inspectMarkers(page),{radii:[],labels:0});
+  await markerToggle.check();
+  assert((await inspectMarkers(page)).radii.length>30);
+  await page.locator('.leaflet-control-zoom-out').press('Enter');
+  await page.waitForFunction(()=>map.getZoom()===10);
   const search=input(page);
   await search.fill('Ga Ba Son');
   await page.getByRole('option').first().waitFor();
@@ -309,6 +321,74 @@ test('outzoom softens markers, zoom restores visibility, keyboard search still r
   await page.keyboard.press('Escape');
   await detail.waitFor({state:'detached'});
   assert(await search.evaluate(el=>el===document.activeElement));
+  assert.deepEqual(errors,[]);
+});
+
+test('initial overview-edge station beats an overlapping route and closes when its marker is hidden', async t => {
+  const {page,errors}=await setup(t,{
+    viewport:{width:1280,height:800},
+    hash:'#z=11&lat=10.775&lng=106.7&stages=2030&fit=0&base=none&mode=service',
+  });
+  const point=await page.evaluate(() => {
+    const station=stationsData.features.find(f=>f.properties.station_code==='L101');
+    const [lng,lat]=station.geometry.coordinates;
+    return map.latLngToContainerPoint([lat,lng]);
+  });
+  await page.mouse.click(point.x,point.y);
+  const popup=page.locator('.leaflet-popup .popup-title');
+  await popup.waitFor();
+  assert.equal(await popup.textContent(),'Ga Bến Thành');
+  await page.locator('.leaflet-control-zoom-out').press('Enter');
+  await page.waitForFunction(()=>map.getZoom()===10);
+  await popup.waitFor({state:'hidden'});
+  assert.deepEqual(await inspectMarkers(page),{radii:[],labels:0});
+  await page.locator('.leaflet-control-zoom-in').press('Enter');
+  await page.waitForFunction(()=>map.getZoom()===11);
+  assert((await inspectMarkers(page)).radii.length>0);
+  assert.deepEqual(errors,[]);
+});
+
+test('low-zoom explicit shared station detail opens without adding station markers', async t => {
+  const {page,errors}=await setup(t,{
+    hash:'#z=10&lat=10.77071&lng=106.69682&stages=2030&base=none&detail=station:H.1a:L101',
+  });
+  const detail=page.locator('.leaflet-popup');
+  await detail.waitFor();
+  assert.match(await detail.innerText(),/Ga Bến Thành.*L101/s);
+  assert.deepEqual(await inspectMarkers(page),{radii:[],labels:0});
+  assert.equal(await page.evaluate(()=>map.getZoom()),10);
+  assert.deepEqual(errors,[]);
+});
+
+test('uncovered route opens details except while explicitly picking a nearby pin', async t => {
+  const {page,errors}=await setup(t,{
+    viewport:{width:1280,height:800},
+    hash:'#z=15&lat=10.775&lng=106.703&stages=2030&fit=0&base=none',
+  });
+  const pos=await page.evaluate(() => {
+    const layer=lineLayer.getLayers().find(l=>l.getBounds().contains([10.775,106.703]));
+    let points=layer.getLatLngs();
+    while(Array.isArray(points[0]))points=points[0];
+    const stops=stationLayer.getLayers().map(l=>map.latLngToContainerPoint(l.getLatLng()));
+    for(let i=1;i<points.length;i++) {
+      const q=map.latLngToContainerPoint(points[i-1]).add(map.latLngToContainerPoint(points[i])).divideBy(2);
+      if(q.x>450&&q.x<1100&&q.y>120&&q.y<650&&stops.every(p=>p.distanceTo(q)>15))return q;
+    }
+    return null;
+  });
+  assert.ok(pos);
+  await page.mouse.click(pos.x,pos.y);
+  const detail=page.locator('.leaflet-popup .popup-title');
+  await detail.waitFor();
+  assert.match(await detail.textContent(),/Tuyến Metro số 1: Bến Thành/);
+  await page.locator('.leaflet-popup-close-button').click();
+  await detail.waitFor({state:'hidden'});
+  await page.locator('#nearbyToggle').click();
+  await page.locator('#nearbyArm').click();
+  await page.locator('#nearbyPlacement').waitFor();
+  await page.mouse.click(pos.x,pos.y);
+  await page.locator('#nearbyResults').waitFor();
+  assert.equal(await detail.count(),0);
   assert.deepEqual(errors,[]);
 });
 

@@ -339,6 +339,26 @@ test('explicit None and Gray recover a failed Streets background without changin
   await noUnexpected(page, seen, errors);
 });
 
+test('current option click and Enter confirm the basemap without requiring a radio change', async t => {
+  const {page,seen,errors}=await setup(t);
+  await rendered(page,'gray');
+  await open(page);
+  await option(page,'gray').click();
+  assert.equal(await page.locator('#basemapSwitcher').getAttribute('open'),null);
+  assert(await summary(page).evaluate(el=>el===document.activeElement));
+  await open(page,'keyboard');
+  await option(page,'gray').focus();
+  await page.keyboard.press('ArrowRight');
+  await selected(page,'streets');
+  assert.notEqual(await page.locator('#basemapSwitcher').getAttribute('open'),null);
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#basemapSwitcher').getAttribute('open'),null);
+  assert(await summary(page).evaluate(el=>el===document.activeElement));
+  await rendered(page,'streets');
+  assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('base'),'streets');
+  await noUnexpected(page,seen,errors);
+});
+
 for (const [width, height] of [[320,568], [568,320]]) {
   test('mobile ' + width + '×' + height + ' touch selection, attribution and keyboard Escape restore focus', async t => {
     const {page, seen, errors} = await setup(t, {viewport:{width,height}, touch:true});
@@ -346,6 +366,9 @@ for (const [width, height] of [[320,568], [568,320]]) {
     const camera = await mapCenter(page);
     await choose(page, 'streets', 'tap');
     await rendered(page, 'streets');
+    await page.waitForFunction(() => !document.querySelector('#basemapSwitcher').open &&
+      document.activeElement === document.querySelector('#basemapToggle'));
+    await open(page, 'keyboard');
     await option(page, 'streets').press('Escape');
     await page.waitForFunction(() => !document.querySelector('#basemapSwitcher').open &&
       document.activeElement === document.querySelector('#basemapToggle'));
@@ -354,7 +377,6 @@ for (const [width, height] of [[320,568], [568,320]]) {
     await open(page, 'keyboard');
     await option(page, 'none').press('Space');
     await rendered(page, 'none');
-    await option(page, 'none').press('Escape');
     assert.deepEqual(await mapCenter(page), camera);
     assert.match(await attr(page).innerText(), /OpenStreetMap/);
 
@@ -371,7 +393,6 @@ for (const [width, height] of [[320,568], [568,320]]) {
     const withPopup = await mapCenter(page);
     await choose(page, 'streets', 'tap');
     await rendered(page, 'streets');
-    await option(page, 'streets').press('Escape');
     assert.equal(await page.locator('.leaflet-popup .popup-title').textContent(), 'Ga Ba Son');
     assert.deepEqual(await mapCenter(page), withPopup);
     await noUnexpected(page, seen, errors);
@@ -471,7 +492,6 @@ for (const [width,height] of [[320,568],[568,320]]) {
     await rendered(page, 'gray');
     await choose(page, 'satellite', 'tap');
     await rendered(page, 'satellite');
-    await option(page, 'satellite').press('Escape');
     const label = summary(page);
     assert.match(await label.innerText(), /Vệ tinh/);
     const bounds = await page.evaluate(() => {
