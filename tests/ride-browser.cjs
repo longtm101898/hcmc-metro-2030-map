@@ -297,7 +297,7 @@ test('mobile drawer and ride are mutually exclusive; focus does not fall to body
   assert.deepEqual(errors, []);
 });
 
-test('desktop to mobile resize never stacks ride and drawer; close restores opener', async t => {
+test('resize and wide phone rotation keep the focused ride control visible; close restores opener', async t => {
   const { page, errors } = await fixture(t, { reducedMotion: 'reduce' });
   const { ride, launch } = await openRide(page);
   assert.equal(await page.locator('#sidebar').getAttribute('inert'), null);
@@ -312,6 +312,29 @@ test('desktop to mobile resize never stacks ride and drawer; close restores open
       !document.querySelector('#sidebar').hasAttribute('inert');
   });
   assert.equal(overlap, false);
+
+  // Some short landscape phone viewports cross the app's desktop breakpoint.
+  // Use actual hit-testing, not CSS visibility alone, to catch a clipped focus.
+  await next(ride).press('Enter');
+  await assertCurrent(ride,'L102',/Nhà hát Thành phố/i);
+  for (const [width,height] of [[844,390],[932,430]]) {
+    await page.setViewportSize({width,height});
+    await page.waitForFunction(({width,height}) =>
+      innerWidth===width && innerHeight===height, {width,height});
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    const focused = await page.evaluate(() => {
+      const control=document.activeElement;
+      const r=control.getBoundingClientRect();
+      return {
+        action:control.dataset.rideAction,
+        at:[Math.round(r.x),Math.round(r.y)],
+        hit:control.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),
+      };
+    });
+    assert.equal(focused.action,'next',JSON.stringify({width,height,focused}));
+    assert(focused.hit,JSON.stringify({width,height,focused}));
+    await assertCurrent(ride,'L102',/Nhà hát Thành phố/i);
+  }
   await close(ride).press('Enter');
   const sidebar = page.locator('#sidebar');
   assert.equal(await sidebar.getAttribute('inert'), null);
