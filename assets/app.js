@@ -45,6 +45,147 @@ let stationLayer;
 let stationLabelLayer;
 const basemapLayers = [];
 const basemapLayerStatus = new Map();
+const rideAssetBase = new URL(".", document.currentScript.src);
+const rideRelease = new URL(document.currentScript.src).search;
+const rideAssets = new Map();
+const rideAssetRetries = new Map();
+let activeMetroRide = null;
+let pendingMetroRide = null;
+let rideCollapsedSidebar = false;
+
+function loadMetroRideAsset(file) {
+  if (rideAssets.has(file)) return rideAssets.get(file);
+  const task = new Promise((resolve, reject) => {
+    const url = new URL(file, rideAssetBase);
+    url.search = rideRelease;
+    const retry = rideAssetRetries.get(file);
+    if (retry) url.searchParams.set("retry", retry);
+    const stylesheet = file.endsWith(".css");
+    const node = document.createElement(stylesheet ? "link" : "script");
+    if (stylesheet) {
+      node.rel = "stylesheet";
+      node.href = url.href;
+    } else {
+      node.src = url.href;
+    }
+    function finish(error) {
+      clearTimeout(timer);
+      node.onload = node.onerror = null;
+      if (error) {
+        node.remove();
+        rideAssets.delete(file);
+        rideAssetRetries.set(file, String(Math.max(Date.now(), Number(retry || 0) + 1)));
+        reject(error);
+      } else {
+        rideAssetRetries.delete(file);
+        resolve();
+      }
+    }
+    const timer = setTimeout(() => finish(new Error("Ride asset timed out")), 12000);
+    node.onload = () => {
+      // A successful HTTP response can still contain an empty asset.
+      let ready = false;
+      try {
+        ready = stylesheet ? Boolean(node.sheet?.cssRules.length)
+          : file === "metro-ride-model.js" ? typeof window.MetroRideModel?.routeFromFeatures === "function"
+          : typeof window.MetroRideUI?.open === "function";
+      } catch {
+        // Unreadable stylesheet: fail this optional feature, not the base map.
+      }
+      finish(ready ? undefined : new Error("Ride asset not usable"));
+    };
+    node.onerror = () => finish(new Error("Ride asset unavailable"));
+    document.head.append(node);
+  });
+  rideAssets.set(file, task);
+  return task;
+}
+
+async function startMetroRide(trigger, notice) {
+  if (activeMetroRide) {
+    activeMetroRide.focus();
+    return;
+  }
+  if (pendingMetroRide?.trigger === trigger) return;
+  pendingMetroRide?.cancel();
+
+  const pending = {
+    trigger,
+    cancel() {
+      if (pendingMetroRide !== pending) return;
+      pendingMetroRide = null;
+      document.removeEventListener("focusin", onFocus);
+      trigger.removeAttribute("aria-disabled");
+      notice.textContent = "";
+    },
+  };
+  function onFocus(event) {
+    if (event.target !== trigger) pending.cancel();
+  }
+  pendingMetroRide = pending;
+  document.addEventListener("focusin", onFocus);
+  trigger.setAttribute("aria-disabled", "true");
+  notice.textContent = "Đang tải mô phỏng…";
+  const sidebar = document.getElementById("sidebar");
+  let didCollapse = false;
+  let opening = false;
+  try {
+    await Promise.all([
+      loadMetroRideAsset("metro-ride-model.js"),
+      loadMetroRideAsset("metro-ride.css"),
+    ]);
+    if (pendingMetroRide !== pending) return;
+    await loadMetroRideAsset("metro-ride-ui.js");
+    if (pendingMetroRide !== pending || activeMetroRide || !trigger.isConnected
+      || sidebar.classList.contains("is-collapsed")) return;
+
+    pending.cancel();
+    opening = true;
+    const line = linesData.features.find(({ properties }) => properties.project_code === "H.1a");
+    const stations = stationsData.features.filter(({ properties }) => properties.project_code === "H.1a");
+    didCollapse = isMobileLayout();
+    rideCollapsedSidebar = didCollapse;
+    if (didCollapse) setPanelCollapsed(true);
+
+    activeMetroRide = window.MetroRideUI.open({
+      map,
+      features: [line, ...stations].filter(Boolean),
+      trigger,
+      showOnMap: () => Boolean(line && featureVisible(line.properties) &&
+        (!state.focusProject || state.focusProject === "H.1a")),
+      onClose: ({ restoreFocus = true } = {}) => {
+        activeMetroRide = null;
+        const shouldReopenSidebar = rideCollapsedSidebar;
+        rideCollapsedSidebar = false;
+        if (!restoreFocus) return;
+        const opener = trigger.isConnected ? trigger : document.querySelector("[data-metro-ride-trigger]");
+        if (opener) {
+          if (shouldReopenSidebar) setPanelCollapsed(false);
+          if (!sidebar.classList.contains("is-collapsed")) {
+            opener.focus();
+            return;
+          }
+        }
+        if (sidebar.classList.contains("is-collapsed")) {
+          document.getElementById("panelToggle").focus({ preventScroll: true });
+        } else {
+          document.getElementById("projectSearch").focus({ preventScroll: true });
+        }
+      },
+    });
+  } catch {
+    if (!opening && pendingMetroRide !== pending) return;
+    pending.cancel();
+    rideCollapsedSidebar = false;
+    if (didCollapse) {
+      setPanelCollapsed(false);
+      if (trigger.isConnected) trigger.focus({ preventScroll: true });
+    }
+    notice.textContent = "Chưa mở được mô phỏng. Bấm lại để thử.";
+  } finally {
+    pending.cancel();
+  }
+}
 
 function setupMap() {
   map = L.map("map", {
@@ -535,6 +676,7 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
   }
   syncStationLabelVisibility();
   syncVisibilityControls();
+  activeMetroRide?.syncMap();
   scheduleUrlSync();
 }
 
@@ -1202,6 +1344,21 @@ function renderProjectList() {
         }
       });
       item.append(details);
+      if (project.code === "H.1a") {
+        const rideButton = document.createElement("button");
+        rideButton.type = "button";
+        rideButton.className = "metro-ride-entry text-button";
+        rideButton.dataset.metroRideTrigger = "";
+        rideButton.textContent = "Đi thử Metro 1";
+        rideButton.setAttribute("aria-describedby", "metro-ride-entry-status");
+        const rideNotice = document.createElement("span");
+        rideNotice.id = "metro-ride-entry-status";
+        rideNotice.className = "metro-ride-entry-status";
+        rideNotice.setAttribute("role", "status");
+        rideButton.addEventListener("click", () => startMetroRide(rideButton, rideNotice));
+        item.append(rideButton, rideNotice);
+      }
+
     }
     container.appendChild(item);
   }
@@ -1358,6 +1515,8 @@ function setPanelCollapsed(collapsed, { moveFocus = false } = {}) {
   const sidebar = document.getElementById("sidebar");
   const toggle = document.getElementById("panelToggle");
   const hadFocus = sidebar.contains(document.activeElement);
+  if (collapsed) pendingMetroRide?.cancel();
+  if (!collapsed && isMobileLayout()) activeMetroRide?.close({ restoreFocus: false });
   sidebar.classList.toggle("is-collapsed", collapsed);
   syncPanelState();
   if (collapsed && moveFocus && hadFocus) {
@@ -1496,7 +1655,16 @@ function setupLoadedControls() {
   map.on("popupclose", (event) => {
     if (activePopup === event.popup) activePopup = null;
   });
-  window.addEventListener("resize", syncPanelState);
+  window.addEventListener("resize", () => {
+    // A dock opened on desktop must not cover the now-mobile filter sheet.
+    const sidebar = document.getElementById("sidebar");
+    if (activeMetroRide && isMobileLayout() && !sidebar.classList.contains("is-collapsed")) {
+      rideCollapsedSidebar = true;
+      setPanelCollapsed(true, { moveFocus: true });
+    } else {
+      syncPanelState();
+    }
+  });
   window.addEventListener("hashchange", applyExternalHash);
   window.addEventListener("popstate", applyExternalHash);
   map.getContainer().addEventListener("click", (event) => {

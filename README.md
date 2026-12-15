@@ -112,6 +112,15 @@ python3 -m http.server 8080
 
 Then open `http://localhost:8080`.
 
+## Metro 1 ride prototype
+
+Open **Đi thử Metro 1** on the operating H.1a route card. The prototype covers Bến Thành, Nhà hát Thành phố, Ba Son and Văn Thánh only. It does not show actual service times, train positions, speeds or construction geometry. Use the HURC link in **Chi tiết tuyến** for operating information.
+
+- The moving symbol follows a clipped copy of the existing map geometry. The simulation projects stops onto that copy for interpolation, without moving existing station markers or changing the source bundle. If the geometry cannot be validated, the manual station sequence remains usable.
+- The Ba Son–Văn Thánh cutaway is a schematic comparison of underground and elevated stations, not a survey of the portal, track gradient, height or depth. Station types: [Ho Chi Minh City Government Portal](https://tphcm.chinhphu.vn/hoan-thanh-2-cau-bo-hanh-ket-noi-tuyen-metro-so-1-ben-thanh-suoi-tien-101240429105823721.htm).
+- The assets load only when opened. No automatic playback, camera movement, new tile sources, or browser storage. **Xem 4 ga trên bản đồ** is an explicit action that adjusts the camera without changing filters. Reduced motion uses manual station steps.
+- When changing these assets, update the version query on `assets/app.js` in `index.html`. The optional JS/CSS uses that same version to keep a release consistent with the app.
+
 ## Rebuild the data
 
 ```bash
