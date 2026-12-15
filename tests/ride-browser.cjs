@@ -380,26 +380,55 @@ test('controlled document visibility loss preserves mid-leg position and does no
   assert.deepEqual(errors, []);
 });
 
-test('keyboard forced colors preserve a distinctive focus outline and selected station', {
+test('light and dark forced colors retain focused, selected and hovered controls', {
   skip: engineName !== 'chromium' ? 'forced-colors tested in Chromium' : false,
 }, async t => {
-  const { page, errors } = await fixture(t, {
-    viewport: { width: 390, height: 844 },
-    reducedMotion: 'reduce', forcedColors: 'active',
-  });
-  const { ride } = await openRide(page, 'keyboard');
-  await next(ride).press('Enter');
-  await assertCurrent(ride, 'L102', /Nhà hát Thành phố/i);
-  const observed = await ride.evaluate(el => {
-    const selected = getComputedStyle(el.querySelector('[aria-current="step"]'));
-    const other = getComputedStyle(el.querySelector('[data-ride-station=L103]'));
-    const focused = getComputedStyle(el.querySelector('[data-ride-action=next]'));
-    return { selected: selected.backgroundColor, idle:other.backgroundColor,
-      outlineWidth: parseFloat(focused.outlineWidth), outlineStyle:focused.outlineStyle };
-  });
-  assert.notEqual(observed.selected, observed.idle);
-  assert(observed.outlineWidth >= 2 && observed.outlineStyle !== 'none');
-  assert.deepEqual(errors, []);
+  function contrast(foreground, background, canvas) {
+    const rgba = color => color.match(/\d+(?:\.\d+)?/g).map(Number);
+    const over = ([r,g,b,alpha=1], under) => [r,g,b].map((c,i)=>c*alpha+under[i]*(1-alpha));
+    const luma = rgb => rgb.map(c=>c/255).map(c=>c<=.04045 ? c/12.92 : ((c+.055)/1.055)**2.4)
+      .reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);
+    const bg=over(rgba(background),rgba(canvas));
+    const fg=over(rgba(foreground),bg);
+    const values=[luma(fg),luma(bg)].sort((a,b)=>b-a);
+    return (values[0]+.05)/(values[1]+.05);
+  }
+
+  const problems=[];
+  for (const colorScheme of ['light','dark']) {
+    const { page, errors } = await fixture(t, {
+      viewport: { width: 390, height: 844 },
+      reducedMotion: 'no-preference', forcedColors: 'active', colorScheme,
+    });
+    const { ride } = await openRide(page, 'keyboard');
+    await next(ride).press('Enter');
+    await assertCurrent(ride, 'L102', /Nhà hát Thành phố/i);
+    const focus = await next(ride).evaluate(el => {
+      const style=getComputedStyle(el);
+      return { width:parseFloat(style.outlineWidth), type:style.outlineStyle };
+    });
+    const playButton=button(ride,'Tiếp tục');
+    await playButton.hover();
+    const observed = await ride.evaluate(el => {
+      const current=el.querySelector('[aria-current="step"]');
+      const selected = getComputedStyle(current);
+      const secondary = getComputedStyle(current.querySelector('small'));
+      const other = getComputedStyle(el.querySelector('[data-ride-station=L103]'));
+      const play = getComputedStyle(el.querySelector('[data-ride-action=play]'));
+      return { selected: selected.backgroundColor, idle:other.backgroundColor,
+        selectedText:selected.color, secondary:secondary.color,
+        hover:[play.color,play.backgroundColor,getComputedStyle(el).backgroundColor] };
+    });
+    assert.notEqual(observed.selected, observed.idle, colorScheme);
+    assert(focus.width >=2 && focus.type !== 'none', colorScheme);
+    const hoverContrast=contrast(...observed.hover);
+    if(observed.selectedText!==observed.secondary || observed.hover[0]!==observed.selectedText ||
+      observed.hover[1]!==observed.selected || hoverContrast<4.5) {
+      problems.push({ colorScheme, observed, hoverContrast:Number(hoverContrast.toFixed(2)) });
+    }
+    assert.deepEqual(errors, []);
+  }
+  assert.deepEqual(problems, [], 'selected secondary text and hovered primary use readable system colors');
 });
 
 for (const [width,height] of [[320,568],[390,844],[568,320],[768,640],[1024,768]]) {
