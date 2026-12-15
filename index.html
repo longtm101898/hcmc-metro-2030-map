@@ -8,6 +8,7 @@
       name="description"
       content="Bản đồ tham khảo các tuyến metro và đường sắt đô thị TP.HCM theo lớp dữ liệu GIS HCM/GTCC của Sở Quy hoạch - Kiến trúc TP.HCM."
     />
+    <meta name="metro-address-maptiler-key" content="" />
     <meta name="theme-color" content="#007aff" />
     <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
     <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
@@ -43,7 +44,7 @@
       window.metroBundlePromise.catch(() => {});
     </script>
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" onerror="window.showMetroStartupFailure()" />
-    <link rel="stylesheet" href="./assets/styles.css?v=de1fe534f939" onerror="window.showMetroStartupFailure()" />
+    <link rel="stylesheet" href="./assets/styles.css?v=062687036664" onerror="window.showMetroStartupFailure()" />
   </head>
   <body>
     <div id="map" role="region" aria-label="Bản đồ metro TP.HCM"></div>
@@ -92,12 +93,13 @@
       <div class="sidebar-topbar">
         <div class="sheet-handle" aria-hidden="true"></div>
         <button id="nearbyToggle" class="nearby-toggle" type="button" aria-controls="nearbyPanel" aria-expanded="false" hidden>Ga gần đây</button>
+        <button id="addressToggle" class="nearby-toggle address-toggle" type="button" aria-controls="addressPanel" aria-expanded="false" hidden>Địa chỉ</button>
         <button id="panelClose" class="panel-close" type="button" aria-label="Đóng bảng điều khiển">×</button>
       </div>
       <div class="panel-search">
         <div class="search-field">
           <svg class="search-icon" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.2"></circle><path d="m11.7 11.7 4 4"></path></svg>
-          <input id="projectSearch" type="search" disabled placeholder="Tìm ga, tuyến hoặc điểm đến…" autocomplete="off" aria-label="Tìm ga, tuyến hoặc điểm đến" role="combobox" aria-controls="searchResults" aria-expanded="false" aria-autocomplete="list" />
+          <input id="projectSearch" type="search" disabled placeholder="Tìm ga, tuyến, điểm đến có sẵn…" autocomplete="off" aria-label="Tìm ga, tuyến hoặc điểm đến có sẵn" role="combobox" aria-controls="searchResults" aria-expanded="false" aria-autocomplete="list" />
           <button id="clearProjectSearch" class="search-clear" type="button" aria-label="Xóa tìm kiếm" hidden>×</button>
         </div>
         <div id="searchResults" class="search-results" role="listbox" aria-label="Kết quả tìm kiếm" hidden></div>
@@ -113,6 +115,23 @@
           <p id="destinationBody" class="destination-card__note" hidden></p>
           <button id="destinationShowStation" type="button" class="destination-card__button" hidden>Xem ga</button>
           <div id="destinationSources" class="destination-card__sources"></div>
+        </section>
+        <section id="addressPanel" class="nearby-panel address-panel" aria-labelledby="addressHeading" hidden>
+          <header class="nearby-panel__heading">
+            <h2 id="addressHeading">Tìm địa chỉ tại TP.HCM</h2>
+            <button id="addressClose" class="map-action" type="button" aria-label="Đóng tìm địa chỉ">Đóng</button>
+          </header>
+          <form id="addressForm" autocomplete="off">
+            <label for="addressQuery">Địa chỉ hoặc tên địa điểm</label>
+            <p id="addressDisclosure" class="nearby-note">Chỉ khi bạn bấm Tìm địa chỉ, nội dung tìm kiếm mới được gửi tới <a href="https://www.maptiler.com/privacy-policy/" target="_blank" rel="noopener noreferrer">MapTiler</a>. Ứng dụng không lưu nội dung tìm kiếm, không gửi vị trí thiết bị và không thêm điểm ghim vào link chia sẻ. Đừng nhập thông tin riêng tư.</p>
+            <div class="address-form-row">
+              <input id="addressQuery" type="search" maxlength="120" placeholder="Ví dụ: Landmark 81" aria-describedby="addressDisclosure" enterkeyhint="search" spellcheck="false" autocomplete="off" />
+              <button id="addressSubmit" class="map-action" type="submit">Tìm địa chỉ</button>
+            </div>
+          </form>
+          <p id="addressStatus" class="nearby-status" role="status"></p>
+          <ul id="addressResults" class="address-results" aria-label="Kết quả địa chỉ" hidden></ul>
+          <p class="nearby-note address-credits">Dữ liệu: <a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener noreferrer">© MapTiler</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></p>
         </section>
         <section id="nearbyPanel" class="nearby-panel" aria-labelledby="nearbyHeading" hidden>
           <header class="nearby-panel__heading">
@@ -147,6 +166,7 @@
             </section>
           </div>
         </section>
+        <p id="addressUnavailable" class="nearby-note" hidden>Chưa hỗ trợ tìm địa chỉ. Bạn có thể ghim tay trong Ga gần đây.</p>
         <header class="sidebar__header">
         <p class="eyebrow">TP.HCM · tham khảo quy hoạch</p>
         <h1 id="metroTitle" tabindex="-1">Metro đến 2030</h1>
@@ -314,7 +334,9 @@
     <script src="./vendor/leaflet/leaflet.js" defer onerror="window.showMetroStartupFailure()"></script>
     <script src="./assets/basemap-presets.js?v=e7033f37657d" defer></script>
     <script src="./assets/metro-nearby-model.js?v=fe716a232674" defer></script>
-    <script src="./assets/metro-nearby.js?v=879ac6d5a8d9" defer></script>
-    <script src="./assets/app.js?v=cc06eb5b636f" defer onerror="window.showMetroStartupFailure()"></script>
+    <script src="./assets/metro-nearby.js?v=beb99abeb3ce" defer></script>
+    <script src="./assets/metro-address-provider.js?v=92f377587b04" defer></script>
+    <script src="./assets/metro-address-search.js?v=2a10f03a1a81" defer></script>
+    <script src="./assets/app.js?v=3a5bc3377cbc" defer onerror="window.showMetroStartupFailure()"></script>
   </body>
 </html>
