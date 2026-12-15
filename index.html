@@ -45,13 +45,14 @@
       window.metroBundlePromise.catch(() => {});
     </script>
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" onerror="window.showMetroStartupFailure()" />
-    <link rel="stylesheet" href="./assets/styles.css?v=c1a396992d64" onerror="window.showMetroStartupFailure()" />
+    <link rel="stylesheet" href="./assets/styles.css?v=495f7ce58ee8" onerror="window.showMetroStartupFailure()" />
   </head>
   <body>
     <div id="map" role="region" aria-label="Bản đồ metro TP.HCM"></div>
     <div class="map-quick-actions">
       <button id="modeShortcut" class="map-action" type="button" aria-pressed="false" hidden>Chỉ tuyến đang chạy</button>
     </div>
+    <button id="fitAllNetwork" class="map-action fit-all-network" type="button" hidden disabled>Toàn mạng đang xem</button>
     <div id="mapEmpty" class="map-empty" hidden>
       <p id="mapEmptyMessage" role="status">Không có tuyến đang hiển thị.</p>
       <button id="restoreLayers" class="map-action" type="button">Bật lại lớp mặc định</button>
@@ -75,6 +76,7 @@
         <div class="search-field">
           <svg class="search-icon" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.2"></circle><path d="m11.7 11.7 4 4"></path></svg>
           <input id="projectSearch" type="search" disabled placeholder="Tìm ga, tuyến hoặc điểm đến…" autocomplete="off" aria-label="Tìm ga, tuyến hoặc điểm đến" role="combobox" aria-controls="searchResults" aria-expanded="false" aria-autocomplete="list" />
+          <button id="clearProjectSearch" class="search-clear" type="button" aria-label="Xóa tìm kiếm" hidden>×</button>
         </div>
         <div id="searchResults" class="search-results" role="listbox" aria-label="Kết quả tìm kiếm" hidden></div>
       </div>
@@ -92,7 +94,7 @@
         </section>
         <header class="sidebar__header">
         <p class="eyebrow">TP.HCM · tham khảo quy hoạch</p>
-        <h1>Metro đến 2030</h1>
+        <h1 id="metroTitle" tabindex="-1">Metro đến 2030</h1>
         <p class="summary">
           Dữ liệu kết hợp GIS <strong>HCM/GTCC</strong> của Sở Quy hoạch - Kiến trúc TP.HCM,
           hồ sơ FEED/ĐTM công bố 2026 và geometry OpenStreetMap được đối chiếu theo thông tin mới nhất.
@@ -139,7 +141,13 @@
             <span id="shareMessage" class="visually-hidden" role="status"></span>
           </div>
         </div>
-        <div id="projectList" class="project-list"></div>
+        <div id="projectList" class="project-list">
+          <div id="currentStageProjects" class="project-list"></div>
+          <details id="offstageProjects" class="offstage-projects" hidden>
+            <summary>Tuyến thuộc lớp đang tắt <span id="offstageCount"></span></summary>
+            <div id="offstageProjectList" class="project-list"></div>
+          </details>
+        </div>
       </section>
 
       <section class="control-section data-notes" aria-labelledby="notes-title">
@@ -248,6 +256,6 @@
 }
     </script>
     <script src="./vendor/leaflet/leaflet.js" defer onerror="window.showMetroStartupFailure()"></script>
-    <script src="./assets/app.js?v=164887755856" defer onerror="window.showMetroStartupFailure()"></script>
+    <script src="./assets/app.js?v=c8e0431913f0" defer onerror="window.showMetroStartupFailure()"></script>
   </body>
 </html>

@@ -409,6 +409,37 @@ h2 {
   font-size: 13px;
 }
 
+#projectSearch::-webkit-search-cancel-button {
+  display: none;
+  -webkit-appearance: none;
+}
+
+.search-clear {
+  flex: 0 0 44px;
+  min-height: 44px;
+  margin-right: -8px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--panel-strong);
+  color: var(--ink);
+  font-size: 23px;
+  font-weight: 650;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.search-clear:hover {
+  background: #e9edf2;
+}
+
+.search-clear[hidden],
+.offstage-projects[hidden],
+.fit-all-network[hidden],
+.fit-all-network:disabled {
+  display: none;
+}
+
 .search-field input::placeholder {
   color: rgba(110, 110, 115, 0.76);
 }
@@ -505,6 +536,46 @@ h2 {
   gap: 8px;
 }
 
+#currentStageProjects:empty {
+  display: none;
+}
+
+.offstage-projects {
+  min-width: 0;
+  padding: 0 8px 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(118, 118, 128, 0.08);
+}
+
+.offstage-projects:not([open]) {
+  padding-bottom: 0;
+}
+
+.offstage-projects:not([open]) > .project-list {
+  display: none;
+}
+
+.offstage-projects > summary {
+  min-height: 44px;
+  padding: 12px 5px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.offstage-projects > summary:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+.offstage-projects > summary span {
+  color: var(--muted);
+  font-weight: 500;
+}
+
 .project-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -597,6 +668,23 @@ h2 {
   border-radius: 999px;
   background: var(--project-color);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.project-color.dashed,
+.project-color.dotted,
+.result-swatch.dashed,
+.result-swatch.dotted {
+  --swatch-stroke: var(--project-color, var(--result-color));
+  --stroke-mark: 6px;
+  --stroke-step: 11px;
+  background: repeating-linear-gradient(to bottom, var(--swatch-stroke) 0 var(--stroke-mark), transparent var(--stroke-mark) var(--stroke-step));
+  box-shadow: none;
+}
+
+.project-color.dotted,
+.result-swatch.dotted {
+  --stroke-mark: 3px;
+  --stroke-step: 9px;
 }
 
 .project-title {
@@ -855,7 +943,9 @@ h2 {
     bottom: calc(8px + env(safe-area-inset-bottom));
     left: calc(8px + env(safe-area-inset-left));
     width: auto;
-    max-height: min(64vh, 640px);
+    --sheet-max: min(52vh, 520px);
+    --sheet-max: min(52dvh, 520px);
+    max-height: var(--sheet-max);
     border-radius: 24px;
     background: rgba(255, 255, 255, 0.9);
     backdrop-filter: blur(10px) saturate(140%);
@@ -1151,6 +1241,20 @@ button:disabled {
   color: #fff;
 }
 
+.fit-all-network {
+  position: fixed;
+  z-index: 850;
+  top: 18px;
+  right: 18px;
+  box-shadow: 0 3px 16px rgba(60, 60, 67, 0.16);
+}
+
+/* A station popup's own close button takes priority over new map chrome. */
+body:has(.leaflet-popup) .fit-all-network,
+body:has(.leaflet-popup) .map-quick-actions {
+  visibility: hidden;
+}
+
 .map-quick-actions {
   display: none;
   position: fixed;
@@ -1257,13 +1361,26 @@ button:disabled {
     left: calc(10px + env(safe-area-inset-left));
   }
 
+  .fit-all-network {
+    top: calc(62px + env(safe-area-inset-top));
+    right: calc(10px + env(safe-area-inset-right));
+  }
+
+  body.panel-open-mobile .fit-all-network {
+    top: calc(46px + env(safe-area-inset-top));
+  }
+
+  .panel-search .search-results {
+    max-height: clamp(44px, calc(var(--sheet-max) - 90px), 130px);
+  }
+
   .basemap-notice {
     bottom: calc(31px + var(--mobile-panel-offset, 0px) + env(safe-area-inset-bottom));
     left: calc(10px + env(safe-area-inset-left));
   }
 
   body.panel-open-mobile .basemap-notice {
-    top: calc(26px + env(safe-area-inset-top));
+    top: calc(96px + env(safe-area-inset-top));
     bottom: auto;
   }
 
@@ -1272,10 +1389,18 @@ button:disabled {
   }
 }
 
+@media (min-width: 500px) and (max-width: 760px) {
+  body.panel-open-mobile .basemap-notice {
+    top: calc(46px + env(safe-area-inset-top));
+  }
+}
+
 @media (forced-colors: active) {
   .stage-button,
   .map-action,
   .search-field,
+  .search-clear,
+  .offstage-projects,
   .panel-toggle {
     border: 1px solid ButtonText;
   }
@@ -1310,8 +1435,14 @@ button:disabled {
 
 @media (max-width: 760px) and (max-height: 460px) {
   .sidebar {
-    max-height: 76vh;
-    max-height: 76dvh;
+    --sheet-max: 61vh;
+    --sheet-max: 61dvh;
+  }
+
+  body.panel-open-mobile .map-empty {
+    top: calc(39px + env(safe-area-inset-top));
+    width: max-content;
+    max-width: calc(100vw - 32px);
   }
 }
 
@@ -1412,4 +1543,10 @@ button:disabled {
 .panel-search .search-results--destinations {
   max-height: min(42vh, 176px);
   max-height: min(42dvh, 176px);
+}
+
+@media (max-width: 760px) {
+  .panel-search .search-results--destinations {
+    max-height: clamp(44px, calc(var(--sheet-max) - 90px), 176px);
+  }
 }

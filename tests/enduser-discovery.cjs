@@ -171,6 +171,7 @@ test('Bến Thành map hit offers all visible records with operating Metro 1 fir
   assert(await rows.first().evaluate(row => row === document.activeElement), 'Updating popup bounds must preserve the active disclosure');
 
   await page.keyboard.press('Escape');
+  await popup.waitFor({ state: 'detached' }); // Leaflet may retain the closing node through its fade.
   for (const code of ['H.2a1', 'H.2a2']) {
     await page.locator(`.project-item[data-project="${code}"] .project-checkbox`).uncheck();
   }
