@@ -53,10 +53,12 @@ after(async () => {
   }
 });
 
-async function setup(t, { mobile = false, reducedMotion = process.env.BROWSER_ENGINE === 'webkit' ? 'no-preference' : 'reduce', viewport } = {}) {
+async function setup(t, { mobile = false, touch = false, reducedMotion = process.env.BROWSER_ENGINE === 'webkit' ? 'no-preference' : 'reduce', viewport } = {}) {
   const context = await browser.newContext({
     viewport: viewport || (mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 }),
     reducedMotion,
+    isMobile: touch,
+    hasTouch: touch,
   });
   t.after(() => context.close());
 
@@ -72,6 +74,19 @@ async function open(page, hash = '') {
   if (page.url().startsWith(baseUrl)) await page.goto('about:blank');
   await page.goto(baseUrl + '/' + hash);
   await page.locator('#loading').waitFor({ state: 'hidden' });
+}
+
+async function openWithPilotData(page, mutate) {
+  if (page.url().startsWith(baseUrl)) await page.goto('about:blank');
+  await page.route(baseUrl + '/', async route => {
+    const response = await route.fetch();
+    const html = (await response.text()).replace(
+      /(<script type="application\/json" id="metro-destination-data">)([\s\S]*?)(<\/script>)/,
+      (_, openTag, data, closeTag) => openTag + JSON.stringify(mutate(JSON.parse(data))) + closeTag
+    );
+    await route.fulfill({ response, body: html });
+  }, { times: 1 });
+  await open(page);
 }
 
 async function search(page, text) {
@@ -112,7 +127,12 @@ test('sourced search aliases find existing records and do not invent a Cần Gi�
   for (const [query, expected] of queries) {
     const result = await search(page, query);
     if (expected) {
-      assert(result[0]?.includes(expected), JSON.stringify({ query, expected, result }));
+      if (query === 'Sân bay Tân Sơn Nhất') {
+        assert.match(result[0], /Điểm đến.*Chưa có ga metro đang vận hành phục vụ sân bay/s);
+        assert(result.slice(1).some(option => option.includes(expected)), query);
+      } else {
+        assert(result[0]?.includes(expected), JSON.stringify({ query, expected, result }));
+      }
     } else {
       assert(!result.some(item => item.includes('Bến Thành - Tham Lương')), query);
     }
@@ -255,3 +275,207 @@ test('hiding stations during a moving search result cancels its pending popup', 
   assert.equal(await page.locator('.leaflet-popup').count(), 0);
   assert.equal(await page.locator('#stationToggle').isChecked(), false);
 });
+
+async function mapProfile(page) {
+  return page.evaluate(() => {
+    const center = map.getCenter();
+    const hash = new URLSearchParams(location.hash.slice(1));
+    hash.delete('q'); // Typing already uses the original map search-query hash key.
+    return { center: [center.lat, center.lng, map.getZoom()], mode: state.mode,
+      stages: state.stages, projects: state.projects, stationToggle: state.showStations,
+      focus: state.focusProject, hash: hash.toString() };
+  });
+}
+
+const cardFor = page => page.locator('#destinationCard');
+
+test('destination answer is explicit, sourced, and opens without a map or network action', async t => {
+  const { page } = await setup(t);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await open(page);
+  const input = page.locator('#projectSearch');
+  const options = await search(page, 'cho ben thanh');
+  assert.match(options[0], /Chợ Bến Thành.*Điểm đến.*L101/s);
+  const before = await mapProfile(page);
+  const requests = [];
+  page.on('request', request => requests.push(request.resourceType()));
+  await input.press('Enter');
+  const card = cardFor(page);
+  await card.waitFor();
+  assert.match(await card.innerText(), /Xuống ga Bến Thành.*Lối 3 · đường Phan Chu Trinh/s);
+  assert.equal(await card.getByRole('link').count(), 1);
+  assert.match(await card.getByRole('link').getAttribute('href'), /^https:\/\/hurc\./);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'destinationTitle');
+  assert.equal(await card.evaluate(el => el.parentElement.firstElementChild === el), true);
+  assert.deepEqual(await mapProfile(page), before);
+  assert(!requests.some(type => ['fetch', 'xhr', 'script', 'stylesheet'].includes(type)));
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state: 'hidden' });
+  assert(await input.evaluate(el => el === document.activeElement));
+  assert.deepEqual(errors, []);
+});
+
+test('bare Suoi Tien never defaults; arrows explicitly select either park guidance or L114', async t => {
+  const { page } = await setup(t);
+  await open(page);
+  const input = page.locator('#projectSearch');
+  const options = await search(page, 'Suối Tiên');
+  assert(options.length > 2);
+  for (const token of ['L113', 'H.1a', 'B.1']) {
+    assert(options.slice(2).some(choice => choice.includes(token)), token + ' baseline result preserved');
+  }
+  assert.equal(options.filter(choice => /L114/.test(choice)).length, 1);
+  assert.match(options[0], /Khu du lịch Suối Tiên.*Ga Đại học Quốc gia.*L113/s);
+  assert.match(options[1], /Ga Suối Tiên.*Đang vận hành · L114/s);
+  assert.equal(await input.getAttribute('aria-activedescendant'), null);
+  assert(await page.getByRole('option').evaluateAll(items => items.every(x => x.getAttribute('aria-selected') === 'false')));
+  const before = await mapProfile(page);
+  await input.press('Enter');
+  assert(!(await cardFor(page).isVisible()));
+  assert.equal(await page.locator('.leaflet-popup').count(), 0);
+  assert.deepEqual(await mapProfile(page), before);
+
+  await input.press('ArrowDown');
+  assert.equal(await input.getAttribute('aria-activedescendant'), 'search-result-0');
+  await input.press('Enter');
+  await cardFor(page).waitFor();
+  assert.match(await cardFor(page).innerText(), /Xuống ga Đại học Quốc gia/);
+  assert.deepEqual(await mapProfile(page), before);
+  await cardFor(page).getByRole('button', { name: 'Đóng thẻ điểm đến' }).click();
+  assert(await input.evaluate(el => el === document.activeElement));
+  assert.equal(await input.getAttribute('aria-activedescendant'), null);
+
+  await input.press('ArrowUp');
+  assert.equal(await input.getAttribute('aria-activedescendant'), 'search-result-' + (options.length - 1));
+  await input.press('ArrowDown');
+  await input.press('ArrowDown');
+  assert.equal(await input.getAttribute('aria-activedescendant'), 'search-result-1');
+  await input.press('Enter');
+  const popup = page.locator('.leaflet-popup');
+  await popup.waitFor();
+  assert.match(await popup.innerText(), /L114/);
+  assert(!(await cardFor(page).isVisible()));
+  for (const [query, code] of [['Ga Suối Tiên','L114'], ['L113','L113'], ['Ga Bến Thành','L101']]) {
+    const direct = await search(page, query);
+    assert.match(direct[0], new RegExp('Đang vận hành · ' + code));
+    assert(!direct[0].includes('Điểm đến'));
+  }
+});
+
+test('incomplete optional pilot cards fail soft while good cards and ordinary search remain available', async t => {
+  const { page } = await setup(t);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const invalid = [
+    { aliases: null },
+    { label: "  " },
+    { stationLabel: 101 },
+    { checkedAt: "2026-02-31" },
+    { body: null },
+    { sources: [{ label: "Bad source", url: "http://example.invalid" }] },
+    { sources: [{ label: "Bad source", url: "https://[" }] },
+    { sourceUrl: "https://example.invalid" },
+  ];
+  for (const patch of invalid) {
+    await openWithPilotData(page, pilot => {
+      Object.assign(pilot.cards[0], patch);
+      pilot.ambiguousQueries = [null, {}, "  Suối  Tiên  ", " "];
+      pilot.cards[1].aliases.push(null, {}, "  KDL  Suối Tiên ");
+      return pilot;
+    });
+    assert.match((await search(page, 'Metro 1'))[0], /Đang vận hành · H\.1a/);
+    assert.match((await search(page, 'L101'))[0], /Đang vận hành · L101/);
+    assert(!(await search(page, 'Cho Ben Thanh')).some(choice => choice.includes('Điểm đến')));
+    assert.match((await search(page, 'KDL Suối Tiên'))[0], /Điểm đến.*L113/s);
+    const ambiguous = await search(page, 'Suối Tiên');
+    assert.match(ambiguous[0], /Khu du lịch Suối Tiên/);
+    assert.equal(await page.locator('#projectSearch').getAttribute('aria-activedescendant'), null);
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('ambiguity appends the complete ordinary result list without duplicate terminal', async t => {
+  const { page } = await setup(t);
+  await openWithPilotData(page, () => ({ cards: null, ambiguousQueries: [null] }));
+  const ordinary = await search(page, 'Suối Tiên');
+  assert(ordinary.some(choice => choice.includes('L114')));
+  await open(page);
+  const choices = await search(page, 'Suối Tiên');
+  assert.deepEqual(choices.slice(2), ordinary.filter(choice => !choice.includes('L114')));
+  await openWithPilotData(page, pilot => ({ cards: pilot.cards, ambiguousQueries: null }));
+  assert.deepEqual(await search(page, 'Suối Tiên'), ordinary);
+  assert.match((await search(page, 'Cho Ben Thanh'))[0], /Điểm đến.*L101/s);
+});
+
+test('airport keeps the planned route separate and clears the card on actual changes', async t => {
+  const { page } = await setup(t);
+  await open(page);
+  await page.locator('#serviceMode').click();
+  const input = page.locator('#projectSearch');
+  const options = await search(page, 'Sân bay Tân Sơn Nhất');
+  assert.match(options[0], /Điểm đến.*Chưa có ga metro đang vận hành phục vụ sân bay/s);
+  assert(options.slice(1).some(x => /H\.6a · mục tiêu 2030/.test(x)));
+  // The existing map switch writes its URL on the next animation frame.
+  await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get('mode') === 'service');
+  const before = await mapProfile(page);
+  await input.press('Enter');
+  const card = cardFor(page);
+  await card.waitFor();
+  assert.match(await card.innerText(), /Chưa có ga metro đang vận hành phục vụ sân bay Tân Sơn Nhất/);
+  assert.equal(await card.getByRole('button', { name: 'Xem ga' }).count(), 0);
+  assert.equal(await card.getByRole('link').count(), 2);
+  assert.deepEqual(await mapProfile(page), before);
+  await input.focus();
+  assert(await card.isVisible(), 'focus alone deliberately does not clear a card');
+  await page.getByRole('option', { name: /H\.6a · mục tiêu 2030/ }).click();
+  assert(!(await card.isVisible()));
+  assert.equal(await page.locator('#planningMode').getAttribute('aria-pressed'), 'true');
+  await input.fill('L113');
+  assert(!(await card.isVisible()));
+  await input.fill('Sân bay Tân Sơn Nhất');
+  await input.press('Enter');
+  await card.waitFor();
+  await page.locator('#resetFilters').click();
+  assert(!(await card.isVisible()));
+  assert.equal(await input.inputValue(), '');
+});
+
+for (const [width, height] of [[320, 568], [568, 320]]) {
+  test('touch destination opens a visible drawer card without implicit navigation at ' + width + '×' + height, async t => {
+    const { page } = await setup(t, { mobile: true, touch: true, viewport: { width, height } });
+    await open(page);
+    await page.locator('#panelToggle').tap();
+    await search(page, 'Suối Tiên');
+    const input = page.locator('#projectSearch');
+    assert.equal(await input.getAttribute('aria-activedescendant'), null);
+    const two = await page.getByRole('option').evaluateAll(items => items.slice(0, 2).map(el => {
+      const r = el.getBoundingClientRect();
+      const box = el.parentElement.getBoundingClientRect();
+      return { height: r.height, visible: r.top >= box.top && r.bottom <= box.bottom };
+    }));
+    assert.equal(two.length, 2);
+    assert(two.every(x => x.height >= 44 && x.visible));
+    const before = await mapProfile(page);
+    await page.getByRole('option', { name: /Khu du lịch Suối Tiên/ }).tap();
+    const card = cardFor(page);
+    await card.waitFor();
+    assert.equal(await page.locator('#sidebar').getAttribute('aria-hidden'), 'false');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'destinationTitle');
+    assert(await card.locator('#destinationHeadline').evaluate(el => {
+      const answer = el.getBoundingClientRect(), drawer = el.closest('.sidebar-scroll').getBoundingClientRect();
+      return answer.top >= drawer.top && answer.bottom <= drawer.bottom;
+    }), 'the primary answer is visible immediately');
+    assert.deepEqual(await mapProfile(page), before);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert(await card.locator('button').evaluateAll(buttons => buttons.filter(b => !b.hidden).every(b => {
+      const box = b.getBoundingClientRect();
+      return box.width >= 44 && box.height >= 44;
+    })));
+    await card.getByRole('button', { name: 'Xem ga' }).tap();
+    const popup = page.locator('.leaflet-popup');
+    await popup.waitFor();
+    assert.match(await popup.innerText(), /Đại học Quốc gia.*L113/s);
+    assert(!(await card.isVisible()));
+  });
+}

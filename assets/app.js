@@ -162,6 +162,8 @@ const INITIAL_MOBILE_VIEW_PROJECTS = new Set(["H.1a", "H.2a1", "H.2a2", "H.6a"])
 let useSmartInitialFit = true;
 let activeSearchResults = [];
 let activeSearchIndex = 0;
+let activeDestination = null;
+let ambiguousDestinationSearch = false;
 let initialUrlView = null;
 let urlStateReady = false;
 let urlSyncTimer = null;
@@ -605,6 +607,7 @@ function fitPadding() {
 }
 
 function restoreViewDefaults() {
+  clearDestinationCard();
   state.stages = { "2030": true, "2035": false, "2045": false, reference: false };
   state.projects = Object.fromEntries(projects.map((project) => [project.code, true]));
   state.showStations = true;
@@ -887,8 +890,112 @@ function projectMatches(project, query) {
     Number.isFinite(stationSearchScore(feature, query)));
 }
 
+// Discard incomplete guidance without disabling ordinary search or other cards.
+function destinationTerms(values) {
+  return Array.isArray(values)
+    ? [...new Set(values.filter((value) => typeof value === "string").map(normalizeText).filter(Boolean))]
+    : [];
+}
+
+function isDestinationText(value) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function isDestinationSourceUrl(value) {
+  if (!isDestinationText(value) || !value.startsWith("https://") || /\s/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return Boolean(url.hostname && !url.username && !url.password);
+  } catch {
+    return false;
+  }
+}
+
+function isDestinationDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+const destinationPilot = (() => {
+  const cards = [];
+  try {
+    const data = JSON.parse(document.getElementById("metro-destination-data").textContent);
+    const ids = new Set();
+    for (const card of Array.isArray(data?.cards) ? data.cards : []) {
+      if (!card || !isDestinationText(card.id) || ids.has(card.id) ||
+          !isDestinationText(card.label) || !isDestinationText(card.body) || !isDestinationDate(card.checkedAt)) continue;
+      const aliases = destinationTerms(card.aliases);
+      if (!aliases.length) continue;
+      const hasStation = card.projectCode === "H.1a" && typeof card.stationCode === "string" &&
+        /^L1\d{2}$/.test(card.stationCode) && isDestinationText(card.stationLabel) && isDestinationText(card.exitLabel);
+      const hasNoStation = [card.projectCode, card.stationCode, card.stationLabel, card.exitLabel].every((part) => part === null);
+      if (!hasStation && !hasNoStation) continue;
+      if (!Array.isArray(card.sources) || !card.sources.length ||
+          card.sources.some((source) => !source || !isDestinationText(source.label) || !isDestinationSourceUrl(source.url)) ||
+          card.sourceLabel !== card.sources[0].label || card.sourceUrl !== card.sources[0].url) continue;
+      cards.push({ ...card, aliases });
+      ids.add(card.id);
+    }
+    return { cards, ambiguousQueries: destinationTerms(data?.ambiguousQueries) };
+  } catch {
+    return { cards, ambiguousQueries: [] };
+  }
+})();
+
+function destinationStationIndex(card) {
+  const project = card?.projectCode && projectByCode(card.projectCode);
+  if (!card?.stationCode || !project || projectStatus(project.code, project.stage) !== "Đang vận hành") return -1;
+  return stationsData.features.findIndex(({ properties, geometry }) =>
+    properties.project_code === card.projectCode && properties.station_code === card.stationCode &&
+    geometry.type === "Point" && geometry.coordinates.length === 2 && geometry.coordinates.every(Number.isFinite));
+}
+
+function clearDestinationCard() {
+  if (!activeDestination) return;
+  activeDestination = null;
+  document.getElementById("destinationCard").hidden = true;
+  syncPanelState();
+}
+
+function openDestinationCard(card) {
+  focusSequence += 1; // Do not let a previous, still-panning selection open over the card.
+  activeDestination = card;
+  const panel = document.getElementById("destinationCard");
+  const title = document.getElementById("destinationTitle");
+  const headline = document.getElementById("destinationHeadline");
+  const exit = document.getElementById("destinationExit");
+  const body = document.getElementById("destinationBody");
+  const sources = document.getElementById("destinationSources");
+  title.textContent = card.label;
+  headline.textContent = card.stationLabel ? "Xuống " + card.stationLabel.replace(/^Ga /, "ga ") : card.body;
+  exit.textContent = card.exitLabel || "";
+  exit.hidden = !card.exitLabel;
+  body.textContent = card.stationLabel && card.body ? card.body : "";
+  body.hidden = !body.textContent;
+  sources.replaceChildren();
+  const checked = document.createElement("span");
+  checked.textContent = "Nguồn · đối chiếu " + card.checkedAt.split("-").reverse().join("/");
+  sources.append(checked);
+  for (const source of card.sources) {
+    const link = document.createElement("a");
+    link.href = source.url;
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    link.textContent = source.label;
+    sources.append(link);
+  }
+  document.getElementById("destinationShowStation").hidden = destinationStationIndex(card) < 0;
+  panel.hidden = false;
+  panel.parentElement.scrollTop = 0;
+  syncPanelState();
+  title.focus({ preventScroll: true });
+}
+
 function isOperatingResult(result) {
-  return (result.type === "project" ? result.project.code : result.feature.properties.project_code) === "H.1a";
+  const code = result.type === "destination" ? result.card.projectCode
+    : result.type === "project" ? result.project.code : result.feature.properties.project_code;
+  return code === "H.1a";
 }
 
 function renderSearchResults() {
@@ -898,6 +1005,7 @@ function renderSearchResults() {
   container.scrollTop = 0;
   activeSearchResults = [];
   activeSearchIndex = 0;
+  ambiguousDestinationSearch = false;
   if (!query.text) {
     container.hidden = true;
     updateSearchAria();
@@ -910,14 +1018,32 @@ function renderSearchResults() {
   const stationResults = stationsData.features
     .map((feature, index) => ({ type: "station", feature, index, score: stationSearchScore(feature, query) }))
     .filter(({ score }) => Number.isFinite(score));
-  activeSearchResults = [...projectResults, ...stationResults]
+  const destinations = destinationPilot.cards
+    .filter((card) => card.aliases.includes(query.text))
+    .map((card) => ({ type: "destination", card, score: -10 }));
+  const ranked = [...destinations, ...projectResults, ...stationResults]
     .sort((a, b) => a.score - b.score ||
       Number(isOperatingResult(b)) - Number(isOperatingResult(a)) ||
       (a.type === b.type ? 0 : a.type === "station" ? -1 : 1))
     .slice(0, 8);
+  const park = destinationPilot.cards.find((card) => card.id === "suoi-tien-park");
+  const terminal = stationResults.find(({ feature }) =>
+    feature.properties.project_code === "H.1a" && feature.properties.station_code === "L114");
+  ambiguousDestinationSearch = Boolean(park && terminal && destinationPilot.ambiguousQueries.includes(query.text));
+  if (ambiguousDestinationSearch) {
+    activeSearchResults = [
+      { type: "destination", card: park },
+      { ...terminal, label: "Ga Suối Tiên" },
+      ...ranked.filter((result) => result !== terminal && result.card !== park),
+    ];
+    activeSearchIndex = -1;
+  } else {
+    activeSearchResults = ranked;
+  }
 
+  container.classList.toggle("search-results--destinations", activeSearchResults.some((result) => result.type === "destination"));
   if (!activeSearchResults.length) {
-    container.innerHTML = '<p class="search-empty" aria-hidden="true">Không tìm thấy tuyến hoặc ga phù hợp.</p>';
+    container.innerHTML = '<p class="search-empty" aria-hidden="true">Không tìm thấy kết quả phù hợp.</p>';
     container.hidden = false;
     updateSearchAria();
     return;
@@ -933,7 +1059,20 @@ function renderSearchResults() {
     button.id = `search-result-${index}`;
     button.setAttribute("role", "option");
     button.setAttribute("aria-selected", String(index === activeSearchIndex));
-    if (result.type === "project") {
+    if (result.type === "destination") {
+      const card = result.card;
+      const main = document.createElement("span");
+      const name = document.createElement("strong");
+      const detail = document.createElement("small");
+      const swatch = document.createElement("span");
+      swatch.className = "result-swatch result-swatch--destination";
+      swatch.setAttribute("aria-hidden", "true");
+      main.className = "result-main";
+      name.textContent = card.label;
+      detail.textContent = "Điểm đến · " + (card.stationLabel ? card.stationLabel + " · " + card.stationCode : "Chưa có ga metro đang vận hành phục vụ sân bay");
+      main.append(name, detail);
+      button.append(swatch, main);
+    } else if (result.type === "project") {
       const project = result.project;
       const isCanGioStation = project.code === CAN_GIO_PROJECT && query.text === "ga can gio";
       button.innerHTML = `
@@ -942,9 +1081,11 @@ function renderSearchResults() {
       `;
     } else {
       const props = result.feature.properties;
+      const details = result.label ? "Metro 1 · Đang vận hành · L114" :
+        [projectStatus(props.project_code, props.stage), projectStationCode(props) || props.station_code || props.project_code, props.project_name].join(" · ");
       button.innerHTML = `
         <span class="result-swatch result-swatch--station" style="--result-color:${escapeHtml(props.color || "#007aff")}"></span>
-        <span class="result-main"><strong>${escapeHtml(props.station_name)}</strong><small>${escapeHtml(projectStatus(props.project_code, props.stage))} · ${escapeHtml(projectStationCode(props) || props.station_code || props.project_code)} · ${escapeHtml(props.project_name)}</small></span>
+        <span class="result-main"><strong>${escapeHtml(result.label || props.station_name)}</strong><small>${escapeHtml(details)}</small></span>
       `;
     }
     container.appendChild(button);
@@ -958,15 +1099,15 @@ function updateSearchAria() {
   const container = document.getElementById("searchResults");
   if (!input || !container) return;
   input.setAttribute("aria-expanded", String(!container.hidden));
-  if (!container.hidden && activeSearchResults.length) {
+  if (!container.hidden && activeSearchIndex >= 0 && activeSearchResults[activeSearchIndex]) {
     input.setAttribute("aria-activedescendant", `search-result-${activeSearchIndex}`);
   } else {
     input.removeAttribute("aria-activedescendant");
   }
   const status = document.getElementById("searchStatus");
-  const message = container.hidden ? "" : activeSearchResults.length
-    ? `${activeSearchResults.length} gợi ý tuyến hoặc ga.`
-    : "Không tìm thấy tuyến hoặc ga phù hợp.";
+  const message = container.hidden ? "" : ambiguousDestinationSearch
+    ? "Chọn khu du lịch, ga Suối Tiên hoặc một gợi ý khác."
+    : activeSearchResults.length ? activeSearchResults.length + " gợi ý." : "Không tìm thấy kết quả phù hợp.";
   if (status && status.textContent !== message) status.textContent = message;
 }
 
@@ -974,6 +1115,7 @@ function clearSearchResults() {
   const container = document.getElementById("searchResults");
   activeSearchResults = [];
   activeSearchIndex = 0;
+  ambiguousDestinationSearch = false;
   container.innerHTML = "";
   container.hidden = true;
   updateSearchAria();
@@ -1006,6 +1148,7 @@ function revealProject(code) {
 }
 
 function focusProject(code, { toggle = false, keyboardOrigin = null } = {}) {
+  clearDestinationCard();
   focusSequence += 1;
   const nextFocus = toggle && state.focusProject === code ? null : code;
   if (nextFocus) {
@@ -1024,6 +1167,7 @@ function focusProject(code, { toggle = false, keyboardOrigin = null } = {}) {
 function focusStation(index, { keyboardOrigin = null } = {}) {
   const feature = stationsData.features[index];
   if (!feature) return;
+  clearDestinationCard();
   const props = feature.properties;
   revealProject(props.project_code);
   if (!state.showStations) {
@@ -1093,6 +1237,10 @@ function chooseSearchResult(index, { keyboard = false } = {}) {
   const input = document.getElementById("projectSearch");
   if (keyboard) input.focus();
   clearSearchResults();
+  if (result.type === "destination") {
+    openDestinationCard(result.card);
+    return;
+  }
   if (result.type === "project") {
     focusProject(result.project.code, { keyboardOrigin: keyboard ? input : null });
   } else {
@@ -1288,7 +1436,27 @@ function setupSearch() {
   results.before(status);
   updateSearchAria();
 
+  const closeCard = () => {
+    clearDestinationCard();
+    input.focus({ preventScroll: true });
+  };
+  document.getElementById("destinationClose").addEventListener("click", closeCard);
+  document.getElementById("destinationCard").addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.stopPropagation();
+    closeCard();
+  });
+  document.getElementById("destinationShowStation").addEventListener("click", (event) => {
+    const index = destinationStationIndex(activeDestination);
+    if (index < 0) return;
+    const keyboardOrigin = event.detail === 0 ? input : null;
+    if (keyboardOrigin) input.focus({ preventScroll: true });
+    clearSearchResults();
+    focusStation(index, { keyboardOrigin });
+  });
+
   input.addEventListener("input", () => {
+    clearDestinationCard();
     state.searchQuery = input.value;
     renderProjectList();
     renderSearchResults();
@@ -1307,6 +1475,7 @@ function setupSearch() {
     if (event.key === "Escape") {
       if (!input.value && results.hidden) return;
       event.stopPropagation();
+      clearDestinationCard();
       input.value = "";
       state.searchQuery = "";
       renderProjectList();
@@ -1315,12 +1484,15 @@ function setupSearch() {
     }
     if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !results.hidden && activeSearchResults.length) {
       event.preventDefault();
-      updateActiveSearchResult(activeSearchIndex + (event.key === "ArrowDown" ? 1 : -1));
+      const down = event.key === "ArrowDown";
+      const nextIndex = activeSearchIndex < 0 ? (down ? 0 : activeSearchResults.length - 1)
+        : activeSearchIndex + (down ? 1 : -1);
+      updateActiveSearchResult(nextIndex);
       return;
     }
     if (event.key === "Enter" && !results.hidden && activeSearchResults.length) {
       event.preventDefault();
-      chooseSearchResult(activeSearchIndex, { keyboard: true });
+      if (activeSearchIndex >= 0) chooseSearchResult(activeSearchIndex, { keyboard: true });
     }
   });
   results.addEventListener("click", (event) => {
@@ -1346,7 +1518,7 @@ function syncPanelState() {
   sidebar.setAttribute("aria-hidden", String(collapsed));
   toggle.classList.toggle("is-visible", collapsed);
   toggle.setAttribute("aria-expanded", String(!collapsed));
-  toggle.setAttribute("aria-label", collapsed ? "Mở bảng điều khiển: Tìm ga" : "Đóng bảng điều khiển");
+  toggle.setAttribute("aria-label", collapsed ? "Mở bảng điều khiển: Tìm ga, tuyến hoặc điểm đến" : "Đóng bảng điều khiển");
   document.body.classList.toggle("sidebar-collapsed", collapsed);
   const mobileOpen = isMobileLayout() && !collapsed;
   document.body.classList.toggle("panel-open-mobile", mobileOpen);
@@ -1485,6 +1657,7 @@ function setupLoadedControls() {
     scheduleUrlSync();
   });
   map.on("popupopen", (event) => {
+    clearDestinationCard();
     activePopup = event.popup;
     // A tapped feature lives above the drawer; clear the drawer before positioning its details.
     if (isMobileLayout() && !document.getElementById("sidebar").classList.contains("is-collapsed")) {

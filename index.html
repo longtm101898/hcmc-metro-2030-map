@@ -45,7 +45,7 @@
       window.metroBundlePromise.catch(() => {});
     </script>
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" onerror="window.showMetroStartupFailure()" />
-    <link rel="stylesheet" href="./assets/styles.css?v=cde5c36ea7ac" onerror="window.showMetroStartupFailure()" />
+    <link rel="stylesheet" href="./assets/styles.css?v=c1a396992d64" onerror="window.showMetroStartupFailure()" />
   </head>
   <body>
     <div id="map" role="region" aria-label="Bản đồ metro TP.HCM"></div>
@@ -63,7 +63,7 @@
 
     <button id="panelToggle" class="panel-toggle" type="button" aria-controls="sidebar" aria-expanded="true">
       <span class="panel-toggle__lines" aria-hidden="true"></span>
-      <span class="panel-toggle__label">Tìm ga</span>
+      <span class="panel-toggle__label">Tìm kiếm</span>
     </button>
 
     <aside id="sidebar" class="sidebar" aria-label="Bộ lọc bản đồ">
@@ -74,11 +74,22 @@
       <div class="panel-search">
         <div class="search-field">
           <svg class="search-icon" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.2"></circle><path d="m11.7 11.7 4 4"></path></svg>
-          <input id="projectSearch" type="search" disabled placeholder="Tìm tuyến hoặc ga…" autocomplete="off" aria-label="Tìm tuyến hoặc ga" role="combobox" aria-controls="searchResults" aria-expanded="false" aria-autocomplete="list" />
+          <input id="projectSearch" type="search" disabled placeholder="Tìm ga, tuyến hoặc điểm đến…" autocomplete="off" aria-label="Tìm ga, tuyến hoặc điểm đến" role="combobox" aria-controls="searchResults" aria-expanded="false" aria-autocomplete="list" />
         </div>
         <div id="searchResults" class="search-results" role="listbox" aria-label="Kết quả tìm kiếm" hidden></div>
       </div>
       <div class="sidebar-scroll">
+        <section id="destinationCard" class="destination-card" aria-labelledby="destinationTitle" hidden>
+          <header class="destination-card__header">
+            <h2 id="destinationTitle" tabindex="-1"></h2>
+            <button id="destinationClose" type="button" class="destination-card__button" aria-label="Đóng thẻ điểm đến">Đóng</button>
+          </header>
+          <p id="destinationHeadline" class="destination-card__headline"></p>
+          <p id="destinationExit" class="destination-card__exit" hidden></p>
+          <p id="destinationBody" class="destination-card__note" hidden></p>
+          <button id="destinationShowStation" type="button" class="destination-card__button" hidden>Xem ga</button>
+          <div id="destinationSources" class="destination-card__sources"></div>
+        </section>
         <header class="sidebar__header">
         <p class="eyebrow">TP.HCM · tham khảo quy hoạch</p>
         <h1>Metro đến 2030</h1>
@@ -154,7 +165,89 @@
     </div>
     <noscript>Bản đồ tương tác cần JavaScript.</noscript>
 
+    <script type="application/json" id="metro-destination-data">
+{
+  "cards": [
+    {
+      "id": "ben-thanh-market",
+      "label": "Chợ Bến Thành",
+      "aliases": [
+        "cho ben thanh",
+        "ben thanh market"
+      ],
+      "projectCode": "H.1a",
+      "stationCode": "L101",
+      "stationLabel": "Ga Bến Thành",
+      "exitLabel": "Lối 3 · đường Phan Chu Trinh",
+      "body": "Lối này nằm bên cạnh chợ.",
+      "checkedAt": "2026-12-15",
+      "sourceLabel": "HURC · Danh sách và thông tin ga Metro 1",
+      "sourceUrl": "https://hurc.metrohcm.ttgt.vn/trang-chu?lang=vi-vn&tenant=hurc",
+      "sources": [
+        {
+          "label": "HURC · Danh sách và thông tin ga Metro 1",
+          "url": "https://hurc.metrohcm.ttgt.vn/trang-chu?lang=vi-vn&tenant=hurc"
+        }
+      ]
+    },
+    {
+      "id": "suoi-tien-park",
+      "label": "Khu du lịch Suối Tiên",
+      "aliases": [
+        "khu du lich suoi tien",
+        "kdl suoi tien",
+        "cong vien van hoa suoi tien",
+        "suoi tien theme park"
+      ],
+      "projectCode": "H.1a",
+      "stationCode": "L113",
+      "stationLabel": "Ga Đại học Quốc gia",
+      "exitLabel": "Theo cầu bộ hành về phía cổng công viên",
+      "body": "Ga Suối Tiên (L114) là ga cuối tuyến, khác ga xuống để vào khu du lịch.",
+      "checkedAt": "2026-12-15",
+      "sourceLabel": "Suối Tiên · Hướng dẫn đi metro đến công viên",
+      "sourceUrl": "https://suoitien.vn/metro-ben-thanh-suoi-tien",
+      "sources": [
+        {
+          "label": "Suối Tiên · Hướng dẫn đi metro đến công viên",
+          "url": "https://suoitien.vn/metro-ben-thanh-suoi-tien"
+        }
+      ]
+    },
+    {
+      "id": "tan-son-nhat-airport",
+      "label": "Sân bay Tân Sơn Nhất",
+      "aliases": [
+        "san bay tan son nhat",
+        "tan son nhat airport"
+      ],
+      "projectCode": null,
+      "stationCode": null,
+      "stationLabel": null,
+      "exitLabel": null,
+      "plannedProjectCode": "H.6a",
+      "body": "Chưa có ga metro đang vận hành phục vụ sân bay Tân Sơn Nhất.",
+      "checkedAt": "2026-12-15",
+      "sourceLabel": "HURC · Danh sách và thông tin ga Metro 1",
+      "sourceUrl": "https://hurc.metrohcm.ttgt.vn/trang-chu?lang=vi-vn&tenant=hurc",
+      "sources": [
+        {
+          "label": "HURC · Danh sách và thông tin ga Metro 1",
+          "url": "https://hurc.metrohcm.ttgt.vn/trang-chu?lang=vi-vn&tenant=hurc"
+        },
+        {
+          "label": "Cổng TTĐT Chính phủ · Thông tin từ MAUR về Metro 6",
+          "url": "https://tphcm.chinhphu.vn/chuan-bi-khoi-cong-them-3-tuyen-metro-dai-gan-91-km-101261002170840728.htm"
+        }
+      ]
+    }
+  ],
+  "ambiguousQueries": [
+    "suoi tien"
+  ]
+}
+    </script>
     <script src="./vendor/leaflet/leaflet.js" defer onerror="window.showMetroStartupFailure()"></script>
-    <script src="./assets/app.js?v=31e710a2c3df" defer onerror="window.showMetroStartupFailure()"></script>
+    <script src="./assets/app.js?v=164887755856" defer onerror="window.showMetroStartupFailure()"></script>
   </body>
 </html>
