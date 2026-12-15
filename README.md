@@ -171,6 +171,7 @@ vercel --prod
 - `data/metro-stations-official-gis.geojson` — official GIS station/point geometries
 - `data/ttlt-feed-2026.geojson` — Thủ Thiêm–Long Thành FEED reference line and named station points
 - `data/h1a-stations-osm-supplement.geojson` — named operating Metro line 1 station positions from OpenStreetMap
+- `data/h1a-station-reference.json` — official Metro 1 station structures and route-operation reference, joined by station code when building the runtime bundle
 - `data/latest-osm-supplement.geojson` — latest reviewed OSM-derived 2030-project lines/stations
 - `data/metro-network-bundle.geojson` — optimized normalized runtime bundle loaded by the app
 - `sources/` — immutable OSM input snapshots used for the latest supplement

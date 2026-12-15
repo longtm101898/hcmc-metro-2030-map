@@ -492,9 +492,11 @@ function stationDetails(props, { share = false } = {}) {
     ["Tuyến", `${props.project_code} · ${props.project_name}`],
     ["Trạng thái tuyến", projectStatus(props.project_code, props.stage)],
     ["Loại", props.station_category || "—"],
-    ["Kết cấu", props.station_structure?.trim() || "—"],
+    ["Kết cấu", props.station_structure?.trim() || "—", props.station_structure_source_url],
     ["Mốc quy hoạch", props.stage === "reference" ? "Tham khảo" : `Đến ${props.stage}`],
-    ["Quyết định", props.approval_decision || "—"],
+    props.route_operation_decision
+      ? ["Quy trình vận hành tuyến", props.route_operation_decision, props.route_operation_decision_source_url]
+      : ["Quyết định", props.approval_decision || "—"],
   ];
   if (props.chainage) {
     rows.splice(2, 0, ["Lý trình", props.chainage]);
@@ -524,7 +526,13 @@ function stationDetails(props, { share = false } = {}) {
     : "Lớp GIS không cung cấp tên ga cho điểm này.";
   return `
     <dl class="popup-grid">
-      ${rows.map(([key, value]) => `<dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd>`).join("")}
+      ${rows.map(([key, value, source]) => {
+        const text = escapeHtml(value);
+        const linkedValue = source?.startsWith("https://")
+          ? `<a href="${escapeHtml(source)}" target="_blank" rel="noreferrer">${text}</a>`
+          : text;
+        return `<dt>${escapeHtml(key)}</dt><dd>${linkedValue}</dd>`;
+      }).join("")}
     </dl>
     <div class="popup-actions"><button class="popup-action" type="button" data-focus-project="${escapeHtml(props.project_code)}">${state.focusProject === props.project_code ? "Bỏ zoom tuyến" : "Zoom tuyến"}</button>${share ? '<button class="popup-action" type="button" data-share-station>Chia sẻ ga</button>' : ""}</div>
     ${share ? '<p class="visually-hidden" role="status" data-station-share-status></p>' : ""}
@@ -548,6 +556,10 @@ function shareableStationKey(feature) {
   return key && shareableStations.get(key) === feature ? key : null;
 }
 
+function normalizedStationName(props) {
+  return normalizeText(props.station_name).replace(/^ga /, "");
+}
+
 function stationPopup(feature) {
   const { properties: props } = feature;
   return `<h3 class="popup-title">${escapeHtml(props.station_name || "Điểm ga/stop")}</h3>${stationDetails(props, { share: Boolean(shareableStationKey(feature)) })}`;
@@ -565,9 +577,8 @@ function groupedStationPopup(features) {
   const entries = [...features].sort((a, b) =>
     Number(b.properties.project_code === "H.1a") - Number(a.properties.project_code === "H.1a"),
   );
-  const sameName = entries[0].properties.station_name && entries.every(({ properties }) =>
-    normalizeText(properties.station_name).replace(/^ga /, "") === normalizeText(entries[0].properties.station_name).replace(/^ga /, ""),
-  );
+  const name = normalizedStationName(entries[0].properties);
+  const sameName = name && entries.every(({ properties }) => normalizedStationName(properties) === name);
   const title = sameName ? entries[0].properties.station_name : "Các ga tại điểm hiển thị này";
   return `
     <h3 class="popup-title">${escapeHtml(title)}</h3>
@@ -916,8 +927,12 @@ function applyInitialUrlState() {
   return basemapId(params.get("base"));
 }
 
-function openFittedStationPopup(feature) {
-  const popup = stationMapPopup(feature, { ...popupOptions(), autoPan: false });
+function openFittedStationPopup(feature, colocated = []) {
+  const options = { ...popupOptions(), autoPan: false };
+  const [lon, lat] = feature.geometry.coordinates;
+  const popup = colocated.length > 1
+    ? L.popup(options).setLatLng([lat, lon]).setContent(popupContent(() => groupedStationPopup(colocated)))
+    : stationMapPopup(feature, options);
   fittedStationPopups.add(popup);
   popup.openOn(map);
   keepStationPopupVisible(popup);
@@ -1371,6 +1386,36 @@ function isOperatingResult(result) {
   return code === "H.1a";
 }
 
+function groupStationNameResults(results, query) {
+  // Code lookups and route-qualified searches must keep their exact records.
+  if (query.routeNumber || /^[a-z]+\d+$/.test(query.compact)) return results;
+  const nameQuery = query.text.replace(/^ga /, "");
+  const groups = new Map();
+  for (const result of results) {
+    const { properties, geometry } = result.feature;
+    const name = normalizedStationName(properties);
+    if (!Number.isFinite(searchFieldScore(name, nameQuery)) || geometry.type !== "Point" ||
+        geometry.coordinates.length !== 2 || !geometry.coordinates.every(Number.isFinite)) continue;
+    const key = JSON.stringify([name, ...geometry.coordinates]);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(result);
+  }
+  const replacements = new Map();
+  for (const matches of groups.values()) {
+    if (matches.length < 2) continue;
+    const visible = matches.filter(({ feature }) => featureVisible(feature.properties));
+    // When all are filtered out, retain existing individual search/discovery
+    // (e.g. the user may explicitly pick a disabled project's station).
+    if (!visible.length) continue;
+    const preferred = visible.find(isOperatingResult) || visible[0];
+    for (const match of matches) replacements.set(match, null);
+    replacements.set(preferred, { ...preferred, colocated: visible.map(({ feature }) => feature) });
+  }
+  return results.flatMap((result) => replacements.has(result)
+    ? (replacements.get(result) ? [replacements.get(result)] : [])
+    : [result]);
+}
+
 function renderSearchResults() {
   const container = document.getElementById("searchResults");
   const query = searchQuery(state.searchQuery);
@@ -1394,7 +1439,7 @@ function renderSearchResults() {
   const destinations = destinationPilot.cards
     .filter((card) => card.aliases.includes(query.text))
     .map((card) => ({ type: "destination", card, score: -10 }));
-  const ranked = [...destinations, ...projectResults, ...stationResults]
+  const ranked = [...destinations, ...projectResults, ...groupStationNameResults(stationResults, query)]
     .sort((a, b) => a.score - b.score ||
       Number(isOperatingResult(b)) - Number(isOperatingResult(a)) ||
       (a.type === b.type ? 0 : a.type === "station" ? -1 : 1))
@@ -1455,8 +1500,10 @@ function renderSearchResults() {
       `;
     } else {
       const props = result.feature.properties;
+      const sectionCount = new Set(result.colocated?.map(({ properties }) => properties.project_code)).size;
       const details = result.label ? "Metro 1 · Đang vận hành · L114" :
-        [projectStatus(props.project_code, props.stage), projectStationCode(props) || props.station_code || props.project_code, props.project_name].join(" · ");
+        [projectStatus(props.project_code, props.stage), projectStationCode(props) || props.station_code || props.project_code,
+          sectionCount > 1 ? `${sectionCount} đoạn tuyến tại cùng điểm hiển thị` : props.project_name].join(" · ");
       button.innerHTML = `
         <span class="result-swatch result-swatch--station" style="--result-color:${escapeHtml(lineStroke(props).color)}"></span>
         <span class="result-main"><strong>${escapeHtml(result.label || props.station_name)}</strong><small>${escapeHtml(details)}</small></span>
@@ -1557,6 +1604,10 @@ function focusStation(index, { keyboardOrigin = null } = {}) {
   renderStageControls();
   renderProjectList();
   renderMap({ skipFit: true });
+  centerStationPopup(feature, keyboardOrigin);
+}
+
+function centerStationPopup(feature, keyboardOrigin, colocated = []) {
   const sequence = focusSequence;
   const [lon, lat] = feature.geometry.coordinates;
   const latLng = L.latLng(lat, lon);
@@ -1567,7 +1618,7 @@ function focusStation(index, { keyboardOrigin = null } = {}) {
       ? document.getElementById("panelToggle")
       : keyboardOrigin;
     const originHadFocus = keyboardOrigin && document.activeElement === returnTarget();
-    const popup = openFittedStationPopup(feature);
+    const popup = openFittedStationPopup(feature, colocated);
     if (!originHadFocus) return;
 
     // Leaflet can hide the popup while laying it out. Do not focus a hidden heading.
@@ -1595,9 +1646,7 @@ function focusStation(index, { keyboardOrigin = null } = {}) {
   };
   if (shouldMove && !prefersReducedMotion()) {
     map.once("moveend", () => {
-      if (sequence === focusSequence && state.focusProject === props.project_code) {
-        openPopup();
-      }
+      if (sequence === focusSequence) openPopup();
     });
     map.setView(latLng, targetZoom, { animate: true });
   } else {
@@ -1619,6 +1668,14 @@ function chooseSearchResult(index, { keyboard = false } = {}) {
   }
   if (result.type === "project") {
     focusProject(result.project.code, { keyboardOrigin: keyboard ? input : null });
+  } else if (result.colocated) {
+    const visible = result.colocated.filter(({ properties }) => featureVisible(properties));
+    if (!visible.length) return;
+    clearDestinationCard();
+    focusSequence += 1;
+    useSmartInitialFit = false;
+    if (isMobileLayout()) setPanelCollapsed(true, { moveFocus: keyboard });
+    centerStationPopup(visible[0], keyboard ? input : null, visible);
   } else {
     focusStation(result.index, { keyboardOrigin: keyboard ? input : null });
   }
