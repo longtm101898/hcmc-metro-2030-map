@@ -1,5 +1,6 @@
 {
-  "buildCommand": "node scripts/configure-address.cjs",
+  "buildCommand": "node scripts/build-address-pilot.cjs",
+  "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": false,
   "headers": [
