@@ -1452,7 +1452,7 @@ function openDestinationCard(card, { moveFocus = true } = {}) {
   const artwork = document.getElementById("destinationArtwork");
   artwork.hidden = card.id !== "ben-thanh-market";
   if (artwork.hidden) artwork.removeAttribute("src");
-  else artwork.src = "./assets/landmark-art/ben-thanh-market.svg";
+  else artwork.src = "./assets/landmark-art/ben-thanh-market.svg?v=213a2b38f589";
   title.textContent = card.label;
   headline.textContent = card.stationLabel ? "Xuống " + card.stationLabel.replace(/^Ga /, "ga ") : card.body;
   exit.textContent = card.exitLabel || "";

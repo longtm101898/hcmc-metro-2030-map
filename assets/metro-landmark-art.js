@@ -8,8 +8,8 @@
   const MIN_ZOOM = 15;
   const SIZE = 44;
   const ART_FILES = Object.freeze({
-    "landmark-81": "landmark-81.svg",
-    "independence-palace": "dinh-doc-lap.svg",
+    "landmark-81": "landmark-81.svg?v=91f9cf47cba2",
+    "independence-palace": "dinh-doc-lap.svg?v=5b79f8e6804f",
   });
   const intersects = (a, b) => a.left < b.right && a.right > b.left
     && a.top < b.bottom && a.bottom > b.top;
