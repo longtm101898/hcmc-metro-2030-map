@@ -5,7 +5,7 @@ const { once } = require("node:events");
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const { chromium } = require("playwright");
-const { segmentIntersects } = require("../assets/metro-landmark-art.js");
+const { segmentIntersects, preferredSizes, artBounds, layoutArt } = require("../assets/metro-landmark-art.js");
 
 const root = resolve(__dirname, "..");
 const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".geojson": "application/geo+json", ".svg": "image/svg+xml" };
@@ -44,8 +44,8 @@ after(async () => {
   if (server?.listening) await new Promise(resolve => server.close(resolve));
 });
 
-async function open(t, hash, { touch = false, width = 1366, height = 900, forcedColors = "none", failArt = false, satellite = false } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, reducedMotion: "reduce", forcedColors });
+async function open(t, hash, { touch = false, width = 1366, height = 900, forcedColors = "none", failArt = false, satellite = false, reducedMotion = "reduce" } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, reducedMotion, forcedColors });
   t.after(() => context.close());
   const art = [];
   const external = [];
@@ -273,4 +273,80 @@ test("the new theatre illustration does not displace an exact railway station se
   await search.fill("Nhà hát Lớn Sài Gòn");
   assert.match(await page.locator("#searchResults [role=option]").first().innerText(), /Điểm đến.*Xem ga gần/is);
   assert.deepEqual(errors, []);
+});
+
+
+test("landmark sizing tiers keep the 44-pixel minimum and preserve the geographic anchor", () => {
+  assert.deepEqual(preferredSizes(15, 1366), [56, 52, 48, 44]);
+  assert.deepEqual(preferredSizes(17, 1366), [72, 68, 64, 60, 56, 52, 48, 44]);
+  assert.deepEqual(preferredSizes(16, 390), [58, 54, 50, 46, 44]);
+  assert.deepEqual(preferredSizes(17, 390), [64, 60, 56, 52, 48, 44]);
+  assert.deepEqual(preferredSizes(20, 390), preferredSizes(17, 390));
+  for (const size of [44, 52, 72]) {
+    const box = artBounds({x: 300, y: 380}, size);
+    assert.equal((box.left + box.right) / 2, 300);
+    assert.equal(box.top + 3 + Math.round(size * .875), 380);
+    assert.equal(box.right - box.left, size + 6);
+  }
+});
+
+test("desktop artwork shrinks without losing focus and hides behind the phone layout", async t => {
+  const {page, errors} = await open(t, landmarkView);
+  await selectArt(page);
+  const icon = landmark(page);
+  await icon.focus();
+  assert.equal((await icon.boundingBox()).width, 72);
+  assert.equal(await icon.evaluate(n => getComputedStyle(n).transitionDuration), "0s");
+  assert.equal(await icon.evaluate(n => n === document.activeElement && n.getAttribute("role") === "button"), true);
+  await page.setViewportSize({width: 920, height: 800});
+  await page.waitForFunction(() => {
+    const width = document.querySelector('[data-landmark-art="landmark-81"]')?.offsetWidth;
+    return width >= 44 && width < 72;
+  });
+  assert.equal(await icon.evaluate(n => n === document.activeElement && n.getAttribute("role") === "button"), true);
+  await page.setViewportSize({width: 700, height: 800});
+  await icon.waitFor({state: "detached"});
+  assert.equal(await page.evaluate(() => document.activeElement.id), "basemapToggle");
+  await page.setViewportSize({width: 1366, height: 900});
+  await icon.waitFor();
+  await icon.focus();
+  await icon.press("Space");
+  await page.locator("#nearbyPlaceName").waitFor();
+  assert.match(await page.locator("#nearbyPlaceName").innerText(), /Landmark 81/);
+  assert.deepEqual(errors, []);
+});
+
+test("artwork uses change-only color feedback while a crowded theater falls back safely", async t => {
+  const {page, errors} = await open(t, "#z=18&lat=10.77671&lng=106.70322&stages=2030&fit=0&base=none",
+      {reducedMotion: "no-preference"});
+  await selectArt(page);
+  const theater = page.locator('[data-landmark-art="opera-house"]');
+  await theater.waitFor();
+  const bounds = await theater.boundingBox();
+  assert(bounds.width >= 44 && bounds.width < 72, "The downtown art is small enough not to obscure the Metro tracks");
+  await theater.hover();
+  assert.deepEqual(await theater.boundingBox(), bounds);
+  assert.equal(await theater.evaluate(n => getComputedStyle(n).transitionProperty), "filter");
+  assert.equal(await theater.evaluate(n => getComputedStyle(n).animationName), "none");
+  await page.locator("#basemapToggle").click();
+  await page.waitForFunction(() => /kéo bản đồ hoặc phóng gần thêm/.test(document.getElementById("landmarkArtStatus").textContent));
+  assert.match(await page.locator("#landmarkArtStatus").innerText(), /không che ga và tuyến/i);
+  assert.deepEqual(errors, []);
+});
+
+
+test("larger art does not displace a neighbor that fits at the original floor", () => {
+  const items = [
+    {id: "near-left", point: {x: 300, y: 380}},
+    {id: "near-right", point: {x: 350, y: 380}},
+    {id: "room", point: {x: 490, y: 380}},
+  ];
+  let arranged = layoutArt(items, preferredSizes(17, 1366), () => true);
+  assert.deepEqual(arranged.map(({id, size}) => [id, size]), [
+    ["near-left", 44], ["near-right", 44], ["room", 72],
+  ]);
+  arranged = layoutArt(items, preferredSizes(17, 1366), box => box.right < 380);
+  assert.deepEqual(arranged.map(({id, size}) => [id, size]), [
+    ["near-left", 44], ["near-right", 44],
+  ]);
 });

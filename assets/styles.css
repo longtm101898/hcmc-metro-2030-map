@@ -2316,6 +2316,27 @@ body:has(.leaflet-popup) .line1-guide-open {
   line-height: 1.3;
 }
 
+.landmark-art-marker {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .landmark-art-marker:hover {
+    filter: brightness(1.10) saturate(1.13) drop-shadow(0 1px 1px #78604255);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landmark-art-marker {
+    transition: filter 140ms ease-out;
+  }
+}
+
+.landmark-art-marker:active,
+.landmark-art-marker:focus-visible {
+  filter: brightness(1.09) saturate(1.10);
+}
+
 .landmark-art-marker:focus-visible {
   outline: 2px solid var(--accent-ink);
   outline-offset: 2px;

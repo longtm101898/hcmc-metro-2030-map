@@ -6,15 +6,57 @@
   "use strict";
 
   const MIN_ZOOM = 15;
-  const SIZE = 44;
+  const MIN_SIZE = 44;
+  const NARROW_VIEW = 760;
+  const ART_GAP = 3;
+  const ROUTE_GAP = 6;
+
+  function preferredSizes(zoom, width) {
+    const depth = Math.min(2, Math.max(0, Math.floor(zoom) - MIN_ZOOM));
+    const target = (width <= NARROW_VIEW ? [52, 58, 64] : [56, 64, 72])[depth];
+    const choices = [];
+    for (let size = target; size > MIN_SIZE; size -= 4) choices.push(size);
+    return [...choices, MIN_SIZE];
+  }
+
+  const anchorY = (size) => Math.round(size * 0.875);
+  function artBounds(point, size) {
+    const x = point.x - size / 2;
+    const y = point.y - anchorY(size);
+    return { left: x - ART_GAP, right: x + size + ART_GAP,
+      top: y - ART_GAP, bottom: y + size + ART_GAP };
+  }
   const ART_FILES = Object.freeze({
-    "landmark-81": "landmark-81.svg?v=91f9cf47cba2",
-    "independence-palace": "dinh-doc-lap.svg?v=5b79f8e6804f",
-    "opera-house": "opera-house.svg?v=002574336fce",
-    "central-post-office": "central-post-office.svg?v=79a7a10b3199",
+    "landmark-81": "landmark-81.svg?v=aaed32ac9f37",
+    "independence-palace": "dinh-doc-lap.svg?v=9f86d0dbc3bb",
+    "opera-house": "opera-house.svg?v=2d3e582fdba9",
+    "central-post-office": "central-post-office.svg?v=4712e857b674",
   });
   const intersects = (a, b) => a.left < b.right && a.right > b.left
     && a.top < b.bottom && a.bottom > b.top;
+
+  function layoutArt(items, sizes, fits) {
+    const reserved = [];
+    // Reserve 44px footprints first so one enlarged sticker never replaces a second
+    // sticker that could have fit at the original minimum.
+    for (const item of items) {
+      const box = artBounds(item.point, MIN_SIZE);
+      if (fits(box) && !reserved.some(other => intersects(box, other.box))) {
+        reserved.push({ ...item, size: MIN_SIZE, box });
+      }
+    }
+    return reserved.map((item, index) => {
+      for (const size of sizes) {
+        if (size === MIN_SIZE) break;
+        const box = artBounds(item.point, size);
+        if (reserved.some((other, i) => i !== index && intersects(box, other.box)) || !fits(box)) continue;
+        const enlarged = { ...item, size, box };
+        reserved[index] = enlarged;
+        return enlarged;
+      }
+      return item;
+    });
+  }
 
   function segmentIntersects(box, a, b) {
     let first = 0;
@@ -82,7 +124,7 @@
     let pending = false;
 
     function remove(id) {
-      const marker = markers.get(id);
+      const marker = markers.get(id)?.marker;
       if (!marker) return;
       const markerElement = marker.getElement();
       if (markerElement?.contains(document.activeElement)) summary.focus({ preventScroll: true });
@@ -90,37 +132,16 @@
       markers.delete(id);
     }
 
-    function makeMarker(place) {
-      const marker = leaflet.marker([place.lat, place.lng], {
-        pane: "landmark-art",
-        icon: leaflet.icon({
-          iconUrl: "./assets/landmark-art/" + ART_FILES[place.id],
-          iconSize: [SIZE, SIZE],
-          iconAnchor: [SIZE / 2, Math.round(SIZE * 0.875)],
-          className: "landmark-art-marker",
-        }),
-        alt: place.label,
-        autoPanOnFocus: false,
-        bubblingMouseEvents: false,
-        keyboard: true,
+    function makeIcon(place, size) {
+      return leaflet.icon({
+        iconUrl: "./assets/landmark-art/" + ART_FILES[place.id],
+        iconSize: [size, size],
+        iconAnchor: [size / 2, anchorY(size)],
+        className: "landmark-art-marker",
       });
-      marker.on("click", () => {
-        if (moving || !enabled || document.body.classList.contains("nearby-picking")) return;
-        const returnFocus = () => {
-          refresh();
-          const target = markers.get(place.id)?.getElement();
-          if (target?.isConnected && target.getClientRects().length &&
-              view.getComputedStyle(target).visibility === "visible") {
-            target.focus({ preventScroll: true });
-            return true;
-          }
-          summary.focus({ preventScroll: true });
-          return true;
-        };
-        if (onChoose(place, returnFocus)) queueRefresh();
-      });
-      marker.addTo(map);
-      const img = marker.getElement();
+    }
+
+    function decorateMarker(place, img) {
       img.dataset.landmarkArt = place.id;
       img.setAttribute("aria-label", place.label + " – Xem ga gần đây");
       // Leaflet gives the IMG a button role. Handle both keys here
@@ -135,19 +156,62 @@
         unavailable.add(place.id);
         remove(place.id);
       }, { once: true });
-      return marker;
+    }
+
+    function makeMarker(place, size) {
+      const marker = leaflet.marker([place.lat, place.lng], {
+        pane: "landmark-art",
+        icon: makeIcon(place, size),
+        alt: place.label,
+        autoPanOnFocus: false,
+        bubblingMouseEvents: false,
+        keyboard: true,
+      });
+      marker.on("click", () => {
+        if (moving || !enabled || document.body.classList.contains("nearby-picking")) return;
+        const returnFocus = () => {
+          refresh();
+          const target = markers.get(place.id)?.marker.getElement();
+          if (target?.isConnected && target.getClientRects().length &&
+              view.getComputedStyle(target).visibility === "visible") {
+            target.focus({ preventScroll: true });
+            return true;
+          }
+          summary.focus({ preventScroll: true });
+          return true;
+        };
+        if (onChoose(place, returnFocus)) queueRefresh();
+      });
+      marker.addTo(map);
+      decorateMarker(place, marker.getElement());
+      return { marker, size };
+    }
+
+    function setMarkerSize(placed, place, size) {
+      if (placed.size === size) return;
+      const old = placed.marker.getElement();
+      const focused = old === document.activeElement;
+      placed.marker.setIcon(makeIcon(place, size));
+      placed.size = size;
+      const next = placed.marker.getElement();
+      if (next !== old) {
+        decorateMarker(place, next);
+        if (focused) next.focus({ preventScroll: true });
+      }
     }
 
     function refresh() {
       const closeZoom = map.getZoom() >= MIN_ZOOM;
-      if (enabled) {
-        const hint = reducedColors.matches ? "Hình được ẩn ở chế độ tương phản cao. Vẫn có thể tìm địa danh." :
-          closeZoom ? "Bản vẽ minh họa, không phải vị trí lối vào." : "Phóng to bản đồ để xem hình địa danh.";
-        if (hint !== status.textContent) status.textContent = hint;
-      }
-      const blocked = !enabled || moving || !closeZoom || (nearbyPanel && !nearbyPanel.hidden) || reducedColors.matches || guide?.open
-        || document.body.classList.contains("nearby-picking") || element.querySelector(".leaflet-popup");
-      if (blocked) {
+      const picking = document.body.classList.contains("nearby-picking");
+      const activeDetail = (nearbyPanel && !nearbyPanel.hidden) || guide?.open ||
+        element.querySelector(".leaflet-popup");
+      const hint = (message) => {
+        if (enabled && message !== status.textContent) status.textContent = message;
+      };
+      if (!closeZoom) hint("Phóng to bản đồ để xem hình địa danh.");
+      if (activeDetail || picking) hint("Hình tạm ẩn khi xem chi tiết hoặc ghim điểm.");
+      if (reducedColors.matches) hint("Hình được ẩn ở chế độ tương phản cao. Vẫn có thể tìm địa danh.");
+      if (!enabled || moving || !closeZoom || reducedColors.matches || activeDetail || picking) {
         for (const id of markers.keys()) remove(id);
         return;
       }
@@ -159,37 +223,40 @@
         return [{ left: r.left - mapRect.left, top: r.top - mapRect.top,
           right: r.right - mapRect.left, bottom: r.bottom - mapRect.top }];
       });
-      const placed = [];
+      const sizes = preferredSizes(map.getZoom(), mapRect.width);
+      const stationBoxes = [];
+      if (map.hasLayer(stationLayer)) stationLayer.eachLayer((layer) => {
+        const center = map.latLngToContainerPoint(layer.getLatLng());
+        const radius = Math.max(layer.getRadius(), 11) + 3;
+        stationBoxes.push({ left: center.x - radius, top: center.y - radius,
+          right: center.x + radius, bottom: center.y + radius });
+      });
+      const routes = lineLayer.getLayers();
+      const fits = (box) => {
+        if (box.left < viewport.left || box.right > viewport.right || box.top < viewport.top || box.bottom > viewport.bottom) return false;
+        if ([ui, stationBoxes].some(group => group.some(obstacle => intersects(box, obstacle)))) return false;
+        const railBox = { left: box.left - ROUTE_GAP, top: box.top - ROUTE_GAP,
+          right: box.right + ROUTE_GAP, bottom: box.bottom + ROUTE_GAP };
+        return !routes.some(layer => hitsRoute(railBox, layer, map));
+      };
+      const positions = places.filter(place => !unavailable.has(place.id)).map(place => ({
+        place, point: map.latLngToContainerPoint([place.lat, place.lng]),
+      }));
       const keep = new Set();
-      for (const place of places) {
-        if (unavailable.has(place.id)) continue;
-        const point = map.latLngToContainerPoint([place.lat, place.lng]);
-        const left = point.x - SIZE / 2;
-        const top = point.y - Math.round(SIZE * 0.875);
-        const box = { left: left - 3, right: left + SIZE + 3, top: top - 3, bottom: top + SIZE + 3 };
-        if (box.left < viewport.left || box.right > viewport.right || box.top < viewport.top || box.bottom > viewport.bottom) continue;
-        if (ui.some((obstacle) => intersects(box, obstacle)) || placed.some((other) => intersects(box, other))) continue;
-        let stationCollision = false;
-        if (map.hasLayer(stationLayer)) stationLayer.eachLayer((layer) => {
-          if (stationCollision) return;
-          const center = map.latLngToContainerPoint(layer.getLatLng());
-          const radius = Math.max(layer.getRadius(), 11) + 3;
-          stationCollision = intersects(box, { left: center.x - radius, top: center.y - radius,
-            right: center.x + radius, bottom: center.y + radius });
-        });
-        if (stationCollision) continue;
-        const railBox = { left: box.left - 6, top: box.top - 6, right: box.right + 6, bottom: box.bottom + 6 };
-        let routeCollision = false;
-        lineLayer.eachLayer((layer) => {
-          if (!routeCollision) routeCollision = hitsRoute(railBox, layer, map);
-        });
-        if (routeCollision) continue;
-
-        placed.push(box);
+      for (const { place, size } of layoutArt(positions, sizes, fits)) {
         keep.add(place.id);
-        if (!markers.has(place.id)) markers.set(place.id, makeMarker(place));
+        const existing = markers.get(place.id);
+        if (existing) setMarkerSize(existing, place, size);
+        else markers.set(place.id, makeMarker(place, size));
       }
       for (const id of markers.keys()) if (!keep.has(id)) remove(id);
+      if (options.open) {
+        hint("Đóng menu để xem. Nếu chưa thấy hình, kéo bản đồ hoặc phóng gần thêm. Hình tự ẩn để không che ga và tuyến.");
+      } else if (keep.size) {
+        hint("Chạm hình để xem ga gần đây. Hình không chỉ lối vào.");
+      } else {
+        hint("Chưa có hình trong khung này. Thử kéo bản đồ hoặc phóng gần thêm.");
+      }
     }
 
     function queueRefresh() {
@@ -231,5 +298,5 @@
     return { refresh: queueRefresh };
   }
 
-  return Object.freeze({ create, intersects, segmentIntersects });
+  return Object.freeze({ create, intersects, segmentIntersects, preferredSizes, artBounds, layoutArt });
 });

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="paint" x2="0" y2="1"><stop stop-color="#f7df9c"/><stop offset="1" stop-color="#d6ad67"/></linearGradient>
+    <linearGradient id="paint" x2="0" y2="1"><stop stop-color="#ffdf91"/><stop offset="1" stop-color="#d1a15e"/></linearGradient>
     <linearGradient id="roof" x2=".5" y2="1"><stop stop-color="#bf775f"/><stop offset="1" stop-color="#8e5147"/></linearGradient>
     <radialGradient id="shadow"><stop stop-color="#36464a" stop-opacity=".35"/><stop offset="1" stop-color="#36464a" stop-opacity="0"/></radialGradient>
   </defs>
@@ -16,7 +16,8 @@
     <path d="M24 38a6 6 0 0 1 12 1" fill="none" stroke="#ffeabc" stroke-width="1.25"/>
     <circle cx="30" cy="26" r="3.5" fill="#f0e8d3" stroke="#8d7860" stroke-width=".75"/>
     <path d="M30 24.4v1.8l1.2.55" fill="none" stroke="#4a584f" stroke-width=".75" stroke-linecap="round"/>
-    <path d="m12 35 5 .5V41l-5-.5zm28 2.5 4 .5v6l-4-.6zm8 1 2-1.4v5L48 44zm4-3 2-1.5v5L52 41z" fill="#62785c" stroke="none"/>
+    <path d="m12 35 5 .5V41l-5-.5zm28 2.5 4 .5v6l-4-.6zm8 1 2-1.4v5L48 44zm4-3 2-1.5v5L52 41z" fill="#49654f" stroke="none"/>
+    <path d="m11 31 8 1m22 1.6 4 .5m-18 .2q3-1 6 .7" fill="none" stroke="#fff0c4" stroke-width=".8"/>
     <path d="m9 43 10 1m19 1.7 8 1m-23 2 14 1.4" fill="none" stroke="#f2dab0" stroke-width="1"/>
   </g>
 </svg>
