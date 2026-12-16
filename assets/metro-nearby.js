@@ -1,5 +1,7 @@
 /* A local-only distance tool; points never leave this controller or its map overlay. */
 (() => {
+  const addressOrigin = "Điểm địa chỉ đã chọn";
+  const addressAttribution = '<a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener noreferrer">© MapTiler</a>';
   const distanceFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 
   function create({ map, features, isVisible, isOperating, stationName, stationMeta, isMobile, centerPoint, showDrawer, hideDrawer, onOpen }) {
@@ -99,6 +101,7 @@
     function mark(nextPoint, origin) {
       const validPoint = model.normalizePoint(nextPoint);
       if (!validPoint) return false;
+      if ((markerName === addressOrigin) !== (origin === addressOrigin)) clearPoint();
       point = validPoint;
       markerName = origin;
       outcome = "";
@@ -110,6 +113,7 @@
         }).addTo(highlight);
         pin = L.circleMarker(latLng, {
           radius: 7, interactive: false, className: "nearby-pin",
+          attribution: origin === addressOrigin ? addressAttribution : undefined,
           color: "#ffffff", weight: 2.5, fillColor: "#6b38a8", fillOpacity: 1,
         }).addTo(highlight);
       } else {
@@ -274,8 +278,23 @@
       mark([latLng.lng, latLng.lat], "Điểm đã ghim");
     }, true);
 
+    function dropAddressPin({ lat, lng }) {
+      if (!model.normalizePoint([lng, lat])) return false;
+      abortLocation();
+      stopPlacement();
+      clearPoint();
+      showDrawer();
+      mark([lng, lat], addressOrigin);
+      showPanel();
+      return true;
+    }
+
+    function clearAddressPoint() {
+      if (markerName === addressOrigin) close();
+    }
+
     const cancelPlacement = () => stopPlacement({ message: "Đã hủy đặt ghim." });
-    return { close, drawerClosed, cancelPlacement, refresh };
+    return { close, drawerClosed, cancelPlacement, dropAddressPin, clearAddressPoint, refresh };
   }
 
   window.MetroNearby = Object.freeze({ create });

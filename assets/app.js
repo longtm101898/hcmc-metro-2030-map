@@ -55,6 +55,7 @@ const basemapIds = ["gray", "streets", "satellite", "none"];
 let basemapPresets;
 let activeBasemap = null;
 let nearbyTool = null;
+let addressTool = null;
 
 function setupMap() {
   map = L.map("map", {
@@ -1001,6 +1002,7 @@ function restoreSharedDetail(params, hasSharedCamera) {
 }
 
 function renderLocationView() {
+  addressTool?.close();
   nearbyTool?.close();
   clearTimeout(urlSyncTimer);
   renderedHash = window.location.hash;
@@ -1039,6 +1041,8 @@ function mapViewKey(params) {
 
 function applyExternalHash() {
   if (!urlStateReady || window.location.hash === renderedHash) return;
+  addressTool?.close();
+  nearbyTool?.clearAddressPoint();
   clearTimeout(urlSyncTimer);
   const hash = window.location.hash;
   const params = new URLSearchParams(hash.slice(1));
@@ -1658,6 +1662,7 @@ function centerStationPopup(feature, keyboardOrigin, colocated = []) {
 function chooseSearchResult(index, { keyboard = false } = {}) {
   const result = activeSearchResults[index];
   if (!result) return;
+  addressTool?.close();
   nearbyTool?.close();
   const input = document.getElementById("projectSearch");
   if (keyboard) input.focus();
@@ -1798,6 +1803,7 @@ function renderProjectList() {
 }
 
 function resetFilters() {
+  addressTool?.close();
   nearbyTool?.close();
   focusSequence += 1;
   restoreViewDefaults();
@@ -1907,6 +1913,7 @@ function setupSearch() {
   });
 
   const updateQuery = () => {
+    addressTool?.close();
     focusSequence += 1; // A new query supersedes delayed popup movement or focus.
     clearDestinationCard();
     state.searchQuery = input.value;
@@ -1986,6 +1993,7 @@ function setPanelCollapsed(collapsed, { moveFocus = false, preserveNearbyPicking
   const sidebar = document.getElementById("sidebar");
   // On mobile a map drag may request collapse even when picking already closed it.
   if (collapsed && !preserveNearbyPicking && !sidebar.classList.contains("is-collapsed")) {
+    addressTool?.close();
     nearbyTool?.drawerClosed();
   }
   const toggle = document.getElementById("panelToggle");
@@ -2131,8 +2139,29 @@ function setupLoadedControls() {
     centerPoint: freeViewportCenter,
     showDrawer: () => setPanelCollapsed(false),
     hideDrawer: () => setPanelCollapsed(true, { preserveNearbyPicking: true }),
-    onOpen: clearDestinationCard,
+    onOpen: () => {
+      addressTool?.close();
+      clearDestinationCard();
+    },
   });
+  const addressKey = document.querySelector('meta[name="metro-address-maptiler-key"]')?.content;
+  const addressProvider = window.MetroAddressProvider?.create(addressKey);
+  if (addressProvider && nearbyTool && window.MetroAddressSearch) {
+    addressTool = window.MetroAddressSearch.create({
+      provider: addressProvider,
+      onOpen: () => {
+        nearbyTool.close();
+        clearDestinationCard();
+        clearSearchResults();
+      },
+      onChoose: (result) => nearbyTool.dropAddressPin(result),
+    });
+    window.addEventListener("pagehide", () => {
+      addressTool.close();
+      nearbyTool.clearAddressPoint();
+    });
+  }
+  document.getElementById("addressUnavailable").hidden = Boolean(addressTool);
   map.on("moveend", () => {
     syncStationLabelVisibility();
     nearbyTool?.refresh();

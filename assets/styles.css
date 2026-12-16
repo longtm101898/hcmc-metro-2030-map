@@ -1923,3 +1923,46 @@ body.nearby-picking #map {
     border-color: ButtonText;
   }
 }
+
+/* Address results are opt-in and stay in the scrollable part of the drawer. */
+.address-toggle {
+  inset-inline-start: auto;
+  inset-inline-end: 56px;
+}
+
+.address-panel form > label {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.address-form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+.address-form-row input {
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 0 9px;
+  color: var(--ink);
+  background: var(--panel-strong);
+  font: inherit;
+  font-size: 16px;
+}
+
+.address-results {
+  display: grid;
+  gap: 5px;
+  list-style: none;
+  padding: 0;
+  margin: 7px 0 0;
+}
+
+.address-results button {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
