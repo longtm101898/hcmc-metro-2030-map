@@ -44,7 +44,7 @@
       window.metroBundlePromise.catch(() => {});
     </script>
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" onerror="window.showMetroStartupFailure()" />
-    <link rel="stylesheet" href="./assets/styles.css?v=4bdbdaa8eb14" onerror="window.showMetroStartupFailure()" />
+    <link rel="stylesheet" href="./assets/styles.css?v=f5a477457095" onerror="window.showMetroStartupFailure()" />
   </head>
   <body>
     <div id="map" role="region" aria-label="Bản đồ metro TP.HCM"></div>
@@ -93,7 +93,7 @@
       <div class="sidebar-topbar">
         <div class="sheet-handle" aria-hidden="true"></div>
         <button id="nearbyToggle" class="nearby-toggle" type="button" aria-controls="nearbyPanel" aria-expanded="false" hidden>Ga gần đây</button>
-        <button id="addressToggle" class="nearby-toggle address-toggle" type="button" aria-controls="addressPanel" aria-expanded="false" hidden>Địa chỉ</button>
+        <button id="addressToggle" class="nearby-toggle address-toggle" type="button" aria-controls="addressPanel" aria-expanded="false" hidden>Điểm đến &amp; địa chỉ</button>
         <button id="panelClose" class="panel-close" type="button" aria-label="Đóng bảng điều khiển">×</button>
       </div>
       <div class="panel-search">
@@ -118,27 +118,42 @@
         </section>
         <section id="addressPanel" class="nearby-panel address-panel" aria-labelledby="addressHeading" hidden>
           <header class="nearby-panel__heading">
-            <h2 id="addressHeading">Tìm địa chỉ tại TP.HCM</h2>
+            <h2 id="addressHeading">Tìm điểm đến tại TP.HCM</h2>
             <button id="addressClose" class="map-action" type="button" aria-label="Đóng tìm địa chỉ">Đóng</button>
           </header>
           <form id="addressForm" autocomplete="off">
             <label for="addressQuery">Địa chỉ hoặc tên địa điểm</label>
-            <p id="addressDisclosure" class="nearby-note">Chỉ khi bạn bấm Tìm địa chỉ, nội dung tìm kiếm mới được gửi tới <a href="https://www.maptiler.com/privacy-policy/" target="_blank" rel="noopener noreferrer">MapTiler</a>. Ứng dụng không lưu nội dung tìm kiếm, không gửi vị trí thiết bị và không thêm điểm ghim vào link chia sẻ. Đừng nhập thông tin riêng tư.</p>
+            <p id="addressInputHint" class="nearby-note"></p>
+            <p id="addressDisclosure" class="nearby-note" hidden>Khi bạn bấm Tìm địa điểm, truy vấn không khớp địa điểm có sẵn mới được gửi tới <a href="https://www.maptiler.com/privacy-policy/" target="_blank" rel="noopener noreferrer">MapTiler</a>. Không gửi vị trí thiết bị. Đừng nhập thông tin riêng tư.</p>
             <div class="address-form-row">
-              <input id="addressQuery" type="search" maxlength="120" placeholder="Ví dụ: Landmark 81" aria-describedby="addressDisclosure" enterkeyhint="search" spellcheck="false" autocomplete="off" />
-              <button id="addressSubmit" class="map-action" type="submit">Tìm địa chỉ</button>
+              <input id="addressQuery" type="search" maxlength="120" placeholder="Ví dụ: Landmark 81" aria-describedby="addressInputHint" enterkeyhint="search" spellcheck="false" autocomplete="off" />
+              <button id="addressSubmit" class="map-action" type="submit">Tìm địa điểm</button>
             </div>
           </form>
           <p id="addressStatus" class="nearby-status" role="status"></p>
           <ul id="addressResults" class="address-results" aria-label="Kết quả địa chỉ" hidden></ul>
-          <p class="nearby-note address-credits">Dữ liệu: <a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener noreferrer">© MapTiler</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></p>
+          <div id="addressSuggestions" class="nearby-actions">
+            <button id="addressLandmark" class="map-action" type="button">Xem ga gần Landmark 81</button>
+          </div>
+          <div class="nearby-actions">
+            <button id="addressManual" class="map-action" type="button">Ghim trên bản đồ</button>
+          </div>
+          <p id="addressLocalHint" class="nearby-note" hidden>Điểm ghim dùng để tìm ga gần đó, không chỉ lối đi bộ.</p>
+          <p id="addressCredits" class="nearby-note address-credits" hidden>Dữ liệu: <a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener noreferrer">© MapTiler</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></p>
         </section>
         <section id="nearbyPanel" class="nearby-panel" aria-labelledby="nearbyHeading" hidden>
           <header class="nearby-panel__heading">
             <h2 id="nearbyHeading" tabindex="-1">Ga gần đây</h2>
-            <button id="nearbyClose" class="map-action" type="button" aria-label="Đóng Ga gần đây">Đóng</button>
+            <div class="nearby-header-actions">
+              <button id="nearbyChangeAddress" class="map-action" type="button" hidden>Đổi điểm</button>
+              <button id="nearbyClose" class="map-action" type="button" aria-label="Đóng Ga gần đây">Đóng</button>
+            </div>
           </header>
-          <div class="nearby-actions">
+          <div id="nearbyAddressContext" class="nearby-address-context" hidden>
+            <p><strong id="nearbyPlaceName"></strong> <span id="nearbyPlaceSource"></span></p>
+            <p id="nearbyClosestOperating"></p>
+          </div>
+          <div id="nearbyActions" class="nearby-actions">
             <button id="nearbyArm" class="map-action" type="button">Ghim trên bản đồ</button>
             <button id="nearbyCenter" class="map-action" type="button">Ghim ở giữa khung bản đồ</button>
             <button id="nearbyLocate" class="map-action" type="button" aria-describedby="nearbyPrivacy">Vị trí của tôi</button>
@@ -150,6 +165,7 @@
             <label><input name="nearbyRadius" type="radio" value="500" checked /> 500 m</label>
             <label><input name="nearbyRadius" type="radio" value="1000" /> 1 km</label>
           </fieldset>
+          <p id="nearbyPlaceDetails" class="nearby-note" hidden>Địa chỉ đầy đủ: <span id="nearbyFullPlaceName"></span></p>
           <p id="nearbyStatus" class="nearby-status" role="status"></p>
           <p id="nearbyHelp" class="nearby-note">Khoảng cách đường chim bay đến điểm ga trên bản đồ, không phải khoảng cách đi bộ hay đến lối vào. Vị trí ga quy hoạch chỉ để tham khảo.</p>
           <div id="nearbyResults" hidden>
@@ -166,7 +182,6 @@
             </section>
           </div>
         </section>
-        <p id="addressUnavailable" class="nearby-note" hidden>Chưa hỗ trợ tìm địa chỉ. Bạn có thể ghim tay trong Ga gần đây.</p>
         <header class="sidebar__header">
         <p class="eyebrow">TP.HCM · tham khảo quy hoạch</p>
         <h1 id="metroTitle" tabindex="-1">Metro đến 2030</h1>
@@ -338,9 +353,9 @@
     <script src="./vendor/leaflet/leaflet.js" defer onerror="window.showMetroStartupFailure()"></script>
     <script src="./assets/basemap-presets.js?v=e7033f37657d" defer></script>
     <script src="./assets/metro-nearby-model.js?v=fe716a232674" defer></script>
-    <script src="./assets/metro-nearby.js?v=beb99abeb3ce" defer></script>
+    <script src="./assets/metro-nearby.js?v=e2661f568224" defer></script>
     <script src="./assets/metro-address-provider.js?v=92f377587b04" defer></script>
-    <script src="./assets/metro-address-search.js?v=2a10f03a1a81" defer></script>
-    <script src="./assets/app.js?v=fb02f0f42b32" defer onerror="window.showMetroStartupFailure()"></script>
+    <script src="./assets/metro-address-search.js?v=2c03fe0b4616" defer></script>
+    <script src="./assets/app.js?v=873cae0e71c5" defer onerror="window.showMetroStartupFailure()"></script>
   </body>
 </html>

@@ -7,3 +7,19 @@ Before enabling, confirm the project's [MapTiler Cloud plan and terms](https://w
 The provider receives the query the person explicitly submits and the site origin; the request can be visible to MapTiler and local browser developer tools. Do not encourage entry of sensitive residential details. The adapter does not request GPS, issue background queries, persist results, capture provider errors containing request URLs, or send credentials. The browser request disables HTTP caching, but that does not guarantee what the provider retains. Selecting a result opens Ga gần đây without panning the map or writing the address/point into a shared link, storage, or browser navigation state. The address search form is cleared after selection; close Nearby to remove the pin. Normal stop search is separate and retains its existing sharing behavior.
 
 Run `node --test tests/metro-address-provider.cjs` for local fixtures. Fixture passing does not establish actual coverage, availability, licensing, or quota. Only after authorized configuration, check from the deployed allowed origin using non-sensitive place names such as Landmark 81 and Dinh Độc Lập; confirm data credits and behavior on errors and offline use.
+
+## Verified landmark and match quality
+
+Landmark 81 is available by its canonical name, the `Landmark81` shorthand,
+and the operator's name variants without a MapTiler key or a network request.
+Its approximate point and street address come from the
+[Marriott property listing](https://www.marriott.com/vi/hotels/sgnak-vinpearl-landmark-81-autograph-collection/overview/);
+it is not an entrance or walking route. The precise street-address query
+`720A Điện Biên Phủ, phường Thạnh Mỹ Tây` still follows the optional provider
+path. Named external matches must support the submitted phrase in the primary
+label; civic matches must support the house and street, not just a nearby ward
+or number. Some otherwise valid fuzzy matches can therefore be omitted. The
+interface distinguishes the source and offers a manual pin if nothing is
+confident. After selection, the place and nearest operating station remain
+visible above the radius options, with long provider addresses also shown in
+full below the radius. The "Đổi điểm" action returns to an empty form; the old place is not reconstructed from share or navigation state.

@@ -2207,6 +2207,7 @@ function setupLoadedControls() {
     centerPoint: freeViewportCenter,
     showDrawer: () => setPanelCollapsed(false),
     hideDrawer: () => setPanelCollapsed(true, { preserveNearbyPicking: true }),
+    onChangeAddress: () => addressTool?.open(),
     onOpen: () => {
       addressTool?.close();
       clearDestinationCard();
@@ -2214,7 +2215,7 @@ function setupLoadedControls() {
   });
   const addressKey = document.querySelector('meta[name="metro-address-maptiler-key"]')?.content;
   const addressProvider = window.MetroAddressProvider?.create(addressKey);
-  if (addressProvider && nearbyTool && window.MetroAddressSearch) {
+  if (nearbyTool && window.MetroAddressSearch) {
     addressTool = window.MetroAddressSearch.create({
       provider: addressProvider,
       onOpen: () => {
@@ -2223,13 +2224,13 @@ function setupLoadedControls() {
         clearSearchResults();
       },
       onChoose: (result) => nearbyTool.dropAddressPin(result),
+      onManual: () => nearbyTool.pickOnMap(),
     });
     window.addEventListener("pagehide", () => {
       addressTool.close();
       nearbyTool.clearAddressPoint();
     });
   }
-  document.getElementById("addressUnavailable").hidden = Boolean(addressTool);
   map.on("moveend", () => {
     syncStationLabelVisibility();
     nearbyTool?.refresh();
