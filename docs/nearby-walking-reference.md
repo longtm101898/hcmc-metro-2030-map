@@ -1,0 +1,5 @@
+# Walking distance reference
+
+The optional **Tham chiếu đi bộ đến ga đang chạy** checkbox uses the same straight-line distance already displayed and the hypothetical constant speed of 60 m/minute (3.6 km/h). It rounds up to whole minutes and displays a minimum of one minute for a point within a minute. These are units of the straight-line distance expressed as equivalent time, not a route, street-network distance, ETA, accessibility claim or guarantee. Street and river crossings, entrances, detours and the person's pace can change the real journey; there may not be a walking connection at all. No walking-time circles, isochrones or travel times for planned stations are drawn.
+
+Switching this on cannot affect which stations qualify for the current 500 m / 1 km radius. There is no external routing request, no new GPS access, no changes to hidden routes or camera, and no storage or sharing of the origin or toggle. It resets when the Nearby panel closes. Walking links in the Metro 1 guide are opened explicitly and target public station points without sending Nearby pin or device coordinates.

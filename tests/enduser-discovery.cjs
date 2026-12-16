@@ -228,7 +228,9 @@ test('combobox keeps focus and only scrolls the result list; Tab exits its optio
   assert.equal(await input.getAttribute('aria-activedescendant'), 'search-result-5');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'projectSearch');
   assert.equal((await input.boundingBox()).y, y);
-  assert.equal(await page.getByRole('option').count(), 6); // Three Bến Thành rows now share one result.
+  const options = page.getByRole('option');
+  assert.equal(await options.count(), 7); // Six rail results plus the explicitly labelled Chợ Bến Thành.
+  assert.equal(await options.filter({ hasText: /Chợ Bến Thành.*Điểm đến/ }).count(), 1);
   assert(await page.getByRole('option').evaluateAll(options => options.every(option => option.tabIndex === -1)));
   await page.keyboard.press('Tab');
   assert(await page.evaluate(() => document.activeElement.getAttribute('role') !== 'option'));

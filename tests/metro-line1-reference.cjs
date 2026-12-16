@@ -71,7 +71,8 @@ test("Bến Thành market exit and Thảo Điền's two parking lots apply only 
   const bt = lookup("L101");
   const td = lookup("L106");
   assert.match(bt.textContent, /Lối 3, đường Phan Chu Trinh/);
-  assert.doesNotMatch(bt.textContent, /Tuyến (?:155|156|M21|M22)/);
+  assert.match(bt.textContent, /Tuyến 155.*kết nối ga Bến Thành/);
+  assert.doesNotMatch(bt.textContent, /Tuyến (?:156|M21|M22)/);
   assert.match(td.textContent, /đầu cầu bộ hành phía Võ Nguyên Giáp cho gửi qua đêm.*Bãi dưới ga chỉ giữ xe trong ngày/);
   assert.match(lookup("L107").textContent, /Chưa xác minh/);
   assert.equal(lookup("L101", "H.2a1"), null);

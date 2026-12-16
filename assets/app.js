@@ -6,6 +6,19 @@ const stageLabels = {
   reference: "Tham khảo",
 };
 
+const timelineStages = Object.freeze({
+  "2030": Object.freeze(["2030"]),
+  "2035": Object.freeze(["2030", "2035"]),
+  "2045": Object.freeze(["2030", "2035", "2045"]),
+});
+const timelineCaptions = {
+  current: ["Hiện tại (2026): chỉ tuyến đang vận hành.", "Now (2026): operating routes only."],
+  "2030": ["Mốc 2030: lớp 2030.", "2030: the 2030 layer."],
+  "2035": ["Mốc 2035: cộng dồn lớp 2030 và 2035.", "2035: the 2030 and 2035 layers."],
+  "2045": ["Mốc 2045: cộng dồn lớp 2030, 2035 và 2045.", "2045: the 2030, 2035 and 2045 layers."],
+  custom: ["Tùy chọn: theo các lớp đang bật.", "Custom: based on enabled layers."],
+};
+
 // Sourced status snapshot (see “Status and station evidence” in README).
 const AUDITED_PROJECT_STATUS = new Map([
   ["H.1a", "Đang vận hành"],
@@ -19,6 +32,14 @@ const AUDITED_PROJECT_STATUS = new Map([
   ["TT.LT", "Chuẩn bị khởi công"],
 ]);
 
+const ROUTE_PROGRESS = new Map([
+  ["Đang vận hành", "operating"],
+  ["Đang thi công", "construction"],
+  ["Đã khởi công", "started"],
+  ["Chuẩn bị khởi công", "preparation"],
+]);
+const progressKeys = [...ROUTE_PROGRESS.values()];
+
 const CAN_GIO_PROJECT = "H.12";
 const CAN_GIO_PHASE_ONE = "Giai đoạn 1: ga Bến Thành và ga Cần Giờ.";
 const CAN_GIO_TRANSFER = "Dự kiến kết nối Metro số 1 tại Bến Thành.";
@@ -30,6 +51,7 @@ function projectStatus(projectCode, stage) {
 const state = {
   stages: { "2030": true, "2035": false, "2045": false, reference: false },
   projects: {},
+  progress: new Set(),
   showStations: true,
   autoFit: true,
   searchQuery: "",
@@ -55,6 +77,11 @@ let lineCasingLayer;
 let lineLayer;
 let stationLayer;
 let stationLabelLayer;
+const routePopupRecords = new WeakMap();
+const routeLayers = [];
+let routeHover = null, routeDisclosure = null, routePopup = null;
+let routeBadge, styledRoutePreview;
+let routePreviewQueued = false;
 const defaultBasemap = "gray";
 const basemapIds = ["gray", "streets", "satellite", "none"];
 let basemapPresets;
@@ -62,6 +89,8 @@ let activeBasemap = null;
 let nearbyTool = null;
 let addressTool = null;
 let landmarkArt = null;
+let journeyTool = null;
+let routeFocusCamera = null;
 
 function setupMap() {
   map = L.map("map", {
@@ -76,6 +105,11 @@ function setupMap() {
   });
   new FreeViewportZoom({ position: "bottomright" }).addTo(map);
   L.control.scale({ position: "bottomright", imperial: false }).addTo(map);
+  routeBadge = document.createElement("div");
+  routeBadge.className = "map-route-inspection";
+  routeBadge.setAttribute("aria-hidden", "true");
+  routeBadge.hidden = true;
+  map.getContainer().append(routeBadge);
   setupBasemapControl();
   lineCasingLayer = L.layerGroup().addTo(map);
   lineLayer = L.layerGroup().addTo(map);
@@ -289,6 +323,16 @@ const ROUTE_SEARCH_ALIASES = new Map([
   ["TT.LT", ["Sân bay Long Thành", "Long Thanh Airport"]],
   ["H.12", ["Bến Thành Cần Giờ", "Ga Cần Giờ"]],
 ]);
+// Keep source names and aliases intact for search; use official project names in the UI.
+const RAILWAY_PROJECT_NAMES = new Map([
+  ["H.12", "Tuyến đường sắt Bến Thành–Cần Giờ"],
+  ["TT.LT", "Tuyến đường sắt Thủ Thiêm–Long Thành"],
+]);
+
+function projectDisplayName(code, fallback) {
+  return RAILWAY_PROJECT_NAMES.get(code) || fallback || code;
+}
+
 const PROGRESS_SOURCE_LABELS = new Map([
   ["H.6a", "HTV"],
   ["H.12", "Tuổi Trẻ"],
@@ -311,6 +355,7 @@ let renderedHash = "";
 let activePopup = null;
 const stationPopupKeys = new WeakMap();
 const shareableStations = new Map();
+let favoritesTool = null;
 let focusSequence = 0;
 
 function escapeHtml(value) {
@@ -354,11 +399,19 @@ function geometryToLatLngs(geometry) {
   return [];
 }
 
-function featureVisible(props) {
+function progressAllows(code) {
+  return !state.progress.size || state.progress.has(ROUTE_PROGRESS.get(AUDITED_PROJECT_STATUS.get(code)));
+}
+
+function visibleWithoutProgress(props) {
   const scopeVisible = state.mode === "service"
     ? projectStatus(props.project_code, props.stage) === "Đang vận hành"
     : state.stages[props.stage];
   return Boolean(scopeVisible && state.projects[props.project_code] !== false);
+}
+
+function featureVisible(props) {
+  return visibleWithoutProgress(props) && progressAllows(props.project_code);
 }
 
 function benthanhInterchangeActive() {
@@ -390,8 +443,26 @@ function isMobileLayout() {
   return window.matchMedia("(max-width: 760px)").matches;
 }
 
-function popupOptions() {
+function popupPadding(station = false) {
   const { paddingTopLeft, paddingBottomRight } = fitPadding();
+  if (station && isMobileLayout()) {
+    const top = map.getContainer().getBoundingClientRect().top;
+    // Station popups can grow repeatedly as their route disclosures are opened.
+    // Leave a stable band for the top controls before measuring the contents.
+    const chromeBottom = ["basemapToggle", "panelToggle"].reduce((bottom, id) => {
+      const control = document.getElementById(id);
+      const rect = control?.getBoundingClientRect();
+      return rect?.width && rect.height && getComputedStyle(control).visibility !== "hidden"
+        ? Math.max(bottom, Math.ceil(rect.bottom - top + 4))
+        : bottom;
+    }, paddingTopLeft[1]);
+    paddingTopLeft[1] = chromeBottom;
+  }
+  return { paddingTopLeft, paddingBottomRight };
+}
+
+function popupOptions(station = false) {
+  const { paddingTopLeft, paddingBottomRight } = popupPadding(station);
   const size = map.getSize();
   const maxWidth = Math.max(90, Math.min(340, size.x - paddingTopLeft[0] - paddingBottomRight[0] - 40));
   const maxHeight = Math.max(52, Math.min(420, size.y - paddingTopLeft[1] - paddingBottomRight[1] - 52));
@@ -404,10 +475,22 @@ function popupOptions() {
   };
 }
 
+function stationPopupNeedsFit(popup) {
+  return fittedStationPopups.has(popup) || (isMobileLayout() && markerStationPopups.has(popup));
+}
+
 function refreshPopupOptions(popup) {
   if (!popup) return;
-  Object.assign(popup.options, popupOptions());
+  const station = fittedStationPopups.has(popup) || markerStationPopups.has(popup);
+  const route = routePopupRecords.has(popup);
+  Object.assign(popup.options, route ? routePopupOptions() : popupOptions(station));
+  if (markerStationPopups.has(popup)) popup.options.autoPan = !isMobileLayout();
+  const content = (station || route) && popup.getElement()?.querySelector(".leaflet-popup-content");
+  const scroll = content?.scrollTop;
   popup.update();
+  if (stationPopupNeedsFit(popup)) keepStationPopupVisible(popup);
+  if (route) keepRoutePopupVisible(popup);
+  if (content) content.scrollTop = scroll;
 }
 
 function lineStroke(props) {
@@ -441,6 +524,180 @@ function lineStyle(props, casing = false) {
     lineJoin: "round",
     interactive: !casing,
   };
+}
+
+function routeInspectionBlocked() {
+  return document.body.classList.contains("nearby-picking") ||
+    Boolean(document.getElementById("line1Guide")?.open);
+}
+
+function routeSafeBox() {
+  const view = map.getContainer().getBoundingClientRect();
+  const { paddingTopLeft: [left, top], paddingBottomRight: [right, bottom] } = popupPadding(true);
+  const topBand = Math.min(view.height * .45, 128);
+  let safeTop = top;
+  for (const id of ["basemapToggle", "fitAllNetwork", "line1GuideOpen", "panelToggle"]) {
+    const control = document.getElementById(id);
+    const rect = control?.getBoundingClientRect();
+    if (!rect?.width || !rect.height || rect.top > view.top + topBand ||
+        getComputedStyle(control).visibility === "hidden") continue;
+    safeTop = Math.max(safeTop, Math.ceil(rect.bottom - view.top + 5));
+  }
+  return { left, top: safeTop, right: view.width - right, bottom: view.height - bottom };
+}
+
+function routePopupOptions() {
+  const { top, bottom } = routeSafeBox();
+  return {
+    ...popupOptions(true),
+    maxHeight: Math.max(52, Math.min(420, bottom - top - 52)),
+    autoPan: false,
+    className: "map-route-popup",
+  };
+}
+
+function keepRoutePopupVisible(popup) {
+  const record = routePopupRecords.get(popup);
+  const element = popup.getElement();
+  if (!record?.origin || !element) return;
+  const view = map.getContainer().getBoundingClientRect();
+  const box = routeSafeBox();
+  popup.setLatLng(record.origin);
+  element.classList.remove("map-route-popup--relocated");
+  const rect = element.getBoundingClientRect();
+  const dx = Math.max(view.left + box.left - rect.left, Math.min(0, view.left + box.right - rect.right));
+  const dy = Math.max(view.top + box.top - rect.top, Math.min(0, view.top + box.bottom - rect.bottom));
+  // Keep the existing Leaflet popup, but do not move the camera to make room.
+  // A relocated card has no arrow, which would otherwise point at the wrong place.
+  if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+    const point = map.latLngToContainerPoint(record.origin).add([dx, dy]);
+    popup.setLatLng(map.containerPointToLatLng(point));
+    element.classList.add("map-route-popup--relocated");
+  }
+}
+
+function routeBadgePoint(code) {
+  const view = routeSafeBox();
+  if (view.right <= view.left || view.bottom <= view.top) return null;
+  const center = L.point((view.left + view.right) / 2, (view.top + view.bottom) / 2);
+  let best = null;
+  function walk(points) {
+    if (Array.isArray(points[0])) {
+      points.forEach(walk);
+      return;
+    }
+    for (let index = 1; index < points.length; index++) {
+      const point = map.latLngToContainerPoint(points[index - 1])
+        .add(map.latLngToContainerPoint(points[index])).divideBy(2);
+      if (point.x <= view.left || point.x >= view.right || point.y <= view.top || point.y >= view.bottom) continue;
+      const distance = point.distanceTo(center);
+      if (!best || distance < best.distance) best = { point, distance };
+    }
+  }
+  for (const { props, layer } of routeLayers) {
+    if (props.project_code === code && props.line_role !== "depot_connection") walk(layer.getLatLngs());
+  }
+  return best?.point ?? null;
+}
+
+function placeRouteBadge(preview) {
+  if (!preview) {
+    routeBadge.hidden = true;
+    return;
+  }
+  const { props, point } = preview;
+  const anchor = point ? map.latLngToContainerPoint(point) : routeBadgePoint(props.project_code);
+  const safe = routeSafeBox();
+  if (!anchor || safe.right - safe.left < 80 || safe.bottom - safe.top < 48) {
+    routeBadge.hidden = true;
+    return;
+  }
+  const name = projectDisplayName(props.project_code, props.project_name || props.line_name);
+  if (routeBadge.dataset.project !== props.project_code) {
+    routeBadge.dataset.project = props.project_code;
+    const code = document.createElement("strong");
+    code.textContent = props.project_code;
+    const label = document.createElement("span");
+    label.textContent = name;
+    const status = document.createElement("small");
+    status.textContent = projectStatus(props.project_code, props.stage);
+    routeBadge.replaceChildren(code, label, status);
+  }
+  routeBadge.style.maxWidth = `${Math.min(240, safe.right - safe.left - 8)}px`;
+  routeBadge.hidden = false;
+
+  const mapRect = map.getContainer().getBoundingClientRect();
+  const { width, height } = routeBadge.getBoundingClientRect();
+  const obstacles = [...document.querySelectorAll(".station-label, .landmark-art-marker, .map-quick-actions, .map-control-row, #fitAllNetwork")]
+    .map(el => el.getBoundingClientRect())
+    .filter(rect => rect.width && rect.height);
+  const clamp = (n, low, high) => Math.min(Math.max(n, low), high);
+  for (const [left, top] of [
+    [anchor.x - width / 2, anchor.y - height - 12],
+    [anchor.x - width / 2, anchor.y + 12],
+    [anchor.x - width - 12, anchor.y - height / 2],
+    [anchor.x + 12, anchor.y - height / 2],
+  ]) {
+    const x = clamp(left, safe.left + 4, safe.right - width - 4);
+    const y = clamp(top, safe.top + 4, safe.bottom - height - 4);
+    const px = mapRect.left + x, py = mapRect.top + y;
+    if (obstacles.some(rect => px < rect.right + 3 && px + width > rect.left - 3 &&
+      py < rect.bottom + 3 && py + height > rect.top - 3)) continue;
+    routeBadge.style.left = `${Math.round(x)}px`;
+    routeBadge.style.top = `${Math.round(y)}px`;
+    return;
+  }
+  routeBadge.hidden = true;
+}
+
+function refreshRouteInspection() {
+  if (!routeBadge) return;
+  const blocked = routeInspectionBlocked() || (activePopup && !routePopupRecords.has(activePopup));
+  const preview = blocked ? null : routePopup || routeHover || routeDisclosure;
+  const code = preview?.props.project_code ?? null;
+  if (styledRoutePreview !== code) {
+    styledRoutePreview = code;
+    for (const { props, layer, casing, line, outline } of routeLayers) {
+      const marked = code === props.project_code;
+      // Change only paint (and the noninteractive casing). Raising paths or
+      // increasing the hit stroke would break station and overlapping-line priority.
+      const dim = opacity => Math.min(opacity, Math.max(.25, opacity * .46));
+      layer.setStyle({ opacity: marked ? 1 : code ? dim(line.opacity) : line.opacity });
+      casing.setStyle({
+        opacity: marked ? .95 : code ? dim(outline.opacity) : outline.opacity,
+        weight: outline.weight + (marked ? 2 : 0),
+      });
+    }
+  }
+  // The popup already identifies an inspected route; never draw a second badge over it.
+  placeRouteBadge(routePopup ? null : preview);
+}
+
+function scheduleRouteInspection() {
+  if (routePreviewQueued) return;
+  routePreviewQueued = true;
+  requestAnimationFrame(() => {
+    routePreviewQueued = false;
+    refreshRouteInspection();
+  });
+}
+
+function registerRouteInspection(props, layer, casing, line, outline) {
+  const record = { props, layer, casing, line, outline, origin: null };
+  routeLayers.push(record);
+  routePopupRecords.set(layer.getPopup(), record);
+  layer.on("mouseover mousemove", event => {
+    if (!window.matchMedia("(any-hover: hover)").matches || routeInspectionBlocked() || !event.latlng || routePopup) return;
+    if (routeHover?.props === props &&
+        map.latLngToContainerPoint(routeHover.point).distanceTo(map.latLngToContainerPoint(event.latlng)) < 20) return;
+    routeHover = { props, point: event.latlng };
+    scheduleRouteInspection();
+  });
+  layer.on("mouseout", () => {
+    if (routeHover?.props !== props) return;
+    routeHover = null;
+    scheduleRouteInspection();
+  });
 }
 
 function lineDetails(props) {
@@ -477,13 +734,17 @@ function lineDetails(props) {
     ${phaseNote}
     ${interchange}
     ${operatingStops}
+    ${favoriteControl("route:" + props.project_code)}
     <p class="popup-note">Hình học để tham khảo, không phải tim tuyến thi công hay ranh thu hồi.</p>
   `;
 }
 
 function linePopup(props) {
+  const name = projectDisplayName(props.project_code, props.line_name || props.project_name);
+  const title = props.line_role === "depot_connection" && props.line_name && RAILWAY_PROJECT_NAMES.has(props.project_code)
+    ? `${name} · ${props.line_name}` : name;
   return `
-    <h3 class="popup-title">${escapeHtml(props.line_name || props.project_name)}</h3>
+    <h3 class="popup-title">${escapeHtml(title)}</h3>
     ${lineDetails(props)}
     <div class="popup-actions"><button class="popup-action" type="button" data-focus-project="${escapeHtml(props.project_code)}">${state.focusProject === props.project_code ? "Bỏ zoom tuyến" : "Zoom tuyến"}</button></div>
   `;
@@ -497,7 +758,12 @@ function metro1StopList() {
     <details class="metro-1-stops">
       <summary>Danh sách ${stops.length} ga Metro 1</summary>
       <ol aria-label="Ga Metro 1 theo chiều Bến Thành đến Suối Tiên">
-        ${stops.map(({ properties }) => `<li>${escapeHtml(properties.station_name)} <small>${escapeHtml(properties.station_code)}</small></li>`).join("")}
+        ${stops.map((feature) => {
+          const { properties } = feature;
+          const label = `${escapeHtml(properties.station_name)} <small>${escapeHtml(properties.station_code)}</small>`;
+          const key = shareableStationKey(feature);
+          return `<li>${key ? `<button type="button" class="metro-1-stops__action" data-metro1-stop="${escapeHtml(key)}">${label}</button>` : label}</li>`;
+        }).join("")}
       </ol>
       <p class="popup-note"><a href="${HURC_URL}" target="_blank" rel="noreferrer">Xem lịch tàu, giá vé và thông tin ga tại HURC</a></p>
     </details>
@@ -510,17 +776,17 @@ function projectStationCode(props) {
     : null);
 }
 
-function stationDetails(props, { share = false } = {}) {
+function stationDetails(props, { share = false, favorite = null } = {}) {
   const code = projectStationCode(props);
   const rows = [
     ["Tên ga", props.station_name || "—"],
     code
       ? ["Mã trong hồ sơ dự án", code]
       : ["Mã ga", props.station_code || "—"],
-    ["Tuyến", `${props.project_code} · ${props.project_name}`],
+    ["Tuyến", `${props.project_code} · ${projectDisplayName(props.project_code, props.project_name)}`],
     ["Trạng thái tuyến", projectStatus(props.project_code, props.stage)],
     ["Loại", props.station_category || "—"],
-    ["Kết cấu", props.station_structure?.trim() || "—", props.station_structure_source_url],
+    ["Kết cấu", props.station_structure?.trim() || "—"],
     ["Mốc quy hoạch", props.stage === "reference" ? "Tham khảo" : `Đến ${props.stage}`],
     props.route_operation_decision
       ? ["Quy trình vận hành tuyến", props.route_operation_decision, props.route_operation_decision_source_url]
@@ -556,13 +822,15 @@ function stationDetails(props, { share = false } = {}) {
     <dl class="popup-grid">
       ${rows.map(([key, value, source]) => {
         const text = escapeHtml(value);
-        const linkedValue = source?.startsWith("https://")
-          ? `<a href="${escapeHtml(source)}" target="_blank" rel="noreferrer">${text}</a>`
-          : text;
+        const linkedValue = key === "Kết cấu" && value !== "—"
+          ? `<span class="pill pill--muted">${text}</span>`
+          : source?.startsWith("https://")
+            ? `<a href="${escapeHtml(source)}" target="_blank" rel="noreferrer">${text}</a>`
+            : text;
         return `<dt>${escapeHtml(key)}</dt><dd>${linkedValue}</dd>`;
       }).join("")}
     </dl>
-    <div class="popup-actions"><button class="popup-action" type="button" data-focus-project="${escapeHtml(props.project_code)}">${state.focusProject === props.project_code ? "Bỏ zoom tuyến" : "Zoom tuyến"}</button>${share ? '<button class="popup-action" type="button" data-share-station>Chia sẻ ga</button>' : ""}</div>
+    <div class="popup-actions"><button class="popup-action" type="button" data-focus-project="${escapeHtml(props.project_code)}">${state.focusProject === props.project_code ? "Bỏ zoom tuyến" : "Zoom tuyến"}</button>${share ? '<button class="popup-action" type="button" data-share-station>Chia sẻ ga</button>' : ""}${favoriteControl(favorite)}</div>
     ${share ? '<p class="visually-hidden" role="status" data-station-share-status></p>' : ""}
     ${codeNote}
     ${connectionNote}
@@ -584,13 +852,45 @@ function shareableStationKey(feature) {
   return key && shareableStations.get(key) === feature ? key : null;
 }
 
+function favoriteControl(key) {
+  return key && favoritesTool ? `<button type="button" class="map-action favorite-action" data-metro-i18n="off" data-favorite-toggle="${escapeHtml(key)}" aria-pressed="false">Lưu</button>` : "";
+}
+
+function favoriteRecord(key) {
+  if (key.startsWith("route:")) {
+    const project = projectByCode(key.slice(6));
+    if (!project) return null;
+    const operating = projectStatus(project.code, project.stage) === "Đang vận hành";
+    return { kind: "route", label: projectDisplayName(project.code, project.name), context: project.code,
+      operating, visible: featureVisible({ project_code: project.code, stage: project.stage }) };
+  }
+  const feature = shareableStations.get(key);
+  if (!feature) return null;
+  const props = feature.properties;
+  return { kind: "station", label: stationDisplayName(props), context: [props.project_code, projectStationCode(props) || props.station_code].join(" · "),
+    operating: projectStatus(props.project_code, props.stage) === "Đang vận hành",
+    visible: state.showStations && featureVisible(props) };
+}
+
+function openFavorite(key, keyboardOrigin) {
+  if (!favoriteRecord(key)?.visible) return;
+  addressTool?.close();
+  nearbyTool?.close();
+  clearSearchResults();
+  if (key.startsWith("route:")) focusProject(key.slice(6), { keyboardOrigin, reveal: false });
+  else {
+    const index = stationsData.features.indexOf(shareableStations.get(key));
+    if (index >= 0) focusStation(index, { keyboardOrigin, reveal: false });
+  }
+}
+
 function normalizedStationName(props) {
   return normalizeText(props.station_name).replace(/^ga /, "");
 }
 
 function stationPopup(feature) {
   const { properties: props } = feature;
-  return `<h3 class="popup-title">${escapeHtml(props.station_name || "Điểm ga/stop")}</h3>${benthanhInterchangeActive() && isBenthanhInterchangeMember(feature) ? plannedBenthanhNote() : ""}${stationDetails(props, { share: Boolean(shareableStationKey(feature)) })}`;
+  return `<h3 class="popup-title">${escapeHtml(props.station_name || "Điểm ga/stop")}</h3>${benthanhInterchangeActive() && isBenthanhInterchangeMember(feature) ? plannedBenthanhNote() : ""}${stationDetails(props, { share: Boolean(shareableStationKey(feature)), favorite: shareableStationKey(feature) })}`;
 }
 
 function stationMapPopup(feature, options = popupOptions()) {
@@ -614,15 +914,18 @@ function groupedStationPopup(features) {
     <p class="popup-note">Chọn tuyến để xem chi tiết. Các điểm trùng trên bản đồ không xác nhận kết nối giữa các ga.</p>
     ${plannedConnection ? plannedBenthanhNote() : ""}
     <div class="station-choices">
-      ${entries.map(({ properties: props }) => `
+      ${entries.map((feature) => {
+        const props = feature.properties;
+        return `
         <details>
           <summary>
-            <strong>${escapeHtml(props.project_name || props.project_code)}</strong>
+            <strong>${escapeHtml(projectDisplayName(props.project_code, props.project_name))}</strong>
             <span>${sameName ? "" : `${escapeHtml(stationDisplayName(props))} · `}${escapeHtml(projectStatus(props.project_code, props.stage))} · ${escapeHtml(projectStationCode(props) || props.station_code || props.project_code)}</span>
           </summary>
-          ${stationDetails(props)}
+          ${stationDetails(props, { favorite: shareableStationKey(feature) })}
         </details>
-      `).join("")}
+      `;
+      }).join("")}
     </div>
   `;
 }
@@ -643,7 +946,7 @@ document.getElementById("map").addEventListener("toggle", (event) => {
   const popup = activePopup?.getElement();
   if (!event.target.matches("details") || !popup?.contains(event.target)) return;
   const origin = document.activeElement;
-  activePopup.update();
+  refreshPopupOptions(activePopup);
   if (document.activeElement === document.body && popup.contains(origin)) origin.focus({ preventScroll: true });
 }, true);
 
@@ -687,6 +990,77 @@ function fitAllVisibleNetwork() {
   if (bounds.isValid()) map.fitBounds(bounds.pad(0.08), { animate: false, ...fitPadding() });
 }
 
+function currentCamera() {
+  if (Number.isFinite(map.getZoom())) return { center: map.getCenter(), zoom: map.getZoom() };
+  return null;
+}
+
+function sameCamera(a, b) {
+  return a && b && a.zoom === b.zoom && a.center.equals(b.center, 1e-7);
+}
+
+function rememberCameraBeforeFocus() {
+  const current = currentCamera();
+  if (!state.focusProject || !routeFocusCamera) {
+    routeFocusCamera = { before: current, owned: null };
+  } else if (routeFocusCamera.owned && !sameCamera(current, routeFocusCamera.owned)) {
+    // A manual navigation after focusing becomes the return view if another
+    // explicit focus action takes ownership of the camera.
+    routeFocusCamera.before = current;
+  }
+}
+
+function rememberFocusedCamera() {
+  if (routeFocusCamera) routeFocusCamera.owned = currentCamera();
+}
+
+function renderAfterLeavingFocus() {
+  const camera = routeFocusCamera;
+  routeFocusCamera = null;
+  useSmartInitialFit = false;
+  const preserveView = !state.autoFit || (camera?.owned && !sameCamera(camera.owned, currentCamera()));
+  renderMap({ skipFit: true });
+  if (preserveView) return;
+  if (camera?.before) {
+    map.setView(camera.before.center, camera.before.zoom, { animate: false });
+    return;
+  }
+  // A focused deep-link does not contain a previous camera. Use a downtown
+  // overview only when several currently visible routes have stops there.
+  // Outer-area (or single-route) selections instead fit their enabled lines.
+  const downtown = L.latLngBounds(DOWNTOWN_BOUNDS);
+  const downtownProjects = new Set();
+  for (const feature of stationsData.features) {
+    const [lng, lat] = feature.geometry.coordinates;
+    if (featureVisible(feature.properties) && downtown.contains([lat, lng])) {
+      downtownProjects.add(feature.properties.project_code);
+    }
+  }
+  if (downtownProjects.size > 1) fitDowntown();
+  else fitAllVisibleNetwork();
+}
+
+function frameCuratedNearby(bounds) {
+  if (!state.autoFit || isMobileLayout() || !bounds.isValid()) return;
+  const sidebar = document.getElementById("sidebar");
+  const left = sidebar.classList.contains("is-collapsed") ? 24 : sidebar.offsetLeft + sidebar.offsetWidth + 24;
+  const controls = document.querySelectorAll("#fitAllNetwork, .map-control-row, .map-quick-actions");
+  const top = Math.max(24, ...Array.from(controls, (control) => control.getBoundingClientRect().bottom + 16));
+  const { x: width, y: height } = map.getSize();
+  const right = 32;
+  const bottom = 80;
+  if (left + right >= width || top + bottom >= height) return;
+  const nw = map.latLngToContainerPoint(bounds.getNorthWest());
+  const se = map.latLngToContainerPoint(bounds.getSouthEast());
+  if (map.getZoom() >= 15 && nw.x >= left && nw.y >= top && se.x <= width - right && se.y <= height - bottom) return;
+  map.fitBounds(bounds, {
+    animate: false,
+    maxZoom: Math.min(17, Math.max(15, map.getZoom())),
+    paddingTopLeft: [left, top],
+    paddingBottomRight: [right, bottom],
+  });
+}
+
 function stationRadius({ baseRadius, operating, grouped, selected }, zoom) {
   if (selected || zoom >= 13) return baseRadius;
   const overview = grouped ? 3.75 : operating ? 3.25 : 2.25;
@@ -720,8 +1094,13 @@ function refreshStationMarkerSizes() {
 }
 
 function renderMap({ skipFit = false, forceFit = false } = {}) {
+  favoritesTool?.refresh();
   focusSequence += 1; // A filter change cancels a station popup waiting for map movement.
   map.closePopup();
+  routeHover = null;
+  routePopup = null;
+  routeLayers.length = 0;
+  styledRoutePreview = undefined;
   lineCasingLayer.clearLayers();
   lineLayer.clearLayers();
   stationLayer.clearLayers();
@@ -732,6 +1111,7 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
     useSmartInitialFit &&
     state.mode === "planning" &&
     !state.focusProject &&
+    !state.progress.size &&
     projects.every(({ code }) => state.projects[code] !== false) &&
     state.stages["2030"] &&
     !state.stages["2035"] &&
@@ -739,7 +1119,8 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
     !state.stages.reference;
 
   const shouldFit = !skipFit && (forceFit || state.autoFit || smartInitialFit);
-  const popupLayerOptions = popupOptions();
+  const stationLayerOptions = { ...popupOptions(true), autoPan: !isMobileLayout() };
+  const routeOptions = routePopupOptions();
   const visibleLineFeatures = linesData.features.filter((feature) => featureVisible(feature.properties));
   if (state.focusProject) {
     visibleLineFeatures.sort((a, b) => Number(a.properties.project_code === state.focusProject) - Number(b.properties.project_code === state.focusProject));
@@ -749,11 +1130,14 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
     const props = feature.properties;
 
     const latLngs = geometryToLatLngs(feature.geometry);
-    const casing = L.polyline(latLngs, { ...lineStyle(props, true), interactive: false });
-    const layer = L.polyline(latLngs, lineStyle(props));
-    layer.bindPopup(popupContent(() => linePopup(props)), popupLayerOptions);
+    const outline = lineStyle(props, true);
+    const line = lineStyle(props);
+    const casing = L.polyline(latLngs, outline);
+    const layer = L.polyline(latLngs, line);
+    layer.bindPopup(popupContent(() => linePopup(props)), routeOptions);
     casing.addTo(lineCasingLayer);
     layer.addTo(lineLayer);
+    registerRouteInspection(props, layer, casing, line, outline);
 
     const includeInFit = !state.focusProject || props.project_code === state.focusProject;
     if (shouldFit && includeInFit) {
@@ -824,7 +1208,7 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
       });
       marker.bindPopup(
         popupContent(() => features.length > 1 ? groupedStationPopup(features) : stationPopup(representative)),
-        popupLayerOptions,
+        stationLayerOptions,
       );
       markerStationPopups.add(marker.getPopup());
       const key = features.length === 1 && shareableStationKey(representative);
@@ -852,6 +1236,8 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
   syncStationLabelVisibility();
   syncVisibilityControls();
   nearbyTool?.refresh();
+  journeyTool?.refresh();
+  scheduleRouteInspection();
   scheduleUrlSync();
 }
 
@@ -926,10 +1312,12 @@ function restoreViewDefaults() {
   clearDestinationCard();
   state.stages = { "2030": true, "2035": false, "2045": false, reference: false };
   state.projects = Object.fromEntries(projects.map((project) => [project.code, true]));
+  state.progress = new Set();
   state.showStations = true;
   state.autoFit = true;
   state.searchQuery = "";
   state.focusProject = null;
+  routeFocusCamera = null;
   state.mode = "planning";
   useSmartInitialFit = true;
   initialUrlView = null;
@@ -944,6 +1332,9 @@ function applyInitialUrlState() {
   if (rawStages === "" || selectedStages.length) {
     for (const stage of stageOrder) state.stages[stage] = selectedStages.includes(stage);
   }
+  const rawProgress = params.getAll("progress");
+  const requestedProgress = rawProgress.length === 1 ? rawProgress[0].split(",") : [];
+  state.progress = new Set(progressKeys.filter(value => requestedProgress.includes(value)));
   const hiddenProjects = new Set((params.get("hide") || "").split(","));
   for (const project of projects) state.projects[project.code] = !hiddenProjects.has(project.code);
   state.showStations = params.get("stations") !== "0";
@@ -951,7 +1342,7 @@ function applyInitialUrlState() {
   state.searchQuery = params.get("q") || "";
   state.mode = params.get("mode") === "service" ? "service" : "planning";
   const focus = params.get("focus");
-  if (focus && projectByCode(focus)) {
+  if (focus && projectByCode(focus) && progressAllows(focus)) {
     revealProject(focus);
     state.focusProject = focus;
     useSmartInitialFit = false;
@@ -981,7 +1372,7 @@ function applyInitialUrlState() {
 }
 
 function openFittedStationPopup(feature, colocated = []) {
-  const options = { ...popupOptions(), autoPan: false };
+  const options = { ...popupOptions(true), autoPan: false };
   const [lon, lat] = feature.geometry.coordinates;
   const popup = colocated.length > 1
     ? L.popup(options).setLatLng([lat, lon]).setContent(popupContent(() => groupedStationPopup(colocated)))
@@ -997,7 +1388,7 @@ function keepStationPopupVisible(popup) {
   if (!node) return;
   let rect = node.getBoundingClientRect();
   const view = map.getContainer().getBoundingClientRect();
-  const { paddingTopLeft, paddingBottomRight } = fitPadding();
+  const { paddingTopLeft, paddingBottomRight } = popupPadding(true);
   const left = view.left + paddingTopLeft[0];
   let top = view.top + paddingTopLeft[1];
   const right = view.right - paddingBottomRight[0];
@@ -1087,12 +1478,23 @@ function renderLocationView() {
 function mapViewKey(params) {
   const view = new URLSearchParams(params);
   view.delete("base");
+  view.delete("lang");
   view.sort();
   return view.toString();
 }
 
 function applyExternalHash() {
   if (!urlStateReady || window.location.hash === renderedHash) return;
+  const withoutLanguage = (hash) => {
+    const params = new URLSearchParams(hash.slice(1));
+    params.delete("lang");
+    params.sort();
+    return params.toString();
+  };
+  if (withoutLanguage(window.location.hash) === withoutLanguage(renderedHash)) {
+    renderedHash = window.location.hash;
+    return;
+  }
   addressTool?.close();
   nearbyTool?.clearAddressPoint();
   clearTimeout(urlSyncTimer);
@@ -1107,12 +1509,18 @@ function applyExternalHash() {
   }
   const chosen = state.basemap === defaultBasemap || !basemapPresets.gray ? null : state.basemap;
   const detail = currentSharedDetail();
+  const progress = progressParam();
   if (params.get("base") !== chosen || params.getAll("base").length > 1 ||
-      params.get("detail") !== detail || params.getAll("detail").length > 1) {
+      params.get("detail") !== detail || params.getAll("detail").length > 1 ||
+      params.get("progress") !== progress || params.getAll("progress").length > 1 ||
+      params.has("focus") && !progressAllows(params.get("focus"))) {
     params.delete("base");
     if (chosen) params.set("base", chosen);
     params.delete("detail");
     if (detail) params.set("detail", detail);
+    params.delete("progress");
+    if (progress) params.set("progress", progress);
+    if (params.has("focus") && !progressAllows(params.get("focus"))) params.delete("focus");
     renderedHash = params.toString() ? `#${params.toString()}` : "";
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}${renderedHash}`);
   }
@@ -1131,6 +1539,10 @@ function currentSharedDetail() {
   return stationPopupKeys.get(activePopup) ?? null;
 }
 
+function progressParam() {
+  return progressKeys.filter(value => state.progress.has(value)).join(",") || null;
+}
+
 function mapViewParams() {
   const params = new URLSearchParams();
   const center = map.getCenter();
@@ -1140,6 +1552,8 @@ function mapViewParams() {
   params.set("stages", stageOrder.filter((stage) => state.stages[stage]).join(","));
   const hidden = projects.filter((project) => state.projects[project.code] === false).map((project) => project.code);
   if (hidden.length) params.set("hide", hidden.join(","));
+  const progress = progressParam();
+  if (progress) params.set("progress", progress);
   if (state.focusProject) params.set("focus", state.focusProject);
   if (state.searchQuery.trim()) params.set("q", state.searchQuery.trim());
   if (!state.showStations) params.set("stations", "0");
@@ -1154,6 +1568,9 @@ function syncUrlState({ push = false } = {}) {
   if (!urlStateReady) return;
   applyExternalHash();
   const params = mapViewParams();
+  const language = window.MetroI18n?.explicitLanguage();
+  if (language) params.set("lang", language);
+  else if (push && window.MetroI18n?.language() === "en") params.set("lang", "en");
   if (basemapPresets.gray && state.basemap !== defaultBasemap) params.set("base", state.basemap);
   const nextHash = `#${params.toString()}`;
   if (window.location.hash !== nextHash) {
@@ -1161,6 +1578,111 @@ function syncUrlState({ push = false } = {}) {
     window.history[method](window.history.state, "", `${window.location.pathname}${window.location.search}${nextHash}`);
   }
   renderedHash = window.location.hash;
+}
+
+function activeTimelinePreset() {
+  if (state.mode === "service") return "current";
+  return Object.keys(timelineStages).find(preset =>
+    stageOrder.every(stage => Boolean(state.stages[stage]) === timelineStages[preset].includes(stage)),
+  ) ?? "custom";
+}
+
+function syncNetworkTimeline() {
+  const preset = activeTimelinePreset();
+  const timeline = document.getElementById("networkTimeline");
+  const status = document.getElementById("networkTimelineStatus");
+  if (!timeline || !status) return;
+  for (const button of timeline.querySelectorAll("[data-network-year]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.networkYear === preset));
+  }
+  const [vi, en] = timelineCaptions[preset];
+  // Keep the pair on the actual text leaf for the optional language toggle.
+  if (status.dataset.i18n !== en) status.dataset.i18n = en;
+  const caption = window.MetroI18n?.language?.() === "en" ? en : vi;
+  if (status.textContent !== caption) status.textContent = caption;
+}
+
+function selectTimelinePreset(preset) {
+  if (preset !== "current" && !Object.hasOwn(timelineStages, preset)) return;
+  if (activeTimelinePreset() === preset) return;
+  // Save the outgoing filters/camera even if an earlier map movement is
+  // still waiting for its normal URL debounce. Only deliberate presets push.
+  syncUrlState();
+  state.mode = preset === "current" ? "service" : "planning";
+  if (preset !== "current") {
+    state.stages = Object.fromEntries(stageOrder.map(stage => [stage, timelineStages[preset].includes(stage)]));
+  }
+  const focus = projectByCode(state.focusProject);
+  const leavingFocus = Boolean(focus && !featureVisible({ project_code: focus.code, stage: focus.stage }));
+  if (leavingFocus) state.focusProject = null;
+  useSmartInitialFit = false;
+  renderStageControls();
+  renderProjectList();
+  if (leavingFocus) renderAfterLeavingFocus();
+  else renderMap({ skipFit: Boolean(focus) });
+  syncUrlState({ push: true });
+}
+
+function setupNetworkTimeline() {
+  const timeline = document.getElementById("networkTimeline");
+  if (!timeline) return;
+  timeline.addEventListener("click", event => {
+    const button = event.target.closest("button[data-network-year]");
+    if (button && timeline.contains(button)) selectTimelinePreset(button.dataset.networkYear);
+  });
+  for (const button of timeline.querySelectorAll("button")) button.disabled = false;
+  document.addEventListener("metro-language-change", syncNetworkTimeline);
+}
+
+function syncProgressControls() {
+  const group = document.getElementById("progressOptions");
+  if (!group) return;
+  for (const button of group.querySelectorAll("button[data-progress]")) {
+    button.setAttribute("aria-pressed", String(state.progress.has(button.dataset.progress)));
+  }
+  const count = document.getElementById("progressCount");
+  count.hidden = !state.progress.size;
+  const value = `${state.progress.size}/${progressKeys.length}`;
+  if (count.textContent !== value) count.textContent = value;
+  document.getElementById("progressClear").hidden = !state.progress.size;
+}
+
+function changeProgressFilter(next) {
+  const keys = progressKeys.filter(value => next.has(value));
+  if ((keys.join(",") || null) === progressParam()) return;
+  syncUrlState();
+  state.progress = new Set(keys);
+  if (state.focusProject && !progressAllows(state.focusProject)) {
+    state.focusProject = null;
+    routeFocusCamera = null;
+  }
+  useSmartInitialFit = false;
+  renderProjectList();
+  if (!document.getElementById("searchResults").hidden) renderSearchResults();
+  renderMap({ skipFit: true });
+  syncUrlState({ push: true });
+}
+
+function setupProgressControls() {
+  const group = document.getElementById("progressOptions");
+  if (!group) return;
+  group.addEventListener("click", event => {
+    const button = event.target.closest("button[data-progress]");
+    if (!button || !group.contains(button) || !progressKeys.includes(button.dataset.progress)) return;
+    const next = new Set(state.progress);
+    if (!next.delete(button.dataset.progress)) next.add(button.dataset.progress);
+    changeProgressFilter(next);
+  });
+  for (const button of group.querySelectorAll("button")) button.disabled = false;
+  const clear = (fromMap) => {
+    changeProgressFilter(new Set());
+    const sidebar = document.getElementById("sidebar");
+    if (fromMap && sidebar.classList.contains("is-collapsed")) document.getElementById("panelToggle").focus({ preventScroll: true });
+    else if (fromMap) document.getElementById("metroTitle").focus({ preventScroll: true });
+    else group.querySelector("button[data-progress]").focus();
+  };
+  document.getElementById("progressClear").addEventListener("click", () => clear(false));
+  document.getElementById("clearMapProgress").addEventListener("click", () => clear(true));
 }
 
 function syncVisibilityControls() {
@@ -1172,9 +1694,22 @@ function syncVisibilityControls() {
   const shortcut = document.getElementById("modeShortcut");
   shortcut.setAttribute("aria-pressed", String(service));
   shortcut.textContent = service ? "Chỉ tuyến đang chạy · bật" : "Chỉ tuyến đang chạy";
+  syncNetworkTimeline();
+  syncProgressControls();
+  syncDestinationMapControl(activeDestination);
   const anyVisible = projects.some(({ code, stage }) => featureVisible({ project_code: code, stage }));
+  const progressEmpty = !anyVisible && state.progress.size > 0 &&
+    projects.some(({ code, stage }) => visibleWithoutProgress({ project_code: code, stage }));
   document.getElementById("mapEmpty").hidden = anyVisible;
-  document.getElementById("mapEmptyMessage").textContent = anyVisible ? "" : "Không có tuyến đang hiển thị.";
+  const message = document.getElementById("mapEmptyMessage");
+  const [vi, en] = progressEmpty
+    ? ["Không có tuyến khớp tiến độ trong chế độ và lớp đang bật.", "No routes match this progress filter in the selected mode and layers."]
+    : ["Không có tuyến đang hiển thị.", "No routes are visible."];
+  message.dataset.i18n = en;
+  const caption = anyVisible ? "" : window.MetroI18n?.language?.() === "en" ? en : vi;
+  if (message.textContent !== caption) message.textContent = caption;
+  document.getElementById("clearMapProgress").hidden = !progressEmpty;
+  document.getElementById("restoreLayers").hidden = progressEmpty;
 }
 
 function selectMapMode(mode) {
@@ -1182,6 +1717,7 @@ function selectMapMode(mode) {
   focusSequence += 1;
   state.mode = mode;
   state.focusProject = null;
+  routeFocusCamera = null;
   useSmartInitialFit = false;
   if (mode === "service") {
     for (const project of projects) {
@@ -1197,7 +1733,9 @@ function restoreVisibleLayers() {
   focusSequence += 1;
   state.stages = { "2030": true, "2035": false, "2045": false, reference: false };
   state.projects = Object.fromEntries(projects.map((project) => [project.code, true]));
+  state.progress = new Set();
   state.focusProject = null;
+  routeFocusCamera = null;
   renderStageControls();
   renderProjectList();
   renderMap();
@@ -1220,15 +1758,15 @@ function renderStageControls() {
     button.addEventListener("click", (event) => {
       state.stages[stage] = !state.stages[stage];
       const focusedProject = projectByCode(state.focusProject);
-      if (!state.stages[stage] && focusedProject?.stage === stage) {
-        state.focusProject = null;
-      }
+      const leavingFocus = !state.stages[stage] && focusedProject?.stage === stage;
+      if (leavingFocus) state.focusProject = null;
       renderStageControls();
       if (event.detail === 0) {
         document.querySelector(`.stage-button[data-stage="${stage}"]`)?.focus();
       }
       renderProjectList();
-      renderMap();
+      if (leavingFocus) renderAfterLeavingFocus();
+      else renderMap();
     });
     container.appendChild(button);
   }
@@ -1379,7 +1917,9 @@ const destinationPilot = (() => {
       cards.push({ ...card, aliases });
       ids.add(card.id);
     }
-    for (const point of Array.isArray(data?.points) ? data.points : []) {
+    const originalPoints = Array.isArray(data?.points) ? data.points : [];
+    const references = Array.isArray(window.MetroDestinationReferences) ? window.MetroDestinationReferences : [];
+    for (const point of [...originalPoints, ...references]) {
       if (!point || !isDestinationText(point.id) || ids.has(point.id) ||
           !isDestinationText(point.label) || !isDestinationText(point.address) ||
           !isDestinationSourceUrl(point.sourceUrl) ||
@@ -1388,6 +1928,8 @@ const destinationPilot = (() => {
           !Number.isFinite(point.lng) || Math.abs(point.lng) > 180) continue;
       const aliases = destinationTerms(point.aliases);
       if (!aliases.length) continue;
+      if (point.reference && (!point.venueUrl || !isDestinationDate(point.checkedAt) ||
+          !/^https:\/\/www\.openstreetmap\.org\/(?:node|way|relation)\/\d+$/.test(point.sourceUrl))) continue;
       points.push({ ...point, aliases, source: "curated" });
       ids.add(point.id);
     }
@@ -1397,11 +1939,19 @@ const destinationPilot = (() => {
   }
 })();
 
-function findCuratedDestinations(query) {
+function findCuratedDestinations(query, { partial = false, defaults = false } = {}) {
   const key = normalizeText(query);
-  if (!key) return [];
-  return [...destinationPilot.cards, ...destinationPilot.points].filter((item) =>
-    item.aliases.includes(key) || normalizeText(item.label) === key);
+  const places = [...destinationPilot.cards, ...destinationPilot.points];
+  if (!key) return defaults ? places.slice(0, 3) : [];
+  const partialAllowed = partial && key.length >= 3 && /[a-z]/.test(key);
+  // Start only at a token boundary; arbitrary substrings and numbers are poor place hints.
+  return places.map((item) => {
+    const terms = [normalizeText(item.label), ...item.aliases];
+    const rank = terms.includes(key) ? 0 : partialAllowed &&
+      terms.some(term => (" " + term).includes(" " + key)) ? 1 : 2;
+    return { item, rank };
+  }).filter(({ rank }) => rank < 2)
+    .sort((a, b) => a.rank - b.rank).map(({ item }) => item);
 }
 
 function chooseCuratedDestination(item, options) {
@@ -1428,6 +1978,19 @@ function destinationStationIndex(card) {
   return stationsData.features.findIndex(({ properties, geometry }) =>
     properties.project_code === card.projectCode && properties.station_code === card.stationCode &&
     geometry.type === "Point" && geometry.coordinates.length === 2 && geometry.coordinates.every(Number.isFinite));
+}
+
+function syncDestinationMapControl(card) {
+  const action = document.getElementById("destinationShowStation");
+  const reason = document.getElementById("destinationProgressNotice");
+  if (!card || !action || !reason) return;
+  const index = destinationStationIndex(card);
+  const blocked = index >= 0 && !progressAllows(stationsData.features[index].properties.project_code);
+  action.hidden = index < 0;
+  action.disabled = blocked;
+  reason.hidden = !blocked;
+  if (blocked) action.setAttribute("aria-describedby", reason.id);
+  else action.removeAttribute("aria-describedby");
 }
 
 function clearDestinationCard() {
@@ -1473,7 +2036,7 @@ function openDestinationCard(card, { moveFocus = true } = {}) {
     link.textContent = source.label;
     sources.append(link);
   }
-  document.getElementById("destinationShowStation").hidden = destinationStationIndex(card) < 0;
+  syncDestinationMapControl(card);
   panel.hidden = false;
   panel.parentElement.scrollTop = 0;
   syncPanelState();
@@ -1518,6 +2081,7 @@ function groupStationNameResults(results, query) {
 }
 
 function searchNoResultsMessage() {
+  if (state.progress.size) return "Không có kết quả khớp bộ lọc tiến độ. Thử bỏ lọc rồi tìm lại.";
   const alternate = document.getElementById("addressToggle");
   return alternate && !alternate.hidden
     ? `Không tìm thấy kết quả phù hợp. Tìm một nơi để xem ga gần đó? Mở mục “${alternate.textContent}”.`
@@ -1539,13 +2103,18 @@ function renderSearchResults() {
   }
 
   const projectResults = sortedProjects()
+    .filter(project => progressAllows(project.code))
     .map((project) => ({ type: "project", project, score: projectSearchScore(project, query) }))
     .filter(({ score }) => Number.isFinite(score));
   const stationResults = stationsData.features
     .map((feature, index) => ({ type: "station", feature, index, score: stationSearchScore(feature, query) }))
-    .filter(({ score }) => Number.isFinite(score));
-  const destinations = findCuratedDestinations(query.text)
-    .map((card) => ({ type: "destination", card, score: -10 }));
+    .filter(({ feature, score }) => Number.isFinite(score) && progressAllows(feature.properties.project_code));
+  const exactPlaces = new Set(findCuratedDestinations(query.text));
+  // Without the explicit disambiguation rule, preserve the ordinary terminal results.
+  const destinations = findCuratedDestinations(query.text, { partial: true })
+    .filter(({ id }) => id !== "suoi-tien-park" || query.text !== "suoi tien" ||
+      destinationPilot.ambiguousQueries.includes(query.text))
+    .map((card) => ({ type: "destination", card, score: exactPlaces.has(card) ? -10 : 2 }));
   const ranked = [...destinations, ...projectResults, ...groupStationNameResults(stationResults, query)]
     .sort((a, b) => a.score - b.score ||
       Number(isOperatingResult(b)) - Number(isOperatingResult(a)) ||
@@ -1554,7 +2123,8 @@ function renderSearchResults() {
   const park = destinationPilot.cards.find((card) => card.id === "suoi-tien-park");
   const terminal = stationResults.find(({ feature }) =>
     feature.properties.project_code === "H.1a" && feature.properties.station_code === "L114");
-  ambiguousDestinationSearch = Boolean(park && terminal && destinationPilot.ambiguousQueries.includes(query.text));
+  const ambiguousSuoiTien = Boolean(park && destinationPilot.ambiguousQueries.includes(query.text));
+  ambiguousDestinationSearch = Boolean(ambiguousSuoiTien && terminal);
   if (ambiguousDestinationSearch) {
     activeSearchResults = [
       { type: "destination", card: park },
@@ -1564,6 +2134,9 @@ function renderSearchResults() {
     activeSearchIndex = -1;
   } else {
     activeSearchResults = ranked;
+    if (ambiguousSuoiTien || exactPlaces.size > 1 || (ranked[0]?.type === "destination" && !exactPlaces.has(ranked[0].card))) {
+      activeSearchIndex = -1;
+    }
   }
 
   container.classList.toggle("search-results--destinations", activeSearchResults.some((result) => result.type === "destination"));
@@ -1572,6 +2145,7 @@ function renderSearchResults() {
     empty.className = "search-empty";
     empty.setAttribute("aria-hidden", "true");
     empty.textContent = searchNoResultsMessage();
+    if (state.progress.size) empty.dataset.i18n = "No results match the progress filter. Clear it and try again.";
     container.append(empty);
     container.hidden = false;
     updateSearchAria();
@@ -1607,14 +2181,14 @@ function renderSearchResults() {
       const swatch = strokeSwatch(project);
       button.innerHTML = `
         <span class="result-swatch${swatch.pattern}" style="--result-color:${escapeHtml(swatch.color)}"></span>
-        <span class="result-main"><strong>${escapeHtml(isCanGioStation ? "Ga Cần Giờ (dự kiến)" : project.name)}</strong><small>${isCanGioStation ? "H.12 · Chưa hiển thị vị trí ga; xem tuyến" : `${escapeHtml(projectStatus(project.code, project.stage))} · ${escapeHtml(project.code)}${project.stage === "reference" ? "" : ` · mục tiêu ${escapeHtml(project.stage)}`}`}</small></span>
+        <span class="result-main"><strong>${escapeHtml(isCanGioStation ? "Ga Cần Giờ (dự kiến)" : projectDisplayName(project.code, project.name))}</strong><small>${isCanGioStation ? "H.12 · Chưa hiển thị vị trí ga; xem tuyến" : `${escapeHtml(projectStatus(project.code, project.stage))} · ${escapeHtml(project.code)}${project.stage === "reference" ? "" : ` · mục tiêu ${escapeHtml(project.stage)}`}`}</small></span>
       `;
     } else {
       const props = result.feature.properties;
       const sectionCount = new Set(result.colocated?.map(({ properties }) => properties.project_code)).size;
       const details = result.label ? "Metro 1 · Đang vận hành · L114" :
         [projectStatus(props.project_code, props.stage), projectStationCode(props) || props.station_code || props.project_code,
-          sectionCount > 1 ? `${sectionCount} đoạn tuyến tại cùng điểm hiển thị` : props.project_name].join(" · ");
+          sectionCount > 1 ? `${sectionCount} đoạn tuyến tại cùng điểm hiển thị` : projectDisplayName(props.project_code, props.project_name)].join(" · ");
       const interchangeLabel = isBenthanhInterchangeMember(result.feature)
         ? `<small data-planned-interchange-result${benthanhInterchangeActive() ? "" : " hidden"}>${BENTHANH_INTERCHANGE_LABEL}</small>`
         : "";
@@ -1683,12 +2257,14 @@ function revealProject(code) {
   state.projects[code] = true;
 }
 
-function focusProject(code, { toggle = false, keyboardOrigin = null } = {}) {
+function focusProject(code, { toggle = false, keyboardOrigin = null, reveal = true } = {}) {
+  if (!progressAllows(code)) return;
   clearDestinationCard();
   focusSequence += 1;
   const nextFocus = toggle && state.focusProject === code ? null : code;
   if (nextFocus) {
-    revealProject(nextFocus);
+    rememberCameraBeforeFocus();
+    if (reveal) revealProject(nextFocus);
   }
   state.focusProject = nextFocus;
   if (nextFocus && isMobileLayout()) {
@@ -1697,15 +2273,19 @@ function focusProject(code, { toggle = false, keyboardOrigin = null } = {}) {
   useSmartInitialFit = false;
   renderStageControls();
   renderProjectList();
-  renderMap({ forceFit: Boolean(nextFocus) });
+  if (nextFocus) {
+    renderMap({ forceFit: true });
+    rememberFocusedCamera();
+  } else renderAfterLeavingFocus();
 }
 
-function focusStation(index, { keyboardOrigin = null } = {}) {
+function focusStation(index, { keyboardOrigin = null, reveal = true } = {}) {
   const feature = stationsData.features[index];
-  if (!feature) return;
+  if (!feature || !progressAllows(feature.properties.project_code)) return;
   clearDestinationCard();
   const props = feature.properties;
-  revealProject(props.project_code);
+  rememberCameraBeforeFocus();
+  if (reveal) revealProject(props.project_code);
   if (!state.showStations) {
     state.showStations = true;
     document.getElementById("stationToggle").checked = true;
@@ -1718,10 +2298,24 @@ function focusStation(index, { keyboardOrigin = null } = {}) {
   renderStageControls();
   renderProjectList();
   renderMap({ skipFit: true });
-  centerStationPopup(feature, keyboardOrigin);
+  centerStationPopup(feature, keyboardOrigin, [], { ownCamera: true });
 }
 
-function centerStationPopup(feature, keyboardOrigin, colocated = []) {
+function activateMetro1Stop(event, button) {
+  const station = shareableStations.get(button.dataset.metro1Stop);
+  if (station?.properties.project_code !== "H.1a") return;
+  const index = stationsData.features.indexOf(station);
+  if (index < 0) return;
+  addressTool?.close();
+  nearbyTool?.close();
+  // Route list buttons are rebuilt when the map scope updates. Use the map
+  // region as the persistent keyboard origin for the new station popup.
+  const keyboardOrigin = event.detail === 0 ? map.getContainer() : null;
+  keyboardOrigin?.focus({ preventScroll: true });
+  focusStation(index, { keyboardOrigin });
+}
+
+function centerStationPopup(feature, keyboardOrigin, colocated = [], { ownCamera = false } = {}) {
   const sequence = focusSequence;
   const [lon, lat] = feature.geometry.coordinates;
   const latLng = L.latLng(lat, lon);
@@ -1733,6 +2327,7 @@ function centerStationPopup(feature, keyboardOrigin, colocated = []) {
       : keyboardOrigin;
     const originHadFocus = keyboardOrigin && document.activeElement === returnTarget();
     const popup = openFittedStationPopup(feature, colocated);
+    if (ownCamera) rememberFocusedCamera();
     if (!originHadFocus) return;
 
     // Leaflet can hide the popup while laying it out. Do not focus a hidden heading.
@@ -1778,7 +2373,7 @@ function chooseSearchResult(index, { keyboard = false } = {}) {
   if (keyboard) input.focus();
   clearSearchResults();
   if (result.type === "destination") {
-    chooseCuratedDestination(result.card);
+    chooseCuratedDestination(result.card, { frameNearby: true });
     return;
   }
   if (result.type === "project") {
@@ -1798,6 +2393,10 @@ function chooseSearchResult(index, { keyboard = false } = {}) {
 }
 
 function renderProjectList() {
+  if (routeDisclosure) {
+    routeDisclosure = null;
+    scheduleRouteInspection();
+  }
   const current = document.getElementById("currentStageProjects");
   const offstage = document.getElementById("offstageProjects");
   const offstageList = document.getElementById("offstageProjectList");
@@ -1806,6 +2405,7 @@ function renderProjectList() {
 
   const query = searchQuery(state.searchQuery);
   const sorted = sortedProjects().filter((project) =>
+    progressAllows(project.code) &&
     (state.mode !== "service" || projectStatus(project.code, project.stage) === "Đang vận hành") &&
     projectMatches(project, query),
   );
@@ -1816,7 +2416,9 @@ function renderProjectList() {
   if (!hiddenCount) offstage.open = false;
   document.getElementById("offstageCount").textContent = `(${hiddenCount})`;
   if (!sorted.length) {
-    current.innerHTML = '<p class="empty-state">Không có tuyến nào khớp với tìm kiếm.</p>';
+    current.innerHTML = state.progress.size
+      ? '<p class="empty-state" data-i18n="No routes match the current filters.">Không có tuyến khớp bộ lọc hiện tại.</p>'
+      : '<p class="empty-state">Không có tuyến nào khớp với tìm kiếm.</p>';
     return;
   }
 
@@ -1835,9 +2437,10 @@ function renderProjectList() {
     checkbox.type = "checkbox";
     checkbox.className = "project-checkbox";
     const isOffstage = stageOff(project);
+    const displayName = projectDisplayName(project.code, project.name);
     checkbox.setAttribute("aria-label", isOffstage
-      ? `Bật lớp ${stageLabels[project.stage]} và hiển thị ${project.name}`
-      : `Hiển thị ${project.name}`);
+      ? `Bật lớp ${stageLabels[project.stage]} và hiển thị ${displayName}`
+      : `Hiển thị ${displayName}`);
     checkbox.setAttribute("aria-describedby", `project-status-${project.code}`);
     checkbox.checked = featureVisible({ project_code: project.code, stage: project.stage });
     checkbox.addEventListener("change", () => {
@@ -1846,12 +2449,12 @@ function renderProjectList() {
         renderStageControls();
       }
       state.projects[project.code] = checkbox.checked;
-      if (!checkbox.checked && state.focusProject === project.code) {
-        state.focusProject = null;
-      }
+      const leavingFocus = !checkbox.checked && state.focusProject === project.code;
+      if (leavingFocus) state.focusProject = null;
       renderProjectList();
       document.querySelector(`.project-item[data-project="${project.code}"] .project-checkbox`)?.focus();
-      renderMap();
+      if (leavingFocus) renderAfterLeavingFocus();
+      else renderMap();
     });
 
     const swatch = document.createElement("span");
@@ -1862,7 +2465,7 @@ function renderProjectList() {
     const length = projectLength(project.code);
     const statusText = projectStatus(project.code, project.stage);
     content.innerHTML = `
-      <span class="project-title">${escapeHtml(project.name)}</span>
+      <span class="project-title">${escapeHtml(displayName)}</span>
       <span class="project-meta">
         <span class="pill">${escapeHtml(project.code)}</span>
         <span class="pill pill--muted" id="project-status-${escapeHtml(project.code)}">${escapeHtml(statusText)}</span>
@@ -1878,7 +2481,7 @@ function renderProjectList() {
     focusButton.className = "project-focus";
     focusButton.textContent = state.focusProject === project.code ? "Bỏ zoom" : "Zoom";
     focusButton.setAttribute("aria-pressed", String(state.focusProject === project.code));
-    focusButton.setAttribute("aria-label", `${state.focusProject === project.code ? "Bỏ định vị" : "Định vị"} tuyến ${project.name}`);
+    focusButton.setAttribute("aria-label", `${state.focusProject === project.code ? "Bỏ định vị" : "Định vị"}: ${displayName}`);
     focusButton.addEventListener("click", (event) => {
       focusProject(project.code, { toggle: true, keyboardOrigin: event.detail === 0 ? focusButton : null });
       if (!document.getElementById("sidebar").classList.contains("is-collapsed")) {
@@ -1895,7 +2498,7 @@ function renderProjectList() {
       details.className = "project-details";
       const summary = document.createElement("summary");
       summary.textContent = "Chi tiết tuyến";
-      summary.setAttribute("aria-label", `Chi tiết tuyến: ${project.name}`);
+      summary.setAttribute("aria-label", `Chi tiết tuyến: ${displayName}`);
       details.append(summary);
       // Native disclosure works with keyboard without interacting with map graphics.
       summary.addEventListener("click", () => {
@@ -1903,8 +2506,18 @@ function renderProjectList() {
           const body = document.createElement("div");
           body.className = "project-details__body";
           body.innerHTML = lineDetails(line.properties);
+          favoritesTool?.syncToggles(body);
+          body.addEventListener("click", (event) => {
+            const stop = event.target.closest("[data-metro1-stop]");
+            if (stop) activateMetro1Stop(event, stop);
+          });
           details.append(body);
         }
+      });
+      details.addEventListener("toggle", () => {
+        if (details.open && details.isConnected && featureVisible(line.properties)) routeDisclosure = { props: line.properties };
+        else if (routeDisclosure?.props === line.properties) routeDisclosure = null;
+        scheduleRouteInspection();
       });
       item.append(details);
     }
@@ -1913,6 +2526,7 @@ function renderProjectList() {
 }
 
 function resetFilters() {
+  journeyTool?.clear();
   addressTool?.close();
   nearbyTool?.close();
   focusSequence += 1;
@@ -1972,7 +2586,15 @@ async function shareCurrentView(button, status) {
   button.textContent = "Đang chép…";
   status.textContent = "";
   try {
-    await copyText(window.location.href);
+    const shareUrl = new URL(window.location.href);
+    // A stored EN preference should travel in a deliberately copied link,
+    // without editing the visitor's original legacy URL.
+    if (window.MetroI18n?.language() === "en" && !window.MetroI18n.explicitLanguage(shareUrl.hash)) {
+      const shared = new URLSearchParams(shareUrl.hash.slice(1));
+      shared.set("lang", "en");
+      shareUrl.hash = shared.toString();
+    }
+    await copyText(shareUrl.href);
     button.textContent = "Đã chép";
     status.textContent = "Đã chép liên kết bản đồ.";
   } catch {
@@ -2082,7 +2704,7 @@ function setupSearch() {
   });
 }
 
-function syncPanelState() {
+function syncPanelState({ deferPopupFit = false } = {}) {
   const sidebar = document.getElementById("sidebar");
   const toggle = document.getElementById("panelToggle");
   const collapsed = sidebar.classList.contains("is-collapsed");
@@ -2095,8 +2717,7 @@ function syncPanelState() {
   const mobileOpen = isMobileLayout() && !collapsed;
   document.body.classList.toggle("panel-open-mobile", mobileOpen);
   document.documentElement.style.setProperty("--mobile-panel-offset", mobileOpen ? `${Math.ceil(sidebar.getBoundingClientRect().height + 20)}px` : "0px");
-  refreshPopupOptions(activePopup);
-  if (fittedStationPopups.has(activePopup)) keepStationPopupVisible(activePopup);
+  if (!deferPopupFit) refreshPopupOptions(activePopup);
 }
 
 function setPanelCollapsed(collapsed, { moveFocus = false, preserveNearbyPicking = false } = {}) {
@@ -2249,13 +2870,69 @@ async function loadData() {
   state.projects = Object.fromEntries(projects.map((project) => [project.code, true]));
 }
 
+function setupJourneyPlanner() {
+  if (!window.MetroJourney) return;
+  const highlight = L.layerGroup().addTo(map);
+  const orderHighlight = () => {
+    highlight.eachLayer(path => path.bringToFront());
+    // The routes and stations use Leaflet's shared Canvas. Keep station dots
+    // and their hit targets above the noninteractive highlight strokes.
+    if (map.hasLayer(stationLayer)) stationLayer.eachLayer(station => station.bringToFront());
+  };
+  journeyTool = window.MetroJourney.create({
+    document,
+    stations: stationsData.features,
+    lines: linesData.features,
+    getScope: () => ({ planning: state.mode === "planning", visible: featureVisible }),
+    focusMap: () => map.getContainer().focus({ preventScroll: true }),
+    clearMap: () => highlight.clearLayers(),
+    orderMap: orderHighlight,
+    showOnMap: (journey) => {
+      focusSequence += 1;
+      clearSearchResults();
+      addressTool?.close();
+      nearbyTool?.close();
+      clearDestinationCard();
+      map.closePopup();
+      if (isMobileLayout()) setPanelCollapsed(true);
+      highlight.clearLayers();
+      const bounds = L.latLngBounds();
+      journey.segments.forEach(({ leg, points }) => {
+        const positions = points.map(([lon, lat]) => [lat, lon]);
+        const options = { journeyOverlay: true, interactive: false,
+          dashArray: leg.route.planned ? "8 8" : null };
+        L.polyline(positions, { ...options, color: "#fff", weight: 9, opacity: .95 }).addTo(highlight);
+        L.polyline(positions, { ...options, color: "#9a1568", weight: 5 }).addTo(highlight);
+        positions.forEach(position => bounds.extend(position));
+        leg.stations.forEach(({ point: [lon, lat] }) => bounds.extend([lat, lon]));
+      });
+      orderHighlight();
+      if (bounds.isValid()) {
+        const padding = popupPadding(true);
+        const top = map.getContainer().getBoundingClientRect().top;
+        for (const id of ["basemapToggle", "fitAllNetwork"]) {
+          const control = document.getElementById(id);
+          const rect = control.getBoundingClientRect();
+          if (rect.height && getComputedStyle(control).visibility !== "hidden") {
+            padding.paddingTopLeft[1] = Math.max(padding.paddingTopLeft[1], Math.ceil(rect.bottom - top + 6));
+          }
+        }
+        map.fitBounds(bounds.pad(.08), { animate: false, maxZoom: 16, ...padding });
+      }
+    },
+  });
+}
+
 function setupLoadedControls() {
+  favoritesTool = window.MetroFavorites?.create({ document, lookup: favoriteRecord, onOpen: openFavorite });
   setupSearch();
   setupShareButton();
+  setupJourneyPlanner();
   window.MetroLine1Guide?.create({
     document,
     features: stationsData.features,
     reference: window.MetroLine1Reference,
+    canShowOnMap: index => progressAllows(stationsData.features[index]?.properties.project_code),
     onMap: (index) => {
       const mapRegion = map.getContainer();
       mapRegion.focus({ preventScroll: true });
@@ -2266,12 +2943,14 @@ function setupLoadedControls() {
     map,
     features: stationsData.features,
     isVisible: featureVisible,
+    isProgressFiltered: () => state.progress.size > 0,
     isOperating: (props) => projectStatus(props.project_code, props.stage) === "Đang vận hành",
     stationName: stationDisplayName,
     stationMeta: (props) => [props.project_code, projectStationCode(props) || props.station_code,
       projectStatus(props.project_code, props.stage)].filter(Boolean).join(" · "),
     isMobile: isMobileLayout,
     centerPoint: freeViewportCenter,
+    onFrame: frameCuratedNearby,
     showDrawer: () => setPanelCollapsed(false),
     hideDrawer: () => setPanelCollapsed(true, { preserveNearbyPicking: true }),
     onChangeAddress: () => addressTool?.open(),
@@ -2294,7 +2973,7 @@ function setupLoadedControls() {
       findCurated: findCuratedDestinations,
       landmark: destinationPilot.points.find(({ id }) => id === "landmark-81"),
       onChoose: (result) => result.source === "curated" || result.sources
-        ? chooseCuratedDestination(result) : nearbyTool.dropAddressPin(result),
+        ? chooseCuratedDestination(result, { frameNearby: true }) : nearbyTool.dropAddressPin(result),
       onManual: (onCancel) => nearbyTool.pickOnMap(onCancel),
     });
     window.addEventListener("pagehide", () => {
@@ -2320,34 +2999,74 @@ function setupLoadedControls() {
       },
     });
   }
+  map.on("movestart", () => {
+    if (!routeHover) return;
+    routeHover = null;
+    scheduleRouteInspection();
+  });
   map.on("moveend", () => {
     syncStationLabelVisibility();
     nearbyTool?.refresh();
+    if (routePopup && activePopup) keepRoutePopupVisible(activePopup);
+    scheduleRouteInspection();
     scheduleUrlSync();
   });
   map.on("popupopen", (event) => {
+    favoritesTool?.syncToggles(event.popup.getElement());
     clearDestinationCard();
     activePopup = event.popup;
+    routePopup = routePopupRecords.get(activePopup) || null;
+    if (routePopup) routePopup.origin = activePopup.getLatLng();
+    routeHover = null;
     // A tapped feature lives above the drawer; clear the drawer before positioning its details.
     if (isMobileLayout() && !document.getElementById("sidebar").classList.contains("is-collapsed")) {
       setPanelCollapsed(true);
     } else {
       refreshPopupOptions(activePopup);
     }
+    scheduleRouteInspection();
     scheduleUrlSync();
   });
   map.on("popupclose", (event) => {
     if (activePopup === event.popup) {
       activePopup = null;
+      routePopup = null;
+      routeHover = null;
+      scheduleRouteInspection();
       scheduleUrlSync();
     }
   });
-  window.addEventListener("resize", syncPanelState);
+  const routeInspectionObserver = new MutationObserver(() => {
+    if (routeInspectionBlocked()) routeHover = null;
+    scheduleRouteInspection();
+  });
+  routeInspectionObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  const line1Guide = document.getElementById("line1Guide");
+  if (line1Guide) routeInspectionObserver.observe(line1Guide, { attributes: true, attributeFilter: ["open"] });
+  window.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || event.defaultPrevented || !routeHover && !routeDisclosure) return;
+    routeHover = null;
+    routeDisclosure = null;
+    scheduleRouteInspection();
+  });
+  // Leaflet invalidates the map dimensions after the window event. Size the
+  // popup only when Leaflet has the new viewport, not with its old cached size.
+  window.addEventListener("resize", () => syncPanelState({ deferPopupFit: true }));
+  map.on("resize", () => {
+    refreshPopupOptions(activePopup);
+    scheduleRouteInspection();
+  });
+  document.addEventListener("metro-language-choice", () => { renderedHash = window.location.hash; });
   window.addEventListener("hashchange", applyExternalHash);
   window.addEventListener("popstate", applyExternalHash);
   map.getContainer().addEventListener("click", (event) => {
     const share = event.target.closest("[data-share-station]");
     const popup = activePopup?.getElement();
+    const stop = event.target.closest("[data-metro1-stop]");
+    if (stop && popup?.contains(stop)) {
+      activateMetro1Stop(event, stop);
+      return;
+    }
     if (share && popup?.contains(share) && stationPopupKeys.has(activePopup)) {
       shareCurrentView(share, popup.querySelector("[data-station-share-status]"));
       return;
@@ -2367,6 +3086,8 @@ function setupLoadedControls() {
     if (state.autoFit) renderMap();
     else scheduleUrlSync();
   });
+  setupNetworkTimeline();
+  setupProgressControls();
   document.getElementById("planningMode").addEventListener("click", () => selectMapMode("planning"));
   document.getElementById("serviceMode").addEventListener("click", () => selectMapMode("service"));
   document.getElementById("modeShortcut").addEventListener("click", () => {

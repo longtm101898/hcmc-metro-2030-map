@@ -44,7 +44,7 @@
       window.metroBundlePromise.catch(() => {});
     </script>
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" onerror="window.showMetroStartupFailure()" />
-    <link rel="stylesheet" href="./assets/styles.css?v=75425e1011b1" onerror="window.showMetroStartupFailure()" />
+    <link rel="stylesheet" href="./assets/styles.css?v=7354d99c1e2e" onerror="window.showMetroStartupFailure()" />
   </head>
   <body>
     <div id="map" role="region" aria-label="Bản đồ metro TP.HCM"></div>
@@ -55,6 +55,7 @@
     <div id="mapEmpty" class="map-empty" hidden>
       <p id="mapEmptyMessage" role="status">Không có tuyến đang hiển thị.</p>
       <button id="restoreLayers" class="map-action" type="button">Bật lại lớp mặc định</button>
+      <button id="clearMapProgress" class="map-action" type="button" data-i18n="Clear progression filter" hidden>Bỏ lọc tiến độ</button>
     </div>
     <div class="map-control-row">
       <div class="map-task-actions">
@@ -73,7 +74,7 @@
           <label><input type="radio" name="basemap" value="none" /> <span>Không nền</span></label>
           <div id="landmarkArtOption" class="landmark-art-option" role="group" aria-label="Lớp minh họa" hidden>
             <label><input id="landmarkArtToggle" type="checkbox" aria-describedby="landmarkArtStatus" /> Hình địa danh</label>
-            <p id="landmarkArtStatus" class="landmark-art-status" role="status">Phóng to bản đồ để xem hình địa danh.</p>
+            <p id="landmarkArtStatus" class="landmark-art-status" role="status">Hình địa danh có thể hiện từ mức zoom 15. Bật lớp rồi chọn Xem thử để đi tới một địa danh.</p>
             <button id="landmarkArtExample" class="map-action landmark-art-example" type="button" hidden>Xem thử tại Landmark 81</button>
           </div>
         </fieldset>
@@ -103,18 +104,45 @@
         </div>
         <button id="line1GuideClose" class="map-action" type="button">Đóng</button>
       </header>
+      <fieldset id="line1GuideDirections" class="line1-guide__directions">
+        <legend>Hướng đi</legend>
+        <button class="map-action" type="button" data-toward="east" aria-pressed="true">Về Ga Suối Tiên</button>
+        <button class="map-action" type="button" data-toward="west" aria-pressed="false">Về Bến Thành</button>
+      </fieldset>
       <div id="line1GuideBody" class="line1-guide__body">
-        <fieldset id="line1GuideDirections" class="line1-guide__directions">
-          <legend>Hướng đi</legend>
-          <button class="map-action" type="button" data-toward="east" aria-pressed="true">Về Ga Suối Tiên</button>
-          <button class="map-action" type="button" data-toward="west" aria-pressed="false">Về Bến Thành</button>
-        </fieldset>
         <div id="line1GuideService" class="line1-guide__service"></div>
+        <p><a id="line1OfflineGuide" class="map-action" href="./metro1-offline/guide.html">Bản Metro 1 ngoại tuyến</a></p>
+        <section id="line1Trip" class="line1-trip" aria-label="Tra chặng Metro số 1" hidden>
+          <button id="line1TripToggle" class="map-action" type="button" aria-expanded="false" aria-controls="line1TripPanel">Tra chặng &amp; giá vé</button>
+          <div id="line1TripPanel" hidden>
+            <div class="line1-trip__fields">
+              <label>Ga đi<select id="line1TripFrom"><option value="">Chọn ga đi</option></select></label>
+              <label>Ga đến<select id="line1TripTo"><option value="">Chọn ga đến</option></select></label>
+              <button id="line1TripSwap" class="map-action" type="button" disabled>Đổi chiều</button>
+            </div>
+            <p id="line1TripStatus" class="line1-trip__status" role="status"></p>
+            <div id="line1TripAnswer" hidden>
+              <details class="line1-trip__stops" hidden>
+                <summary>Ga trung gian</summary>
+                <ol id="line1TripStops"></ol>
+              </details>
+              <h3>Vé lượt</h3>
+              <p id="line1TripFareNote"></p>
+              <dl id="line1TripFares" class="line1-trip__fares"></dl>
+              <p id="line1TripFareSource"></p>
+              <p>Để biết giá chặng này, chọn hai ga trong ứng dụng HCMC Metro hoặc VNeID, hay hỏi tại ga.</p>
+              <h3>Thời gian trên tàu</h3>
+              <p id="line1TripTiming"></p>
+              <p id="line1TripLinks"></p>
+            </div>
+          </div>
+        </section>
         <section id="line1GuideStation" class="line1-guide__station" aria-labelledby="line1GuideStationTitle" hidden>
           <h3 id="line1GuideStationTitle" tabindex="-1"></h3>
           <p id="line1GuideNext" role="status"></p>
           <div id="line1GuideAccess"></div>
           <button id="line1GuideShowStop" class="map-action" type="button">Xem trên bản đồ</button>
+          <p id="line1GuideProgressNotice" class="layer-caption" data-i18n="This station is excluded by the progress filter. Clear the filter in the map panel to see it." hidden>Ga này đang bị ẩn bởi bộ lọc tiến độ. Bỏ lọc trong bảng bản đồ để xem.</p>
         </section>
         <p class="line1-guide__note" id="line1GuideUnavailable" hidden>Không có đủ dữ liệu để hiện đúng thứ tự ga. <a href="https://hurc.metrohcm.ttgt.vn/trang-chu?lang=vi-vn&amp;tenant=hurc">Xem thông tin tại HURC</a>.</p>
         <section aria-labelledby="line1GuideStopsTitle">
@@ -123,6 +151,32 @@
         </section>
       </div>
     </dialog>
+
+    <dialog id="JourneyDialog" class="line1-guide journey-dialog" aria-labelledby="JourneyTitle" data-metro-i18n="off">
+      <header class="line1-guide__header">
+        <h2 id="JourneyTitle" tabindex="-1"></h2>
+        <button id="JourneyClose" class="map-action" type="button"></button>
+      </header>
+      <div class="line1-guide__body journey-dialog__body">
+        <p id="JourneyArea"></p>
+        <p id="JourneyScope"></p>
+        <div class="journey-dialog__fields">
+          <label><span id="JourneyFromLabel"></span><select id="JourneyFrom"></select></label>
+          <label><span id="JourneyToLabel"></span><select id="JourneyTo"></select></label>
+        </div>
+        <button id="JourneyExample" class="map-action" type="button" hidden></button>
+        <p id="JourneyResult" class="journey-dialog__summary" role="status" tabindex="-1"></p>
+        <ol id="JourneyLegs" class="journey-dialog__legs"></ol>
+        <button id="JourneyMap" class="map-action" type="button" hidden></button>
+        <p id="JourneyMapNote"></p>
+        <details>
+          <summary id="JourneySources"></summary>
+          <p id="JourneyTiming"></p>
+          <ul id="JourneySourceLinks"></ul>
+        </details>
+      </div>
+    </dialog>
+    <p id="JourneyAnnouncement" class="visually-hidden" role="status" data-metro-i18n="off"></p>
 
     <button id="panelToggle" class="panel-toggle" type="button" aria-controls="sidebar" aria-expanded="true">
       <span class="panel-toggle__lines" aria-hidden="true"></span>
@@ -154,6 +208,7 @@
           <p id="destinationExit" class="destination-card__exit" hidden></p>
           <p id="destinationBody" class="destination-card__note" hidden></p>
           <button id="destinationShowStation" type="button" class="destination-card__button" hidden>Xem ga</button>
+          <p id="destinationProgressNotice" class="layer-caption" data-i18n="This station is excluded by the progress filter. Clear the filter in the map panel to see it." hidden>Ga này đang bị ẩn bởi bộ lọc tiến độ. Bỏ lọc trong bảng bản đồ để xem.</p>
           <img id="destinationArtwork" class="destination-card__artwork" alt="" width="64" height="64" hidden />
           <div id="destinationSources" class="destination-card__sources"></div>
         </section>
@@ -170,8 +225,9 @@
             <p id="addressInputHint" class="nearby-note"></p>
             <p id="addressDisclosure" class="nearby-note" hidden>Khi bạn bấm Tìm địa điểm, truy vấn không khớp địa điểm có sẵn mới được gửi tới <a href="https://www.maptiler.com/privacy-policy/" target="_blank" rel="noopener noreferrer">MapTiler</a>. Không gửi vị trí thiết bị. Đừng nhập thông tin riêng tư.</p>
             <div class="address-form-row">
-              <input id="addressQuery" type="search" maxlength="120" placeholder="Ví dụ: Landmark 81" aria-describedby="addressInputHint" enterkeyhint="search" spellcheck="false" autocomplete="off" />
+              <input id="addressQuery" type="search" role="combobox" aria-autocomplete="list" aria-controls="addressLocalOptions" aria-expanded="false" maxlength="120" placeholder="Ví dụ: Landmark 81" aria-describedby="addressInputHint" enterkeyhint="search" spellcheck="false" autocomplete="off" />
               <button id="addressSubmit" class="map-action" type="submit">Tìm địa điểm</button>
+              <ul id="addressLocalOptions" class="search-results address-local-options" role="listbox" aria-label="Điểm đến gợi ý" hidden></ul>
             </div>
           </form>
           <p id="addressStatus" class="nearby-status" role="status"></p>
@@ -207,10 +263,16 @@
             <label><input name="nearbyRadius" type="radio" value="1000" /> 1 km</label>
           </fieldset>
           <p id="nearbyPlaceDetails" class="nearby-note" hidden>Địa chỉ đầy đủ: <span id="nearbyFullPlaceName"></span></p>
+          <p id="nearbyReference" class="nearby-note" hidden>Điểm ghim chỉ để tham chiếu, không phải lối vào hay đường đi bộ. <a id="nearbyReferencePosition" target="_blank" rel="noopener noreferrer">Vị trí · OpenStreetMap</a> · <a id="nearbyReferenceVenue" target="_blank" rel="noopener noreferrer">Thông tin địa điểm</a></p>
           <p id="nearbyStatus" class="nearby-status" role="status"></p>
           <p id="nearbyHelp" class="nearby-note">Khoảng cách đường chim bay đến điểm ga trên bản đồ, không phải khoảng cách đi bộ hay đến lối vào. Vị trí ga quy hoạch chỉ để tham khảo.</p>
           <div id="nearbyResults" hidden>
             <p class="nearby-note">Tối đa 3 ga mỗi nhóm, theo các tuyến và lớp đang bật.</p>
+            <label class="nearby-walking-toggle">
+              <input id="nearbyWalkingToggle" type="checkbox" aria-describedby="nearbyHelp nearbyWalkingNote" />
+              <span>Tham chiếu đi bộ đến ga đang chạy</span>
+            </label>
+            <p id="nearbyWalkingNote" class="nearby-note" hidden>Quy đổi khoảng cách đường chim bay ở tốc độ giả định 3,6 km/h, làm tròn lên. Không phải thời gian theo lối đi thực tế hay tới cửa ga; đường đi có thể xa hơn hoặc không có lối đi bộ.</p>
             <section id="nearbyOperating" aria-labelledby="nearbyOperatingTitle">
               <h3 id="nearbyOperatingTitle">Đang vận hành</h3>
               <ol class="nearby-list"></ol>
@@ -238,17 +300,52 @@
         Hướng tuyến và vị trí ga trên bản đồ chỉ để tham khảo.
       </section>
 
+        <div class="sidebar-language" role="group" aria-label="Ngôn ngữ · Language">
+          <button type="button" class="map-action" lang="vi" data-metro-lang="vi" aria-pressed="true">Tiếng Việt</button>
+          <button type="button" class="map-action" lang="en" data-metro-lang="en" aria-pressed="false">English</button>
+        </div>
+
       <section class="control-section" aria-labelledby="stage-title">
         <h2 id="stage-title">Chế độ bản đồ</h2>
         <div class="map-modes segmented" role="group" aria-label="Chế độ bản đồ">
           <button id="planningMode" class="stage-button" type="button" aria-pressed="true" disabled>Quy hoạch</button>
           <button id="serviceMode" class="stage-button" type="button" aria-pressed="false" disabled>Đang chạy</button>
         </div>
+        <div class="network-timeline">
+          <h3 id="networkTimelineTitle" data-i18n="Network timeline">Mốc mạng lưới</h3>
+          <div id="networkTimeline" class="network-timeline__steps" role="group" aria-labelledby="networkTimelineTitle" aria-describedby="networkTimelineNotice">
+            <button class="network-timeline__step" type="button" data-network-year="current" aria-pressed="false" disabled>
+              <span data-i18n="Now">Hiện tại</span><small>2026</small>
+            </button>
+            <button class="network-timeline__step" type="button" data-network-year="2030" aria-pressed="true" disabled>2030</button>
+            <button class="network-timeline__step" type="button" data-network-year="2035" aria-pressed="false" disabled>2035</button>
+            <button class="network-timeline__step" type="button" data-network-year="2045" aria-pressed="false" disabled>2045</button>
+          </div>
+          <p id="networkTimelineStatus" class="layer-caption network-timeline__status" role="status" data-i18n="2030: the 2030 layer.">Mốc 2030: lớp 2030.</p>
+          <p id="networkTimelineNotice" class="layer-caption network-timeline__notice" data-i18n="Milestones are planning layers, not opening dates.">Các mốc là lớp quy hoạch, không phải ngày mở cửa.</p>
+        </div>
         <div id="planningLayers">
-          <p class="layer-caption">Mốc quy hoạch, không phải ngày mở cửa</p>
+          <p class="layer-caption" data-i18n="Choose layers individually">Chọn từng lớp</p>
           <div id="stageControls" class="segmented" role="group" aria-label="Chọn lớp quy hoạch"></div>
         </div>
         <p id="serviceCaption" class="layer-caption" hidden>Chỉ hiển thị tuyến đang chở khách.</p>
+        <details id="progressFilters" class="progress-quick">
+          <summary id="progressSummary">
+            <span data-i18n="Filter by project progress">Lọc tiến độ</span><span id="progressCount" class="progress-quick__count" hidden></span>
+          </summary>
+          <div id="progressOptions" class="progress-quick__options" role="group" aria-labelledby="progressSummary" aria-describedby="progressHelp">
+            <button type="button" class="map-action" data-progress="operating" aria-pressed="false" disabled>Đang vận hành</button>
+            <button type="button" class="map-action" data-progress="construction" aria-pressed="false" disabled>Đang thi công</button>
+            <button type="button" class="map-action" data-progress="started" aria-pressed="false" disabled>Đã khởi công</button>
+            <button type="button" class="map-action" data-progress="preparation" aria-pressed="false" disabled>Chuẩn bị khởi công</button>
+          </div>
+          <p id="progressHelp" class="layer-caption" data-i18n="Filters the selected mode and layers. Unverified and reference routes appear only with no progress filter.">Lọc trong chế độ và lớp đang bật. Tuyến chưa xác minh hoặc tham khảo chỉ hiện khi không lọc tiến độ.</p>
+          <button id="progressClear" type="button" class="map-action progress-quick__clear" data-i18n="Clear progression filter" hidden>Bỏ lọc tiến độ</button>
+        </details>
+        <div class="journey-controls" data-metro-i18n="off">
+          <button id="JourneyLaunch" class="map-action" type="button" aria-haspopup="dialog" aria-controls="JourneyDialog" hidden></button>
+          <button id="JourneyClear" class="map-action" type="button" hidden></button>
+        </div>
       </section>
 
       <section class="control-section" aria-labelledby="display-title">
@@ -266,6 +363,13 @@
           <span>Trung chuyển dự kiến · chưa thể đổi tàu</span>
         </p>
       </section>
+
+      <details id="metroFavorites" class="control-section metro-favorites" data-metro-i18n="off" hidden>
+        <summary><span id="metroFavoritesTitle">Ga &amp; tuyến đã lưu</span> <span id="metroFavoritesCount"></span></summary>
+        <p id="metroFavoritesInfo" class="nearby-note"></p>
+        <div id="metroFavoritesEntries"></div>
+        <span id="metroFavoritesAnnouncement" class="visually-hidden" role="status"></span>
+      </details>
 
       <section class="control-section projects-section" aria-labelledby="projects-title">
         <div class="section-heading">
@@ -288,11 +392,12 @@
       <section class="control-section data-notes" aria-labelledby="notes-title">
         <h2 id="notes-title">Nguồn & giới hạn</h2>
         <ul>
-          <li>Nguồn geometry chính: Sở QHKT TP.HCM, service <code>HCM/GTCC</code>.</li>
-          <li>Thủ Thiêm–Long Thành: hồ sơ thiết kế FEED/tham vấn công chúng của Đồng Nai (04/2026), 47,7 km, vị trí S01–S20 tham khảo; đoạn nét đứt nâu sau S20 là nhánh depot.</li>
-          <li>Bến Thành–Cần Giờ: <a href="https://tphcm.baochinhphu.vn/tphcm-chap-thuan-nha-dau-tu-tuyen-metro-ben-thanh-can-gio-101251208152338709.htm" target="_blank" rel="noreferrer">Giai đoạn 1 gồm ga Bến Thành và ga Cần Giờ</a>. Dự kiến <a href="https://tphcm.baochinhphu.vn/tang-toc-thi-cong-tuyen-duong-sat-ben-thanh-can-gio-101261030163133862.htm" target="_blank" rel="noreferrer">kết nối Metro số 1 tại Bến Thành</a>. Bốn điểm GIS không tên được giữ trong dữ liệu nguồn, không hiển thị như các ga đã duyệt.</li>
+          <li>Nguồn dữ liệu hình học chính: Sở QHKT TP.HCM (<code>HCM/GTCC</code>).</li>
+          <li>Tuyến đường sắt Thủ Thiêm–Long Thành (TT.LT): hồ sơ thiết kế FEED/tham vấn công chúng của Đồng Nai (04/2026), 47,7 km, vị trí S01–S20 tham khảo; đoạn nét đứt nâu sau S20 là nhánh depot.</li>
+          <li>Tuyến đường sắt Bến Thành–Cần Giờ (H.12): <a href="https://tphcm.baochinhphu.vn/tphcm-chap-thuan-nha-dau-tu-tuyen-metro-ben-thanh-can-gio-101251208152338709.htm" target="_blank" rel="noreferrer">Giai đoạn 1 gồm ga Bến Thành và ga Cần Giờ</a>. Dự kiến <a href="https://tphcm.baochinhphu.vn/tang-toc-thi-cong-tuyen-duong-sat-ben-thanh-can-gio-101261030163133862.htm" target="_blank" rel="noreferrer">kết nối Metro số 1 tại Bến Thành</a>. Bốn điểm GIS không tên được giữ trong dữ liệu nguồn, không hiển thị như các ga đã duyệt.</li>
           <li>Nền bản đồ: Xám mặc định; có thể chọn Đường phố, Không nền hoặc Vệ tinh khi được cấu hình. Nguồn của nền đang chọn hiển thị trực tiếp trên bản đồ.</li>
           <li>Tên/vị trí ga Metro số 1, Metro số 2 Bến Thành–Thủ Thiêm, B.1 và B.2 bổ sung từ OpenStreetMap (ODbL), có hiệu chỉnh/đối chiếu hồ sơ công bố 2026; tên/vị trí ga Thủ Thiêm–Long Thành từ CAD FEED.</li>
+          <li>Kết cấu ga Metro 1: <a href="https://tphcm.chinhphu.vn/nguoi-dan-tphcm-hao-huc-trai-nghiem-chuyen-metro-dau-tien-101241222154957649.htm" target="_blank" rel="noreferrer">Thông tin 3 ga ngầm và 11 ga trên cao</a> (Cổng TTĐT Chính phủ).</li>
           <li>Metro số 2 Tham Lương–An Hạ/2S có 26 ga S01–S26 nội suy theo lý trình tim ga trong ĐTM 11/2026, đặt trên geometry đường Trường Chinh–QL22 từ OSM/OSRM. Đây là vị trí tham khảo, chưa phải tọa độ tim ga CAD được duyệt.</li>
           <li>Geometry hiển thị được đơn giản hóa trong ngưỡng 1 m và tọa độ runtime làm tròn khoảng 1 m để tối ưu tốc độ; file nguồn đầy đủ vẫn được giữ trong repository.</li>
         </ul>
@@ -447,6 +552,7 @@
       "label": "Nhà hát Lớn Sài Gòn",
       "aliases": [
         "cong trinh nha hat thanh pho",
+        "saigon opera house",
         "nha hat thanh pho ho chi minh"
       ],
       "address": "7 Công trường Lam Sơn",
@@ -476,13 +582,19 @@
     <script type="application/json" id="metro-basemap-config">{}</script>
     <script src="./vendor/leaflet/leaflet.js" defer onerror="window.showMetroStartupFailure()"></script>
     <script src="./assets/basemap-presets.js?v=e7033f37657d" defer></script>
-    <script src="./assets/metro-nearby-model.js?v=0657722fdb26" defer></script>
-    <script src="./assets/metro-nearby.js?v=6ca2332a41f2" defer></script>
+    <script src="./assets/metro-nearby-model.js?v=04e81b9e161a" defer></script>
+    <script src="./assets/metro-nearby.js?v=5646302fae5c" defer></script>
     <script src="./assets/metro-address-provider.js?v=92f377587b04" defer></script>
-    <script src="./assets/metro-address-search.js?v=a2a0ae434cc2" defer></script>
-    <script src="./assets/metro-line1-reference.js?v=e9ecd1f0ee22" defer></script>
-    <script src="./assets/metro-line1-guide.js?v=f9c78c8227ae" defer></script>
-    <script src="./assets/metro-landmark-art.js?v=ff2e2f569b30" defer></script>
-    <script src="./assets/app.js?v=f99f5b36e0b5" defer onerror="window.showMetroStartupFailure()"></script>
+    <script src="./assets/metro-address-search.js?v=da43ffa01e7b" defer></script>
+    <script src="./assets/metro-line1-last-mile.js?v=036a6a3445de" defer></script>
+    <script src="./assets/metro-line1-reference.js?v=098586dfc5da" defer></script>
+    <script src="./assets/metro-line1-trip.js?v=fb4f58057eeb" defer></script>
+    <script src="./assets/metro-journey.js?v=aca425bd53ff" defer></script>
+    <script src="./assets/metro-line1-guide.js?v=8d2e24f0d662" defer></script>
+    <script src="./assets/metro-landmark-art.js?v=774023ba5165" defer></script>
+    <script src="./assets/metro-destination-reference.js?v=08fced2353b3" defer></script>
+    <script src="./assets/metro-i18n.js?v=5d654ae020cd" defer></script>
+    <script src="./assets/metro-favorites.js?v=c2708a9b3172" defer></script>
+    <script src="./assets/app.js?v=68b0461ea25a" defer onerror="window.showMetroStartupFailure()"></script>
   </body>
 </html>

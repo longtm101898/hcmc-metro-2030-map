@@ -425,3 +425,113 @@ test('both search surfaces open the same verified point or transit card without 
   assert.equal(requests.length, 0);
   assert.deepEqual(errors, []);
 });
+
+for (const touch of [false, true]) {
+  test('curated destination suggestions are local, opaque and explicit at ' + (touch ? '390×844' : '1440×900'), async t => {
+    const viewport = touch ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+    const { page, requests, errors } = await setup(t, { touch, viewport });
+    const input = page.locator('#addressQuery');
+    const options = page.locator('#addressLocalOptions');
+    if (touch) await page.locator('#addressToggle').tap();
+    else await page.locator('#addressToggle').click();
+    assert.equal(await input.getAttribute('aria-expanded'), 'true');
+    assert.equal(await options.getByRole('option').count(), 3);
+    const initial = new URL(page.url()).hash;
+    for (const [text, expected] of [
+      ['Ben Thanh', /Chợ Bến Thành/], ['Suoi Tie', /Khu du lịch Suối Tiên/],
+      ['San bay', /Sân bay Tân Sơn Nhất/], ['Dinh Doc', /Dinh Độc Lập/],
+    ]) {
+      await input.fill(text);
+      assert.match(await options.innerText(), expected);
+      assert.equal(await input.getAttribute('aria-activedescendant'), null);
+    }
+    assert.equal(await options.evaluate(e => getComputedStyle(e).backgroundColor), 'rgb(255, 255, 255)');
+    assert.equal(new URL(page.url()).hash, initial);
+    assert.equal(requests.length, 0);
+    assert.equal(await page.locator('#nearbyPanel').isVisible(), false);
+    await input.fill('Landm');
+    const landmark = options.getByRole('option', { name: /Landmark 81/ });
+    if (touch) await landmark.tap();
+    else {
+      await input.press('Escape');
+      assert.equal(await input.getAttribute('aria-expanded'), 'false');
+      assert.equal(await page.locator('#addressPanel').isVisible(), true);
+      await input.press('ArrowDown');
+      assert.equal(await landmark.getAttribute('aria-selected'), 'true');
+      await input.press('Enter');
+    }
+    await page.locator('#nearbyResults').waitFor({ state: 'visible' });
+    assert.match(await page.locator('#nearbyOperating').innerText(), /Tân Cảng/);
+    if (touch) {
+      assert.equal(new URL(page.url()).hash, initial);
+    } else {
+      // Explicit opt-in to frame a public landmark can update the camera only.
+      // Wait for the hash debounce rather than measuring an unchanged stale URL.
+      await page.waitForFunction(() => {
+        const params = new URLSearchParams(location.hash.slice(1)), center = map.getCenter();
+        return params.get('z') === String(Math.round(map.getZoom())) &&
+          params.get('lat') === center.lat.toFixed(5) && params.get('lng') === center.lng.toFixed(5);
+      });
+      const nonCamera = hash => {
+        const params = new URLSearchParams(hash.slice(1));
+        ['z', 'lat', 'lng'].forEach(key => params.delete(key));
+        return [...params.entries()].sort();
+      };
+      assert.deepEqual(nonCamera(new URL(page.url()).hash), nonCamera(initial));
+    }
+    assert.equal(requests.length, 0);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), viewport.width);
+    assert.deepEqual(errors, []);
+  });
+}
+
+test('main result panel uses the same partial curated names without defaulting a place and is opaque', async t => {
+  const { page, requests, errors } = await setup(t, { configured: false, viewport: { width: 1440, height: 900 } });
+  const input = page.locator('#projectSearch');
+  await input.fill('Dinh Doc');
+  const results = page.locator('#searchResults');
+  assert.match(await results.innerText(), /Dinh Độc Lập/);
+  assert.equal(await results.evaluate(e => getComputedStyle(e).backgroundColor), 'rgb(255, 255, 255)');
+  await input.press('Enter');
+  assert.equal(await page.locator('#nearbyPanel').isVisible(), false);
+  await input.press('ArrowDown');
+  await input.press('Enter');
+  await page.locator('#nearbyResults').waitFor({ state: 'visible' });
+  assert.match(await page.locator('#nearbyPlaceName').innerText(), /Dinh Độc Lập/);
+  assert.equal(requests.length, 0);
+  assert.deepEqual(errors, []);
+});
+
+test('ambiguous destination terminals and campuses require explicit choice; reference provenance is visible on mobile', async t => {
+  const viewport = { width: 390, height: 844 };
+  const { page, requests, errors } = await setup(t, { touch: true, viewport, configured: true });
+  const main = page.locator('#projectSearch');
+  const mainRows = page.locator('#searchResults');
+  await main.fill('Ben xe mien dong');
+  const names = await mainRows.getByRole('option').allTextContents();
+  assert(names.some(name => name.includes('Bến xe Miền Đông cũ') && name.includes('292 Đinh Bộ Lĩnh')));
+  assert(names.some(name => name.includes('Bến xe Miền Đông mới') && name.includes('501 Hoàng Hữu Nam')));
+  await main.press('Enter');
+  assert.equal(await page.locator('#nearbyPanel').isVisible(), false);
+  await page.locator('#addressToggle').tap();
+  const query = page.locator('#addressQuery');
+  const addressRows = page.locator('#addressLocalOptions');
+  await query.fill('Dai hoc bach khoa');
+  assert.match(await addressRows.innerText(), /Lý Thường Kiệt[\s\S]*Dĩ An/);
+  await query.fill('Ben xe mien do');
+  const old = addressRows.getByRole('option', { name: /Bến xe Miền Đông cũ/ });
+  const modern = addressRows.getByRole('option', { name: /Bến xe Miền Đông mới/ });
+  await old.waitFor({ state: 'visible' });
+  await modern.tap();
+  await page.locator('#nearbyPlaceName').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#nearbyPlaceName').innerText(), 'Bến xe Miền Đông mới');
+  assert.equal(await page.locator('#nearbyPlaceSource').innerText(), 'Tham chiếu');
+  assert.match(await page.locator('#nearbyReference').textContent(), /không phải lối vào hay đường đi bộ/);
+  assert.equal(await page.locator('#nearbyReferencePosition').getAttribute('href'), 'https://www.openstreetmap.org/way/1178249798');
+  assert.match(await page.locator('#nearbyReferenceVenue').getAttribute('href'), /^https:\/\/samco\.com\.vn\//);
+  await page.locator('#nearbyClose').tap();
+  assert.equal(await page.locator('#nearbyReferencePosition').getAttribute('href'), null);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), viewport.width);
+  assert.equal(requests.length, 0);
+  assert.deepEqual(errors, []);
+});

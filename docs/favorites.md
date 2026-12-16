@@ -1,0 +1,5 @@
+# Saved stations and routes
+
+A station popup or route detail has a Save control. Open “Ga & tuyến đã lưu” (Saved stations & routes) in the filter drawer to revisit or remove items. The list separates operating routes from planned or non-operating routes, and shows when a saved identifier is no longer in the data. An item hidden by the current filters has no Open action; adjust the map filters manually before reopening it. Favorites never turn a planning layer, route, or station markers back on.
+
+Only stable `station:<project>:<station>` and `route:<project>` identifiers (up to 64) are written to browser localStorage after an explicit save or removal. No GPS, address, query, name, timestamp, or coordinates are stored in this list. No server, account sync, network requests, or share-URL favorite key are used. An explicit revisit uses normal map navigation, which can update the ordinary map location in the usual share state without adding the favorite list. If browser storage is blocked or full, the current tab retains the list in memory until reload and reports that constraint. Private mode behavior depends on browser storage availability.

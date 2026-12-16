@@ -100,5 +100,11 @@
     };
   }
 
-  return Object.freeze({ normalizePoint, distanceMeters, findNearby });
+  const walkingMetersPerMinute = 60; // 3.6 km/h, a fixed illustration, not the person's pace.
+  function walkingReferenceMinutes(meters) {
+    return Number.isFinite(meters) && meters >= 0
+      ? Math.max(1, Math.ceil(meters / walkingMetersPerMinute)) : null;
+  }
+
+  return Object.freeze({ normalizePoint, distanceMeters, findNearby, walkingReferenceMinutes });
 });
