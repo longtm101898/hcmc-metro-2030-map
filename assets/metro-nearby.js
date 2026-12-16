@@ -40,6 +40,7 @@
     let selectedPlace = "";
     let armed = false;
     let reopenAfterPick = false;
+    let resumeAddressSearch = null;
     let requestPending = false;
     let requestSequence = 0;
     let outcome = "";
@@ -73,11 +74,13 @@
       heading.focus({ preventScroll: true });
     }
 
-    function stopPlacement({ reopen = false, message = "" } = {}) {
+    function stopPlacement({ reopen = false, resumeSearch = false, message = "" } = {}) {
       if (!armed) return;
       const restoreDrawer = reopenAfterPick;
+      const resume = resumeAddressSearch;
       armed = false;
       reopenAfterPick = false;
+      resumeAddressSearch = null;
       placement.hidden = true;
       document.body.classList.remove("nearby-picking");
       get("nearbyArm").setAttribute("aria-pressed", "false");
@@ -87,6 +90,10 @@
       }
       if (reopen) {
         if (restoreDrawer) showDrawer();
+        if (resumeSearch && resume) {
+          resume();
+          return;
+        }
         if (!panel.hidden) heading.focus({ preventScroll: true });
       }
     }
@@ -213,15 +220,16 @@
       say(outcome || `${markerName} · ${range}. ${nearby.operating.length} ga đang vận hành, ${nearby.planning.length} ga quy hoạch hoặc chưa vận hành hiển thị.${inView ? "" : " Điểm nằm ngoài khung bản đồ hiện tại."}`);
     }
 
-    function armPlacement() {
+    function armPlacement(onCancel = null) {
       if (armed) {
-        stopPlacement({ reopen: true, message: "Đã hủy đặt ghim." });
+        stopPlacement({ reopen: true, resumeSearch: true, message: "Đã hủy đặt ghim." });
         return;
       }
       abortLocation();
       outcome = "Chọn một điểm trên bản đồ để ghim.";
       armed = true;
       reopenAfterPick = isMobile();
+      resumeAddressSearch = onCancel;
       placement.hidden = false;
       get("nearbyArm").setAttribute("aria-pressed", "true");
       document.body.classList.add("nearby-picking");
@@ -284,10 +292,10 @@
     get("nearbyClose").addEventListener("click", () => close({ returnFocus: true }));
     changeAddress.addEventListener("click", onChangeAddress);
     get("nearbyArm").setAttribute("aria-pressed", "false");
-    get("nearbyArm").addEventListener("click", armPlacement);
+    get("nearbyArm").addEventListener("click", () => armPlacement());
     get("nearbyCenter").addEventListener("click", chooseMapCenter);
     locate.addEventListener("click", requestLocation);
-    cancel.addEventListener("click", () => stopPlacement({ reopen: true, message: "Đã hủy đặt ghim." }));
+    cancel.addEventListener("click", () => stopPlacement({ reopen: true, resumeSearch: true, message: "Đã hủy đặt ghim." }));
     clear.addEventListener("click", () => {
       abortLocation();
       stopPlacement();
@@ -307,7 +315,7 @@
       if (armed || (!panel.hidden && panel.contains(event.target))) {
         event.preventDefault();
         event.stopPropagation();
-        if (armed) stopPlacement({ reopen: true, message: "Đã hủy đặt ghim." });
+        if (armed) stopPlacement({ reopen: true, resumeSearch: true, message: "Đã hủy đặt ghim." });
         else close({ returnFocus: true });
       }
     }, true);
@@ -338,10 +346,10 @@
     }
 
     const cancelPlacement = () => stopPlacement({ message: "Đã hủy đặt ghim." });
-    function pickOnMap() {
+    function pickOnMap(onCancel) {
       showDrawer();
       showPanel();
-      armPlacement();
+      armPlacement(onCancel);
     }
 
     return { close, drawerClosed, cancelPlacement, dropAddressPin, clearAddressPoint, pickOnMap, refresh };

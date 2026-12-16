@@ -52,7 +52,7 @@ after(async () => {
   if (server?.listening) await new Promise(resolve => server.close(resolve));
 });
 
-async function setup(t, { configured = true, viewport = { width: 1280, height: 900 }, touch = false, reply } = {}) {
+async function setup(t, { configured = true, viewport = { width: 1280, height: 900 }, touch = false, openDrawer = true, reply } = {}) {
   const context = await browser.newContext({
     viewport, reducedMotion: 'reduce', isMobile: touch, hasTouch: touch,
   });
@@ -79,7 +79,7 @@ async function setup(t, { configured = true, viewport = { width: 1280, height: 9
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(baseUrl + (configured ? '/?address-fixture' : '/'));
   await page.locator('#loading').waitFor({ state: 'hidden' });
-  if (touch) await page.locator('#panelToggle').tap();
+  if (touch && openDrawer) await page.locator('#panelToggle').tap();
   return { context, page, requests, outgoing, errors };
 }
 
@@ -305,4 +305,89 @@ test('a long real-shaped provider address preserves full text without pushing ph
   }
   assert.equal(requests.length, 2);
   assert.deepEqual(errors, []);
+});
+
+
+for (const [width, height] of [[320, 568], [568, 320]]) {
+  test(`mobile map offers a two-tap, no-key Landmark journey at ${width} × ${height}`, async t => {
+    const { page, requests, errors } = await setup(t, {
+      configured: false, touch: true, openDrawer: false, viewport: { width, height },
+    });
+    const start = new URL(page.url()).hash;
+    const entry = page.getByRole('button', { name: 'Tìm ga gần điểm đến' });
+    assert.equal(await page.locator('#sidebar').getAttribute('aria-hidden'), 'true');
+    const entryBox = await entry.boundingBox();
+    assert.ok(entryBox && entryBox.height >= 44 && entryBox.y + entryBox.height <= height);
+    await entry.tap();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'addressHeading');
+    assert.equal(await entry.isVisible(), false);
+    assert.equal(await page.locator('#addressToggle').innerText(), 'Điểm đến');
+    const landmark = page.locator('#addressLandmark');
+    const shortCut = await landmark.boundingBox();
+    const drawer = await page.locator('.sidebar-scroll').boundingBox();
+    assert.ok(shortCut && drawer && shortCut.y >= drawer.y && shortCut.y + shortCut.height <= drawer.y + drawer.height);
+    await landmark.tap();
+    assert.match(await page.locator('#nearbyClosestOperating').innerText(), /Tân Cảng/);
+    assert.equal(new URL(page.url()).hash, start);
+    assert.equal(requests.length, 0);
+    assert.deepEqual(errors, []);
+  });
+}
+
+test('a failed address offers an in-view pin, and cancel returns to the unsent edit without a second lookup', async t => {
+  const { page, requests, errors } = await setup(t, {
+    touch: true, viewport: { width: 320, height: 568 }, reply: route => route.fulfill({
+      json: { type: 'FeatureCollection', features: [
+        { ...fixture.features[0], place_name: 'Đường Độc Lập, Phường Phú Mỹ' },
+      ] },
+    }),
+  });
+  const start = new URL(page.url()).hash;
+  await page.locator('#addressToggle').tap();
+  await page.locator('#addressQuery').fill('Dinh Độc Lập');
+  await page.locator('#addressSubmit').tap();
+  await page.getByText(/Không thấy kết quả đủ khớp/).waitFor();
+  const status = await page.locator('#addressStatus').boundingBox();
+  const manual = page.locator('#addressManual');
+  const button = await manual.boundingBox();
+  const drawer = await page.locator('.sidebar-scroll').boundingBox();
+  assert.ok(status && button && drawer && status.y >= drawer.y && button.y + button.height <= drawer.y + drawer.height);
+  assert.equal(await page.locator('#addressLandmark').isVisible(), false);
+  for (const escape of [false, true]) {
+    await manual.tap();
+    await page.locator('#nearbyPlacement').waitFor();
+    assert.equal(await page.locator('#addressQuery').inputValue(), '');
+    if (escape) await page.keyboard.press('Escape');
+    else await page.locator('#nearbyCancel').tap();
+    await page.locator('#addressPanel').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#nearbyPlacement').isVisible(), false);
+    assert.equal(await page.locator('#addressQuery').inputValue(), 'Dinh Độc Lập');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'addressManual');
+    assert.match(await page.locator('#addressStatus').innerText(), /Đã hủy đặt ghim/);
+    assert.equal(requests.length, 1);
+    assert.equal(new URL(page.url()).hash, start);
+  }
+  await manual.tap();
+  await page.locator('#nearbyPlacement').waitFor();
+  await page.locator('#map').tap({ position: { x: 140, y: 250 } });
+  await page.locator('#nearbyResults').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#addressPanel').isVisible(), false);
+  assert.equal(await page.locator('#addressQuery').inputValue(), '');
+  assert.equal(requests.length, 1);
+  assert.equal(new URL(page.url()).hash, start);
+  await page.locator('#nearbyClose').tap();
+  await page.locator('#addressToggle').tap();
+  assert.equal(await page.locator('#addressQuery').inputValue(), '');
+  assert.deepEqual(errors, []);
+});
+
+test('generic station search can point to the separate local destination finder without a new query', async t => {
+  const { page, requests } = await setup(t, { configured: false });
+  await page.locator('#projectSearch').fill('Landmark 81');
+  assert.match(await page.locator('#searchResults').innerText(), /Mở mục “Điểm đến”/);
+  await page.locator('#addressToggle').click();
+  assert.equal(await page.locator('#addressQuery').inputValue(), '');
+  await page.locator('#addressLandmark').click();
+  assert.match(await page.locator('#nearbyClosestOperating').innerText(), /Tân Cảng/);
+  assert.equal(requests.length, 0);
 });

@@ -1971,6 +1971,32 @@ body.nearby-picking #map {
   }
 }
 
+/* An explicit mobile map-first entry for the place-to-station task. */
+.address-entry {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  body.sidebar-collapsed:not(.nearby-picking):not(:has(.leaflet-popup)) .address-entry:not([hidden]) {
+    position: fixed;
+    z-index: 850;
+    bottom: calc(28px + env(safe-area-inset-bottom));
+    left: calc(10px + env(safe-area-inset-left));
+    display: block;
+    max-width: calc(100% - 80px);
+    box-shadow: 0 3px 16px rgba(60, 60, 67, 0.16);
+  }
+}
+
+#addressSuggestions {
+  margin-bottom: 7px;
+}
+
+#addressSuggestions .map-action {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
 /* Address results are opt-in and stay in the scrollable part of the drawer. */
 .address-toggle {
   inset-inline-start: auto;
