@@ -43,9 +43,10 @@
     });
   }
 
-  function create({ provider, onOpen, onChoose, onManual }) {
+  function create({ provider, showDrawer, onOpen, onChoose, onManual }) {
     const get = (id) => document.getElementById(id);
     const toggle = get("addressToggle");
+    const entry = get("addressEntry");
     const panel = get("addressPanel");
     const form = get("addressForm");
     const input = get("addressQuery");
@@ -53,6 +54,7 @@
     const list = get("addressResults");
     const submit = get("addressSubmit");
     const suggestions = get("addressSuggestions");
+    const manual = get("addressManual");
     let current = null;
 
     get("addressDisclosure").hidden = !provider;
@@ -81,13 +83,20 @@
       if (returnFocus) toggle.focus({ preventScroll: true });
     }
 
-    function open() {
+    function open({ focusInput = true } = {}) {
       stop();
       onOpen();
       panel.hidden = false;
       toggle.setAttribute("aria-expanded", "true");
       panel.parentElement.scrollTop = 0;
-      input.focus();
+      if (!focusInput) revealInsideDrawer(get("addressLandmark"));
+      (focusInput ? input : get("addressHeading")).focus({ preventScroll: true });
+    }
+
+    function revealInsideDrawer(element) {
+      const scroller = panel.parentElement;
+      const overflow = element.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom;
+      if (overflow > 0) scroller.scrollTop += Math.ceil(overflow) + 4;
     }
 
     function showResults(results) {
@@ -118,12 +127,19 @@
       list.replaceChildren(rows);
       list.hidden = !results.length;
       suggestions.hidden = Boolean(results.length);
-      status.textContent = results.length ? `Có ${results.length} kết quả. Chọn một địa điểm để xem ga gần đó.`
-        : "Không thấy kết quả đủ khớp. Hãy thử địa chỉ cụ thể hoặc ghim trên bản đồ.";
+      if (results.length) status.textContent = `Có ${results.length} kết quả. Chọn một địa điểm để xem ga gần đó.`;
+      else recover("Không thấy kết quả đủ khớp. Hãy thử địa chỉ cụ thể hoặc ghim trên bản đồ.");
+    }
+
+    function recover(message) {
+      suggestions.hidden = true;
+      status.textContent = message;
+      // Keep the feedback and its next action together within the drawer.
+      revealInsideDrawer(manual);
     }
 
     function choose(item) {
-      if (!onChoose(item)) status.textContent = "Không ghim được điểm này. Bạn có thể ghim trên bản đồ.";
+      if (!onChoose(item)) recover("Không ghim được điểm này. Bạn có thể ghim trên bản đồ.");
     }
 
     form.addEventListener("submit", async (event) => {
@@ -141,7 +157,7 @@
         return;
       }
       if (!provider) {
-        status.textContent = "Chưa có địa điểm xác minh khớp tên này. Bạn có thể ghim trên bản đồ.";
+        recover("Chưa có địa điểm xác minh khớp tên này. Bạn có thể ghim trên bản đồ.");
         return;
       }
       const request = new AbortController();
@@ -154,7 +170,7 @@
         showResults(plausibleMatches(query, results));
       } catch (error) {
         if (current !== request || panel.hidden) return;
-        if (error?.code !== "aborted") status.textContent = messages[error?.code] || messages.unavailable;
+        if (error?.code !== "aborted") recover(messages[error?.code] || messages.unavailable);
       } finally {
         if (current === request) {
           current = null;
@@ -163,11 +179,26 @@
       }
     });
 
+    toggle.textContent = provider ? "Điểm đến & địa chỉ" : "Điểm đến";
     toggle.hidden = false;
+    entry.hidden = false;
+    entry.addEventListener("click", () => {
+      showDrawer();
+      open({ focusInput: false });
+    });
     toggle.addEventListener("click", () => panel.hidden ? open() : close({ returnFocus: true }));
     get("addressClose").addEventListener("click", () => close({ returnFocus: true }));
     get("addressLandmark").addEventListener("click", () => choose(landmark));
-    get("addressManual").addEventListener("click", onManual);
+    manual.addEventListener("click", () => {
+      // Hold the text only while picking. No repeat request on Cancel or Escape.
+      const retryText = input.value;
+      onManual(() => {
+        open({ focusInput: false });
+        input.value = retryText;
+        recover("Đã hủy đặt ghim. Bạn có thể sửa tìm kiếm hoặc ghim lại.");
+        manual.focus({ preventScroll: true });
+      });
+    });
     input.addEventListener("input", stop);
     panel.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;

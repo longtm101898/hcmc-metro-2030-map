@@ -1470,6 +1470,13 @@ function groupStationNameResults(results, query) {
     : [result]);
 }
 
+function searchNoResultsMessage() {
+  const alternate = document.getElementById("addressToggle");
+  return alternate && !alternate.hidden
+    ? `Không tìm thấy kết quả phù hợp. Tìm một nơi để xem ga gần đó? Mở mục “${alternate.textContent}”.`
+    : "Không tìm thấy kết quả phù hợp.";
+}
+
 function renderSearchResults() {
   const container = document.getElementById("searchResults");
   const query = searchQuery(state.searchQuery);
@@ -1515,7 +1522,11 @@ function renderSearchResults() {
 
   container.classList.toggle("search-results--destinations", activeSearchResults.some((result) => result.type === "destination"));
   if (!activeSearchResults.length) {
-    container.innerHTML = '<p class="search-empty" aria-hidden="true">Không tìm thấy kết quả phù hợp.</p>';
+    const empty = document.createElement("p");
+    empty.className = "search-empty";
+    empty.setAttribute("aria-hidden", "true");
+    empty.textContent = searchNoResultsMessage();
+    container.append(empty);
     container.hidden = false;
     updateSearchAria();
     return;
@@ -1586,7 +1597,7 @@ function updateSearchAria() {
   const status = document.getElementById("searchStatus");
   const message = container.hidden ? "" : ambiguousDestinationSearch
     ? "Chọn khu du lịch, ga Suối Tiên hoặc một gợi ý khác."
-    : activeSearchResults.length ? activeSearchResults.length + " gợi ý." : "Không tìm thấy kết quả phù hợp.";
+    : activeSearchResults.length ? activeSearchResults.length + " gợi ý." : searchNoResultsMessage();
   if (status && status.textContent !== message) status.textContent = message;
 }
 
@@ -2218,16 +2229,18 @@ function setupLoadedControls() {
   if (nearbyTool && window.MetroAddressSearch) {
     addressTool = window.MetroAddressSearch.create({
       provider: addressProvider,
+      showDrawer: () => setPanelCollapsed(false),
       onOpen: () => {
         nearbyTool.close();
         clearDestinationCard();
         clearSearchResults();
       },
       onChoose: (result) => nearbyTool.dropAddressPin(result),
-      onManual: () => nearbyTool.pickOnMap(),
+      onManual: (onCancel) => nearbyTool.pickOnMap(onCancel),
     });
     window.addEventListener("pagehide", () => {
       addressTool.close();
+      nearbyTool.cancelPlacement();
       nearbyTool.clearAddressPoint();
     });
   }
