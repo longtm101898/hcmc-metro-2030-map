@@ -51,7 +51,7 @@ after(async () => {
   if (server?.listening) await new Promise(resolve => server.close(resolve));
 });
 
-async function setup(t, { configured = true, viewport = { width: 1280, height: 900 }, touch = false, reply } = {}) {
+async function setup(t, { configured = true, viewport = { width: 1280, height: 900 }, touch = false, reply, hash = "" } = {}) {
   const context = await browser.newContext({
     viewport, reducedMotion: 'reduce', isMobile: touch, hasTouch: touch,
   });
@@ -76,7 +76,7 @@ async function setup(t, { configured = true, viewport = { width: 1280, height: 9
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(baseUrl + (configured ? '/?address-fixture' : '/'));
+  await page.goto(baseUrl + (configured ? '/?address-fixture' : '/') + hash);
   await page.locator('#loading').waitFor({ state: 'hidden' });
   if (touch) await page.locator('#panelToggle').tap();
   return { context, page, requests, outgoing, errors };
@@ -140,6 +140,36 @@ test('only explicit submission contacts provider; keyboard arrival at Nearby nev
   await page.locator('#nearbyToggle').click();
   assert.equal(await page.locator('#nearbyResults').isVisible(), false);
   assert.deepEqual(errors, []);
+});
+
+test('configured address pin displays both provider credits on Gray and No basemap', async t => {
+  for (const [expectedBasemap, hash] of [
+    ['Xám', '#z=12&lat=10.82&lng=106.68'],
+    ['Không nền', '#z=12&lat=10.82&lng=106.68&base=none'],
+  ]) {
+    const { page, requests, errors } = await setup(t, { hash });
+    assert.match(await page.locator('#basemapToggle').innerText(), new RegExp(expectedBasemap));
+    const attribution = page.locator('.leaflet-control-attribution');
+    const osm = attribution.getByRole('link', { name: 'OpenStreetMap', exact: true });
+    const maptiler = attribution.getByRole('link', { name: '© MapTiler', exact: true });
+    assert.equal(await osm.getAttribute('href'), 'https://www.openstreetmap.org/copyright');
+    assert.equal(await maptiler.count(), 0);
+
+    await page.locator('#addressToggle').click();
+    await page.locator('#addressQuery').fill('Landmark 81');
+    await page.locator('#addressSubmit').click();
+    await page.getByRole('button', { name: label }).click();
+    await page.locator('#nearbyResults').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#addressPanel').isVisible(), false);
+    assert.equal(requests.length, 1);
+    assert.equal(await osm.count(), 1);
+    assert.match(await attribution.innerText(), /© OpenStreetMap contributors/);
+    assert.equal(await maptiler.getAttribute('href'), 'https://www.maptiler.com/copyright/');
+    await page.locator('#nearbyClose').click();
+    assert.equal(await osm.count(), 1);
+    assert.equal(await maptiler.count(), 0);
+    assert.deepEqual(errors, []);
+  }
 });
 
 test('Small-screen touch chooser returns to reachable Nearby controls and cancel drops stale async results', async t => {
