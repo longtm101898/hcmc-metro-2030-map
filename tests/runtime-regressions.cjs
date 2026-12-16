@@ -153,7 +153,10 @@ for (const mobile of [false, true]) {
     await page.locator('#map').press('ArrowRight');
     await page.waitForFunction(lng => {
       const actual = map.getCenter().lng.toFixed(5);
-      return actual !== lng && new URLSearchParams(location.hash.slice(1)).get('lng') === actual;
+      // A prior URL sync can briefly match an intermediate animated pan position.
+      // Compare the camera only once Leaflet finishes this user-initiated move.
+      return !map._panAnim?._inProgress && actual !== lng &&
+        new URLSearchParams(location.hash.slice(1)).get('lng') === actual;
     }, framed.lng.toFixed(5));
     const panned = await camera(page);
     if (mobile) await page.locator('#panelToggle').click();
