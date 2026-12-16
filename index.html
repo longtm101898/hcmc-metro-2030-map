@@ -44,7 +44,7 @@
       window.metroBundlePromise.catch(() => {});
     </script>
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" onerror="window.showMetroStartupFailure()" />
-    <link rel="stylesheet" href="./assets/styles.css?v=fee9ef63c6bd" onerror="window.showMetroStartupFailure()" />
+    <link rel="stylesheet" href="./assets/styles.css?v=16b795290c8b" onerror="window.showMetroStartupFailure()" />
   </head>
   <body>
     <div id="map" role="region" aria-label="Bản đồ metro TP.HCM"></div>
@@ -66,6 +66,10 @@
         <label><input type="radio" name="basemap" value="streets" /> <span>Đường phố</span></label>
         <label id="basemapSatelliteOption" hidden><input type="radio" name="basemap" value="satellite" disabled /> <span>Vệ tinh</span></label>
         <label><input type="radio" name="basemap" value="none" /> <span>Không nền</span></label>
+        <div id="landmarkArtOption" class="landmark-art-option" role="group" aria-label="Lớp minh họa" hidden>
+          <label><input id="landmarkArtToggle" type="checkbox" aria-describedby="landmarkArtStatus" /> Hình địa danh</label>
+          <p id="landmarkArtStatus" class="landmark-art-status" role="status">Phóng to bản đồ để xem hình địa danh.</p>
+        </div>
       </fieldset>
     </details>
     <div id="basemapStatus" class="visually-hidden" role="status"></div>
@@ -143,6 +147,7 @@
             <h2 id="destinationTitle" tabindex="-1"></h2>
             <button id="destinationClose" type="button" class="destination-card__button" aria-label="Đóng thẻ điểm đến">Đóng</button>
           </header>
+          <img id="destinationArtwork" class="destination-card__artwork" alt="" width="64" height="64" hidden />
           <p id="destinationHeadline" class="destination-card__headline"></p>
           <p id="destinationExit" class="destination-card__exit" hidden></p>
           <p id="destinationBody" class="destination-card__note" hidden></p>
@@ -441,11 +446,12 @@
     <script src="./vendor/leaflet/leaflet.js" defer onerror="window.showMetroStartupFailure()"></script>
     <script src="./assets/basemap-presets.js?v=e7033f37657d" defer></script>
     <script src="./assets/metro-nearby-model.js?v=0657722fdb26" defer></script>
-    <script src="./assets/metro-nearby.js?v=644dacc61d17" defer></script>
+    <script src="./assets/metro-nearby.js?v=6ca2332a41f2" defer></script>
     <script src="./assets/metro-address-provider.js?v=92f377587b04" defer></script>
     <script src="./assets/metro-address-search.js?v=a2a0ae434cc2" defer></script>
     <script src="./assets/metro-line1-reference.js?v=e9ecd1f0ee22" defer></script>
     <script src="./assets/metro-line1-guide.js?v=f9c78c8227ae" defer></script>
-    <script src="./assets/app.js?v=039fe886a470" defer onerror="window.showMetroStartupFailure()"></script>
+    <script src="./assets/metro-landmark-art.js?v=60aa6768e144" defer></script>
+    <script src="./assets/app.js?v=28a88b0920fa" defer onerror="window.showMetroStartupFailure()"></script>
   </body>
 </html>

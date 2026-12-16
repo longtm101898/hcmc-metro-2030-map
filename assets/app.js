@@ -61,6 +61,7 @@ let basemapPresets;
 let activeBasemap = null;
 let nearbyTool = null;
 let addressTool = null;
+let landmarkArt = null;
 
 function setupMap() {
   map = L.map("map", {
@@ -855,6 +856,7 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
 }
 
 function syncStationLabelVisibility() {
+  landmarkArt?.refresh(); // Recheck both newly placed labels and station/route visibility.
   stationLabelLayer.clearLayers();
   const visible = map.getZoom() >= 13 && state.showStations;
   if (!visible) return;
@@ -1402,12 +1404,12 @@ function findCuratedDestinations(query) {
     item.aliases.includes(key) || normalizeText(item.label) === key);
 }
 
-function chooseCuratedDestination(item) {
+function chooseCuratedDestination(item, options) {
   if (item.source === "curated") {
     clearDestinationCard();
     map.closePopup();
     focusSequence += 1;
-    return nearbyTool?.dropAddressPin(item) ?? false;
+    return nearbyTool?.dropAddressPin(item, options) ?? false;
   }
   nearbyTool?.close();
   openDestinationCard(item);
@@ -1432,6 +1434,7 @@ function clearDestinationCard() {
   if (!activeDestination) return;
   activeDestination = null;
   document.getElementById("destinationCard").hidden = true;
+  document.getElementById("destinationArtwork").removeAttribute("src");
   syncPanelState();
   scheduleUrlSync();
 }
@@ -1446,6 +1449,10 @@ function openDestinationCard(card, { moveFocus = true } = {}) {
   const exit = document.getElementById("destinationExit");
   const body = document.getElementById("destinationBody");
   const sources = document.getElementById("destinationSources");
+  const artwork = document.getElementById("destinationArtwork");
+  artwork.hidden = card.id !== "ben-thanh-market";
+  if (artwork.hidden) artwork.removeAttribute("src");
+  else artwork.src = "./assets/landmark-art/ben-thanh-market.svg";
   title.textContent = card.label;
   headline.textContent = card.stationLabel ? "Xuống " + card.stationLabel.replace(/^Ga /, "ga ") : card.body;
   exit.textContent = card.exitLabel || "";
@@ -2292,6 +2299,16 @@ function setupLoadedControls() {
       addressTool.close();
       nearbyTool.cancelPlacement();
       nearbyTool.clearAddressPoint();
+    });
+  }
+  if (nearbyTool) {
+    landmarkArt = window.MetroLandmarkArt?.create({
+      map, leaflet: L, document, points: destinationPilot.points, stationLayer, lineLayer,
+      onChoose: (place, returnFocus) => {
+        if (document.body.classList.contains("nearby-picking")) return false;
+        addressTool?.close();
+        return chooseCuratedDestination(place, { returnFocus });
+      },
     });
   }
   map.on("moveend", () => {
