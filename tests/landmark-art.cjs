@@ -350,3 +350,96 @@ test("larger art does not displace a neighbor that fits at the original floor", 
     ["near-left", 44], ["near-right", 44],
   ]);
 });
+
+test("mobile returning from landmark details restores art after the drawer settles without moving the map", async t => {
+  for (const reducedMotion of ["no-preference", "reduce"]) {
+    const { page, errors } = await open(t, landmarkView, {
+      touch: true, width: 390, height: 844, reducedMotion,
+    });
+    await selectArt(page);
+    const icon = landmark(page);
+    await icon.tap();
+    assert.match(await page.locator("#nearbyClosestOperating").innerText(), /Tân Cảng.*420 m đường chim bay/);
+    const camera = page.url();
+    await page.locator("#nearbyClose").tap();
+    assert.equal(await page.locator("#sidebar").evaluate(n => n.classList.contains("is-collapsed")), false);
+    await icon.waitFor({ state: "detached" });
+    await page.locator("#panelClose").tap();
+    await icon.waitFor();
+    assert.equal(await page.locator("#landmarkArtToggle").isChecked(), true);
+    assert.equal(page.url(), camera);
+    assert.deepEqual(errors, []);
+  }
+});
+
+test("the enabled menu can show a real sample on demand without zooming when enabled", async t => {
+  for (const viewport of [{width:390,height:844,touch:true}, {width:568,height:320,touch:true}, {width:1280,height:800}]) {
+    const { page, errors } = await open(t, "#z=13&lat=10.77682&lng=106.70282&stages=2030&fit=0&base=none", viewport);
+    if (viewport.width === 390) await page.locator("#panelToggle").tap();
+    const example = page.getByRole("button", { name: "Xem thử tại Landmark 81" });
+    const before = page.url();
+    await page.locator("#basemapToggle").click();
+    assert.equal(await example.isVisible(), false);
+    await page.locator("#landmarkArtToggle").check();
+    assert.equal(await example.isVisible(), true);
+    assert.equal(page.url(), before);
+    assert.equal(await landmark(page).count(), 0);
+    assert((await example.boundingBox()).height >= 44);
+    await example[viewport.touch ? "tap" : "press"](viewport.touch ? {} : "Enter");
+    await landmark(page).waitFor();
+    assert.equal(await example.isVisible(), false);
+    assert.equal(await page.locator("#basemapSwitcher").evaluate(n => n.open), false);
+    assert.equal(await page.locator("#nearbyPanel").isVisible(), false);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "basemapToggle");
+    await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get("z") === "18");
+    assert.deepEqual(errors, []);
+  }
+});
+
+test("the illustrated sample stays unavailable in forced colors", async t => {
+  const { page, art, errors } = await open(t, landmarkView, { forcedColors: "active" });
+  await page.locator("#basemapToggle").click();
+  await page.locator("#landmarkArtToggle").check();
+  assert.equal(await page.locator("#landmarkArtExample").isVisible(), false);
+  assert.deepEqual(art, []);
+  assert.deepEqual(errors, []);
+});
+
+test("interrupted drawer movement does not strand art or paint through the reopened sheet", async t => {
+  const { page, errors } = await open(t, landmarkView, {
+    touch: true, width: 390, height: 844, reducedMotion: "no-preference",
+  });
+  await selectArt(page);
+  const icon = landmark(page);
+  await icon.tap();
+  await page.locator("#nearbyClose").tap();
+  await page.waitForFunction(() => {
+    const sheet = document.querySelector("#sidebar");
+    return !sheet.getAnimations().some(a => a.playState === "running");
+  });
+  const camera = page.url();
+  await page.evaluate(() => {
+    document.getElementById("panelClose").click();
+    return new Promise((resolve, reject) => {
+      const sheet = document.getElementById("sidebar");
+      const expiry = setTimeout(() => reject(new Error("Drawer did not start transitioning")), 1500);
+      const interrupt = event => {
+        if (event.target !== sheet || event.propertyName !== "transform") return;
+        clearTimeout(expiry);
+        sheet.removeEventListener("transitionstart", interrupt);
+        document.getElementById("panelToggle").click();
+        resolve();
+      };
+      sheet.addEventListener("transitionstart", interrupt);
+    });
+  });
+  await page.waitForFunction(() => {
+    const sheet = document.querySelector("#sidebar");
+    return !sheet.classList.contains("is-collapsed") && !sheet.getAnimations().some(a => a.playState === "running");
+  });
+  await icon.waitFor({state:"detached"});
+  await page.locator("#panelClose").tap();
+  await icon.waitFor();
+  assert.equal(page.url(), camera);
+  assert.deepEqual(errors, []);
+});

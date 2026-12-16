@@ -2306,6 +2306,13 @@ function setupLoadedControls() {
   if (nearbyTool) {
     landmarkArt = window.MetroLandmarkArt?.create({
       map, leaflet: L, document, points: destinationPilot.points, stationLayer, lineLayer,
+      onExample: ({ lat, lng }) => {
+        if (isMobileLayout()) setPanelCollapsed(true, { preserveNearbyPicking: true });
+        const zoom = Math.min(18, map.getMaxZoom());
+        const offset = freeViewportCenter().subtract(map.getSize().divideBy(2));
+        const center = map.unproject(map.project([lat, lng], zoom).subtract(offset), zoom);
+        map.setView(center, zoom, { animate: false });
+      },
       onChoose: (place, returnFocus) => {
         if (document.body.classList.contains("nearby-picking")) return false;
         addressTool?.close();

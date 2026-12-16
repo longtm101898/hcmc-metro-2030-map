@@ -97,7 +97,7 @@
     return hits(layer.getLatLngs());
   }
 
-  function create({ map, leaflet, document, points, stationLayer, lineLayer, onChoose }) {
+  function create({ map, leaflet, document, points, stationLayer, lineLayer, onChoose, onExample }) {
     const toggle = document.getElementById("landmarkArtToggle");
     const section = document.getElementById("landmarkArtOption");
     const status = document.getElementById("landmarkArtStatus");
@@ -109,6 +109,8 @@
     const element = map.getContainer();
     const view = document.defaultView;
     const reducedColors = view.matchMedia("(forced-colors: active)");
+    const example = document.getElementById("landmarkArtExample");
+    const sample = places.find(({ id }) => id === "landmark-81");
     const nearbyPanel = document.getElementById("nearbyPanel");
     const sidebar = document.getElementById("sidebar");
     const options = document.getElementById("basemapSwitcher");
@@ -155,6 +157,7 @@
       img.addEventListener("error", () => {
         unavailable.add(place.id);
         remove(place.id);
+        queueRefresh();
       }, { once: true });
     }
 
@@ -205,6 +208,11 @@
       const picking = document.body.classList.contains("nearby-picking");
       const activeDetail = (nearbyPanel && !nearbyPanel.hidden) || guide?.open ||
         element.querySelector(".leaflet-popup");
+      if (example) {
+        example.hidden = !enabled || reducedColors.matches || !sample ||
+          typeof onExample !== "function" || unavailable.has(sample.id);
+        example.disabled = !!(activeDetail || picking);
+      }
       const hint = (message) => {
         if (enabled && message !== status.textContent) status.textContent = message;
       };
@@ -289,6 +297,21 @@
     map.on("moveend", endMove);
     map.on("resize popupopen popupclose", queueRefresh);
     options.addEventListener("toggle", queueRefresh);
+    example?.addEventListener("click", () => {
+      if (!enabled || !sample || example.hidden || example.disabled ||
+          reducedColors.matches || document.body.classList.contains("nearby-picking")) return;
+      options.open = false;
+      summary.focus({ preventScroll: true });
+      onExample(sample);
+    });
+    // The class observer runs at the START of the slide, when the drawer may
+    // still cover a safe marker. Re-evaluate its actual rectangle at settlement.
+    // Reduced motion skips the transition; the class observer covers that case.
+    const refreshAfterDrawerMotion = (event) => {
+      if (event.target === sidebar && event.propertyName === "transform") queueRefresh();
+    };
+    sidebar?.addEventListener("transitionend", refreshAfterDrawerMotion);
+    sidebar?.addEventListener("transitioncancel", refreshAfterDrawerMotion);
     reducedColors.addEventListener?.("change", queueRefresh);
     const uiChanges = new view.MutationObserver(queueRefresh);
     uiChanges.observe(document.body, { attributes: true, attributeFilter: ["class"] });
