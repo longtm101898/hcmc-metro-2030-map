@@ -43,6 +43,11 @@ const DOWNTOWN_BOUNDS = [[10.7672, 106.692], [10.7874, 106.7138]];
 let map;
 let StationMarker;
 const stationMarkerDensity = new WeakMap();
+const plannedInterchangeRings = new WeakMap();
+const BENTHANH_INTERCHANGE_COLOR = "#0f766e";
+const BENTHANH_INTERCHANGE_LABEL = "Trung chuyển dự kiến";
+const BENTHANH_INTERCHANGE_SOURCE = "https://tphcm.chinhphu.vn/thong-nhat-lam-tuyen-metro-so-2-bang-von-ngan-sach-thanh-pho-101241126110803596.htm";
+let benthanhInterchange = [];
 const fittedStationPopups = new WeakSet();
 const markerStationPopups = new WeakSet();
 const minStationMarkerZoom = 11;
@@ -355,6 +360,27 @@ function featureVisible(props) {
   return Boolean(scopeVisible && state.projects[props.project_code] !== false);
 }
 
+function benthanhInterchangeActive() {
+  return state.mode === "planning" && state.showStations && benthanhInterchange.length === 2 &&
+    benthanhInterchange.every(({ properties }) => featureVisible(properties));
+}
+
+function isBenthanhInterchangeMember(feature) {
+  return benthanhInterchange.includes(feature);
+}
+
+function plannedBenthanhNote() {
+  return `<p class="popup-note" data-planned-interchange-note><strong>${BENTHANH_INTERCHANGE_LABEL}:</strong>
+    Metro số 1 ↔ Metro số 2 (Bến Thành–Tham Lương). Hiện chưa thể đổi tàu giữa hai tuyến tại đây.
+    <a href="${BENTHANH_INTERCHANGE_SOURCE}" target="_blank" rel="noreferrer">Nguồn kế hoạch</a>.</p>`;
+}
+
+function syncPlannedInterchangeLegend() {
+  const active = benthanhInterchangeActive();
+  document.getElementById("plannedInterchangeLegend").hidden = !active || !(map.getZoom() >= minStationMarkerZoom);
+  for (const element of document.querySelectorAll("[data-planned-interchange-result]")) element.hidden = !active;
+}
+
 function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
@@ -563,7 +589,7 @@ function normalizedStationName(props) {
 
 function stationPopup(feature) {
   const { properties: props } = feature;
-  return `<h3 class="popup-title">${escapeHtml(props.station_name || "Điểm ga/stop")}</h3>${stationDetails(props, { share: Boolean(shareableStationKey(feature)) })}`;
+  return `<h3 class="popup-title">${escapeHtml(props.station_name || "Điểm ga/stop")}</h3>${benthanhInterchangeActive() && isBenthanhInterchangeMember(feature) ? plannedBenthanhNote() : ""}${stationDetails(props, { share: Boolean(shareableStationKey(feature)) })}`;
 }
 
 function stationMapPopup(feature, options = popupOptions()) {
@@ -581,9 +607,11 @@ function groupedStationPopup(features) {
   const name = normalizedStationName(entries[0].properties);
   const sameName = name && entries.every(({ properties }) => normalizedStationName(properties) === name);
   const title = sameName ? entries[0].properties.station_name : "Các ga tại điểm hiển thị này";
+  const plannedConnection = benthanhInterchangeActive() && benthanhInterchange.every((feature) => entries.includes(feature));
   return `
     <h3 class="popup-title">${escapeHtml(title)}</h3>
     <p class="popup-note">Chọn tuyến để xem chi tiết. Các điểm trùng trên bản đồ không xác nhận kết nối giữa các ga.</p>
+    ${plannedConnection ? plannedBenthanhNote() : ""}
     <div class="station-choices">
       ${entries.map(({ properties: props }) => `
         <details>
@@ -665,6 +693,7 @@ function stationRadius({ baseRadius, operating, grouped, selected }, zoom) {
 }
 
 function syncStationMarkerLayer() {
+  syncPlannedInterchangeLegend();
   const showMarkers = state.showStations && map.getZoom() >= minStationMarkerZoom;
   if (showMarkers === map.hasLayer(stationLayer)) return;
   if (showMarkers) {
@@ -684,6 +713,8 @@ function refreshStationMarkerSizes() {
     if (!info) return;
     const radius = marker.isPopupOpen() ? info.baseRadius : stationRadius(info, zoom);
     if (radius !== marker.getRadius()) marker.setRadius(radius);
+    const ring = plannedInterchangeRings.get(marker);
+    if (ring && ring.getRadius() !== radius + 3.5) ring.setRadius(radius + 3.5);
   });
 }
 
@@ -765,7 +796,26 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
         fillColor: lineStroke(props).color,
         fillOpacity: focused ? 0.95 : 0.24,
       });
-      marker.bindTooltip(escapeHtml(stationLabelText(props)), {
+      const plannedConnection = benthanhInterchangeActive() && benthanhInterchange.every((feature) => features.includes(feature));
+      if (plannedConnection) {
+        // The outer ring is decorative and shares the station layer's visibility,
+        // but only the original marker participates in hit testing and popups.
+        const ring = L.circleMarker([lat, lon], {
+          className: "planned-interchange-ring",
+          radius: marker.getRadius() + 3.5,
+          color: BENTHANH_INTERCHANGE_COLOR,
+          weight: 2,
+          opacity: focused ? 1 : 0.35,
+          fill: false,
+          interactive: false,
+        }).addTo(stationLayer);
+        plannedInterchangeRings.set(marker, ring);
+      }
+      const tooltip = [
+        stationLabelText(props),
+        plannedConnection ? BENTHANH_INTERCHANGE_LABEL : "",
+      ].filter(Boolean).join(" · ");
+      marker.bindTooltip(escapeHtml(tooltip), {
         direction: "top",
         offset: [0, -5],
         permanent: false,
@@ -1508,9 +1558,12 @@ function renderSearchResults() {
       const details = result.label ? "Metro 1 · Đang vận hành · L114" :
         [projectStatus(props.project_code, props.stage), projectStationCode(props) || props.station_code || props.project_code,
           sectionCount > 1 ? `${sectionCount} đoạn tuyến tại cùng điểm hiển thị` : props.project_name].join(" · ");
+      const interchangeLabel = isBenthanhInterchangeMember(result.feature)
+        ? `<small data-planned-interchange-result${benthanhInterchangeActive() ? "" : " hidden"}>${BENTHANH_INTERCHANGE_LABEL}</small>`
+        : "";
       button.innerHTML = `
         <span class="result-swatch result-swatch--station" style="--result-color:${escapeHtml(lineStroke(props).color)}"></span>
-        <span class="result-main"><strong>${escapeHtml(result.label || props.station_name)}</strong><small>${escapeHtml(details)}</small></span>
+        <span class="result-main"><strong>${escapeHtml(result.label || props.station_name)}</strong><small>${escapeHtml(details)}</small>${interchangeLabel}</span>
       `;
     }
     container.appendChild(button);
@@ -2108,6 +2161,21 @@ async function loadData() {
     metadata: bundle.metadata || {},
     features: features.filter((feature) => feature.properties?.feature_type === "station"),
   };
+  // Explicit source-backed membership. Co-located H.2a2 and other station pairs
+  // are not granted interchange status; an ambiguous/moved fixture fails closed.
+  const operating = stationsData.features.filter(({ properties }) =>
+    properties.project_code === "H.1a" && properties.station_code === "L101" && normalizedStationName(properties) === "ben thanh",
+  );
+  const planned = stationsData.features.filter(({ properties }) =>
+    properties.project_code === "H.2a1" && properties.station_order === 1 && normalizedStationName(properties) === "ben thanh",
+  );
+  benthanhInterchange = operating.length === 1 && planned.length === 1 &&
+    operating[0].geometry.type === "Point" && planned[0].geometry.type === "Point" &&
+    operating[0].geometry.coordinates.length === 2 && planned[0].geometry.coordinates.length === 2 &&
+    operating[0].geometry.coordinates.every((coordinate, index) =>
+      Number.isFinite(coordinate) && coordinate === planned[0].geometry.coordinates[index])
+    ? [operating[0], planned[0]]
+    : [];
   shareableStations.clear();
   for (const feature of stationsData.features) {
     const key = stationKey(feature);
