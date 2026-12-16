@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#f0d995"/><stop offset="1" stop-color="#ae8460"/></linearGradient>
+    <linearGradient id="rock" x2=".4" y2="1"><stop stop-color="#d7a975"/><stop offset="1" stop-color="#876455"/></linearGradient>
+    <radialGradient id="shadow"><stop stop-color="#31464c" stop-opacity=".36"/><stop offset="1" stop-color="#31464c" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="32" cy="55" rx="27" ry="6" fill="url(#shadow)"/>
+  <path d="m4 49 29-11 27 9-25 10z" fill="#baa488" stroke="#8e7965" stroke-width=".7" stroke-linejoin="round"/>
+  <g stroke="#846652" stroke-width=".8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m40 20 9-3 8 7v20l-11 7-4-4z" fill="#927464"/>
+    <path d="M8 48V28l7-9 4-1 4-6 6 3 5-4 5 5 5-1 5 10v23l-10 3v-9a9 9 0 0 0-18 0v8z" fill="url(#rock)"/>
+    <path d="m9 27 7-8 6-.5 2-5 4 4 6-4 4 5 6-1 4 9-6 1-4-3-7 .5-4 2-9-2-5 4z" fill="#ddba84"/>
+    <path d="M19 50v-9a12 12 0 0 1 24 0v8l-4 1v-9a8 8 0 0 0-16 0v9z" fill="url(#stone)"/>
+    <path d="M23 50V41a8 8 0 0 1 16 0v9z" fill="#5d514a"/>
+    <path d="M12 44v-9l3-3m29-2 2 3v8m-31 6 3-2m28 0 4-3" fill="none" stroke="#eac486"/>
+    <path d="M21 27q5 3 10 1m0 0q4 2 8-.5M16 31q4-.5 7 1m14 0q4-1.5 8-1" fill="none" stroke="#925447" stroke-width="1.3"/>
+    <path d="m15 24 3-5 3 .6 1 3-3 3zm23-.4 1-4 4-1 3 5-4 2z" fill="#f4d68b" stroke="#ac7957"/>
+  </g>
+</svg>

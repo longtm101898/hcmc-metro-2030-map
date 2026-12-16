@@ -42,6 +42,7 @@
     // Undefined for non-device points, null if reported accuracy is unusable.
     let deviceAccuracy;
     let armed = false;
+    let addressReturnFocus = null;
     let reopenAfterPick = false;
     let resumeAddressSearch = null;
     let requestPending = false;
@@ -60,6 +61,7 @@
     }
 
     function clearPoint() {
+      addressReturnFocus = null;
       point = null;
       markerName = "";
       selectedPlace = "";
@@ -103,6 +105,7 @@
     }
 
     function close({ returnFocus = false } = {}) {
+      const restoreAddressFocus = addressReturnFocus;
       abortLocation();
       stopPlacement();
       clearPoint();
@@ -111,7 +114,7 @@
       get("nearbyRadius").querySelector('[value="500"]').checked = true;
       panel.hidden = true;
       toggle.setAttribute("aria-expanded", "false");
-      if (returnFocus) toggle.focus({ preventScroll: true });
+      if (returnFocus && !restoreAddressFocus?.()) toggle.focus({ preventScroll: true });
       refresh();
     }
 
@@ -358,7 +361,7 @@
       mark([latLng.lng, latLng.lat], "Điểm đã ghim");
     }, true);
 
-    function dropAddressPin({ lat, lng, source, label }) {
+    function dropAddressPin({ lat, lng, source, label }, { returnFocus = null } = {}) {
       if (!model.normalizePoint([lng, lat])) return false;
       abortLocation();
       stopPlacement();
@@ -366,6 +369,7 @@
       showDrawer();
       const name = typeof label === "string" ? label.trim().slice(0, 180) : "";
       mark([lng, lat], source === "curated" ? landmarkOrigin : addressOrigin, { label: name });
+      addressReturnFocus = returnFocus;
       showPanel();
       return true;
     }

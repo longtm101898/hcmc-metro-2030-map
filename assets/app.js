@@ -61,6 +61,7 @@ let basemapPresets;
 let activeBasemap = null;
 let nearbyTool = null;
 let addressTool = null;
+let landmarkArt = null;
 
 function setupMap() {
   map = L.map("map", {
@@ -855,6 +856,7 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
 }
 
 function syncStationLabelVisibility() {
+  landmarkArt?.refresh(); // Recheck both newly placed labels and station/route visibility.
   stationLabelLayer.clearLayers();
   const visible = map.getZoom() >= 13 && state.showStations;
   if (!visible) return;
@@ -1402,12 +1404,12 @@ function findCuratedDestinations(query) {
     item.aliases.includes(key) || normalizeText(item.label) === key);
 }
 
-function chooseCuratedDestination(item) {
+function chooseCuratedDestination(item, options) {
   if (item.source === "curated") {
     clearDestinationCard();
     map.closePopup();
     focusSequence += 1;
-    return nearbyTool?.dropAddressPin(item) ?? false;
+    return nearbyTool?.dropAddressPin(item, options) ?? false;
   }
   nearbyTool?.close();
   openDestinationCard(item);
@@ -1432,6 +1434,7 @@ function clearDestinationCard() {
   if (!activeDestination) return;
   activeDestination = null;
   document.getElementById("destinationCard").hidden = true;
+  document.getElementById("destinationArtwork").removeAttribute("src");
   syncPanelState();
   scheduleUrlSync();
 }
@@ -1446,6 +1449,12 @@ function openDestinationCard(card, { moveFocus = true } = {}) {
   const exit = document.getElementById("destinationExit");
   const body = document.getElementById("destinationBody");
   const sources = document.getElementById("destinationSources");
+  const artwork = document.getElementById("destinationArtwork");
+  const artworkUrl = card.id === "ben-thanh-market" ? "./assets/landmark-art/ben-thanh-market.svg?v=213a2b38f589" :
+    card.id === "suoi-tien-park" ? "./assets/landmark-art/suoi-tien-gate.svg?v=2863a500cdad" : null;
+  artwork.hidden = !artworkUrl;
+  if (artworkUrl) artwork.src = artworkUrl;
+  else artwork.removeAttribute("src");
   title.textContent = card.label;
   headline.textContent = card.stationLabel ? "Xuống " + card.stationLabel.replace(/^Ga /, "ga ") : card.body;
   exit.textContent = card.exitLabel || "";
@@ -2292,6 +2301,23 @@ function setupLoadedControls() {
       addressTool.close();
       nearbyTool.cancelPlacement();
       nearbyTool.clearAddressPoint();
+    });
+  }
+  if (nearbyTool) {
+    landmarkArt = window.MetroLandmarkArt?.create({
+      map, leaflet: L, document, points: destinationPilot.points, stationLayer, lineLayer,
+      onExample: ({ lat, lng }) => {
+        if (isMobileLayout()) setPanelCollapsed(true, { preserveNearbyPicking: true });
+        const zoom = Math.min(18, map.getMaxZoom());
+        const offset = freeViewportCenter().subtract(map.getSize().divideBy(2));
+        const center = map.unproject(map.project([lat, lng], zoom).subtract(offset), zoom);
+        map.setView(center, zoom, { animate: false });
+      },
+      onChoose: (place, returnFocus) => {
+        if (document.body.classList.contains("nearby-picking")) return false;
+        addressTool?.close();
+        return chooseCuratedDestination(place, { returnFocus });
+      },
     });
   }
   map.on("moveend", () => {

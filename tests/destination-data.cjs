@@ -61,7 +61,7 @@ test("airport has no operating station and keeps the planned source separate", (
 });
 
 test("approximate landmark points have their own sources, not rail entrances", () => {
-  assert.deepEqual(data.points.map(({ id }) => id), ["landmark-81", "independence-palace"]);
+  assert.deepEqual(data.points.map(({ id }) => id), ["landmark-81", "independence-palace", "opera-house", "central-post-office"]);
   const aliases = data.points.flatMap(({ aliases }) => aliases);
   assert.equal(new Set([...data.cards.flatMap(({ aliases }) => aliases), ...aliases]).size,
     data.cards.flatMap(({ aliases }) => aliases).length + aliases.length);
@@ -69,6 +69,8 @@ test("approximate landmark points have their own sources, not rail entrances", (
     assert(point.lat >= 10.6 && point.lat <= 11.2 && point.lng >= 106.3 && point.lng <= 107.1);
     assert.equal(new URL(point.sourceUrl).protocol, "https:");
     assert(!Object.hasOwn(point, "exitLabel"));
+    assert(!bundle.features.some(({ geometry, properties }) => properties.feature_type === "station" &&
+      geometry.coordinates[0] === point.lng && geometry.coordinates[1] === point.lat));
   }
   assert.equal(data.points[1].venueUrl, "https://dinhdoclap.gov.vn/di-tich-lich-su-dinh-doc-lap/");
 });

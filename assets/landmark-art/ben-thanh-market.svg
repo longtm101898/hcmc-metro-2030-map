@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="stucco" x2="0" y2="1"><stop stop-color="#faeaca"/><stop offset="1" stop-color="#dec496"/></linearGradient>
+    <linearGradient id="tile" x2=".6" y2="1"><stop stop-color="#cf8468"/><stop offset="1" stop-color="#ad5546"/></linearGradient>
+    <radialGradient id="shadow"><stop stop-color="#273944" stop-opacity=".32"/><stop offset="1" stop-color="#273944" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="34" cy="55" rx="27" ry="7" fill="url(#shadow)"/>
+  <path d="m4 48 33-12 23 7-26 14z" fill="#c4b7a1" stroke="#8d8574" stroke-width=".7" stroke-linejoin="round"/>
+  <g stroke="#76584f" stroke-width=".95" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m8 29 39 3v17l-39-5z" fill="url(#stucco)"/>
+    <path d="m47 32 11-7v15l-11 9z" fill="#c6a77f"/>
+    <path d="M5 29 16 20l36 3-7 10z" fill="url(#tile)"/>
+    <path d="m45 33 7-10 7 2-12 8z" fill="#934b41"/>
+    <path d="M9 29 16 23l33 3" fill="none" stroke="#e6a284" stroke-width=".75" opacity=".8"/>
+    <path d="m12 35 6 1v7l-6-1zm28 2 4 1v8l-4-1z" fill="#937062" stroke="none"/>
+    <path d="m21 21 17 2v24l-17-2z" fill="url(#stucco)"/>
+    <path d="m38 23 6-5v24l-6 5z" fill="#bf9e72"/>
+    <path d="m19 22 7-9 8-2 11 7-7 7z" fill="#b16355"/>
+    <path d="m19 22 7-9 10 2 2 10z" fill="#d28870"/>
+    <path d="m22 23 14 2v3l-14-2z" fill="#f9efda" stroke="none"/>
+    <ellipse cx="29.8" cy="28.9" rx="5.5" ry="5.2" fill="#4f6f78" stroke="#f5e7c9" stroke-width="1.1"/>
+    <path d="M29.8 26.3v2.7l2 .6" fill="none" stroke="#fff9e9" stroke-width="1.05"/>
+    <path d="M24.8 45.4v-6.6a4.9 4.9 0 0 1 9.8 1.2v7z" fill="#70534d"/>
+    <path d="m27 46 6 .6" stroke="#b89580" stroke-width=".8"/>
+    <path d="M40.5 30l2-1.5v3l-2 1.8z" fill="#55737a" stroke="none"/>
+  </g>
+</svg>
