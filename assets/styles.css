@@ -2043,3 +2043,238 @@ body.nearby-picking #map {
   text-align: left;
   overflow-wrap: anywhere;
 }
+
+/* Operating Line 1 reference: isolated from the geographic map and drawers. */
+.map-task-actions {
+  display: contents;
+}
+
+.line1-guide-open:not([hidden]) {
+  position: fixed;
+  z-index: 850;
+  top: 72px;
+  right: 147px;
+  box-shadow: 0 3px 16px rgba(60, 60, 67, 0.16);
+}
+
+body:has(.leaflet-popup) .line1-guide-open {
+  visibility: hidden;
+}
+
+.line1-guide {
+  width: min(42rem, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  color: var(--ink);
+  background: #fff;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.line1-guide[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.line1-guide::backdrop {
+  background: rgba(13, 26, 44, 0.54);
+}
+
+.line1-guide__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.line1-guide__header h2,
+.line1-guide__body h3 {
+  margin: 0;
+}
+
+.line1-guide__header h2 {
+  font-size: clamp(1.25rem, 4vw, 1.45rem);
+}
+
+.line1-guide__eyebrow {
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.line1-guide__body {
+  min-height: 0;
+  padding: 12px 18px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.line1-guide__directions {
+  min-width: 0;
+  margin: 0 0 10px;
+  padding: 4px 0 0;
+  border: 0;
+}
+
+.line1-guide__directions legend,
+.line1-guide__body h3 {
+  font-size: 1rem;
+  font-weight: 750;
+}
+
+.line1-guide__directions .map-action {
+  margin: 2px 3px 2px 0;
+}
+
+.line1-guide__service > details,
+.line1-guide__station {
+  margin: 0 0 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #f6f9fc;
+}
+
+.line1-guide__service summary {
+  display: list-item;
+  min-height: 44px;
+  padding-block: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.line1-guide__station p,
+.line1-guide__note,
+.line1-reference__list {
+  margin-block: 6px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.line1-guide__body a {
+  color: var(--accent-ink);
+  text-underline-offset: 0.15em;
+  overflow-wrap: anywhere;
+}
+
+.line1-guide__stops {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line1-guide__stops li {
+  position: relative;
+  margin-inline-start: 10px;
+  padding-inline-start: 20px;
+}
+
+.line1-guide__stops li::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -1px;
+  width: 3px;
+  background: #0a66b7;
+  content: "";
+}
+
+.line1-guide__stops li:first-child::before {
+  inset-block-start: 50%;
+}
+
+.line1-guide__stops li:last-child::before {
+  inset-block-end: 50%;
+}
+
+.line1-guide__stop {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  text-align: start;
+}
+
+.line1-guide__stop::before {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: -5px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid #0a66b7;
+  border-radius: 50%;
+  background: #fff;
+  content: "";
+  transform: translateY(-50%);
+}
+
+.line1-guide__stop:hover,
+.line1-guide__stop[aria-pressed="true"] {
+  border-color: var(--line);
+  background: #edf5ff;
+}
+
+.line1-guide__stop[aria-pressed="true"] {
+  font-weight: 750;
+}
+
+.line1-guide__stop[aria-pressed="true"]::before {
+  background: #0a66b7;
+}
+
+@media (max-width: 760px) {
+  .map-task-actions {
+    position: fixed;
+    z-index: 850;
+    left: calc(10px + env(safe-area-inset-left));
+    bottom: calc(28px + env(safe-area-inset-bottom));
+    display: none;
+    flex-wrap: wrap;
+    gap: 5px;
+    max-width: calc(100% - 64px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+
+  body.sidebar-collapsed:not(.nearby-picking):not(:has(.leaflet-popup)) .map-task-actions {
+    display: flex;
+  }
+
+  body.sidebar-collapsed:not(.nearby-picking):not(:has(.leaflet-popup)) .map-task-actions .address-entry:not([hidden]),
+  .map-task-actions .line1-guide-open:not([hidden]) {
+    position: static;
+    max-width: 100%;
+    box-shadow: 0 3px 16px rgba(60, 60, 67, 0.16);
+  }
+
+  .line1-guide {
+    width: calc(100% - 20px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+
+  .line1-guide__header,
+  .line1-guide__body {
+    padding-inline: 12px;
+  }
+}
+
+@media (forced-colors: active) {
+  .line1-guide__stops li::before,
+  .line1-guide__stop[aria-pressed="true"]::before {
+    background: Highlight;
+  }
+
+  .line1-guide__stop::before {
+    border-color: Highlight;
+  }
+
+  .line1-guide__stop[aria-pressed="true"] {
+    border-color: Highlight;
+  }
+}

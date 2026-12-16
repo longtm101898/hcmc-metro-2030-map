@@ -2206,6 +2206,16 @@ async function loadData() {
 function setupLoadedControls() {
   setupSearch();
   setupShareButton();
+  window.MetroLine1Guide?.create({
+    document,
+    features: stationsData.features,
+    reference: window.MetroLine1Reference,
+    onMap: (index) => {
+      const mapRegion = map.getContainer();
+      mapRegion.focus({ preventScroll: true });
+      focusStation(index, { keyboardOrigin: mapRegion });
+    },
+  });
   nearbyTool = window.MetroNearby?.create({
     map,
     features: stationsData.features,
