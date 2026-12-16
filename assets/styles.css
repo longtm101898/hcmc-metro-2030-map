@@ -1669,11 +1669,8 @@ body:has(.leaflet-popup) .map-quick-actions {
   accent-color: var(--accent-ink);
 }
 
-.basemap-hint {
-  margin: -2px 3px 1px 29px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.35;
+.basemap-options label[hidden] {
+  display: none;
 }
 
 .basemap-recovery {

@@ -275,7 +275,8 @@ for (const [fixture, raw] of [['', 'satellite'], ['invalid', 'satellite'], ['', 
     only(seen, 'gray');
     await open(page);
     assert.equal(await option(page, 'satellite').isDisabled(), true);
-    await page.locator('#basemapSatelliteHint').waitFor();
+    assert.equal(await page.locator('#basemapSatelliteOption').isVisible(), false);
+    assert.equal(await page.getByText('Chưa có cấu hình MapTiler').count(), 0);
     assert.equal(params(await share(page)).has('base'), false);
     assert.equal(params(page.url()).get('stages'), '');
     assert.deepEqual(await mapCenter(page), [15,10.78415,106.70840]);

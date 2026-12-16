@@ -52,6 +52,20 @@
     return a.distanceMeters - b.distanceMeters || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   }
 
+  function groupPlannedBenthanh(results) {
+    // This is one display location, not evidence of a passenger interchange.
+    // Other same-name records (including Tao Đàn and Thủ Thiêm) stay separate.
+    const member = (project) => results.find(({ feature: { properties: props } }) =>
+      props.project_code === project && props.station_order === 1
+        && clean(props.station_name).normalize("NFC").toLowerCase() === "ga bến thành");
+    const west = member("H.2a1");
+    const east = member("H.2a2");
+    if (!west || !east || !west.feature.geometry.coordinates.every((coord, index) =>
+      coord === east.feature.geometry.coordinates[index])) return results;
+    return results.filter((row) => row !== east).map((row) => row === west
+      ? { ...row, members: [west.feature, east.feature] } : row);
+  }
+
   function findNearby(features, { point, radius, isVisible, isOperating } = {}) {
     const origin = normalizePoint(point);
     if (!origin || (radius !== 500 && radius !== 1000)
@@ -82,7 +96,7 @@
     }
     return {
       operating: operating.sort(compare).slice(0, MAX_PER_GROUP),
-      planning: planning.sort(compare).slice(0, MAX_PER_GROUP),
+      planning: groupPlannedBenthanh(planning).sort(compare).slice(0, MAX_PER_GROUP),
     };
   }
 

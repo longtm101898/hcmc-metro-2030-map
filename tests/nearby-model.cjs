@@ -81,12 +81,37 @@ test("real 2030 pins: 500 to 1000 m transition and planned-only results stay sep
   const market = [106.69682, 10.77071];
   assert.deepEqual(check(market, 500).operating.map(({ feature }) => feature.properties.station_code), ["L101"]);
   assert.deepEqual(check(market, 1000).operating.map(({ feature }) => feature.properties.station_code), ["L101", "L102"]);
-  assert.deepEqual(check(market, 500).planning.map(({ feature }) => feature.properties.project_code), ["H.2a1", "H.2a2"]);
+  const marketPlans = check(market, 500).planning;
+  assert.deepEqual(marketPlans.map(({ feature }) => feature.properties.project_code), ["H.2a1"]);
+  assert.deepEqual(marketPlans[0].members.map(({ properties }) => properties.project_code), ["H.2a1", "H.2a2"]);
+  assert.equal(check(market, 500, ({ project_code }) => project_code === "H.2a2").planning[0].members, undefined);
+  const thuThiem = check([106.74535, 10.78681], 1000, ({ project_code }) => ["H.2a2", "TT.LT"].includes(project_code));
+  assert.equal(thuThiem.planning.filter(({ feature }) => feature.properties.station_name === "Ga Thủ Thiêm").length, 2);
   const taoDan = [106.68983, 10.77339];
   const planned = check(taoDan, 500);
   assert.equal(planned.operating.length, 0);
   assert.deepEqual(planned.planning.map(({ feature }) => feature.properties.project_code), ["B.2", "H.2a1"]);
   assert.deepEqual(check(taoDan, 500, ({ project_code }) => project_code === "H.1a"), { operating: [], planning: [] });
+});
+
+test("groups only the matching Bến Thành display location before retaining three slots", () => {
+  const planning = (project_code, point, code, name) => station(code, point, {
+    station_name: name, project_code, station_order: 1,
+  });
+  const name = "Ga Bến Thành";
+  const west = planning("H.2a1", north(10), "West", name);
+  const east = planning("H.2a2", north(10), "East", name.normalize("NFD"));
+  const others = [
+    planning("H.2a1", north(30), "TaoDan", "Ga Tao Đàn"),
+    planning("H.2a1", north(40), "DanChu", "Ga Dân Chủ"),
+  ];
+  const input = [east, ...others, west];
+  const grouped = findNearby(input, opts()).planning;
+  assert.deepEqual(labels(grouped), [name, "Ga Tao Đàn", "Ga Dân Chủ"]);
+  assert.deepEqual(grouped[0].members, [west, east]);
+  assert.deepEqual(findNearby(input.slice().reverse(), opts()).planning, grouped);
+  const moved = { ...east, geometry: { type: "Point", coordinates: north(11) } };
+  assert.equal(findNearby([west, moved, ...others], opts()).planning[0].members, undefined);
 });
 
 test("classic browser script exposes the same model without module loading", () => {

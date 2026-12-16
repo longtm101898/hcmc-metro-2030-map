@@ -163,7 +163,7 @@
       const group = get(id);
       const list = group.querySelector("ol");
       const rows = document.createDocumentFragment();
-      for (const { id: key, feature, distanceMeters } of stations) {
+      for (const { id: key, feature, members = [feature], distanceMeters } of stations) {
         const props = feature.properties;
         const row = document.createElement("li");
         row.dataset.nearbyStation = key;
@@ -171,7 +171,7 @@
         name.textContent = stationName(props);
         const context = document.createElement("span");
         context.className = "nearby-station-meta";
-        context.textContent = stationMeta(props);
+        context.textContent = members.map(({ properties }) => stationMeta(properties)).join("; ");
         const distance = document.createElement("span");
         distance.className = "nearby-distance";
         distance.textContent = formatDistance(distanceMeters);

@@ -118,7 +118,7 @@ function setupBasemapControl() {
   for (const input of switcher.querySelectorAll('input[name="basemap"]')) {
     input.disabled = !basemapPresets[input.value]?.available;
   }
-  document.getElementById("basemapSatelliteHint").hidden = Boolean(basemapPresets.satellite?.available);
+  document.getElementById("basemapSatelliteOption").hidden = !basemapPresets.satellite?.available;
   const availableOption = 'input[name="basemap"]:enabled';
   const close = () => {
     switcher.open = false;
@@ -1358,6 +1358,7 @@ function isDestinationDate(value) {
 
 const destinationPilot = (() => {
   const cards = [];
+  const points = [];
   try {
     const data = JSON.parse(document.getElementById("metro-destination-data").textContent);
     const ids = new Set();
@@ -1376,11 +1377,48 @@ const destinationPilot = (() => {
       cards.push({ ...card, aliases });
       ids.add(card.id);
     }
-    return { cards, ambiguousQueries: destinationTerms(data?.ambiguousQueries) };
+    for (const point of Array.isArray(data?.points) ? data.points : []) {
+      if (!point || !isDestinationText(point.id) || ids.has(point.id) ||
+          !isDestinationText(point.label) || !isDestinationText(point.address) ||
+          !isDestinationSourceUrl(point.sourceUrl) ||
+          (point.venueUrl && !isDestinationSourceUrl(point.venueUrl)) ||
+          !Number.isFinite(point.lat) || Math.abs(point.lat) > 90 ||
+          !Number.isFinite(point.lng) || Math.abs(point.lng) > 180) continue;
+      const aliases = destinationTerms(point.aliases);
+      if (!aliases.length) continue;
+      points.push({ ...point, aliases, source: "curated" });
+      ids.add(point.id);
+    }
+    return { cards, points, ambiguousQueries: destinationTerms(data?.ambiguousQueries) };
   } catch {
-    return { cards, ambiguousQueries: [] };
+    return { cards, points, ambiguousQueries: [] };
   }
 })();
+
+function findCuratedDestinations(query) {
+  const key = normalizeText(query);
+  if (!key) return [];
+  return [...destinationPilot.cards, ...destinationPilot.points].filter((item) =>
+    item.aliases.includes(key) || normalizeText(item.label) === key);
+}
+
+function chooseCuratedDestination(item) {
+  if (item.source === "curated") {
+    clearDestinationCard();
+    map.closePopup();
+    focusSequence += 1;
+    return nearbyTool?.dropAddressPin(item) ?? false;
+  }
+  nearbyTool?.close();
+  openDestinationCard(item);
+  return true;
+}
+
+function destinationSearchDetail(item) {
+  if (item.source === "curated") return "Xem ga gần điểm này · " + item.address;
+  return item.stationLabel ? item.stationLabel + " · " + item.stationCode
+    : "Chưa có ga metro đang vận hành phục vụ sân bay";
+}
 
 function destinationStationIndex(card) {
   const project = card?.projectCode && projectByCode(card.projectCode);
@@ -1497,8 +1535,7 @@ function renderSearchResults() {
   const stationResults = stationsData.features
     .map((feature, index) => ({ type: "station", feature, index, score: stationSearchScore(feature, query) }))
     .filter(({ score }) => Number.isFinite(score));
-  const destinations = destinationPilot.cards
-    .filter((card) => card.aliases.includes(query.text))
+  const destinations = findCuratedDestinations(query.text)
     .map((card) => ({ type: "destination", card, score: -10 }));
   const ranked = [...destinations, ...projectResults, ...groupStationNameResults(stationResults, query)]
     .sort((a, b) => a.score - b.score ||
@@ -1552,7 +1589,7 @@ function renderSearchResults() {
       swatch.setAttribute("aria-hidden", "true");
       main.className = "result-main";
       name.textContent = card.label;
-      detail.textContent = "Điểm đến · " + (card.stationLabel ? card.stationLabel + " · " + card.stationCode : "Chưa có ga metro đang vận hành phục vụ sân bay");
+      detail.textContent = "Điểm đến · " + destinationSearchDetail(card);
       main.append(name, detail);
       button.append(swatch, main);
     } else if (result.type === "project") {
@@ -1732,7 +1769,7 @@ function chooseSearchResult(index, { keyboard = false } = {}) {
   if (keyboard) input.focus();
   clearSearchResults();
   if (result.type === "destination") {
-    openDestinationCard(result.card);
+    chooseCuratedDestination(result.card);
     return;
   }
   if (result.type === "project") {
@@ -2245,7 +2282,10 @@ function setupLoadedControls() {
         clearDestinationCard();
         clearSearchResults();
       },
-      onChoose: (result) => nearbyTool.dropAddressPin(result),
+      findCurated: findCuratedDestinations,
+      landmark: destinationPilot.points.find(({ id }) => id === "landmark-81"),
+      onChoose: (result) => result.source === "curated" || result.sources
+        ? chooseCuratedDestination(result) : nearbyTool.dropAddressPin(result),
       onManual: (onCancel) => nearbyTool.pickOnMap(onCancel),
     });
     window.addEventListener("pagehide", () => {

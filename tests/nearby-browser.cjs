@@ -234,6 +234,27 @@ test('distinct planned results, exact 500/1000 bounds and no autozoom', async t=
   await noLeak(seen);
 });
 
+test('Bến Thành is one planned nearby location while retaining both visible routes', async t => {
+  const benThanh = [10.77071,106.69682];
+  const seen = await setup(t,{hash:at(benThanh)});
+  const {page} = seen;
+  await openNearby(page);
+  await button(page,'Arm').press('Enter');
+  await placement(page).waitFor();
+  await tapMap(page,benThanh);
+  await contains(operating(page),/Bến Thành/i);
+  await contains(planning(page),/Bến Thành/i);
+  const benThanhPlan = planning(page).filter({hasText:/Bến Thành/i});
+  assert.equal(await benThanhPlan.count(),1);
+  assert.match(await benThanhPlan.innerText(),/H\.2a1[\s\S]*H\.2a2/);
+  await page.locator('.project-item[data-project="H.2a1"] .project-checkbox').uncheck();
+  assert.equal(await benThanhPlan.count(),1);
+  assert.match(await benThanhPlan.innerText(),/H\.2a2/);
+  assert.doesNotMatch(await benThanhPlan.innerText(),/H\.2a1/);
+  assert.equal(await operating(page).filter({hasText:/Bến Thành/i}).count(),1);
+  await noLeak(seen);
+});
+
 test('results follow actual layer, route and service filters but not the marker checkbox',async t=>{
   const seen=await setup(t,{hash:at(taoDan)});
   const {page}=seen;
