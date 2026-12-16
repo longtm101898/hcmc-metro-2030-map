@@ -10,8 +10,8 @@ const data = JSON.parse(blocks[0][1]);
 const bundle = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/metro-network-bundle.geojson"), "utf8"));
 const [market, park, airport] = data.cards;
 
-test("static pilot exposes exactly three curated cards with dated sources", () => {
-  assert.deepEqual(data.cards.map(({ id }) => id), ["ben-thanh-market", "suoi-tien-park", "tan-son-nhat-airport"]);
+test("static pilot exposes curated cards with dated sources", () => {
+  assert.deepEqual(data.cards.map(({ id }) => id), ["ben-thanh-market", "suoi-tien-park", "tan-son-nhat-airport", "union-square"]);
   const aliases = data.cards.flatMap(({ aliases }) => aliases);
   assert.equal(new Set(aliases).size, aliases.length);
   assert(aliases.every((alias) => /^[a-z ]+$/.test(alias) && alias.trim() === alias));
@@ -58,6 +58,19 @@ test("airport has no operating station and keeps the planned source separate", (
   assert(bundle.metadata.projects.some(({ code, stage }) => code === "H.6a" && stage === "2030"));
   assert.equal(airport.sources.length, 2);
   assert.doesNotMatch(airport.body, /\d{4}|dự kiến|khởi công/i);
+});
+
+test("approximate landmark points have their own sources, not rail entrances", () => {
+  assert.deepEqual(data.points.map(({ id }) => id), ["landmark-81", "independence-palace"]);
+  const aliases = data.points.flatMap(({ aliases }) => aliases);
+  assert.equal(new Set([...data.cards.flatMap(({ aliases }) => aliases), ...aliases]).size,
+    data.cards.flatMap(({ aliases }) => aliases).length + aliases.length);
+  for (const point of data.points) {
+    assert(point.lat >= 10.6 && point.lat <= 11.2 && point.lng >= 106.3 && point.lng <= 107.1);
+    assert.equal(new URL(point.sourceUrl).protocol, "https:");
+    assert(!Object.hasOwn(point, "exitLabel"));
+  }
+  assert.equal(data.points[1].venueUrl, "https://dinhdoclap.gov.vn/di-tich-lich-su-dinh-doc-lap/");
 });
 
 test("pilot does not fetch or retain a second dataset", () => {

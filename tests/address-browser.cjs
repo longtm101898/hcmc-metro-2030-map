@@ -199,7 +199,7 @@ test('429, offline and URL navigation stay clear; local Metro search still works
   await page.getByText(/đang giới hạn lượt tìm/).waitFor();
   assert.equal(requests.length, 1);
   await context.setOffline(true);
-  await page.locator('#addressQuery').fill('Dinh Độc Lập');
+  await page.locator('#addressQuery').fill('Bến Nhà Rồng');
   await page.locator('#addressSubmit').click();
   await page.getByText(/đang ngoại tuyến/).waitFor();
   assert.equal(requests.length, 1);
@@ -218,7 +218,7 @@ test('known landmark does not query the provider, wrong named results are not ac
   const { page, requests, errors } = await setup(t, {
     reply: route => route.fulfill({ json: {
       type: 'FeatureCollection', features: [
-        { ...fixture.features[0], place_name: 'Đường Độc Lập, Phường Phú Mỹ' },
+        { ...fixture.features[0], place_name: 'Đường Nhà Rồng, Phường Phú Mỹ' },
         { ...fixture.features[0], place_name: '81, Khu phố 24, Phường Tăng Nhơn Phú' },
       ],
     } }),
@@ -228,7 +228,7 @@ test('known landmark does not query the provider, wrong named results are not ac
   await page.locator('#addressSubmit').click();
   assert.match(await page.locator('#addressResults').innerText(), /Landmark 81[\s\S]*Địa điểm xác minh/);
   assert.equal(requests.length, 0);
-  await page.locator('#addressQuery').fill('Dinh Độc Lập');
+  await page.locator('#addressQuery').fill('Bến Nhà Rồng');
   await page.locator('#addressSubmit').click();
   await page.getByText(/Không thấy kết quả đủ khớp/).waitFor();
   assert.equal(await page.locator('#addressResults button').count(), 0);
@@ -338,13 +338,13 @@ test('a failed address offers an in-view pin, and cancel returns to the unsent e
   const { page, requests, errors } = await setup(t, {
     touch: true, viewport: { width: 320, height: 568 }, reply: route => route.fulfill({
       json: { type: 'FeatureCollection', features: [
-        { ...fixture.features[0], place_name: 'Đường Độc Lập, Phường Phú Mỹ' },
+        { ...fixture.features[0], place_name: 'Đường Nhà Rồng, Phường Phú Mỹ' },
       ] },
     }),
   });
   const start = new URL(page.url()).hash;
   await page.locator('#addressToggle').tap();
-  await page.locator('#addressQuery').fill('Dinh Độc Lập');
+  await page.locator('#addressQuery').fill('Bến Nhà Rồng');
   await page.locator('#addressSubmit').tap();
   await page.getByText(/Không thấy kết quả đủ khớp/).waitFor();
   const status = await page.locator('#addressStatus').boundingBox();
@@ -361,7 +361,7 @@ test('a failed address offers an in-view pin, and cancel returns to the unsent e
     else await page.locator('#nearbyCancel').tap();
     await page.locator('#addressPanel').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#nearbyPlacement').isVisible(), false);
-    assert.equal(await page.locator('#addressQuery').inputValue(), 'Dinh Độc Lập');
+    assert.equal(await page.locator('#addressQuery').inputValue(), 'Bến Nhà Rồng');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'addressManual');
     assert.match(await page.locator('#addressStatus').innerText(), /Đã hủy đặt ghim/);
     assert.equal(requests.length, 1);
@@ -381,13 +381,47 @@ test('a failed address offers an in-view pin, and cancel returns to the unsent e
   assert.deepEqual(errors, []);
 });
 
-test('generic station search can point to the separate local destination finder without a new query', async t => {
-  const { page, requests } = await setup(t, { configured: false });
-  await page.locator('#projectSearch').fill('Landmark 81');
-  assert.match(await page.locator('#searchResults').innerText(), /Mở mục “Điểm đến”/);
-  await page.locator('#addressToggle').click();
-  assert.equal(await page.locator('#addressQuery').inputValue(), '');
-  await page.locator('#addressLandmark').click();
-  assert.match(await page.locator('#nearbyClosestOperating').innerText(), /Tân Cảng/);
+test('both search surfaces open the same verified point or transit card without geocoding', async t => {
+  const { page, requests, errors } = await setup(t);
+  const input = page.locator('#projectSearch');
+  const rows = [
+    { query: 'landmark81', label: 'Landmark 81', point: true },
+    { query: 'dinh doc lap', label: 'Dinh Độc Lập', point: true },
+    { query: 'Chợ Bến Thành', label: 'Chợ Bến Thành', details: /Lối 3/ },
+    { query: 'Tân Sơn Nhất', label: 'Sân bay Tân Sơn Nhất', details: /Chưa có ga metro đang vận hành/ },
+    { query: 'Union Square', label: 'Union Square', details: /Lối 4/ },
+  ];
+  for (const [fromMain, row] of [true, false].flatMap(fromMain => rows.map(row => [fromMain, row]))) {
+    if (fromMain) {
+      await input.fill(row.query);
+      const first = page.locator('#searchResults [role="option"]').first();
+      await first.waitFor();
+      assert.ok((await first.innerText()).includes(row.label), row.query);
+      await input.press('Enter');
+    } else {
+      await page.locator('#addressToggle').click();
+      await page.locator('#addressQuery').fill(row.query);
+      await page.locator('#addressSubmit').click();
+      await page.locator('#addressResults').getByRole('button', { name: row.label, exact: true }).click();
+    }
+    await page.locator('#addressPanel').waitFor({ state: 'hidden' });
+    if (row.point) {
+      await page.locator('#nearbyResults').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('#nearbyPlaceName').innerText(), row.label);
+      if (row.label === 'Landmark 81') {
+        assert.match(await page.locator('#nearbyClosestOperating').innerText(), /Tân Cảng/);
+      }
+      assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).has('detail'), false);
+      await page.locator('#nearbyClose').click();
+    } else {
+      await page.locator('#destinationCard').waitFor();
+      assert.equal(await page.locator('#destinationTitle').innerText(), row.label);
+      assert.match(await page.locator('#destinationCard').innerText(), row.details);
+      assert.equal(await page.locator('#nearbyPanel').isVisible(), false);
+      await page.locator('#destinationClose').click();
+    }
+    await input.fill('');
+  }
   assert.equal(requests.length, 0);
+  assert.deepEqual(errors, []);
 });

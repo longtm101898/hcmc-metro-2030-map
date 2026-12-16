@@ -44,7 +44,7 @@
       window.metroBundlePromise.catch(() => {});
     </script>
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" onerror="window.showMetroStartupFailure()" />
-    <link rel="stylesheet" href="./assets/styles.css?v=907f44d165a5" onerror="window.showMetroStartupFailure()" />
+    <link rel="stylesheet" href="./assets/styles.css?v=fee9ef63c6bd" onerror="window.showMetroStartupFailure()" />
   </head>
   <body>
     <div id="map" role="region" aria-label="Bản đồ metro TP.HCM"></div>
@@ -64,8 +64,7 @@
         <legend class="visually-hidden">Chọn bản đồ nền</legend>
         <label><input type="radio" name="basemap" value="gray" checked /> <span>Xám</span></label>
         <label><input type="radio" name="basemap" value="streets" /> <span>Đường phố</span></label>
-        <label><input type="radio" name="basemap" value="satellite" aria-describedby="basemapSatelliteHint" disabled /> <span>Vệ tinh</span></label>
-        <p id="basemapSatelliteHint" class="basemap-hint">Chưa có cấu hình MapTiler cho ảnh vệ tinh.</p>
+        <label id="basemapSatelliteOption" hidden><input type="radio" name="basemap" value="satellite" disabled /> <span>Vệ tinh</span></label>
         <label><input type="radio" name="basemap" value="none" /> <span>Không nền</span></label>
       </fieldset>
     </details>
@@ -355,7 +354,9 @@
       "label": "Sân bay Tân Sơn Nhất",
       "aliases": [
         "san bay tan son nhat",
-        "tan son nhat airport"
+        "tan son nhat airport",
+        "tan son nhat",
+        "tsn airport"
       ],
       "projectCode": null,
       "stationCode": null,
@@ -376,22 +377,75 @@
           "url": "https://tphcm.chinhphu.vn/chuan-bi-khoi-cong-them-3-tuyen-metro-dai-gan-91-km-101261002170840728.htm"
         }
       ]
+    },
+    {
+      "id": "union-square",
+      "label": "Union Square",
+      "aliases": [
+        "union square",
+        "union square sai gon"
+      ],
+      "projectCode": "H.1a",
+      "stationCode": "L102",
+      "stationLabel": "Ga Nhà Hát Thành Phố",
+      "exitLabel": "Lối 4 · nối thẳng vào tầng hầm Union Square",
+      "body": "Union Square ở 171 Đồng Khởi. Đây là lối kết nối với tòa nhà, không phải giờ mở cửa của ga.",
+      "checkedAt": "2026-12-16",
+      "sourceLabel": "Union Square · Kết nối trực tiếp với Metro số 1",
+      "sourceUrl": "https://unionsquare.vn/vi/tieng-viet-ket-noi-truc-tiep-voi-metro-so-1-buoc-chuyen-moi-giua-long-sai-gon/",
+      "sources": [
+        {
+          "label": "Union Square · Kết nối trực tiếp với Metro số 1",
+          "url": "https://unionsquare.vn/vi/tieng-viet-ket-noi-truc-tiep-voi-metro-so-1-buoc-chuyen-moi-giua-long-sai-gon/"
+        }
+      ]
     }
   ],
   "ambiguousQueries": [
     "suoi tien"
+  ],
+  "points": [
+    {
+      "id": "landmark-81",
+      "label": "Landmark 81",
+      "aliases": [
+        "landmark 81",
+        "landmark81",
+        "vinpearl landmark 81",
+        "vinpearl landmark 81 autograph collection"
+      ],
+      "address": "720A Điện Biên Phủ, phường Thạnh Mỹ Tây",
+      "lat": 10.794981516788527,
+      "lng": 106.72205374647484,
+      "sourceUrl": "https://www.marriott.com/vi/hotels/sgnak-vinpearl-landmark-81-autograph-collection/overview/"
+    },
+    {
+      "id": "independence-palace",
+      "label": "Dinh Độc Lập",
+      "aliases": [
+        "dinh doc lap",
+        "hoi truong thong nhat",
+        "independence palace",
+        "reunification palace"
+      ],
+      "address": "135 Nam Kỳ Khởi Nghĩa",
+      "lat": 10.777,
+      "lng": 106.695389,
+      "sourceUrl": "https://www.wikidata.org/wiki/Q933384",
+      "venueUrl": "https://dinhdoclap.gov.vn/di-tich-lich-su-dinh-doc-lap/"
+    }
   ]
 }
     </script>
     <script type="application/json" id="metro-basemap-config">{}</script>
     <script src="./vendor/leaflet/leaflet.js" defer onerror="window.showMetroStartupFailure()"></script>
     <script src="./assets/basemap-presets.js?v=e7033f37657d" defer></script>
-    <script src="./assets/metro-nearby-model.js?v=fe716a232674" defer></script>
-    <script src="./assets/metro-nearby.js?v=b81b36acb59c" defer></script>
+    <script src="./assets/metro-nearby-model.js?v=0657722fdb26" defer></script>
+    <script src="./assets/metro-nearby.js?v=644dacc61d17" defer></script>
     <script src="./assets/metro-address-provider.js?v=92f377587b04" defer></script>
-    <script src="./assets/metro-address-search.js?v=64b628f12807" defer></script>
+    <script src="./assets/metro-address-search.js?v=a2a0ae434cc2" defer></script>
     <script src="./assets/metro-line1-reference.js?v=e9ecd1f0ee22" defer></script>
     <script src="./assets/metro-line1-guide.js?v=f9c78c8227ae" defer></script>
-    <script src="./assets/app.js?v=7e7c7eb4226c" defer onerror="window.showMetroStartupFailure()"></script>
+    <script src="./assets/app.js?v=039fe886a470" defer onerror="window.showMetroStartupFailure()"></script>
   </body>
 </html>

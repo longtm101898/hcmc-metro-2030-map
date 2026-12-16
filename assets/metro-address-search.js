@@ -8,19 +8,9 @@
     "invalid-query": "Nhập tên địa điểm hoặc địa chỉ từ 3 đến 120 ký tự, không nhập tọa độ.",
   });
 
-  // Operator-published approximate point, not a walking entrance.
-  const landmark = Object.freeze({
-    id: "landmark-81", label: "Landmark 81",
-    address: "720A Điện Biên Phủ, phường Thạnh Mỹ Tây",
-    lat: 10.794981516788527, lng: 106.72205374647484,
-    source: "curated",
-    sourceUrl: "https://www.marriott.com/vi/hotels/sgnak-vinpearl-landmark-81-autograph-collection/overview/",
-  });
   const normalize = (value) => value.normalize("NFD").replace(/\p{M}/gu, "")
     .toLowerCase().replace(/đ/g, "d").replace(/[^a-z0-9]+/g, " ").trim();
-  const landmarkAliases = new Set(["landmark 81", "landmark81", "vinpearl landmark 81", "vinpearl landmark 81 autograph collection"]);
   const primary = (value) => normalize(value.split(",")[0]);
-  const isKnown = (query) => landmarkAliases.has(primary(query));
   const roadWord = /^(?:duong|street|road|hem|ngo|alley) /u;
   const houseWord = /^\d+[a-z]?$/u;
 
@@ -43,7 +33,7 @@
     });
   }
 
-  function create({ provider, showDrawer, onOpen, onChoose, onManual }) {
+  function create({ provider, findCurated, landmark, showDrawer, onOpen, onChoose, onManual }) {
     const get = (id) => document.getElementById(id);
     const toggle = get("addressToggle");
     const entry = get("addressEntry");
@@ -54,6 +44,8 @@
     const list = get("addressResults");
     const submit = get("addressSubmit");
     const suggestions = get("addressSuggestions");
+    const landmarkButton = get("addressLandmark");
+    landmarkButton.hidden = !landmark;
     const manual = get("addressManual");
     let current = null;
 
@@ -89,7 +81,7 @@
       panel.hidden = false;
       toggle.setAttribute("aria-expanded", "true");
       panel.parentElement.scrollTop = 0;
-      if (!focusInput) revealInsideDrawer(get("addressLandmark"));
+      if (!focusInput && landmark) revealInsideDrawer(landmarkButton);
       (focusInput ? input : get("addressHeading")).focus({ preventScroll: true });
     }
 
@@ -118,6 +110,16 @@
           source.rel = "noopener noreferrer";
           source.textContent = "Nguồn vị trí";
           detail.append("Địa điểm xác minh · " + item.address + " · ", source);
+          if (item.venueUrl) {
+            const venue = source.cloneNode();
+            venue.href = item.venueUrl;
+            venue.textContent = "Trang địa điểm";
+            detail.append(" · ", venue);
+          }
+        } else if (item.sources) {
+          detail.textContent = item.stationLabel
+            ? [item.stationLabel, item.exitLabel].join(" · ")
+            : item.body;
         } else {
           detail.textContent = "Kết quả từ MapTiler · kiểm tra đúng địa chỉ trước khi chọn";
         }
@@ -127,7 +129,7 @@
       list.replaceChildren(rows);
       list.hidden = !results.length;
       suggestions.hidden = Boolean(results.length);
-      if (results.length) status.textContent = `Có ${results.length} kết quả. Chọn một địa điểm để xem ga gần đó.`;
+      if (results.length) status.textContent = `Có ${results.length} kết quả. Chọn một địa điểm để xem thông tin.`;
       else recover("Không thấy kết quả đủ khớp. Hãy thử địa chỉ cụ thể hoặc ghim trên bản đồ.");
     }
 
@@ -139,7 +141,11 @@
     }
 
     function choose(item) {
-      if (!onChoose(item)) recover("Không ghim được điểm này. Bạn có thể ghim trên bản đồ.");
+      if (!onChoose(item)) {
+        recover("Không mở được điểm này. Bạn có thể ghim trên bản đồ.");
+        return;
+      }
+      if (!panel.hidden && item.sources) close();
     }
 
     form.addEventListener("submit", async (event) => {
@@ -152,8 +158,9 @@
         input.focus({ preventScroll: true });
         return;
       }
-      if (isKnown(query)) {
-        showResults([landmark]);
+      const curated = findCurated(query);
+      if (curated.length) {
+        showResults(curated);
         return;
       }
       if (!provider) {
@@ -188,7 +195,7 @@
     });
     toggle.addEventListener("click", () => panel.hidden ? open() : close({ returnFocus: true }));
     get("addressClose").addEventListener("click", () => close({ returnFocus: true }));
-    get("addressLandmark").addEventListener("click", () => choose(landmark));
+    if (landmark) landmarkButton.addEventListener("click", () => choose(landmark));
     manual.addEventListener("click", () => {
       // Hold the text only while picking. No repeat request on Cancel or Escape.
       const retryText = input.value;
