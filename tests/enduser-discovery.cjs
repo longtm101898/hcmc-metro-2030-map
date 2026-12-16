@@ -282,6 +282,7 @@ async function mapProfile(page) {
     const center = map.getCenter();
     const hash = new URLSearchParams(location.hash.slice(1));
     hash.delete('q'); // Typing already uses the original map search-query hash key.
+    hash.delete('detail'); // Selected destination is explicitly shareable; compare only map state here.
     return { center: [center.lat, center.lng, map.getZoom()], mode: state.mode,
       stages: state.stages, projects: state.projects, stationToggle: state.showStations,
       focus: state.focusProject, hash: hash.toString() };
