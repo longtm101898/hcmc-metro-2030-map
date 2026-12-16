@@ -147,7 +147,7 @@ python scripts/build_network_bundle.py
 `extract_ttlt_feed.py` expects a DXF converted from the public consultation DWG (for example with ODA File Converter), then writes `data/ttlt-feed-2026.geojson`. The CAD/PDF source files are linked above rather than committed.
 
 ### Hình địa danh
-Use **Bản đồ nền → Hình địa danh** to opt into decorative, locally hosted isometric artwork at zoom 15 and above. Landmark 81 and Dinh Độc Lập use the existing verified destination reference points, not entrance coordinates. The map still prioritizes transit lines, stations, labels, the map controls, and manual pinning. Opening an illustration finds nearby stations without adding a location to the share link. Chợ Bến Thành art appears only in its existing destination card.
+Use **Bản đồ nền → Hình địa danh** to opt into decorative, locally hosted isometric artwork at zoom 15 and above. Map artwork uses destination reference coordinates, not station or entrance coordinates. The two downtown additions, Nhà hát Thành phố and Bưu điện Trung tâm Sài Gòn, use midpoints from their attributed OpenStreetMap building footprints. The map still prioritizes transit lines, stations, labels, the map controls, and manual pinning. Opening an illustration finds nearby stations without adding a location to the share link. Chợ Bến Thành and Khu du lịch Suối Tiên artwork appears only in their existing destination cards.
 
 ## Regression checks
 

@@ -1450,9 +1450,11 @@ function openDestinationCard(card, { moveFocus = true } = {}) {
   const body = document.getElementById("destinationBody");
   const sources = document.getElementById("destinationSources");
   const artwork = document.getElementById("destinationArtwork");
-  artwork.hidden = card.id !== "ben-thanh-market";
-  if (artwork.hidden) artwork.removeAttribute("src");
-  else artwork.src = "./assets/landmark-art/ben-thanh-market.svg?v=213a2b38f589";
+  const artworkUrl = card.id === "ben-thanh-market" ? "./assets/landmark-art/ben-thanh-market.svg?v=213a2b38f589" :
+    card.id === "suoi-tien-park" ? "./assets/landmark-art/suoi-tien-gate.svg?v=2863a500cdad" : null;
+  artwork.hidden = !artworkUrl;
+  if (artworkUrl) artwork.src = artworkUrl;
+  else artwork.removeAttribute("src");
   title.textContent = card.label;
   headline.textContent = card.stationLabel ? "Xuống " + card.stationLabel.replace(/^Ga /, "ga ") : card.body;
   exit.textContent = card.exitLabel || "";

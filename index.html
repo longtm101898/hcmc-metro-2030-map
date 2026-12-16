@@ -44,7 +44,7 @@
       window.metroBundlePromise.catch(() => {});
     </script>
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" onerror="window.showMetroStartupFailure()" />
-    <link rel="stylesheet" href="./assets/styles.css?v=16b795290c8b" onerror="window.showMetroStartupFailure()" />
+    <link rel="stylesheet" href="./assets/styles.css?v=227f2a03573a" onerror="window.showMetroStartupFailure()" />
   </head>
   <body>
     <div id="map" role="region" aria-label="Bản đồ metro TP.HCM"></div>
@@ -56,22 +56,28 @@
       <p id="mapEmptyMessage" role="status">Không có tuyến đang hiển thị.</p>
       <button id="restoreLayers" class="map-action" type="button">Bật lại lớp mặc định</button>
     </div>
-    <details id="basemapSwitcher" class="basemap-switcher" hidden>
-      <summary id="basemapToggle" class="map-action" aria-label="Bản đồ nền: Xám">
-        <span class="basemap-toggle-text"><span class="basemap-prefix">Bản đồ nền: </span><span class="basemap-prefix-compact">Nền: </span><span id="basemapToggleLabel">Xám</span></span>
-      </summary>
-      <fieldset class="basemap-options">
-        <legend class="visually-hidden">Chọn bản đồ nền</legend>
-        <label><input type="radio" name="basemap" value="gray" checked /> <span>Xám</span></label>
-        <label><input type="radio" name="basemap" value="streets" /> <span>Đường phố</span></label>
-        <label id="basemapSatelliteOption" hidden><input type="radio" name="basemap" value="satellite" disabled /> <span>Vệ tinh</span></label>
-        <label><input type="radio" name="basemap" value="none" /> <span>Không nền</span></label>
-        <div id="landmarkArtOption" class="landmark-art-option" role="group" aria-label="Lớp minh họa" hidden>
-          <label><input id="landmarkArtToggle" type="checkbox" aria-describedby="landmarkArtStatus" /> Hình địa danh</label>
-          <p id="landmarkArtStatus" class="landmark-art-status" role="status">Phóng to bản đồ để xem hình địa danh.</p>
-        </div>
-      </fieldset>
-    </details>
+    <div class="map-control-row">
+      <div class="map-task-actions">
+        <button id="addressEntry" class="map-action address-entry" type="button" aria-controls="addressPanel" hidden>Tìm ga gần điểm đến</button>
+        <button id="line1GuideOpen" class="map-action line1-guide-open" type="button" aria-haspopup="dialog" aria-controls="line1Guide" hidden>Đi Metro 1</button>
+      </div>
+      <details id="basemapSwitcher" class="basemap-switcher" hidden>
+        <summary id="basemapToggle" class="map-action" aria-label="Bản đồ nền: Xám">
+          <span class="basemap-toggle-text"><span class="basemap-prefix">Bản đồ nền: </span><span class="basemap-prefix-compact">Nền: </span><span id="basemapToggleLabel">Xám</span></span>
+        </summary>
+        <fieldset class="basemap-options">
+          <legend class="visually-hidden">Chọn bản đồ nền</legend>
+          <label><input type="radio" name="basemap" value="gray" checked /> <span>Xám</span></label>
+          <label><input type="radio" name="basemap" value="streets" /> <span>Đường phố</span></label>
+          <label id="basemapSatelliteOption" hidden><input type="radio" name="basemap" value="satellite" disabled /> <span>Vệ tinh</span></label>
+          <label><input type="radio" name="basemap" value="none" /> <span>Không nền</span></label>
+          <div id="landmarkArtOption" class="landmark-art-option" role="group" aria-label="Lớp minh họa" hidden>
+            <label><input id="landmarkArtToggle" type="checkbox" aria-describedby="landmarkArtStatus" /> Hình địa danh</label>
+            <p id="landmarkArtStatus" class="landmark-art-status" role="status">Phóng to bản đồ để xem hình địa danh.</p>
+          </div>
+        </fieldset>
+      </details>
+    </div>
     <div id="basemapStatus" class="visually-hidden" role="status"></div>
     <div id="basemapNotice" class="basemap-notice" hidden>
       <p id="basemapMessage" role="status"></p>
@@ -87,10 +93,6 @@
       <button id="nearbyCancel" class="map-action" type="button">Hủy ghim</button>
     </div>
 
-    <div class="map-task-actions">
-      <button id="addressEntry" class="map-action address-entry" type="button" aria-controls="addressPanel" hidden>Tìm ga gần điểm đến</button>
-      <button id="line1GuideOpen" class="map-action line1-guide-open" type="button" aria-haspopup="dialog" aria-controls="line1Guide" hidden>Đi Metro 1</button>
-    </div>
 
     <dialog id="line1Guide" class="line1-guide" aria-labelledby="line1GuideTitle">
       <header class="line1-guide__header">
@@ -147,11 +149,11 @@
             <h2 id="destinationTitle" tabindex="-1"></h2>
             <button id="destinationClose" type="button" class="destination-card__button" aria-label="Đóng thẻ điểm đến">Đóng</button>
           </header>
-          <img id="destinationArtwork" class="destination-card__artwork" alt="" width="64" height="64" hidden />
           <p id="destinationHeadline" class="destination-card__headline"></p>
           <p id="destinationExit" class="destination-card__exit" hidden></p>
           <p id="destinationBody" class="destination-card__note" hidden></p>
           <button id="destinationShowStation" type="button" class="destination-card__button" hidden>Xem ga</button>
+          <img id="destinationArtwork" class="destination-card__artwork" alt="" width="64" height="64" hidden />
           <div id="destinationSources" class="destination-card__sources"></div>
         </section>
         <section id="addressPanel" class="nearby-panel address-panel" aria-labelledby="addressHeading" hidden>
@@ -438,6 +440,34 @@
       "lng": 106.695389,
       "sourceUrl": "https://www.wikidata.org/wiki/Q933384",
       "venueUrl": "https://dinhdoclap.gov.vn/di-tich-lich-su-dinh-doc-lap/"
+    },
+    {
+      "id": "opera-house",
+      "label": "Nhà hát Lớn Sài Gòn",
+      "aliases": [
+        "cong trinh nha hat thanh pho",
+        "nha hat thanh pho ho chi minh"
+      ],
+      "address": "7 Công trường Lam Sơn",
+      "lat": 10.77671,
+      "lng": 106.70322,
+      "sourceUrl": "https://www.openstreetmap.org/way/801710792",
+      "venueUrl": "https://www.hbso.org.vn/lien-he.html"
+    },
+    {
+      "id": "central-post-office",
+      "label": "Bưu điện Trung tâm Sài Gòn",
+      "aliases": [
+        "buu dien trung tam",
+        "buu dien sai gon",
+        "saigon central post office",
+        "central post office"
+      ],
+      "address": "2 Công trường Công xã Paris",
+      "lat": 10.77998,
+      "lng": 106.70002,
+      "sourceUrl": "https://www.openstreetmap.org/way/39514793",
+      "venueUrl": "https://vnpost.vn/vi/guong-dien-hinh-hoc-va-lam-theo-bac/buu-dien-tp-ho-chi-minh-lot-top-buu-dien-dep-nhat-the-gioi"
     }
   ]
 }
@@ -451,7 +481,7 @@
     <script src="./assets/metro-address-search.js?v=a2a0ae434cc2" defer></script>
     <script src="./assets/metro-line1-reference.js?v=e9ecd1f0ee22" defer></script>
     <script src="./assets/metro-line1-guide.js?v=f9c78c8227ae" defer></script>
-    <script src="./assets/metro-landmark-art.js?v=edbd3e1fdc56" defer></script>
-    <script src="./assets/app.js?v=3df12e812792" defer onerror="window.showMetroStartupFailure()"></script>
+    <script src="./assets/metro-landmark-art.js?v=7bf1a06d49d9" defer></script>
+    <script src="./assets/app.js?v=adef066220bf" defer onerror="window.showMetroStartupFailure()"></script>
   </body>
 </html>

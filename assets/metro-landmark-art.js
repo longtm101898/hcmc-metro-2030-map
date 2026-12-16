@@ -10,6 +10,8 @@
   const ART_FILES = Object.freeze({
     "landmark-81": "landmark-81.svg?v=91f9cf47cba2",
     "independence-palace": "dinh-doc-lap.svg?v=5b79f8e6804f",
+    "opera-house": "opera-house.svg?v=002574336fce",
+    "central-post-office": "central-post-office.svg?v=79a7a10b3199",
   });
   const intersects = (a, b) => a.left < b.right && a.right > b.left
     && a.top < b.bottom && a.bottom > b.top;
@@ -74,7 +76,7 @@
     pane.classList.add("landmark-art-pane");
     const markers = new Map();
     const unavailable = new Set();
-    const uiSelector = ".leaflet-control, .leaflet-tooltip, #sidebar, #panelToggle, #basemapSwitcher, #basemapSwitcher[open] .basemap-options, .map-task-actions, #basemapNotice, #destinationCard, #startupNotice, #mapEmpty";
+    const uiSelector = ".leaflet-control, .leaflet-tooltip, #sidebar, #panelToggle, #basemapSwitcher, #basemapSwitcher[open] .basemap-options, .map-task-actions, #line1GuideOpen, #addressEntry, #fitAllNetwork, .map-quick-actions, #basemapNotice, #destinationCard, #startupNotice, #mapEmpty";
     let enabled = false;
     let moving = false;
     let pending = false;
