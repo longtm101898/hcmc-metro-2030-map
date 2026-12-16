@@ -8,7 +8,42 @@
     "invalid-query": "Nhập tên địa điểm hoặc địa chỉ từ 3 đến 120 ký tự, không nhập tọa độ.",
   });
 
-  function create({ provider, onOpen, onChoose }) {
+  // Operator-published approximate point, not a walking entrance.
+  const landmark = Object.freeze({
+    id: "landmark-81", label: "Landmark 81",
+    address: "720A Điện Biên Phủ, phường Thạnh Mỹ Tây",
+    lat: 10.794981516788527, lng: 106.72205374647484,
+    source: "curated",
+    sourceUrl: "https://www.marriott.com/vi/hotels/sgnak-vinpearl-landmark-81-autograph-collection/overview/",
+  });
+  const normalize = (value) => value.normalize("NFD").replace(/\p{M}/gu, "")
+    .toLowerCase().replace(/đ/g, "d").replace(/[^a-z0-9]+/g, " ").trim();
+  const landmarkAliases = new Set(["landmark 81", "landmark81", "vinpearl landmark 81", "vinpearl landmark 81 autograph collection"]);
+  const primary = (value) => normalize(value.split(",")[0]);
+  const isKnown = (query) => landmarkAliases.has(primary(query));
+  const roadWord = /^(?:duong|street|road|hem|ngo|alley) /u;
+  const houseWord = /^\d+[a-z]?$/u;
+
+  function plausibleMatches(query, results) {
+    const initial = primary(query);
+    const civic = houseWord.test(initial.split(" ")[0]) || roadWord.test(initial);
+    const phrase = civic
+      ? normalize(query).replace(roadWord, "").split(/ (?:phuong|quan|thanh pho|tp|xa|huyen|tinh) /u)[0]
+      : initial;
+    if (!phrase) return [];
+    const words = phrase.split(" ");
+    return results.filter(({ label }) => {
+      // Never match an address on just its number or administrative suffix.
+      const name = primary(label).replace(roadWord, "");
+      if (civic) {
+        const labels = new Set(name.split(" "));
+        return words.some(word => !houseWord.test(word)) && words.every(word => labels.has(word));
+      }
+      return (" " + name + " ").includes(" " + phrase + " ");
+    });
+  }
+
+  function create({ provider, onOpen, onChoose, onManual }) {
     const get = (id) => document.getElementById(id);
     const toggle = get("addressToggle");
     const panel = get("addressPanel");
@@ -17,7 +52,16 @@
     const status = get("addressStatus");
     const list = get("addressResults");
     const submit = get("addressSubmit");
+    const suggestions = get("addressSuggestions");
     let current = null;
+
+    get("addressDisclosure").hidden = !provider;
+    if (provider) input.setAttribute("aria-describedby", "addressInputHint addressDisclosure");
+    get("addressCredits").hidden = !provider;
+    get("addressLocalHint").hidden = Boolean(provider);
+    get("addressInputHint").textContent = provider
+      ? "Không lưu nội dung tìm kiếm hay đưa điểm ghim vào liên kết chia sẻ."
+      : "Chỉ có địa điểm được xác minh. Chưa hỗ trợ tìm địa chỉ bất kỳ.";
 
     function stop() {
       current?.abort();
@@ -26,6 +70,7 @@
       list.hidden = true;
       list.replaceChildren();
       status.textContent = "";
+      suggestions.hidden = false;
     }
 
     function close({ returnFocus = false } = {}) {
@@ -53,16 +98,32 @@
         button.type = "button";
         button.className = "map-action";
         button.textContent = item.label;
-        button.addEventListener("click", () => {
-          if (!onChoose(item)) status.textContent = "Không ghim được địa chỉ này. Bạn có thể ghim thủ công.";
-        });
+        button.addEventListener("click", () => choose(item));
         row.append(button);
+        const detail = document.createElement("p");
+        detail.className = "nearby-note";
+        if (item.source === "curated") {
+          const source = document.createElement("a");
+          source.href = item.sourceUrl;
+          source.target = "_blank";
+          source.rel = "noopener noreferrer";
+          source.textContent = "Nguồn vị trí";
+          detail.append("Địa điểm xác minh · " + item.address + " · ", source);
+        } else {
+          detail.textContent = "Kết quả từ MapTiler · kiểm tra đúng địa chỉ trước khi chọn";
+        }
+        row.append(detail);
         rows.append(row);
       }
       list.replaceChildren(rows);
       list.hidden = !results.length;
-      status.textContent = results.length ? `Có ${results.length} kết quả. Chọn một địa chỉ để tìm ga gần đó.`
-        : "Không tìm thấy địa chỉ trong vùng tìm kiếm TP.HCM. Hãy thử từ khóa khác hoặc ghim thủ công.";
+      suggestions.hidden = Boolean(results.length);
+      status.textContent = results.length ? `Có ${results.length} kết quả. Chọn một địa điểm để xem ga gần đó.`
+        : "Không thấy kết quả đủ khớp. Hãy thử địa chỉ cụ thể hoặc ghim trên bản đồ.";
+    }
+
+    function choose(item) {
+      if (!onChoose(item)) status.textContent = "Không ghim được điểm này. Bạn có thể ghim trên bản đồ.";
     }
 
     form.addEventListener("submit", async (event) => {
@@ -75,6 +136,14 @@
         input.focus({ preventScroll: true });
         return;
       }
+      if (isKnown(query)) {
+        showResults([landmark]);
+        return;
+      }
+      if (!provider) {
+        status.textContent = "Chưa có địa điểm xác minh khớp tên này. Bạn có thể ghim trên bản đồ.";
+        return;
+      }
       const request = new AbortController();
       current = request;
       submit.setAttribute("aria-busy", "true");
@@ -82,7 +151,7 @@
       try {
         const results = await provider.search(query, { signal: request.signal });
         if (current !== request || panel.hidden) return;
-        showResults(results);
+        showResults(plausibleMatches(query, results));
       } catch (error) {
         if (current !== request || panel.hidden) return;
         if (error?.code !== "aborted") status.textContent = messages[error?.code] || messages.unavailable;
@@ -97,6 +166,8 @@
     toggle.hidden = false;
     toggle.addEventListener("click", () => panel.hidden ? open() : close({ returnFocus: true }));
     get("addressClose").addEventListener("click", () => close({ returnFocus: true }));
+    get("addressLandmark").addEventListener("click", () => choose(landmark));
+    get("addressManual").addEventListener("click", onManual);
     input.addEventListener("input", stop);
     panel.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
@@ -104,7 +175,7 @@
       event.stopPropagation();
       close({ returnFocus: true });
     });
-    return { close };
+    return { close, open };
   }
 
   window.MetroAddressSearch = Object.freeze({ create });

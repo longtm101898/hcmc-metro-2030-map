@@ -12,7 +12,8 @@ const { chromium } = require('playwright');
 
 const root = resolve(__dirname, '..');
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.geojson': 'application/geo+json' };
-const label = 'Landmark 81, Thành phố Hồ Chí Minh';
+const streetQuery = '720A Điện Biên Phủ, phường Thạnh Mỹ Tây';
+const label = 'Đường Điện Biên Phủ 720a, Phường Thạnh Mỹ Tây, Thành phố Hồ Chí Minh';
 const fixture = { type: 'FeatureCollection', features: [
   { type: 'Feature', place_name: label, properties: { country_code: 'VN' },
     geometry: { type: 'Point', coordinates: [106.7218, 10.7949] } },
@@ -84,8 +85,18 @@ async function setup(t, { configured = true, viewport = { width: 1280, height: 9
 
 test('stock deployment remains local-only with the curated Bến Thành answer', async t => {
   const { page, requests, errors } = await setup(t, { configured: false });
-  assert.equal(await page.locator('#addressToggle').isVisible(), false);
-  assert.match(await page.locator('#addressUnavailable').innerText(), /Chưa hỗ trợ tìm địa chỉ/);
+  await page.locator('#addressToggle').click();
+  assert.match(await page.locator('#addressInputHint').innerText(), /Chưa hỗ trợ tìm địa chỉ bất kỳ/);
+  assert.equal(await page.locator('#addressDisclosure').isVisible(), false);
+  assert.equal(await page.locator('#addressQuery').getAttribute('aria-describedby'), 'addressInputHint');
+  await page.locator('#addressQuery').fill('Landmark81');
+  await page.locator('#addressSubmit').click();
+  assert.match(await page.locator('#addressResults').innerText(), /Địa điểm xác minh/);
+  await page.getByRole('button', { name: 'Landmark 81', exact: true }).click();
+  await page.locator('#nearbyResults').waitFor({ state: 'visible' });
+  assert.match(await page.locator('#nearbyOperating').innerText(), /Tân Cảng/);
+  assert.equal(await page.locator('.leaflet-control-attribution').getByRole('link', { name: '© MapTiler' }).count(), 0);
+  await page.locator('#nearbyClose').click();
   assert.match(await page.locator('#projectSearch').getAttribute('placeholder'), /có sẵn/);
   await page.locator('#projectSearch').fill('Chợ Bến Thành');
   await page.locator('#projectSearch').press('Enter');
@@ -100,16 +111,16 @@ test('only explicit submission contacts provider; keyboard arrival at Nearby nev
   const initial = new URL(page.url()).hash;
   const baselineStorage = await page.evaluate(() => [Object.keys(localStorage), Object.keys(sessionStorage)]);
   await page.locator('#addressToggle').press('Enter');
-  assert.match(await page.locator('#addressDisclosure').innerText(), /Chỉ khi bạn bấm Tìm địa chỉ.*MapTiler/);
+  assert.match(await page.locator('#addressDisclosure').innerText(), /bấm Tìm địa điểm.*MapTiler/);
   assert.equal(await page.locator('.address-credits a').count(), 2);
-  await page.locator('#addressQuery').fill('Landmark 81');
+  await page.locator('#addressQuery').fill(streetQuery);
   assert.equal(requests.length, 0);
   assert.equal(new URL(page.url()).hash, initial);
   await page.locator('#addressQuery').press('Enter');
   const result = page.getByRole('button', { name: label });
   await result.waitFor({ state: 'visible' });
   assert.equal(requests.length, 1);
-  assert.match(decodeURIComponent(requests[0].pathname), /Landmark 81/);
+  assert.match(decodeURIComponent(requests[0].pathname), /720A Điện Biên Phủ/);
   const networkBeforePick = outgoing.length;
   await page.locator('#addressQuery').press('Tab');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'addressSubmit');
@@ -132,7 +143,7 @@ test('only explicit submission contacts provider; keyboard arrival at Nearby nev
   await page.locator('#shareMap').click();
   const copied = await page.evaluate(() => window.fixtureClipboard);
   assert.equal(new URL(copied).hash, initial);
-  assert.doesNotMatch(copied, /Landmark|106\.7218|10\.7949|fixture-key-public/);
+  assert.doesNotMatch(copied, /720A|106\.7218|10\.7949|fixture-key-public/);
   assert.deepEqual(await page.evaluate(() => [Object.keys(localStorage), Object.keys(sessionStorage)]), baselineStorage);
   await page.locator('#nearbyClose').click();
   assert.equal(await mapCredit.count(), 0);
@@ -166,7 +177,7 @@ test('Small-screen touch chooser returns to reachable Nearby controls and cancel
   finish();
   await page.locator('#addressToggle').tap();
   assert.equal(await page.locator('#addressResults').isVisible(), false);
-  await page.locator('#addressQuery').fill('Landmark 81');
+  await page.locator('#addressQuery').fill('720A dien bien phu phuong thanh my tay');
   await page.locator('#addressSubmit').tap();
   await page.getByRole('button', { name: label }).tap();
   await page.locator('#nearbyResults').waitFor();
@@ -183,7 +194,7 @@ test('429, offline and URL navigation stay clear; local Metro search still works
     reply: route => route.fulfill({ status: 429 }),
   });
   await page.locator('#addressToggle').click();
-  await page.locator('#addressQuery').fill('Landmark 81');
+  await page.locator('#addressQuery').fill(streetQuery);
   await page.locator('#addressSubmit').click();
   await page.getByText(/đang giới hạn lượt tìm/).waitFor();
   assert.equal(requests.length, 1);
@@ -200,5 +211,98 @@ test('429, offline and URL navigation stay clear; local Metro search still works
   await page.locator('#projectSearch').press('Enter');
   await page.locator('#destinationExit').waitFor();
   assert.match(await page.locator('#destinationExit').innerText(), /Lối 3/);
+  assert.deepEqual(errors, []);
+});
+
+test('known landmark does not query the provider, wrong named results are not actionable, and map pin is reachable', async t => {
+  const { page, requests, errors } = await setup(t, {
+    reply: route => route.fulfill({ json: {
+      type: 'FeatureCollection', features: [
+        { ...fixture.features[0], place_name: 'Đường Độc Lập, Phường Phú Mỹ' },
+        { ...fixture.features[0], place_name: '81, Khu phố 24, Phường Tăng Nhơn Phú' },
+      ],
+    } }),
+  });
+  await page.locator('#addressToggle').click();
+  await page.locator('#addressQuery').fill('Vinpearl Landmark 81');
+  await page.locator('#addressSubmit').click();
+  assert.match(await page.locator('#addressResults').innerText(), /Landmark 81[\s\S]*Địa điểm xác minh/);
+  assert.equal(requests.length, 0);
+  await page.locator('#addressQuery').fill('Dinh Độc Lập');
+  await page.locator('#addressSubmit').click();
+  await page.getByText(/Không thấy kết quả đủ khớp/).waitFor();
+  assert.equal(await page.locator('#addressResults button').count(), 0);
+  assert.equal(requests.length, 1);
+  await page.locator('#addressManual').click();
+  await page.locator('#nearbyPlacement').waitFor();
+  assert.equal(await page.locator('#addressPanel').isVisible(), false);
+  assert.deepEqual(errors, []);
+});
+
+test('320 × 568 touch handoff shows Landmark, nearest metro and its radius before scrolling', async t => {
+  const { page, requests, errors } = await setup(t, {
+    configured: false, touch: true, viewport: { width: 320, height: 568 },
+  });
+  await page.locator('#addressToggle').tap();
+  await page.locator('#addressLandmark').tap();
+  await page.locator('#nearbyResults').waitFor({ state: 'visible' });
+  const bounds = await page.evaluate(() => ({
+    panelBottom: document.querySelector('.sidebar-scroll').getBoundingClientRect().bottom,
+    elements: Object.fromEntries(['nearbyPlaceName','nearbyClosestOperating','nearbyRadius'].map(id => {
+      const box = document.getElementById(id).getBoundingClientRect();
+      return [id, [box.top, box.bottom]];
+    })),
+  }));
+  for (const [name, [top,bottom]] of Object.entries(bounds.elements)) {
+    assert(top >= 0 && bottom <= bounds.panelBottom, `${name} is below fold: ${JSON.stringify(bounds)}`);
+  }
+  assert.equal(await page.locator('#nearbyPlaceName').innerText(), 'Landmark 81');
+  assert.match(await page.locator('#nearbyClosestOperating').innerText(), /Tân Cảng.*đường chim bay/);
+  assert.equal(await page.locator('#nearbyActions').isVisible(), false);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'nearbyHeading');
+  await page.locator('#nearbyRadius [value="1000"]').tap();
+  assert.match(await page.locator('#nearbyOperating').innerText(), /Công viên Văn Thánh/);
+  await page.locator('#nearbyChangeAddress').tap();
+  await page.locator('#addressQuery').waitFor();
+  assert.equal(await page.locator('#addressQuery').inputValue(), '');
+  assert.equal(await page.locator('#nearbyPlaceName').textContent(), '');
+  assert.equal(await page.locator('#nearbyResults').isVisible(), false);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'addressQuery');
+  assert.equal(requests.length, 0);
+  assert.deepEqual(errors, []);
+  t.diagnostic(JSON.stringify(bounds.elements));
+});
+
+test('a long real-shaped provider address preserves full text without pushing phone radius below the fold', async t => {
+  const realLabel = 'Đường Điện Biên Phủ 720a, 72331, 39, Khu phố 28, Phường Thạnh Mỹ Tây, Thành phố Hồ Chí Minh, Việt Nam';
+  const exceptionalLabel = 'Đường Điện Biên Phủ 720a khu phố 28 Phường Thạnh Mỹ Tây Thành phố Hồ Chí Minh Việt Nam';
+  let responseLabel = realLabel;
+  const { page, requests, errors } = await setup(t, {
+    touch: true, viewport: { width: 320, height: 568 },
+    reply: route => route.fulfill({ json: {
+      type: 'FeatureCollection', features: [{ ...fixture.features[0], place_name: responseLabel }],
+    } }),
+  });
+  await page.locator('#addressToggle').tap();
+  const initial = new URL(page.url()).hash;
+  for (const [providerLabel, caption] of [[realLabel, 'Đường Điện Biên Phủ 720a'], [exceptionalLabel, 'Địa chỉ đã chọn']]) {
+    responseLabel = providerLabel;
+    await page.locator('#addressQuery').fill(streetQuery);
+    await page.locator('#addressSubmit').tap();
+    await page.getByRole('button', { name: providerLabel, exact: true }).tap();
+    await page.locator('#nearbyClosestOperating').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#nearbyPlaceName').innerText(), caption);
+    assert.equal(await page.locator('#nearbyFullPlaceName').textContent(), providerLabel);
+    assert.equal(await page.locator('#nearbyHeading').getAttribute('aria-describedby'), 'nearbyFullPlaceName');
+    assert.equal(await page.evaluate(() => {
+      const bottom = document.querySelector('.sidebar-scroll').getBoundingClientRect().bottom;
+      return ['nearbyPlaceName','nearbyClosestOperating','nearbyRadius'].every(id =>
+        document.getElementById(id).getBoundingClientRect().bottom <= bottom);
+    }), true);
+    assert.equal(new URL(page.url()).hash, initial);
+    await page.locator('#nearbyChangeAddress').tap();
+    assert.equal(await page.locator('#nearbyFullPlaceName').textContent(), '');
+  }
+  assert.equal(requests.length, 2);
   assert.deepEqual(errors, []);
 });
