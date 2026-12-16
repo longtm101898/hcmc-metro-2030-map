@@ -282,6 +282,7 @@ async function mapProfile(page) {
     const center = map.getCenter();
     const hash = new URLSearchParams(location.hash.slice(1));
     hash.delete('q'); // Typing already uses the original map search-query hash key.
+    hash.delete('detail'); // Selected destination is explicitly shareable; compare only map state here.
     return { center: [center.lat, center.lng, map.getZoom()], mode: state.mode,
       stages: state.stages, projects: state.projects, stationToggle: state.showStations,
       focus: state.focusProject, hash: hash.toString() };
@@ -536,4 +537,109 @@ test('touch opens only the visible Bến Thành group without re-enabling a hidd
   await popup.getByRole('button', { name: 'Chia sẻ ga' }).waitFor();
   assert.equal(await popup.locator('.station-choices').count(), 0);
   assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('mode'), 'service');
+});
+
+const benthanhView = '#z=15&lat=10.77071&lng=106.68951&stages=2030&fit=0';
+const benthanhPlannedSource = 'https://tphcm.chinhphu.vn/thong-nhat-lam-tuyen-metro-so-2-bang-von-ngan-sach-thanh-pho-101241126110803596.htm';
+const interchangeRings = page => page.evaluate(() => stationLayer.getLayers()
+  .filter(layer => layer.options.className === 'planned-interchange-ring' && map.hasLayer(layer))
+  .map(layer => ({
+    coordinates: [layer.getLatLng().lat, layer.getLatLng().lng],
+    interactive: layer.options.interactive,
+    fill: layer.options.fill,
+    paintedOuterRadius: layer.getRadius(),
+  })));
+
+async function assertBenthanhPlannedPopup(page) {
+  const note = page.locator('.leaflet-popup [data-planned-interchange-note]');
+  await note.waitFor();
+  assert.equal(await note.count(), 1);
+  assert.match(await note.innerText(), /Trung chuyển dự kiến.*Bến Thành–Tham Lương.*chưa thể đổi tàu/s);
+  assert(!/Thủ Thiêm|phút|đi bộ/.test(await note.innerText()));
+  assert.equal(await note.getByRole('link', { name: 'Nguồn kế hoạch' }).getAttribute('href'), benthanhPlannedSource);
+}
+
+test('one sourced Bến Thành double ring draws without intercepting the original Canvas station click', async t => {
+  const { page } = await setup(t);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await open(page, benthanhView);
+  const legend = page.locator('#plannedInterchangeLegend');
+  await legend.waitFor();
+  assert.match(await legend.innerText(), /Trung chuyển dự kiến · chưa thể đổi tàu/);
+  assert.deepEqual(await interchangeRings(page), [{
+    coordinates: [10.77071, 106.69682], interactive: false, fill: false, paintedOuterRadius: 9.5,
+  }]);
+  const swatch = legend.locator('.planned-interchange-swatch');
+  assert.equal(await swatch.evaluate(el => getComputedStyle(el).borderTopStyle), 'double');
+  // Inspect the original real canvas marker click, not a synthetic popup open.
+  const { x, y } = await page.evaluate(() => {
+    const point = map.latLngToContainerPoint([10.77071, 106.69682]);
+    const { left, top } = map.getContainer().getBoundingClientRect();
+    return { x: point.x + left, y: point.y + top };
+  });
+  await page.mouse.click(x, y);
+  await assertBenthanhPlannedPopup(page);
+  assert.equal(await page.locator('.leaflet-popup .station-choices details').count(), 3);
+  assert.deepEqual(errors, []);
+});
+
+test('Bến Thành ring and interpretation respect semantic eligibility, filters, and zoom', async t => {
+  const { page } = await setup(t);
+  const legend = page.locator('#plannedInterchangeLegend');
+  for (const hash of [
+    benthanhView + '&mode=service',
+    benthanhView + '&hide=H.1a',
+    benthanhView + '&hide=H.2a1', // H.2a2 is still visible at Bến Thành but is not evidence
+    benthanhView + '&stations=0',
+    benthanhView.replace('stages=2030', 'stages=2035'),
+  ]) {
+    await open(page, hash);
+    assert.equal(await legend.isVisible(), false, hash);
+    assert.deepEqual(await interchangeRings(page), [], hash);
+    await search(page, 'L101');
+    assert.equal(await page.locator('[data-planned-interchange-result]:visible').count(), 0, hash);
+  }
+  await open(page, benthanhView + '&hide=H.2a2');
+  await legend.waitFor();
+  assert.equal((await interchangeRings(page)).length, 1);
+  await page.locator('#stationToggle').uncheck();
+  assert.equal(await legend.isVisible(), false);
+  assert.deepEqual(await interchangeRings(page), []);
+  await page.locator('#stationToggle').check();
+  await legend.waitFor();
+  assert.equal((await interchangeRings(page)).length, 1);
+  await open(page, benthanhView.replace('z=15', 'z=10') + '&detail=station%3AH.1a%3AL101');
+  await page.locator('.leaflet-popup').waitFor();
+  assert.equal(await legend.isVisible(), false);
+  assert.deepEqual(await interchangeRings(page), []);
+  await assertBenthanhPlannedPopup(page);
+  await page.locator('.leaflet-control-zoom-in').click();
+  await legend.waitFor();
+  assert.equal((await interchangeRings(page)).length, 1);
+});
+
+test('keyboard and touch expose the planned Bến Thành note without changing exact or other station identities', async t => {
+  const desktop = await setup(t, { viewport: { width: 768, height: 1024 } });
+  await open(desktop.page, benthanhView);
+  await search(desktop.page, 'L101');
+  const result = desktop.page.getByRole('option', { name: /L101.*Trung chuyển dự kiến/s }).first();
+  assert(await result.isVisible());
+  await desktop.page.locator('#projectSearch').press('Enter');
+  await assertBenthanhPlannedPopup(desktop.page);
+  assert.equal(await desktop.page.locator('.leaflet-popup .station-choices').count(), 0);
+  assert.match(await desktop.page.locator('.leaflet-popup').innerText(), /L101/);
+  const phone = await setup(t, { touch: true, mobile: true });
+  await open(phone.page);
+  await phone.page.locator('#panelToggle').tap();
+  await search(phone.page, 'Ga Bến Thành');
+  const combined = phone.page.getByRole('option', { name: /Ga Bến Thành.*Trung chuyển dự kiến/s });
+  assert.equal(await combined.count(), 1);
+  await combined.tap();
+  await assertBenthanhPlannedPopup(phone.page);
+  assert.equal(await phone.page.locator('.leaflet-popup .station-choices details').count(), 3);
+  await open(desktop.page, benthanhView);
+  const tt = await search(desktop.page, 'Ga Thủ Thiêm');
+  assert.equal(tt.filter(x => /Ga Thủ Thiêm/.test(x)).length, 2);
+  assert(tt.every(x => !x.includes('Trung chuyển dự kiến')));
 });

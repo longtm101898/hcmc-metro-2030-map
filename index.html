@@ -44,7 +44,7 @@
       window.metroBundlePromise.catch(() => {});
     </script>
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" onerror="window.showMetroStartupFailure()" />
-    <link rel="stylesheet" href="./assets/styles.css?v=062687036664" onerror="window.showMetroStartupFailure()" />
+    <link rel="stylesheet" href="./assets/styles.css?v=4bdbdaa8eb14" onerror="window.showMetroStartupFailure()" />
   </head>
   <body>
     <div id="map" role="region" aria-label="Bản đồ metro TP.HCM"></div>
@@ -205,6 +205,10 @@
           <input id="fitToggle" type="checkbox" checked disabled />
           <span>Tự động zoom theo lựa chọn</span>
         </label>
+        <p id="plannedInterchangeLegend" class="layer-caption planned-interchange-legend" hidden>
+          <span class="planned-interchange-swatch" aria-hidden="true"></span>
+          <span>Trung chuyển dự kiến · chưa thể đổi tàu</span>
+        </p>
       </section>
 
       <section class="control-section projects-section" aria-labelledby="projects-title">
@@ -337,6 +341,6 @@
     <script src="./assets/metro-nearby.js?v=beb99abeb3ce" defer></script>
     <script src="./assets/metro-address-provider.js?v=92f377587b04" defer></script>
     <script src="./assets/metro-address-search.js?v=2a10f03a1a81" defer></script>
-    <script src="./assets/app.js?v=3a5bc3377cbc" defer onerror="window.showMetroStartupFailure()"></script>
+    <script src="./assets/app.js?v=fb02f0f42b32" defer onerror="window.showMetroStartupFailure()"></script>
   </body>
 </html>

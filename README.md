@@ -193,6 +193,7 @@ When reusing the map, keep these attributions visible:
 - The [October 2026 MAUR briefing](https://tphcm.chinhphu.vn/chuan-bi-khoi-cong-them-3-tuyen-metro-dai-gan-91-km-101261002170840728.htm) identifies ST02 Tao Đàn, ST06 Phạm Văn Hai, ST07 Bảy Hiền and ST10 Phạm Văn Bạch. These aliases apply to the existing H.2a1 records, not to published passenger signage. The same briefing describes planned connections at Bà Quẹo, Tao Đàn and Phú Hữu.
 - The overview hides station markers and their hit targets at zoom 10 and below. Enabled markers return at zoom 11; search, nearby results and explicitly shared station details remain available.
 - When visible station records share an exact display position, the map offers their separate route/status entries rather than silently choosing whichever is painted last. This is not a statement about a physical transfer. In the route card, **Chi tiết tuyến** also exposes route details and the ordered Metro 1 station roster without relying on map clicks.
+- A double ring marks one **planned** connection: Metro 1 with Metro 2 (Bến Thành–Tham Lương) at Bến Thành, as described by the [city government portal](https://tphcm.chinhphu.vn/thong-nhat-lam-tuyen-metro-so-2-bang-von-ngan-sach-thanh-pho-101241126110803596.htm). It only displays with both matching records visible in planning mode. It does not identify an available transfer, an entrance, a walking path or a timetable; other co-located records are not inferred to connect.
 
 ### Sharing a station or destination
 
