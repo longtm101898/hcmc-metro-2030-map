@@ -2,6 +2,7 @@
 (() => {
   const addressOrigin = "Điểm địa chỉ đã chọn";
   const landmarkOrigin = "Địa điểm đã chọn";
+  const deviceOrigin = "Vị trí của tôi";
   const addressAttribution = '<a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener noreferrer">© MapTiler</a>';
   const distanceFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 
@@ -38,6 +39,8 @@
     let circle = null;
     let markerName = "";
     let selectedPlace = "";
+    // Undefined for non-device points, null if reported accuracy is unusable.
+    let deviceAccuracy;
     let armed = false;
     let reopenAfterPick = false;
     let resumeAddressSearch = null;
@@ -53,13 +56,14 @@
       requestSequence += 1;
       requestPending = false;
       locate.removeAttribute("aria-busy");
-      locate.textContent = "Vị trí của tôi";
+      locate.textContent = deviceOrigin;
     }
 
     function clearPoint() {
       point = null;
       markerName = "";
       selectedPlace = "";
+      deviceAccuracy = undefined;
       highlight.clearLayers();
       pin = null;
       circle = null;
@@ -120,13 +124,16 @@
       }
     }
 
-    function mark(nextPoint, origin, label = "") {
+    function mark(nextPoint, origin, { label = "", accuracy } = {}) {
       const validPoint = model.normalizePoint(nextPoint);
       if (!validPoint) return false;
       if ((markerName === addressOrigin) !== (origin === addressOrigin)) clearPoint();
       point = validPoint;
       markerName = origin;
       selectedPlace = label;
+      deviceAccuracy = origin === deviceOrigin
+        ? (Number.isFinite(accuracy) && accuracy >= 0 ? accuracy : null)
+        : undefined;
       outcome = "";
       const latLng = [point[1], point[0]];
       if (!pin) {
@@ -217,7 +224,27 @@
       renderList("nearbyPlanning", nearby.planning);
       const inView = map.getBounds().contains([point[1], point[0]]);
       const range = radius === 500 ? "500 m" : "1 km";
-      say(outcome || `${markerName} · ${range}. ${nearby.operating.length} ga đang vận hành, ${nearby.planning.length} ga quy hoạch hoặc chưa vận hành hiển thị.${inView ? "" : " Điểm nằm ngoài khung bản đồ hiện tại."}`);
+      const summary = outcome || `${markerName} · ${range}. ${nearby.operating.length} ga đang vận hành, ${nearby.planning.length} ga quy hoạch hoặc chưa vận hành hiển thị.${inView ? "" : " Điểm nằm ngoài khung bản đồ hiện tại."}`;
+      const caution = accuracyCaution();
+      say(caution ? `${summary} ${caution}` : summary);
+    }
+
+    function accuracyCaution() {
+      return deviceAccuracy === null
+        ? "Thiết bị không báo độ chính xác. Kết quả có thể thay đổi; hãy ghim trên bản đồ nếu biết vị trí."
+        : deviceAccuracy >= radius
+          ? "Sai số vị trí có thể bằng hoặc lớn hơn bán kính đã chọn. Kết quả có thể thay đổi; hãy ghim trên bản đồ nếu biết vị trí."
+          : "";
+    }
+
+    function revealAccuracyCaution() {
+      if (!isMobile() || results.hidden || !accuracyCaution()) return;
+      // A slow callback should not move the drawer if the visitor has left it.
+      const focus = document.activeElement;
+      if (focus !== document.body && !panel.contains(focus)) return;
+      const drawer = panel.parentElement;
+      const overflow = status.getBoundingClientRect().bottom - drawer.getBoundingClientRect().bottom;
+      if (overflow > 0) drawer.scrollTop += Math.ceil(overflow) + 4;
     }
 
     function armPlacement(onCancel = null) {
@@ -277,7 +304,8 @@
             return;
           }
           abortLocation();
-          mark([coords.longitude, coords.latitude], "Vị trí của tôi");
+          mark([coords.longitude, coords.latitude], deviceOrigin, { accuracy: coords.accuracy });
+          revealAccuracyCaution();
         }, (error) => fail(error?.code), { enableHighAccuracy: false, timeout: 8000, maximumAge: 0 });
       } catch {
         fail(2);
@@ -309,6 +337,7 @@
       radius = Number(event.target.value);
       if (!requestPending && !armed) outcome = "";
       refresh();
+      revealAccuracyCaution();
     });
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
@@ -336,7 +365,7 @@
       clearPoint();
       showDrawer();
       const name = typeof label === "string" ? label.trim().slice(0, 180) : "";
-      mark([lng, lat], source === "curated" ? landmarkOrigin : addressOrigin, name);
+      mark([lng, lat], source === "curated" ? landmarkOrigin : addressOrigin, { label: name });
       showPanel();
       return true;
     }

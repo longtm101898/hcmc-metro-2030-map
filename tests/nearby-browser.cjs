@@ -18,6 +18,8 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':
 const baSon = [10.78203,106.70841];
 const taoDan = [10.77339,106.68983];
 const gpsPoint = [10.773396681257,106.689824711543];
+// Real station geometry: this supplied point is about 399 m from both Line 1 stations.
+const betweenStations = [10.7731403742,106.6995104931];
 const outOfArea = [7.1123456421,108.7765432198];
 const at = ([lat,lng], extra = 'stages=2030&fit=0&base=none') => '#z=15&lat=' + lat + '&lng=' + lng + '&' + extra;
 let browser, server, origin;
@@ -118,16 +120,16 @@ async function tapMap(page, point, touch=false) {
   assert.equal(pixel.actual,'map',`expected visible map hit at ${pixel.x},${pixel.y}, intercepted by ${pixel.interceptor}`);
   await (touch ? page.touchscreen.tap(pixel.x,pixel.y) : page.mouse.click(pixel.x,pixel.y));
 }
-async function gpsReply(page, index, outcome) {
-  await page.evaluate(({index,outcome})=>{
+async function gpsReply(page, index, outcome, metadata={accuracy:16}) {
+  await page.evaluate(({index,outcome,metadata})=>{
     const pending=qaNearby.requests[index];
     if (Array.isArray(outcome)) {
       const [latitude,longitude]=outcome;
-      pending.success({coords:{latitude,longitude,accuracy:16},timestamp:Date.now()});
+      pending.success({coords:{latitude,longitude,...metadata},timestamp:Date.now()});
     } else {
       pending.error({code:outcome,message:'fixture location failure',PERMISSION_DENIED:1,POSITION_UNAVAILABLE:2,TIMEOUT:3});
     }
-  },{index,outcome});
+  },{index,outcome,metadata});
 }
 async function share(page) {
   await page.locator('#shareMap').press('Enter');
@@ -149,7 +151,7 @@ async function noLeak(seen, allowed=false) {
   assert.deepEqual(errors,[]);
   assert(external.every(url=>new URL(url).hostname === 'server.arcgisonline.com'),external.join(', '));
   const transport=JSON.stringify({url:decodeURIComponent(page.url()),net,trace});
-  for (const point of [gpsPoint,outOfArea]) for (const coordinate of point) {
+  for (const point of [gpsPoint,outOfArea,betweenStations]) for (const coordinate of point) {
     assert(!transport.includes(String(coordinate)),'precise fixture coordinates leaked');
     assert(!transport.includes(coordinate.toFixed(5)),'rounded fixture coordinates leaked');
   }
@@ -321,6 +323,133 @@ test('only one-shot opted-in GPS, off-area empty/no phantom station, normal map 
   assert.match((await status(page).textContent()) || await panel(page).innerText(),/ngoài khung|không có|chưa có/i);
   assert.deepEqual(await center(page),initial);
   assert.equal(await share(page),oldShare);
+  await noLeak(seen,true);
+});
+
+test('coarse device position warns for the selected radius, retains the caution on failure, and clears for a map pin',async t=>{
+  const seen=await setup(t);
+  const {page,net}=seen;
+  const initial=await center(page);
+  const originalShare=await share(page);
+  const requestCount=net.length;
+  await openNearby(page);
+  await button(page,'Locate').press('Enter');
+  await gpsCount(page,1);
+  await gpsReply(page,0,betweenStations,{accuracy:600});
+  const warning=/sai số vị trí.*bán kính/i;
+  await contains(status(page),warning);
+  assert.equal(await status(page).getAttribute('role'),'status');
+  for (const name of [/Bến Thành/i,/Nhà Hát Thành Phố/i]) {
+    const row=operating(page).filter({hasText:name});
+    assert.match(await row.innerText(),/400 m/);
+  }
+  await radius(page,1000).check();
+  assert.doesNotMatch(await status(page).innerText(),warning);
+  await radius(page,500).check();
+  await contains(status(page),warning);
+
+  await button(page,'Locate').press('Enter');
+  await gpsCount(page,2);
+  await contains(status(page),/đang lấy vị trí.*sai số vị trí/i);
+  await gpsReply(page,1,1);
+  await contains(status(page),/chưa cấp quyền.*sai số vị trí/i);
+  assert.deepEqual(await center(page),initial);
+  assert.equal(net.length,requestCount,'GPS cannot request tiles or other resources');
+  assert.equal(await share(page),originalShare);
+  await button(page,'Arm').click();
+  await tapMap(page,baSon);
+  assert.match(await status(page).innerText(),/Điểm đã ghim/);
+  assert.doesNotMatch(await status(page).innerText(),warning);
+  await noLeak(seen,true);
+});
+
+test('accuracy equal to radius warns; precise, unknown, stale and cleared fixes stay distinct on mobile',async t=>{
+  const seen=await setup(t,{viewport:{width:390,height:844},touch:true});
+  const {page}=seen;
+  await openNearby(page,'tap');
+  const locate=button(page,'Locate');
+  const warning=/sai số vị trí.*bán kính/i;
+  const unknown=/không báo độ chính xác/i;
+  let request=0;
+  async function reply(metadata) {
+    await locate.tap();
+    await gpsCount(page,request+1);
+    await gpsReply(page,request++,betweenStations,metadata);
+  }
+  await reply({accuracy:500});
+  await contains(status(page),warning);
+  for (const accuracy of [16,0]) {
+    await reply({accuracy});
+    assert.doesNotMatch(await status(page).innerText(),warning);
+    assert.doesNotMatch(await status(page).innerText(),unknown);
+  }
+  for (const metadata of [{},{accuracy:-1},{accuracy:'600'},{accuracy:null},{accuracy:Infinity},{accuracy:NaN}]) {
+    await reply(metadata);
+    await contains(status(page),unknown);
+  }
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await button(page,'Center').tap();
+  assert.doesNotMatch(await status(page).innerText(),unknown);
+  await reply({accuracy:600});
+  await contains(status(page),warning);
+  await button(page,'Clear').tap();
+  assert.doesNotMatch(await status(page).innerText(),warning);
+  await locate.tap();
+  await gpsCount(page,request+1);
+  await button(page,'Close').tap();
+  await gpsReply(page,request,betweenStations,{accuracy:600});
+  await openNearby(page,'tap');
+  assert.doesNotMatch(await status(page).innerText(),warning);
+  assert.equal(await page.locator('#nearbyResults').isVisible(),false);
+  await noLeak(seen,true);
+});
+
+for (const [width,height] of [[320,568],[568,320]]) {
+  test('coarse GPS warning fits the narrow drawer after an actual tap at '+width+'×'+height,async t=>{
+    const seen=await setup(t,{viewport:{width,height},touch:true});
+    const {page}=seen;
+    const initial=await center(page);
+    await openNearby(page,'tap');
+    const locate=button(page,'Locate');
+    await locate.tap();
+    await gpsCount(page,1);
+    await gpsReply(page,0,betweenStations,{accuracy:600});
+    await contains(status(page),/sai số vị trí/i);
+    const boxes=await status(page).evaluate(element=>{
+      const drawer=element.closest('#nearbyPanel').parentElement.getBoundingClientRect();
+      const status=element.getBoundingClientRect();
+      return [status.top,status.bottom,drawer.top,Math.min(drawer.bottom,innerHeight)];
+    });
+    assert(boxes[0]>=boxes[2] && boxes[1]<=boxes[3],`warning must fit the drawer: ${boxes.join(', ')}`);
+    assert.deepEqual(await center(page),initial);
+    await noLeak(seen,true);
+  });
+}
+
+test('a known place replaces a coarse device fix without adopting its warning or late reply',async t=>{
+  const seen=await setup(t);
+  const {page}=seen;
+  const initial=await center(page);
+  const originalShare=await share(page);
+  await openNearby(page);
+  await button(page,'Locate').press('Enter');
+  await gpsCount(page,1);
+  await gpsReply(page,0,betweenStations,{accuracy:600});
+  const warning=/sai số vị trí/i;
+  await contains(status(page),warning);
+
+  await button(page,'Locate').press('Enter');
+  await gpsCount(page,2);
+  await page.locator('#addressToggle').press('Enter');
+  await page.locator('#addressLandmark').press('Enter');
+  await contains(page.locator('#nearbyPlaceName'),/Landmark 81/);
+  assert.match(await page.locator('#nearbyClosestOperating').innerText(),/Tân Cảng/);
+  assert.doesNotMatch(await status(page).innerText(),warning);
+  await gpsReply(page,1,betweenStations,{accuracy:600});
+  await contains(page.locator('#nearbyPlaceName'),/Landmark 81/);
+  assert.doesNotMatch(await status(page).innerText(),warning);
+  assert.deepEqual(await center(page),initial);
+  assert.equal(await share(page),originalShare);
   await noLeak(seen,true);
 });
 
