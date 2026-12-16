@@ -44,7 +44,7 @@
       window.metroBundlePromise.catch(() => {});
     </script>
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" onerror="window.showMetroStartupFailure()" />
-    <link rel="stylesheet" href="./assets/styles.css?v=83455e1273bd" onerror="window.showMetroStartupFailure()" />
+    <link rel="stylesheet" href="./assets/styles.css?v=907f44d165a5" onerror="window.showMetroStartupFailure()" />
   </head>
   <body>
     <div id="map" role="region" aria-label="Bản đồ metro TP.HCM"></div>
@@ -84,7 +84,39 @@
       <button id="nearbyCancel" class="map-action" type="button">Hủy ghim</button>
     </div>
 
-    <button id="addressEntry" class="map-action address-entry" type="button" aria-controls="addressPanel" hidden>Tìm ga gần điểm đến</button>
+    <div class="map-task-actions">
+      <button id="addressEntry" class="map-action address-entry" type="button" aria-controls="addressPanel" hidden>Tìm ga gần điểm đến</button>
+      <button id="line1GuideOpen" class="map-action line1-guide-open" type="button" aria-haspopup="dialog" aria-controls="line1Guide" hidden>Đi Metro 1</button>
+    </div>
+
+    <dialog id="line1Guide" class="line1-guide" aria-labelledby="line1GuideTitle">
+      <header class="line1-guide__header">
+        <div>
+          <p class="line1-guide__eyebrow">Bến Thành – Suối Tiên</p>
+          <h2 id="line1GuideTitle" tabindex="-1">Đi Metro 1</h2>
+        </div>
+        <button id="line1GuideClose" class="map-action" type="button">Đóng</button>
+      </header>
+      <div id="line1GuideBody" class="line1-guide__body">
+        <fieldset id="line1GuideDirections" class="line1-guide__directions">
+          <legend>Hướng đi</legend>
+          <button class="map-action" type="button" data-toward="east" aria-pressed="true">Về Ga Suối Tiên</button>
+          <button class="map-action" type="button" data-toward="west" aria-pressed="false">Về Bến Thành</button>
+        </fieldset>
+        <div id="line1GuideService" class="line1-guide__service"></div>
+        <section id="line1GuideStation" class="line1-guide__station" aria-labelledby="line1GuideStationTitle" hidden>
+          <h3 id="line1GuideStationTitle" tabindex="-1"></h3>
+          <p id="line1GuideNext" role="status"></p>
+          <div id="line1GuideAccess"></div>
+          <button id="line1GuideShowStop" class="map-action" type="button">Xem trên bản đồ</button>
+        </section>
+        <p class="line1-guide__note" id="line1GuideUnavailable" hidden>Không có đủ dữ liệu để hiện đúng thứ tự ga. <a href="https://hurc.metrohcm.ttgt.vn/trang-chu?lang=vi-vn&amp;tenant=hurc">Xem thông tin tại HURC</a>.</p>
+        <section aria-labelledby="line1GuideStopsTitle">
+          <h3 id="line1GuideStopsTitle">Sơ đồ tuyến · 14 ga</h3>
+          <ol id="line1GuideStops" class="line1-guide__stops" role="list"></ol>
+        </section>
+      </div>
+    </dialog>
 
     <button id="panelToggle" class="panel-toggle" type="button" aria-controls="sidebar" aria-expanded="true">
       <span class="panel-toggle__lines" aria-hidden="true"></span>
@@ -358,6 +390,8 @@
     <script src="./assets/metro-nearby.js?v=b81b36acb59c" defer></script>
     <script src="./assets/metro-address-provider.js?v=92f377587b04" defer></script>
     <script src="./assets/metro-address-search.js?v=64b628f12807" defer></script>
-    <script src="./assets/app.js?v=678ee3cfc3c7" defer onerror="window.showMetroStartupFailure()"></script>
+    <script src="./assets/metro-line1-reference.js?v=e9ecd1f0ee22" defer></script>
+    <script src="./assets/metro-line1-guide.js?v=f9c78c8227ae" defer></script>
+    <script src="./assets/app.js?v=7e7c7eb4226c" defer onerror="window.showMetroStartupFailure()"></script>
   </body>
 </html>
