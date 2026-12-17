@@ -404,6 +404,7 @@
     [/^Danh sách (\d+) ga Metro 1$/, (n) => "Metro Line 1 stops · " + n],
     [/^Chi tiết tuyến: (.+)$/, (v) => "Route details: " + v],
     [/^Đến (\d{4})$/, (year) => "By " + year],
+    [/^lớp (2030|2035|2045)$/, (year) => year + " layer"],
     [/^Nguồn hình học: (.+)$/, (v) => "Geometry source: " + v],
     [/^Nguồn · đối chiếu (.+)$/, (v) => "Sources · checked " + v],
     [/^(Bỏ định vị|Định vị): (.+)$/, (label, v) => fallback(label) + ": " + v],

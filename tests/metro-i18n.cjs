@@ -136,3 +136,24 @@ test('copying an English legacy view adds its language only to the copied link',
   assert.equal(values(page).get('lang'), null);
   assert.deepEqual(camera(page), original);
 });
+
+for (const touch of [false, true]) test("all planning year chips translate and round-trip at " + (touch ? "390×844" : "1440×900"), async t => {
+  const { page, errors } = await pageFor(t, {
+    width: touch ? 390 : 1440, height: touch ? 844 : 900, touch,
+    hash: view.replace("stages=2030", "stages=2030,2035,2045"),
+  });
+  await openRiderSheet(page);
+  await openDisclosure(page, "#sidebarUtilities");
+  const chips = page.locator(".project-item .pill--muted");
+  const years = [2030, 2035, 2045];
+  for (const year of years) assert(await chips.getByText(`lớp ${year}`, { exact: true }).count());
+  await page.locator("[data-metro-lang=en]").click();
+  for (const year of years) {
+    assert(await chips.getByText(`${year} layer`, { exact: true }).count());
+    assert.equal(await chips.getByText(`lớp ${year}`, { exact: true }).count(), 0);
+  }
+  await page.locator("[data-metro-lang=vi]").click();
+  for (const year of years) assert(await chips.getByText(`lớp ${year}`, { exact: true }).count());
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), touch ? 390 : 1440);
+  assert.deepEqual(errors, []);
+});

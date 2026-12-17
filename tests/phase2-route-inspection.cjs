@@ -152,7 +152,15 @@ test("desktop hover labels and previews a real track without changing camera or 
 for (const viewport of [desktop, phone]) {
   test(`tapping an uncovered route keeps inspection and popup in view at ${viewport.width}×${viewport.height}`, async t => {
     const { page, errors } = await open(t, { viewport });
+    // Settle and serialize the initial camera before the action. Leaflet can
+    // initially quantize the center to a CSS pixel without scheduling URL sync;
+    // the popup action must not be what serializes that unrelated initial drift.
+    await page.evaluate(async () => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      syncUrlState();
+    });
     const first = await snapshot(page);
+    const controlsBefore = await page.locator(".map-control-row").evaluate(el => el.getBoundingClientRect().width);
     const point = await findRoutePoint(page, "H.1a", true);
     if (viewport === phone) await page.touchscreen.tap(point.x, point.y);
     else await page.mouse.click(point.x, point.y);
@@ -168,8 +176,35 @@ for (const viewport of [desktop, phone]) {
         rect.right <= safe.right + 2 && rect.bottom <= safe.bottom + 2, rect: rect.toJSON(), safe };
     });
     assert.equal(fits.inside, true, JSON.stringify(fits));
+    const layout = await page.evaluate(() => {
+      const root = activePopup.getElement();
+      const details = root.querySelector(".route-popup-details");
+      const wrapper = root.querySelector(".leaflet-popup-content-wrapper").getBoundingClientRect();
+      const button = root.querySelector("[data-focus-project]");
+      const { left, top, right, bottom, height } = button.getBoundingClientRect();
+      const x = (left + right) / 2;
+      const mapControl = document.querySelector(".map-control-row").getBoundingClientRect();
+      const basemap = document.getElementById("basemapToggle");
+      return {
+        buttonWhole: top >= wrapper.top && bottom <= wrapper.bottom &&
+          document.elementFromPoint(x, top + 2)?.closest("button") === button &&
+          document.elementFromPoint(x, bottom - 2)?.closest("button") === button,
+        height,
+        scrollBody: details.clientHeight < details.scrollHeight,
+        scrollAtTop: details.scrollTop === 0,
+        controlsFit: Math.abs(mapControl.width - basemap.getBoundingClientRect().width) < 1,
+        restoredRadius: getComputedStyle(basemap).borderTopLeftRadius,
+        hiddenButtonWidth: document.getElementById("fitAllNetwork").getBoundingClientRect().width,
+      };
+    });
+    assert.deepEqual(layout, {
+      buttonWhole: true, height: viewport === phone ? 44 : 30, scrollBody: true,
+      scrollAtTop: true, controlsFit: true, restoredRadius: "14px", hiddenButtonWidth: 0,
+    });
     await page.locator(".leaflet-popup-close-button").click();
     await cleared(page);
+    await page.waitForFunction(expected => Math.abs(document.querySelector(".map-control-row")
+      .getBoundingClientRect().width - expected) < 1, controlsBefore);
     assert.deepEqual(await snapshot(page), first);
     await quiet(page, errors);
   });
@@ -304,5 +339,101 @@ test("route metadata is English in both disclosure and map popup, with original 
   const point = await findRoutePoint(page, "H.1a");
   await page.mouse.click(point.x, point.y);
   await popup(page).getByText("Schedule in project records", { exact: true }).waitFor();
+  await quiet(page, errors);
+});
+
+for (const [code, zoom, lat, lon] of [
+  ["H.2a1", 10, 10.79793, 106.58],
+  ["H.1a", 15, 10.79268, 106.71],
+  ["H.12", 14, 10.7470, 106.7090],
+  ["H.9", 13, 10.78089, 106.65],
+]) {
+  test(`desktop nearby hover at zoom ${zoom} previews ${code}, but does not enlarge exact clicks`, async t => {
+    const hash = `#z=${zoom}&lat=${lat}&lng=${lon}&` + allStages + "&fit=0&base=none";
+    const { page, errors } = await open(t, { hash });
+    const point = await page.evaluate(code => {
+      const box = routeSafeBox();
+      const routes = routeLayers.map(({ props, layer, line }) => ({ code: props.project_code, layer, line }));
+      const stops = map.hasLayer(stationLayer) ? stationLayer.getLayers().map(s => map.latLngToContainerPoint(s.getLatLng())) : [];
+      const canvas = (x, y) => document.elementFromPoint(x, y)?.tagName === "CANVAS";
+      for (const { code: candidate, layer } of routes) {
+        if (code !== candidate) continue;
+        const points = layer.getLatLngs().flat(Infinity);
+        for (let i = 1; i < points.length; i++) {
+          const a = map.latLngToContainerPoint(points[i - 1]), b = map.latLngToContainerPoint(points[i]);
+          const length = a.distanceTo(b);
+          if (!length) continue;
+          const num = Math.ceil(length / 15);
+          for (let j = 0; j <= num; j++) {
+            const sample = a.add(b.subtract(a).multiplyBy(j / num));
+            for (const direction of [-1, 1]) {
+              const x = Math.round(sample.x + direction * (b.y - a.y) * 6 / length);
+              const y = Math.round(sample.y - direction * (b.x - a.x) * 6 / length);
+              if (x < box.left + 20 || x > box.right - 20 || y < box.top + 18 || y > box.bottom - 36 ||
+                  !canvas(x, y) || stops.some(stop => stop.distanceTo(L.point(x, y)) < 18)) continue;
+              const lp = map.containerPointToLayerPoint([x, y]);
+              const sorted = routes.map(r => ({ ...r, distance: r.layer.closestLayerPoint(lp)?.distance ?? Infinity }))
+                .sort((a, b) => a.distance - b.distance);
+              const best = sorted[0];
+              const rival = sorted.find(r => r.code !== code);
+              if (best.code === code && best.distance >= 5 && best.distance <= 7.5 &&
+                  (!rival || rival.distance >= best.distance + 3)) return { x, y, distance: best.distance };
+            }
+          }
+        }
+      }
+      return null;
+    }, code);
+    assert.ok(point, "picked a real track 5–7.5 CSS px beyond the exact Canvas stroke");
+    const before = await snapshot(page);
+    await page.mouse.move(point.x, point.y);
+    await badge(page).waitFor();
+    assert.equal(await badge(page).getAttribute("data-project"), code);
+    await inspected(page, code);
+    await page.mouse.click(point.x, point.y);
+    assert.equal(await popup(page).count(), 0);
+    await page.mouse.move(110, 130);
+    await cleared(page);
+    assert.deepEqual(await snapshot(page), before);
+    await quiet(page, errors);
+  });
+}
+
+test("mobile search scrolls to the final Bến Thành rows above the visible data notice and taps the seventh", async t => {
+  const { page, errors } = await open(t, { viewport: phone });
+  await page.locator("#panelToggle").tap();
+  await page.locator("#projectSearch").fill("ben thanh");
+  const list = page.locator("#searchResults");
+  const results = list.locator(".search-result");
+  assert.equal(await results.count(), 7);
+  const aboveFold = await results.evaluateAll(nodes => nodes.map(el => {
+    const r = el.getBoundingClientRect(), x = (r.left + r.right) / 2;
+    return [r.top + 2, r.bottom - 2].every(y => document.elementFromPoint(x, y)?.closest(".search-result") === el);
+  }));
+  assert.deepEqual(aboveFold.slice(0, 6), Array(6).fill(true));
+  const [bounds, notice] = await Promise.all([list.boundingBox(), page.locator(".notice").boundingBox()]);
+  assert.ok(bounds.y + bounds.height > notice.y, "test crosses the yellow notice vertically");
+  const session = await page.context().newCDPSession(page);
+  t.after(() => session.detach().catch(() => {}));
+  const x = Math.round(bounds.x + bounds.width / 2);
+  const bottom = Math.floor(bounds.y + bounds.height - 38);
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: bottom }] });
+  for (const dy of [20, 40, 60, 90, 112]) {
+    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: bottom - dy }] });
+  }
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.waitForFunction(() => {
+    const list = document.getElementById("searchResults");
+    return list.scrollTop > 0 && list.scrollTop + list.clientHeight >= list.scrollHeight - 1;
+  });
+  const actual = await results.evaluateAll(nodes => nodes.slice(5).map(el => {
+    const r = el.getBoundingClientRect(), x = (r.left + r.right) / 2;
+    return [r.top + 2, (r.top + r.bottom) / 2, r.bottom - 2]
+      .every(y => document.elementFromPoint(x, y)?.closest(".search-result") === el);
+  }));
+  assert.deepEqual(actual, [true, true], "every measured part of the two final rows is in front of the notice");
+  const last = await results.last().boundingBox();
+  await page.touchscreen.tap(last.x + last.width / 2, last.y + last.height / 2);
+  await page.waitForFunction(() => state.focusProject === "H.1b");
   await quiet(page, errors);
 });

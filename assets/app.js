@@ -82,6 +82,9 @@ const routeLayers = [];
 let routeHover = null, routeDisclosure = null, routePopup = null;
 let routeBadge, styledRoutePreview;
 let routePreviewQueued = false;
+let routePointerQueued = false, pendingRoutePointer = null;
+const routeHoverTolerance = 8;
+const routeTouchTolerance = 14;
 const defaultBasemap = "gray";
 const basemapIds = ["gray", "streets", "satellite", "none"];
 let basemapPresets;
@@ -487,8 +490,13 @@ function refreshPopupOptions(popup) {
   const route = routePopupRecords.has(popup);
   Object.assign(popup.options, route ? routePopupOptions() : popupOptions(station));
   if (markerStationPopups.has(popup)) popup.options.autoPan = !isMobileLayout();
-  const content = (station || route) && popup.getElement()?.querySelector(".leaflet-popup-content");
+  const element = popup.getElement();
+  const content = (station || route) && element?.querySelector(route ? ".route-popup-details" : ".leaflet-popup-content");
   const scroll = content?.scrollTop;
+  if (route && element) {
+    const { top, bottom } = routeSafeBox();
+    element.style.setProperty("--route-popup-height", `${Math.max(90, Math.min(420, bottom - top - 52))}px`);
+  }
   popup.update();
   if (stationPopupNeedsFit(popup)) keepStationPopupVisible(popup);
   if (route) keepRoutePopupVisible(popup);
@@ -549,10 +557,10 @@ function routeSafeBox() {
 }
 
 function routePopupOptions() {
-  const { top, bottom } = routeSafeBox();
   return {
     ...popupOptions(true),
-    maxHeight: Math.max(52, Math.min(420, bottom - top - 52)),
+    // The route's scrollable details leave its action outside the scrollport.
+    maxHeight: null,
     autoPan: false,
     className: "map-route-popup",
   };
@@ -639,6 +647,10 @@ function placeRouteBadge(preview) {
     [anchor.x - width / 2, anchor.y + 12],
     [anchor.x - width - 12, anchor.y - height / 2],
     [anchor.x + 12, anchor.y - height / 2],
+    [safe.right - width - 4, safe.top + 4],
+    [safe.left + 4, safe.top + 4],
+    [safe.right - width - 4, safe.bottom - height - 4],
+    [safe.left + 4, safe.bottom - height - 4],
   ]) {
     const x = clamp(left, safe.left + 4, safe.right - width - 4);
     const y = clamp(top, safe.top + 4, safe.bottom - height - 4);
@@ -688,16 +700,63 @@ function registerRouteInspection(props, layer, casing, line, outline) {
   const record = { props, layer, casing, line, outline, origin: null };
   routeLayers.push(record);
   routePopupRecords.set(layer.getPopup(), record);
-  layer.on("mouseover mousemove", event => {
-    if (!window.matchMedia("(any-hover: hover)").matches || routeInspectionBlocked() || !event.latlng || routePopup) return;
-    if (routeHover?.props === props &&
-        map.latLngToContainerPoint(routeHover.point).distanceTo(map.latLngToContainerPoint(event.latlng)) < 20) return;
-    routeHover = { props, point: event.latlng };
-    scheduleRouteInspection();
-  });
-  layer.on("mouseout", () => {
-    if (routeHover?.props !== props) return;
-    routeHover = null;
+}
+
+// Use the same clipped geometry as Leaflet's Canvas. On the painted stroke,
+// hover follows exact click paint order; its wider ring uses nearest distance.
+function nearestVisibleRoute(layerPoint, tolerance, preferPainted = false) {
+  let best = null, painted = null;
+  for (const record of routeLayers) {
+    const point = record.layer.closestLayerPoint(layerPoint);
+    if (!point || point.distance > tolerance) continue;
+    if (preferPainted && point.distance <= record.line.weight / 2) painted = { record, point };
+    if (!best || point.distance <= best.point.distance) best = { record, point };
+  }
+  return painted || best;
+}
+
+function clearRoutePointer() {
+  pendingRoutePointer = null;
+  if (!routeHover) return;
+  routeHover = null;
+  scheduleRouteInspection();
+}
+
+function inspectRoutePointer(event) {
+  if (!window.matchMedia("(any-hover: hover)").matches || event.pointerType === "touch" || event.buttons ||
+      routeInspectionBlocked() || activePopup ||
+      event.target.closest(".leaflet-control, .leaflet-popup, .leaflet-marker-icon")) {
+    clearRoutePointer();
+    return;
+  }
+  pendingRoutePointer = map.mouseEventToContainerPoint(event);
+  if (routePointerQueued) return;
+  routePointerQueued = true;
+  requestAnimationFrame(() => {
+    routePointerQueued = false;
+    const pointer = pendingRoutePointer;
+    pendingRoutePointer = null;
+    if (!pointer || routeInspectionBlocked() || activePopup) return;
+    const layerPoint = map.containerPointToLayerPoint(pointer);
+    // Preserve the station Canvas hit area, including its larger target at low zoom.
+    if (map.hasLayer(stationLayer) && stationLayer.getLayers().some(marker => {
+      const info = stationMarkerDensity.get(marker);
+      if (!info) return false; // The proposed-interchange ring is decorative.
+      const radius = Math.max(marker.getRadius(), info.baseRadius) +
+        (marker.options.stroke ? marker.options.weight / 2 : 0);
+      return map.latLngToLayerPoint(marker.getLatLng()).distanceTo(layerPoint) <= radius;
+    })) {
+      clearRoutePointer();
+      return;
+    }
+    const best = nearestVisibleRoute(layerPoint, routeHoverTolerance, true);
+    if (!best) {
+      clearRoutePointer();
+      return;
+    }
+    const { props } = best.record;
+    if (routeHover?.props === props && routeHover.pointer.distanceTo(pointer) < 12) return;
+    routeHover = { props, pointer, point: map.containerPointToLatLng(pointer) };
     scheduleRouteInspection();
   });
 }
@@ -710,11 +769,7 @@ function openNearbyRouteOnTouch(event) {
   if (event.sourceTarget !== map || !event.layerPoint || routeInspectionBlocked() ||
       (native?.pointerType !== "touch" && !native?.sourceCapabilities?.firesTouchEvents) ||
       native.target.closest?.(".leaflet-control, .leaflet-popup, .leaflet-marker-icon")) return;
-  let best = null;
-  for (const record of routeLayers) {
-    const point = record.layer.closestLayerPoint(event.layerPoint);
-    if (point && point.distance <= 14 && (!best || point.distance <= best.point.distance)) best = { record, point };
-  }
+  const best = nearestVisibleRoute(event.layerPoint, routeTouchTolerance);
   if (best) best.record.layer.openPopup(map.layerPointToLatLng(best.point));
 }
 
@@ -762,9 +817,13 @@ function linePopup(props) {
   const title = props.line_role === "depot_connection" && props.line_name && RAILWAY_PROJECT_NAMES.has(props.project_code)
     ? `${name} · ${props.line_name}` : name;
   return `
-    <h3 class="popup-title">${escapeHtml(title)}</h3>
-    ${lineDetails(props)}
-    <div class="popup-actions"><button class="popup-action" type="button" data-focus-project="${escapeHtml(props.project_code)}">${state.focusProject === props.project_code ? "Bỏ zoom tuyến" : "Zoom tuyến"}</button></div>
+    <div class="route-popup-shell">
+      <div class="route-popup-details" tabindex="0" role="region" aria-label="Chi tiết tuyến">
+        <h3 class="popup-title">${escapeHtml(title)}</h3>
+        ${lineDetails(props)}
+      </div>
+      <div class="popup-actions"><button class="popup-action" type="button" data-focus-project="${escapeHtml(props.project_code)}">${state.focusProject === props.project_code ? "Bỏ zoom tuyến" : "Zoom tuyến"}</button></div>
+    </div>
   `;
 }
 
@@ -1115,7 +1174,7 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
   favoritesTool?.refresh();
   focusSequence += 1; // A filter change cancels a station popup waiting for map movement.
   map.closePopup();
-  routeHover = null;
+  clearRoutePointer();
   routePopup = null;
   routeLayers.length = 0;
   styledRoutePreview = undefined;
@@ -3036,11 +3095,10 @@ function setupLoadedControls() {
     });
   }
   map.on("click", openNearbyRouteOnTouch);
-  map.on("movestart", () => {
-    if (!routeHover) return;
-    routeHover = null;
-    scheduleRouteInspection();
-  });
+  map.getContainer().addEventListener("pointermove", inspectRoutePointer, { passive: true });
+  map.getContainer().addEventListener("pointerleave", clearRoutePointer);
+  map.getContainer().addEventListener("pointerdown", clearRoutePointer, { passive: true });
+  map.on("movestart", clearRoutePointer);
   map.on("moveend", () => {
     syncStationLabelVisibility();
     nearbyTool?.refresh();
@@ -3054,7 +3112,7 @@ function setupLoadedControls() {
     activePopup = event.popup;
     routePopup = routePopupRecords.get(activePopup) || null;
     if (routePopup) routePopup.origin = activePopup.getLatLng();
-    routeHover = null;
+    clearRoutePointer();
     // A tapped feature lives above the drawer; clear the drawer before positioning its details.
     if (isMobileLayout() && !document.getElementById("sidebar").classList.contains("is-collapsed")) {
       setPanelCollapsed(true);
@@ -3074,7 +3132,7 @@ function setupLoadedControls() {
     }
   });
   const routeInspectionObserver = new MutationObserver(() => {
-    if (routeInspectionBlocked()) routeHover = null;
+    if (routeInspectionBlocked()) clearRoutePointer();
     scheduleRouteInspection();
   });
   routeInspectionObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
@@ -3082,7 +3140,7 @@ function setupLoadedControls() {
   if (line1Guide) routeInspectionObserver.observe(line1Guide, { attributes: true, attributeFilter: ["open"] });
   window.addEventListener("keydown", event => {
     if (event.key !== "Escape" || event.defaultPrevented || !routeHover && !routeDisclosure) return;
-    routeHover = null;
+    clearRoutePointer();
     routeDisclosure = null;
     scheduleRouteInspection();
   });
