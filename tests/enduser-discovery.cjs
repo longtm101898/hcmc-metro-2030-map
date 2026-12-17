@@ -3,6 +3,7 @@
  *   node --test tests/enduser-discovery.cjs
  * Set CHROMIUM_BIN to use an existing Chromium rather than Playwright's download.
  */
+const {openDisclosure} = require('./control-ui-helpers.cjs');
 const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { extname, resolve, sep } = require('node:path');
@@ -415,8 +416,8 @@ test('ambiguity appends the complete ordinary result list without duplicate term
 test('mobile in-service search keeps planned lines out and Suối Tiên Metro 1 available', async t => {
   const {page} = await setup(t, {mobile:true, touch:true});
   await open(page, '#base=none');
-  await page.locator('#modeShortcut').tap();
   await page.locator('#panelToggle').tap();
+  await page.locator('#serviceMode').tap();
   const options = await search(page, 'suoi tien');
   assert(options.some(option => /L114/.test(option)));
   assert(!options.some(option => /B\.1 · mục tiêu/.test(option)), options.join('\n'));
@@ -437,7 +438,7 @@ test('desktop English service search excludes an exact planned station without c
   await open(page, '#base=none&mode=service&lang=en');
   const input = page.locator('#projectSearch');
   assert.deepEqual(await search(page, 'ST07'), []);
-  await page.getByText('No results. Choose Planning to search future routes, or open Places to find metro near where you’re going.', {exact:true}).first().waitFor();
+  await page.getByText('No results. Choose a planning year (2030, 2035 or 2045) to search future routes, or open Places to find metro near where you’re going.', {exact:true}).first().waitFor();
   await input.press('Enter');
   assert.equal(await page.locator('#serviceMode').getAttribute('aria-pressed'), 'true');
   assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('mode'), 'service');
@@ -476,6 +477,7 @@ test('airport keeps the planned route separate and clears the card on actual cha
   await input.fill('Sân bay Tân Sơn Nhất');
   await input.press('Enter');
   await card.waitFor();
+  await openDisclosure(page, '#sidebarUtilities');
   await page.locator('#resetFilters').click();
   assert(!(await card.isVisible()));
   assert.equal(await input.inputValue(), '');
@@ -641,9 +643,11 @@ test('Bến Thành ring and interpretation respect semantic eligibility, filters
   await open(page, benthanhView + '&hide=H.2a2');
   await legend.waitFor();
   assert.equal((await interchangeRings(page)).length, 1);
+  await openDisclosure(page, '#advancedFilters');
   await page.locator('#stationToggle').uncheck();
   assert.equal(await legend.isVisible(), false);
   assert.deepEqual(await interchangeRings(page), []);
+  await openDisclosure(page, '#advancedFilters');
   await page.locator('#stationToggle').check();
   await legend.waitFor();
   assert.equal((await interchangeRings(page)).length, 1);
@@ -681,3 +685,46 @@ test('keyboard and touch expose the planned Bến Thành note without changing e
   assert.equal(tt.filter(x => /Ga Thủ Thiêm/.test(x)).length, 2);
   assert(tt.every(x => !x.includes('Trung chuyển dự kiến')));
 });
+
+for (const viewport of [{width: 1440, height: 900}, {width: 390, height: 844}]) {
+  test(`Bến Thành results and consolidated controls are usable at ${viewport.width}×${viewport.height}`, async t => {
+    const touch = viewport.width <= 760;
+    const {page} = await setup(t, {viewport, touch});
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await open(page, '#base=none');
+    const outsideSheet = await page.locator('.map-control-row').evaluate(el =>
+      Array.from(el.querySelectorAll('button, summary')).filter(node =>
+        node.getClientRects().length && getComputedStyle(node).visibility === 'visible').map(node => node.id));
+    assert.deepEqual(outsideSheet, ['fitAllNetwork', 'basemapToggle']);
+    assert.equal(await page.locator('#line1GuideOpen').evaluate(el => Boolean(el.closest('#sidebar'))), true);
+    if (touch) await page.locator('#panelToggle').tap();
+    const input = page.locator('#projectSearch');
+    await input.fill('ben thanh');
+    const results = page.locator('#searchResults [role=option]');
+    assert.equal(await results.count(), 7);
+    assert(await results.evaluateAll(items => items.slice(0, 5).every(el => {
+      const b = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+    })));
+    await results.first().click();
+    await page.locator('.leaflet-popup .popup-title').getByText('Ga Bến Thành', {exact:true}).waitFor();
+    await page.locator('.leaflet-popup-close-button').click();
+    if (touch) await page.locator('#panelToggle').tap();
+    await page.locator('#line1GuideOpen').click();
+    await page.locator('#line1Guide').waitFor();
+    await page.locator('#line1GuideClose').click();
+    await page.locator('#serviceMode').click();
+    await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get('mode') === 'service');
+    assert.equal(await page.locator('#advancedFilters').evaluate(el => el.open), false);
+    await openDisclosure(page, '#advancedFilters');
+    await page.locator('#fitToggle').uncheck();
+    assert.equal(await page.locator('#advancedFilterCount').innerText(), '1');
+    const opener = page.locator('#advancedFilters > summary');
+    await page.locator('#fitToggle').press('Escape');
+    assert.equal(await opener.evaluate(el => el === document.activeElement), true);
+    assert.equal(await page.locator('#advancedFilters').evaluate(el => el.open), false);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.deepEqual(errors, []);
+  });
+}

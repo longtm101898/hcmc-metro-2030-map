@@ -1926,11 +1926,6 @@ body:has(.leaflet-popup) .map-quick-actions {
     overscroll-behavior: contain;
   }
 
-  body.sidebar-collapsed:not(.nearby-picking):not(:has(.leaflet-popup)) .basemap-notice {
-    /* Leave a gap above the bottom shortcuts, including when they wrap. */
-    bottom: calc(34px + var(--mobile-map-task-height, 93px) + env(safe-area-inset-bottom));
-    max-height: max(64px, calc(100dvh - 148px - var(--mobile-map-task-height, 93px) - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
-  }
 }
 
 @media (min-width: 500px) and (max-width: 760px) {
@@ -2841,4 +2836,99 @@ body.nearby-picking .landmark-art-pane {
 
 @media (forced-colors: active) {
   .favorite-action[aria-pressed="true"] { border: 2px solid Highlight; }
+}
+
+
+/* Map-first controls: a common map toolbar and one mobile rider sheet. */
+.map-control-row {
+  top: calc(10px + env(safe-area-inset-top));
+  right: calc(10px + env(safe-area-inset-right));
+  z-index: 1002;
+  display: flex;
+  gap: 0;
+  padding: 0;
+  border-radius: 14px;
+  background: var(--panel-strong);
+  box-shadow: 0 3px 16px rgba(60, 60, 67, 0.16);
+}
+.map-control-row .fit-all-network,
+.map-control-row .basemap-switcher {
+  position: relative;
+  inset: auto;
+  pointer-events: auto;
+  max-width: none;
+}
+.map-control-row .fit-all-network,
+.map-control-row .basemap-switcher > summary {
+  min-height: 44px;
+  border-radius: 14px;
+  box-shadow: none;
+}
+.map-control-row .fit-all-network { border-start-end-radius: 0; border-end-end-radius: 0; }
+.map-control-row .basemap-switcher > summary { border-start-start-radius: 0; border-end-start-radius: 0; }
+body.panel-open-mobile .map-control-row .fit-all-network,
+body.panel-open-mobile .map-control-row .basemap-switcher { inset: auto; }
+.sidebar-scroll { position: relative; z-index: 0; }
+.panel-search { z-index: 4; }
+.panel-search .search-results,
+.panel-search .search-results--destinations { max-height: min(46dvh, 290px); }
+.rider-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0 14px;
+}
+.rider-actions > button {
+  position: static;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 9px;
+}
+.rider-actions .line1-guide-open:not([hidden]) {
+  background: var(--accent-ink);
+  color: white;
+  box-shadow: none;
+  visibility: visible;
+}
+.sidebar-disclosure {
+  margin-block: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 0 10px 2px;
+}
+.sidebar-disclosure > summary {
+  min-height: 44px;
+  padding: 10px 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sidebar-disclosure > .switch-row { min-height: 44px; }
+.sidebar-disclosure .text-button { min-width: 44px; min-height: 44px; }
+.sidebar-utilities .section-actions,
+.sidebar-utilities .sidebar-language { justify-content: start; }
+@media (max-width: 760px) {
+  .map-control-row { max-width: calc(100% - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+  .map-control-row .fit-all-network { padding-inline: 9px; }
+  .map-control-row .basemap-options { inset-inline-start: auto; inset-inline-end: 0; }
+  .sidebar .panel-search .search-results,
+  .sidebar .panel-search .search-results--destinations {
+    max-height: clamp(44px, calc(var(--sheet-max) - 96px), 268px);
+  }
+  .panel-toggle.is-visible {
+    top: auto;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    left: calc(10px + env(safe-area-inset-left));
+    right: calc(54px + env(safe-area-inset-right));
+    justify-content: start;
+    border-radius: 15px;
+    min-height: 44px;
+  }
+  .leaflet-control-zoom a { min-width: 44px; min-height: 44px; line-height: 44px; }
+  body.sidebar-collapsed:not(.nearby-picking) .basemap-notice {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    max-height: max(64px, calc(100dvh - 140px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  }
+  .network-timeline__step, .sidebar-disclosure .map-action { min-height: 44px; }
 }

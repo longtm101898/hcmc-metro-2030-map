@@ -1,4 +1,5 @@
 /* Phase 4 live route status facets: geometry, sharing and travel-tool consistency. */
+const {openDisclosure, openRiderSheet} = require('./control-ui-helpers.cjs');
 const { createServer } = require("node:http");
 const { readFile } = require("node:fs/promises");
 const { extname, resolve, sep } = require("node:path");
@@ -74,6 +75,7 @@ const openPanel = async page => {
 const revealChips = async page => {
   await openPanel(page);
   const closed = await page.locator("#progressFilters").evaluate(node => !node.open);
+  await openDisclosure(page, '#advancedFilters');
   if (closed) await page.locator("#progressSummary").click();
 };
 const waitChip = async (page, key, active) => {
@@ -191,6 +193,7 @@ test("status filtering keeps Suối Tiên identities separate, and guide navigat
   assert.equal(await page.locator("#destinationShowStation").isDisabled(), true);
   assert.match(await page.locator("#destinationProgressNotice").innerText(), /bộ lọc tiến độ/);
   await page.locator("#destinationClose").click();
+  await openRiderSheet(page);
   await page.locator("#line1GuideOpen").click();
   await page.locator("#line1GuideStops button[data-stop='L114']").click();
   assert.match(await page.locator("#line1GuideStationTitle").innerText(), /Ga Suối Tiên/);
@@ -246,6 +249,7 @@ test("bilingual status controls preserve filtering and Nearby qualifies its empt
   assert.equal(await page.locator("#nearbyOperating li").count(), 0);
   assert.equal(currentHash(page).progress, "construction");
   await page.locator("#nearbyClose").click();
+  await openDisclosure(page, '#sidebarUtilities');
   await page.locator("[data-metro-lang=vi]").click();
   assert.match(await page.locator("#progressSummary").innerText(), /Lọc tiến độ/);
   assert.match(await chip(page, "construction").innerText(), /Đang thi công/);

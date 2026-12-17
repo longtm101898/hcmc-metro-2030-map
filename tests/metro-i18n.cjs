@@ -1,3 +1,4 @@
+const {openDisclosure, openRiderSheet} = require('./control-ui-helpers.cjs');
 const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { extname, resolve, sep } = require('node:path');
@@ -63,6 +64,7 @@ for (const touch of [false, true]) test('language controls retain camera and tra
   const { page, external, errors } = await pageFor(t, { width, height: touch ? 844 : 900, touch });
   const original = camera(page);
   if (touch) await page.locator('#panelToggle').tap();
+  await openDisclosure(page, '#sidebarUtilities');
   const en = page.locator('[data-metro-lang=en]');
   if (touch) await en.tap(); else await en.press('Enter');
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
@@ -82,6 +84,7 @@ for (const touch of [false, true]) test('language controls retain camera and tra
   await page.locator('#nearbyClose').click();
   const guide = page.locator('#line1Guide');
   if (touch && await page.locator('#panelClose').isVisible()) await page.locator('#panelClose').tap();
+  await openRiderSheet(page);
   await page.locator('#line1GuideOpen').click();
   assert.equal(await guide.locator('h2').innerText(), 'Ride Metro 1');
   assert.equal(await guide.locator('[data-toward=east]').innerText(), 'Toward Suối Tiên');
@@ -92,6 +95,7 @@ for (const touch of [false, true]) test('language controls retain camera and tra
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
   await guide.locator('#line1GuideClose').click();
   if (touch && await page.locator('#panelToggle').isVisible()) await page.locator('#panelToggle').tap();
+  await openDisclosure(page, '#sidebarUtilities');
   await page.locator('[data-metro-lang=vi]').click();
   assert.equal(await page.locator('html').getAttribute('lang'), 'vi');
   assert.equal(await page.locator('#metroTitle').innerText(), 'Metro đến 2030');
@@ -124,6 +128,7 @@ test('copying an English legacy view adds its language only to the copied link',
     value: { writeText: async text => { window.testShareText = text; } },
   }));
   const original = camera(page);
+  await openDisclosure(page, '#sidebarUtilities');
   await page.getByRole('button', { name: 'Share', exact: true }).click();
   await page.waitForFunction(() => Boolean(window.testShareText));
   const copied = new URL(await page.evaluate(() => window.testShareText));

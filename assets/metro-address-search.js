@@ -245,12 +245,14 @@
 
     toggle.textContent = provider ? "Điểm đến & địa chỉ" : "Điểm đến";
     toggle.hidden = false;
-    entry.hidden = false;
-    entry.addEventListener("click", () => {
+    if (entry) entry.hidden = false;
+    entry?.addEventListener("click", () => {
       showDrawer();
       open({ focusInput: false });
     });
-    toggle.addEventListener("click", () => panel.hidden ? open() : close({ returnFocus: true }));
+    toggle.addEventListener("click", event => panel.hidden
+      ? open({ focusInput: event.detail === 0 || !window.matchMedia("(max-width: 760px)").matches })
+      : close({ returnFocus: true }));
     get("addressClose").addEventListener("click", () => close({ returnFocus: true }));
     if (landmark) landmarkButton.addEventListener("click", () => choose(landmark));
     manual.addEventListener("click", () => {

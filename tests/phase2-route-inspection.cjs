@@ -239,3 +239,70 @@ test("upper-right desktop route details do not cover the basemap button or recen
   assert.deepEqual(await snapshot(page), initial);
   await quiet(page, errors);
 });
+
+// The whole-network filter keeps dense crossings in the hit-test challenge.
+const allStages = "stages=2030,2035,2045,reference";
+const canGioView = "#z=14&lat=10.7470&lng=106.7090&" + allStages + "&fit=0&base=none";
+
+test("desktop whole-network hover and exact click distinguish the Bến Thành–Cần Giờ railway", async t => {
+  const { page, errors } = await open(t, { hash: canGioView });
+  assert(await page.evaluate(() => new Set(routeLayers.map(({ props }) => props.project_code)).size >= 21));
+  const point = await findRoutePoint(page, "H.12");
+  const before = await snapshot(page);
+  await page.mouse.move(point.x, point.y);
+  await badge(page).waitFor();
+  assert.match(await badge(page).innerText(), /H\.12.*Bến Thành–Cần Giờ/s);
+  await page.mouse.click(point.x, point.y);
+  await popup(page).waitFor();
+  assert.equal(await clickedRouteCode(page).innerText(), "H.12");
+  await inspected(page, "H.12");
+  assert.deepEqual(await snapshot(page), before);
+  await quiet(page, errors);
+});
+
+test("touching just off the nearest route opens it without changing hash or map state", async t => {
+  const { page, errors } = await open(t, { viewport: phone, hash: canGioView });
+  const findOffRoute = async () => page.evaluate(({ x, y }) => {
+    const box = routeSafeBox();
+    for (let dx = -14; dx <= 14; dx++) for (let dy = -14; dy <= 14; dy++) {
+      const px = x + dx, py = y + dy;
+      if (px < box.left || py < box.top || px > box.right || py > box.bottom ||
+          document.elementFromPoint(px, py)?.tagName !== "CANVAS") continue;
+      const p = map.containerPointToLayerPoint([px, py]);
+      const options = routeLayers.map(({ layer, props }) => ({ props, data: layer.closestLayerPoint(p) }))
+        .filter(({ data }) => data).sort((a, b) => a.data.distance - b.data.distance);
+      if (options[0]?.props.project_code === "H.12" && options[0].data.distance > 9 && options[0].data.distance < 13) {
+        return [px, py];
+      }
+    }
+    return null;
+  }, await findRoutePoint(page, "H.12", true));
+  const offRoute = await findOffRoute();
+  assert(offRoute, "Canvas point 9–13 px from the nearest line");
+  const before = await snapshot(page);
+  await page.touchscreen.tap(...offRoute);
+  await popup(page).waitFor();
+  assert.equal(await clickedRouteCode(page).innerText(), "H.12");
+  await inspected(page, "H.12");
+  await page.locator(".leaflet-popup-close-button").click();
+  await cleared(page);
+  assert.deepEqual(await snapshot(page), before);
+  await quiet(page, errors);
+});
+
+test("route metadata is English in both disclosure and map popup, with original source value kept", async t => {
+  const { page, errors } = await open(t, { hash: initialHash + "&lang=en" });
+  const summary = page.locator('.project-item[data-project="H.1a"] .project-details > summary');
+  assert.match(await summary.getAttribute("aria-label"), /^Route details: /);
+  await summary.click();
+  const info = summary.locator("..");
+  for (const label of ["Route code", "Planning milestone", "Length", "Schedule in project records", "Route status", "Decision"]) {
+    await info.getByText(label, { exact: true }).waitFor();
+  }
+  assert.match(await info.innerText(), /By 2030[\s\S]*Completed[\s\S]*Operating/i);
+  await summary.click();
+  const point = await findRoutePoint(page, "H.1a");
+  await page.mouse.click(point.x, point.y);
+  await popup(page).getByText("Schedule in project records", { exact: true }).waitFor();
+  await quiet(page, errors);
+});

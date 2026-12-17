@@ -2,6 +2,7 @@
  * Browser acceptance with a loopback site and a fully intercepted address
  * provider. No real MapTiler request or location permissions are used.
  */
+const {openDisclosure} = require('./control-ui-helpers.cjs');
 const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { extname, resolve, sep } = require('node:path');
@@ -140,6 +141,7 @@ test('only explicit submission contacts provider; keyboard arrival at Nearby nev
   assert.equal(await page.locator('#addressResults').textContent(), '');
   assert.equal(new URL(page.url()).hash, initial);
   assert.equal(outgoing.length, networkBeforePick, 'selecting a pin or radius must not request address tiles');
+  await openDisclosure(page, '#sidebarUtilities');
   await page.locator('#shareMap').click();
   const copied = await page.evaluate(() => window.fixtureClipboard);
   assert.equal(new URL(copied).hash, initial);
@@ -309,16 +311,17 @@ test('a long real-shaped provider address preserves full text without pushing ph
 
 
 for (const [width, height] of [[320, 568], [568, 320]]) {
-  test(`mobile map offers a two-tap, no-key Landmark journey at ${width} × ${height}`, async t => {
+  test(`mobile rider sheet offers a no-key Landmark journey at ${width} × ${height}`, async t => {
     const { page, requests, errors } = await setup(t, {
       configured: false, touch: true, openDrawer: false, viewport: { width, height },
     });
     const start = new URL(page.url()).hash;
-    const entry = page.getByRole('button', { name: 'Tìm ga gần điểm đến' });
+    const entry = page.locator('#panelToggle');
     assert.equal(await page.locator('#sidebar').getAttribute('aria-hidden'), 'true');
     const entryBox = await entry.boundingBox();
     assert.ok(entryBox && entryBox.height >= 44 && entryBox.y + entryBox.height <= height);
     await entry.tap();
+    await page.locator('#addressToggle').tap();
     assert.equal(await page.evaluate(() => document.activeElement.id), 'addressHeading');
     assert.equal(await entry.isVisible(), false);
     assert.equal(await page.locator('#addressToggle').innerText(), 'Điểm đến');
@@ -432,8 +435,11 @@ for (const touch of [false, true]) {
     const { page, requests, errors } = await setup(t, { touch, viewport });
     const input = page.locator('#addressQuery');
     const options = page.locator('#addressLocalOptions');
-    if (touch) await page.locator('#addressToggle').tap();
-    else await page.locator('#addressToggle').click();
+    if (touch) {
+      await page.locator('#addressToggle').tap();
+      assert.equal(await input.evaluate(element => element === document.activeElement), false);
+      await input.tap();
+    } else await page.locator('#addressToggle').click();
     assert.equal(await input.getAttribute('aria-expanded'), 'true');
     assert.equal(await options.getByRole('option').count(), 3);
     const initial = new URL(page.url()).hash;
@@ -513,6 +519,7 @@ test('ambiguous destination terminals and campuses require explicit choice; refe
   assert(names.some(name => name.includes('Bến xe Miền Đông mới') && name.includes('501 Hoàng Hữu Nam')));
   await main.press('Enter');
   assert.equal(await page.locator('#nearbyPanel').isVisible(), false);
+  await main.press('Escape');
   await page.locator('#addressToggle').tap();
   const query = page.locator('#addressQuery');
   const addressRows = page.locator('#addressLocalOptions');

@@ -1,4 +1,5 @@
 /* Phase 3 real geometry, legacy sharing and interaction for the network timeline. */
+const {openDisclosure} = require('./control-ui-helpers.cjs');
 const { createServer } = require("node:http");
 const { readFile } = require("node:fs/promises");
 const { extname, resolve, sep } = require("node:path");
@@ -151,6 +152,7 @@ test("legacy mixed, empty and reference selections show custom and Back/Forward 
   const original = await scope(page, ["2035", "reference"]);
   await step(page, "2030").click();
   await waitPreset(page, "2030");
+  await openDisclosure(page, "#advancedFilters");
   await stage(page, "reference").click();
   await waitPreset(page, "custom");
   await step(page, "2035").click();

@@ -29,7 +29,7 @@
     late: "Friday–Sunday",
     holidays: "24 and 31 December 2026 only",
     onlineOnly: "Go online to open official sources or the full map.",
-    operator: "Check hours and fares with HURC",
+    operator: "See Metro Line 1 updates from HURC",
     fareSource: "Fare source · Government portal",
     timeSource: "December 2026 hours · Government portal",
     fullMap: "Back to the HCMC Metro map",

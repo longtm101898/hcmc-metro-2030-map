@@ -1,3 +1,4 @@
+const {openRiderSheet} = require('./control-ui-helpers.cjs');
 const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { extname, resolve, sep } = require('node:path');
@@ -109,7 +110,8 @@ test('landscape and portrait touch have a clear map launcher and reachable Tân 
   for (const viewport of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {
     const { page, errors } = await setup(t, viewport, { touch: true });
     const before = await currentHash(page);
-    for (const id of ['#addressEntry', '#line1GuideOpen']) {
+    await openRiderSheet(page);
+    for (const id of ['#addressToggle', '#line1GuideOpen']) {
       const button = page.locator(id);
       assert.equal(await button.isVisible(), true);
       const rect = await button.boundingBox();
@@ -119,6 +121,7 @@ test('landscape and portrait touch have a clear map launcher and reachable Tân 
         return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el;
       }));
     }
+    await openRiderSheet(page);
     await page.locator('#line1GuideOpen').tap();
     await page.getByRole('button', { name: 'Ga Tân Cảng', exact: true }).tap();
     assert.match(await page.locator('#line1GuideStationTitle').textContent(), /Tân Cảng/);
@@ -128,7 +131,7 @@ test('landscape and portrait touch have a clear map launcher and reachable Tân 
     assert.match(await page.locator('#line1GuideAccess').innerText(), /158/);
     await page.locator('#line1GuideClose').tap();
     assert.equal(await currentHash(page), before);
-    assert.equal(await page.locator('#sidebar').getAttribute('aria-hidden'), 'true');
+    assert.equal(await page.locator('#sidebar').getAttribute('aria-hidden'), 'false');
     assert.deepEqual(errors, []);
   }
 });
@@ -136,6 +139,7 @@ test('landscape and portrait touch have a clear map launcher and reachable Tân 
 test('schedule disclosure and documented access are present; only explicit map action opens a station', async t => {
   const { page, errors } = await setup(t);
   const before = await currentHash(page);
+  await openRiderSheet(page);
   await page.locator('#line1GuideOpen').click();
   const dialog = page.locator('#line1Guide');
   await dialog.locator('#line1GuideService > details > summary').click();
@@ -154,6 +158,7 @@ test('opening and closing a guide during armed manual pinning leaves the map int
   await page.locator('#nearbyToggle').click();
   await page.locator('#nearbyArm').click();
   await page.locator('#nearbyPlacement').waitFor({ state: 'visible' });
+  await openRiderSheet(page);
   await page.locator('#line1GuideOpen').click();
   await page.keyboard.press('Escape');
   await page.locator('#line1Guide').waitFor({ state: 'hidden' });
@@ -165,6 +170,7 @@ test('opening and closing a guide during armed manual pinning leaves the map int
 
 test('missing data do not render a partial fictional line', async t => {
   const { page, errors } = await setup(t, undefined, { missing: true });
+  await openRiderSheet(page);
   await page.locator('#line1GuideOpen').click();
   assert.equal(await page.locator('#line1GuideStops button').count(), 0);
   assert.match(await page.locator('#line1GuideUnavailable').innerText(), /Không có đủ dữ liệu/);
@@ -189,6 +195,7 @@ test('both guide directions remain actionable during station detail and list scr
     const { page, errors } = await setup(t, { width, height }, { touch });
     const before = await currentHash(page);
     const act = (control) => touch ? control.tap() : control.click();
+    if (touch) await openRiderSheet(page);
     await act(page.locator('#line1GuideOpen'));
     await act(page.locator('#line1GuideStops button[data-stop="L114"]'));
     await page.locator('#line1GuideBody').evaluate(el => { el.scrollTop = 54; });
@@ -396,6 +403,7 @@ test('last-mile cards keep both Suối Tiên endpoints distinct and do not conta
       if (/google\.com|maps\.apple\.com/.test(req.url())) calls.push(req.url());
     });
     const before = await currentHash(page);
+    await openRiderSheet(page);
     await page.locator('#line1GuideOpen').click();
     const access = page.locator('#line1GuideAccess');
     for (const [code, description] of [
