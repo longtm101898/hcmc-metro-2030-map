@@ -1,19 +1,76 @@
 // An original, schematic board in unit-square coordinates, not a geographic basemap.
 // Visible contours and tunnel accounting share the same Saigon River polygon.
 const points = entries => Object.freeze(entries.map(point => Object.freeze(point)));
-export const RIVER = points([
-  [.55, 0], [.51, .13], [.51, .23], [.54, .35], [.58, .43], [.54, .52],
-  [.47, .60], [.45, .69], [.54, .77], [.60, .85], [.64, .94], [.67, 1],
-  [.75, 1], [.72, .92], [.67, .82], [.61, .74], [.52, .68], [.54, .62],
-  [.60, .55], [.65, .46], [.64, .40], [.60, .33], [.57, .22], [.58, .13], [.62, 0],
+// The bulbous inner bank is the Thủ Thiêm peninsula. The far endpoints
+// extend past the playable area, so resizing cannot expose flat river ends.
+export const RIVER_PATH = points([
+  ["M", .56, -.43],
+  ["C", .56, -.17, .507, .03, .515, .19],
+  ["C", .519, .289, .526, .333, .559, .387],
+  ["C", .608, .459, .528, .516, .482, .565],
+  ["C", .440, .604, .412, .662, .452, .713],
+  ["C", .484, .753, .553, .777, .593, .854],
+  ["C", .635, .932, .666, 1.134, .66, 1.47],
+  ["C", .683, 1.44, .726, 1.45, .761, 1.47],
+  ["C", .769, 1.164, .733, .957, .667, .821],
+  ["C", .622, .735, .558, .713, .529, .687],
+  ["C", .495, .655, .543, .604, .590, .553],
+  ["C", .647, .495, .673, .443, .625, .368],
+  ["C", .594, .32, .584, .281, .577, .193],
+  ["C", .564, .02, .631, -.18, .633, -.43],
+  ["Z"],
 ]);
-export const CANAL = points([
-  [.10, .39], [.17, .38], [.24, .42], [.32, .44], [.39, .40], [.46, .38], [.56, .41],
-  [.56, .425], [.46, .397], [.39, .416], [.32, .456], [.24, .438], [.17, .397], [.10, .405],
+export const CANAL_PATHS = Object.freeze([
+  // Nhiêu Lộc–Thị Nghè, to the north of the city centre.
+  points([
+    ["M", -.16, .364],
+    ["C", .009, .361, .116, .360, .197, .383],
+    ["C", .258, .403, .309, .439, .361, .418],
+    ["C", .409, .398, .450, .358, .513, .395],
+    ["C", .541, .411, .562, .421, .604, .410],
+    ["C", .585, .432, .538, .425, .507, .410],
+    ["C", .449, .375, .415, .412, .368, .436],
+    ["C", .312, .457, .255, .420, .192, .399],
+    ["C", .115, .375, .008, .378, -.16, .383],
+    ["Z"],
+  ]),
+  // Tàu Hủ–Bến Nghé, approaching the river below Bến Thành.
+  points([
+    ["M", -.19, .761],
+    ["C", -.017, .756, .088, .717, .176, .727],
+    ["C", .252, .74, .274, .699, .346, .696],
+    ["C", .405, .692, .441, .677, .492, .68],
+    ["C", .532, .68, .525, .703, .489, .700],
+    ["C", .447, .694, .409, .710, .348, .714],
+    ["C", .283, .718, .255, .758, .175, .746],
+    ["C", .081, .733, -.012, .777, -.19, .782],
+    ["Z"],
+  ]),
 ]);
-export const THU_THIEM = points([
-  [.66, .47], [.73, .47], [.76, .58], [.68, .66], [.56, .68], [.57, .62], [.63, .54],
-]);
+
+function sampledOutline(path) {
+  const outline = [];
+  let x, y;
+  for (const [kind, a, b, c, d, e, f] of path) {
+    if (kind === "M") { x = a; y = b; outline.push([x, y]); continue; }
+    if (kind !== "C") continue;
+    for (let i = 1; i <= 18; i++) {
+      const t = i / 18, u = 1 - t;
+      outline.push([
+        u * u * u * x + 3 * u * u * t * a + 3 * u * t * t * c + t * t * t * e,
+        u * u * u * y + 3 * u * u * t * b + 3 * u * t * t * d + t * t * t * f,
+      ]);
+    }
+    x = e; y = f;
+  }
+  return points(outline);
+}
+export const RIVER = sampledOutline(RIVER_PATH);
+export const CANALS = Object.freeze(CANAL_PATHS.map(sampledOutline));
+export const CANAL = CANALS[0];
+// Kept as an empty compatibility export; Thủ Thiêm is now the actual dry land
+// within the meander and has no overlaid shape.
+export const THU_THIEM = Object.freeze([]);
 export const MIN_STATION_SPACING = .125;
 export const STAGE_BOUNDS = Object.freeze({
   2026: Object.freeze([.185, .055, .96, .76]),
@@ -41,12 +98,12 @@ export const STATIONS = Object.freeze([
   station("can-gio", "Cần Giờ", "Cần Giờ", "star", .83, .93, 210, "schematic"),
 ]);
 export const LINE_STYLES = Object.freeze([
-  { id: "m1", name: "M1", color: "#0079b8" },
-  { id: "m2", name: "M2", color: "#2e7d32" },
-  { id: "m3", name: "M3", color: "#00897b" },
-  { id: "m4", name: "M4", color: "#8e24aa" },
-  { id: "m5", name: "M5", color: "#fb8c00" },
-  { id: "m6", name: "M6", color: "#f9a825" },
+  { id: "m1", name: "M1", color: "#007AFF" },
+  { id: "m2", name: "M2", color: "#FF3B30" },
+  { id: "m3", name: "M3", color: "#FF9500" },
+  { id: "m4", name: "M4", color: "#AF52DE" },
+  { id: "m5", name: "M5", color: "#34C759" },
+  { id: "m6", name: "M6", color: "#FF2D55" },
 ].map(style => Object.freeze(style)));
 
 export function pointInPolygon(point, polygon) {
@@ -93,7 +150,7 @@ export function validateWorld(stations = STATIONS) {
   for (let i = 0; i < stations.length; i++) {
     const a = stations[i];
     if (![a.x, a.y].every(Number.isFinite) || a.x < .055 || a.x > .945 || a.y < .055 || a.y > .945) errors.push(a.id + ":bounds");
-    if (pointInPolygon(a, RIVER) || pointInPolygon(a, CANAL)) errors.push(a.id + ":water");
+    if (pointInPolygon(a, RIVER) || CANALS.some(canal => pointInPolygon(a, canal))) errors.push(a.id + ":water");
     if (["diamond", "star"].includes(a.shape) && a.appears < 42) errors.push(a.id + ":time");
     for (let j = 0; j < i; j++) {
       const b = stations[j];

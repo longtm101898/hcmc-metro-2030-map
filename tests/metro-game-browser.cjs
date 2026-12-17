@@ -1,6 +1,6 @@
 const { createServer } = require('node:http');
-const { readFile } = require('node:fs/promises');
-const { extname, resolve, sep } = require('node:path');
+const { mkdir, readFile } = require('node:fs/promises');
+const { extname, join, resolve, sep } = require('node:path');
 const { once } = require('node:events');
 const assert = require('node:assert/strict');
 const { after, before, test } = require('node:test');
@@ -167,34 +167,60 @@ async function start(env, mode = 'classic', lang = 'vi') {
   for (const id of ['ben-thanh', 'thao-dien', 'ben-xe-suoi-tien']) await station(page, id).waitFor();
 }
 
+const visibleHud = '#back-to-map, .top-actions, .hud, .console, #rush-toast:not([hidden]), #map-toast:not([hidden])';
+
 async function checkBoard(env) {
   const { page, viewport } = env;
   const box = await page.locator('#game-map').boundingBox();
-  const metrics = await page.locator('#game-map').evaluate(canvas => ({ w: canvas.width, h: canvas.height, ratio: devicePixelRatio }));
-  assert(box && box.width > 230 && box.height > 220, 'roomy map viewport');
-  assert(metrics.w >= Math.floor(box.width * metrics.ratio - 1));
-  assert(metrics.h >= Math.floor(box.height * metrics.ratio - 1));
-  assert(box.x >= 0 && box.x + box.width <= viewport.width);
-  const hud = await page.locator('.hud').boundingBox();
-  const dock = await page.locator('.console').boundingBox();
-  assert(hud.y + hud.height <= box.y + 1);
-  assert(dock.y + 1 >= box.y + box.height);
+  const metrics = await page.locator('#game-map').evaluate(canvas => ({
+    w: canvas.width, h: canvas.height, dpr: devicePixelRatio,
+    viewportHeight: document.documentElement.clientHeight,
+    scrollHeight: document.documentElement.scrollHeight,
+  }));
+  assert(box, 'Canvas must be visible');
+  assert(Math.abs(box.x) < 1 && Math.abs(box.y) < 1, 'Canvas reaches the top and left viewport edges');
+  assert(Math.abs(box.width-viewport.width) < 1 && Math.abs(box.height-viewport.height) < 1, 'Canvas fills the viewport');
+  assert(metrics.w >= Math.floor(box.width * metrics.dpr - 1) && metrics.h >= Math.floor(box.height * metrics.dpr - 1), 'Canvas is sharp at device pixel ratio');
+  assert.equal(metrics.viewportHeight, viewport.height);
+  assert.equal(metrics.scrollHeight, viewport.height, 'full-bleed page has no document scroll');
+
+  const blockers = await page.locator(visibleHud).evaluateAll(nodes => nodes.flatMap(node => {
+    const r = node.getBoundingClientRect();
+    const style = getComputedStyle(node);
+    if (!r.width || !r.height || style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return [];
+    return [{ name: node.id || node.className, x:r.x,y:r.y,w:r.width,h:r.height }];
+  }));
+  assert(blockers.some(r => r.name === 'back-to-map') && blockers.some(r => r.name.includes('console')), 'visible back button and dock are represented in safe-area checks');
   const boxes = await page.locator('#station-overlay [data-station]').evaluateAll(nodes => nodes.map(node => {
     const r = node.getBoundingClientRect();
-    return { id: node.dataset.station, x: r.x, y: r.y, w: r.width, h: r.height };
+    const center = document.elementFromPoint(r.x+r.width/2, r.y+r.height/2);
+    return { id: node.dataset.station, hit: center?.closest('[data-station]')?.dataset.station, x:r.x,y:r.y,w:r.width,h:r.height };
   }));
   assert(boxes.length >= 3);
+  const overlaps = (a,b) => a.x+1 < b.x+b.w && a.x+a.w-1 > b.x && a.y+1 < b.y+b.h && a.y+a.h-1 > b.y;
   for (let i = 0; i < boxes.length; i++) {
-    const s = boxes[i];
-    assert(s.x >= box.x && s.y >= box.y && s.x+s.w <= box.x+box.width+1 && s.y+s.h <= box.y+box.height+1, s.id + ' avoids HUD and dock');
+    const station = boxes[i];
+    assert(station.x >= box.x && station.y >= box.y && station.x+station.w <= box.x+box.width+1 && station.y+station.h <= box.y+box.height+1, station.id+' remains wholly inside the full-bleed board');
+    assert(station.w >= 43.9 && station.h >= 43.9, station.id+' uses an actual 44 CSS px touch target');
+    assert.equal(station.hit,station.id,station.id+' center accepts a real tap rather than hitting HUD or another station');
+    for (const hud of blockers) assert(!overlaps(station,hud), station.id+' must not sit under '+hud.name);
     for (const other of boxes.slice(i+1)) {
-      assert(Math.hypot(s.x+s.w/2-other.x-other.w/2, s.y+s.h/2-other.y-other.h/2) >= 28, 'station snap targets stay distinct');
+      assert(Math.hypot(station.x+station.w/2-other.x-other.w/2, station.y+station.h/2-other.y-other.h/2) >= 28, 'station snap targets stay distinct');
     }
   }
-  for (const id of ['add-train','remove-train','delete-line','speed-game','pause-game']) {
+  const always = ['back-to-map','game-language','sound-game','theme-game','speed-game','pause-game'];
+  const whenVisible = ['add-train','remove-train','delete-line','game-help'];
+  for (const id of [...always,...whenVisible]) {
     const target = await page.locator('#'+id).boundingBox();
-    assert(target.width >= 44 && target.height >= 44, id + ' meets the 44px target');
+    if (!target && whenVisible.includes(id)) continue;
+    assert(target?.width >= 43.9 && target?.height >= 43.9, id+' meets the 44 CSS px touch target');
   }
+  const routeCards = await page.locator('#line-dock [data-line]').evaluateAll(buttons => buttons.map(el => {
+    const r = el.getBoundingClientRect();
+    return [el.dataset.line,r.width,r.height];
+  }));
+  assert(routeCards.length >= 3);
+  for (const [line,width,height] of routeCards) assert(width >=43.9 && height >=43.9,line+' meets 44 CSS px');
   await assertHealthy(env);
 }
 
@@ -220,7 +246,8 @@ for (const touch of [false, true]) test(`playable river, interchange, controls a
   assert.equal(await stops(page,'m1'), 2);
   assert.equal(await trains(page,'m1'), 1, 'first line dispatches its available train');
   assert.equal(await tunnels(page), 1, 'Saigon River crossing consumes one tunnel');
-  assert.equal((await page.locator('#game-hint').innerText()).trim(), '', 'tutorial ends after first segment');
+  const tutorial = page.locator('#game-hint');
+  if (await tutorial.count()) assert.equal((await tutorial.textContent()).trim(), '', 'tutorial ends after first segment');
   await act(line(page,'m2'), touch);
   await page.locator('#line-dock [data-line=m2][aria-pressed=true]').waitFor();
   await drag(env, 'thao-dien', 'ben-xe-suoi-tien');
@@ -346,8 +373,10 @@ test('shared river links draw both lines and an unaffordable drag leaves route, 
   }, routeColors);
   assert(midLineColors.every(count => count >= 60), 'both overlapping M1 and M2 strokes remain visible: ' + midLineColors);
   await line(page,'m3').click();
+  await theme(env,'night');
   await drag(env,'ben-thanh','thao-dien');
   assert.match(await page.locator('#game-feedback').innerText(), /Hết hầm vượt sông/);
+  await assertFeedbackContrast(page);
   assert.equal(await stops(page,'m3'),0);
   assert.equal(await trains(page,'m3'),0);
   assert.equal(await tunnels(page),0);
@@ -419,4 +448,211 @@ test('desktop can extend and close a loop, then reverse and retract to recall th
   assert.equal(await tunnels(page),1);
   assert.equal(await reserve(page),3,'retracting with a train recalls it safely');
   await assertHealthy(env);
+});
+
+async function capture(env, scene, theme) {
+  const dir = process.env.METRO_GAME_SCREENSHOTS;
+  if (!dir) return;
+  await mkdir(dir, { recursive:true });
+  // Do not capture a new theme's HUD over the old Canvas before the next redraw.
+  const shade=await paper(env);
+  assert(theme==='night'?shade<=100:shade>=210, scene+' screenshot renders the requested theme on Canvas');
+  // Use CSS pixels for predictable side-by-side reviewing; deviceScaleFactor is still 2 on mobile.
+  await env.page.screenshot({ path:join(dir, `${env.viewport.width}x${env.viewport.height}-${scene}-${theme}.png`), scale:'css' });
+}
+
+async function assertFeedbackContrast(page) {
+  const toast = page.locator('#map-toast');
+  await toast.waitFor();
+  const ratio = await toast.evaluate(node => {
+    const style = getComputedStyle(node);
+    const rgb = value => value.match(/[\d.]+/g).map(Number);
+    const foreground = rgb(style.color);
+    let background = rgb(style.backgroundColor);
+    if (background[3] < 1) {
+      const canvas = document.getElementById('game-map');
+      const r = canvas.getBoundingClientRect(), t = node.getBoundingClientRect(), dpr = canvas.width/r.width;
+      const x = Math.round((t.x+t.width/2-r.x)*dpr), y = Math.round((t.y+t.height/2-r.y)*dpr);
+      const underlay = canvas.getContext('2d').getImageData(x,y,1,1).data;
+      background = [...underlay].slice(0,3).map((value,i)=>value*(1-background[3])+background[i]*background[3]);
+    }
+    const luminance = color => color.slice(0,3).map(value => value/255).map(v => v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+      .reduce((sum,value,i)=>sum+value*[.2126,.7152,.0722][i],0);
+    const f=luminance(foreground), b=luminance(background);
+    return (Math.max(f,b)+.05)/(Math.min(f,b)+.05);
+  });
+  assert(ratio >= 4.5, `visible route feedback has readable text contrast: ${ratio.toFixed(2)}:1`);
+}
+
+async function theme(env, next) {
+  const {page,touch} = env;
+  const themeButton = page.locator('#theme-game');
+  if (await page.locator('html').getAttribute('data-theme') !== next) await act(themeButton,touch);
+  await page.locator('html[data-theme='+next+']').waitFor({state:'attached'});
+  assert.equal(await themeButton.getAttribute('aria-pressed'), String(next === 'night'));
+}
+
+async function paper(env) {
+  return env.page.locator('#game-map').evaluate(canvas => {
+    const pixels = canvas.getContext('2d').getImageData(0,0,1,1).data;
+    return pixels[0]*.2126 + pixels[1]*.7152 + pixels[2]*.0722;
+  });
+}
+
+async function connect(env, id, from, to) {
+  const {page,touch} = env;
+  await act(line(page,id),touch);
+  await page.locator(`#line-dock [data-line=${id}][aria-pressed=true]`).waitFor();
+  await drag(env, from, to);
+  assert.equal(await stops(page,id),2);
+  assert.equal(await trains(page,id),1);
+}
+
+async function offerChoice(env, id) {
+  const {page,touch} = env;
+  for (let i=0; i<12 && !await page.locator('#upgrade-dialog').isVisible(); i++) await page.clock.runFor(2400);
+  await page.locator('#upgrade-dialog').waitFor();
+  const upgrade = page.locator(`#upgrade-options [data-upgrade=${id}]`);
+  await act(upgrade,touch);
+  await page.locator('#upgrade-dialog').waitFor({state:'hidden'});
+}
+
+for (const touch of [false,true]) test(`day/night and active full-bleed scenes through a four-line rush at ${touch ? '390×844' : '1440×900'}`, {timeout:80_000}, async t => {
+  const env = await setup(t,touch,{clock:true});
+  const {page} = env;
+  await start(env,'zen');
+  await theme(env,'day');
+  await page.clock.runFor(700);
+  await checkBoard(env);
+  const light = await paper(env);
+  assert(light >= 210, 'day palette uses a light paper canvas');
+  await capture(env,'opening','day');
+
+  await theme(env,'night');
+  await page.clock.runFor(200);
+  await checkBoard(env);
+  const dark = await paper(env);
+  assert(dark <= 100 && light-dark >= 100, 'night palette measurably changes the actual canvas');
+  await capture(env,'opening','night');
+  await theme(env,'day');
+
+  const clock = page.locator('#game-clock[role=progressbar]');
+  const before = Number(await clock.getAttribute('aria-valuenow'));
+  assert(Number.isFinite(before));
+  await connect(env,'m1','ben-thanh','thao-dien');
+  await connect(env,'m2','thao-dien','ben-xe-suoi-tien');
+  await act(page.locator('#speed-game'),touch);
+  const rush = page.locator('#rush-toast[data-rush=commute]');
+  for (let i=0; i<10 && !await rush.isVisible(); i++) await page.clock.runFor(950);
+  await rush.waitFor();
+  assert.match(await rush.innerText(),/17h30|tan tầm|commute|rush hour/i);
+  assert(Number(await clock.getAttribute('aria-valuenow')) > before, 'accessible weekly clock progresses');
+  await checkBoard(env);
+  await act(page.locator('#pause-game'),touch);
+  const stopped = await clock.getAttribute('aria-valuenow');
+  await page.clock.runFor(3800);
+  assert.equal(await clock.getAttribute('aria-valuenow'),stopped);
+  assert.equal(await rush.isVisible(),true,'active rush pauses with the game clock');
+  await act(page.locator('#pause-game'),touch);
+
+  for (let i=0; i<9 && !await station(page,'ba-son').isVisible(); i++) await page.clock.runFor(850);
+  await connect(env,'m3','ben-thanh','ba-son');
+  await page.clock.runFor(1200);
+  assert(await delivered(page) > 0, 'running trains actually deliver passengers');
+  await capture(env,'three-lines','day');
+  await theme(env,'night');
+  await page.clock.runFor(160);
+  await capture(env,'three-lines','night');
+  await theme(env,'day');
+
+  for (let i=0;i<10 && await rush.isVisible();i++) await page.clock.runFor(1300);
+  assert.equal(await rush.isVisible(),false,'rush closes before the next week');
+  await offerChoice(env,'train');
+  await offerChoice(env,'line');
+  await theme(env,'night');
+  await connect(env,'m4','ben-thanh','thao-dien');
+  await assertFeedbackContrast(page);
+  await page.clock.runFor(1400);
+  for (const id of ['m1','m2','m3','m4']) assert.equal(await trains(page,id),1,id+' is served by an active train');
+  assert.equal(await tunnels(page),0);
+  const palette = await page.locator('#line-dock [data-line]').evaluateAll(buttons => buttons.map(btn => getComputedStyle(btn).getPropertyValue('--route').trim().toLowerCase()));
+  assert.deepEqual(palette.slice(0,4),['#007aff','#ff3b30','#ff9500','#af52de']);
+  await checkBoard(env);
+  await capture(env,'four-lines','night');
+  await theme(env,'day');
+  await page.clock.runFor(270);
+  await checkBoard(env);
+  await capture(env,'four-lines','day');
+  assert.deepEqual(env.external,[]);
+});
+
+async function realFrameCadence(page) {
+  return page.evaluate(() => new Promise(resolve => {
+    const stamps = [];
+    let start;
+    function sample(now) {
+      start ??= now;
+      stamps.push(now);
+      if (now-start < 3100) return requestAnimationFrame(sample);
+      const deltas = stamps.slice(1).map((time,i)=>time-stamps[i]).sort((a,b)=>a-b);
+      const q = p => deltas[Math.min(deltas.length-1,Math.floor(p*deltas.length))];
+      resolve({
+        sampleMs:now-start, frames:deltas.length, fps:deltas.length * 1000 / (now-start),
+        median:q(.5), p95:q(.95), worst:deltas.at(-1)
+      });
+    }
+    requestAnimationFrame(sample);
+  }));
+}
+
+for (const touch of [false,true]) test(`native real-time frame cadence with three running lines in both themes at ${touch ? '390×844' : '1440×900'}`, {timeout:28_000}, async t => {
+  const env = await setup(t,touch); // Never install Playwright Clock in a native cadence sample.
+  const {page,viewport} = env;
+  await start(env,'zen');
+  await connect(env,'m1','ben-thanh','thao-dien');
+  await connect(env,'m2','thao-dien','ben-xe-suoi-tien');
+  await connect(env,'m3','ben-thanh','thao-dien');
+  for (const mode of ['day','night']) {
+    await theme(env,mode);
+    const before = await page.locator('#game-map').evaluate(canvas=>canvas.toDataURL());
+    const cadence = await realFrameCadence(page);
+    const after = await page.locator('#game-map').evaluate(canvas=>canvas.toDataURL());
+    assert.notEqual(after,before,'the Canvas actually advances while RAF is sampled');
+    assert(cadence.sampleMs >= 3000);
+    t.diagnostic(`${viewport.width}x${viewport.height} ${mode} native RAF ${JSON.stringify(cadence)}`);
+    // Generous CI floor; the measured fps/median/p95 are reported, not implied by the budget.
+    assert(cadence.fps >= 40 && cadence.median <= 26 && cadence.p95 <= 50,'usable cloud Chromium cadence ('+JSON.stringify(cadence)+')');
+  }
+  await checkBoard(env);
+  assert.deepEqual(env.external,[]);
+});
+
+test('octilinear route family stays parallel and keeps the same modeled river crossing', async () => {
+  const {layoutTracks,pointAt} = await import('../game/track.mjs');
+  const {RIVER,pointInPolygon,riverCrossings} = await import('../game/world.mjs');
+  const toWorld = p=>({x:p.x/1000,y:p.y/1000});
+  const a={x:320,y:610}, b={x:680,y:300};
+  assert.equal(riverCrossings(toWorld(a),toWorld(b)),1);
+  const offsets=[-6,0,6];
+  const tracks=layoutTracks(a,b,offsets,toWorld,1,[{x:430,y:520}],16);
+  assert.equal(tracks.length,3);
+  const [left,center,right]=tracks;
+  assert(left.points.length>=center.points.length && center.points.length===right.points.length);
+  for (let i=0;i<center.points.length;i++) {
+    assert(Math.abs((left.points[i].x+right.points[i].x)/2-center.points[i].x)<1e-7);
+    assert(Math.abs((left.points[i].y+right.points[i].y)/2-center.points[i].y)<1e-7);
+  }
+  assert(Math.hypot(left.points[0].x-right.points[0].x,left.points[0].y-right.points[0].y)>0.5,'parallel tracks do not fully coincide');
+  for(const track of tracks){
+    const route=track.points.map(toWorld);
+    let wet=0;
+    for(let i=1;i<route.length;i++){
+      wet+=riverCrossings(route[i-1],route[i]);
+      if(i>1&&pointInPolygon(route[i-1],RIVER)) wet--;
+    }
+    assert.equal(wet,1);
+    assert.deepEqual(pointAt(track,0),track.points[0]);
+    const last=track.points.at(-1), at=pointAt(track,1);
+    assert(Math.hypot(last.x-at.x,last.y-at.y)<1e-7);
+  }
 });

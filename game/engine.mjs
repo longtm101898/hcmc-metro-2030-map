@@ -10,17 +10,22 @@ const START_THRESH = 6;
 const LINE_SPEED = .145;
 const STOP_DWELL = .36;
 const LOAD_LIMIT = 5;
+export const RUSH_OFFSET = 12;
+export const RUSH_DURATION = 18;
+const RUSH_KINDS = ["commute", "rain", "airport", "fireworks"];
 const stateLookup = state => new Map(state.stations.map(station => [station.id, station]));
 const getRoute = (state, id) => state.routes.find(route => route.id === id);
 const getStation = (state, id) => state.stations.find(station => station.id === id);
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const result = (ok, reason = null, details = {}) => ({ ok, reason, ...details });
 
-function random(state) {
-  state.random = ((state.random ^ (state.random << 13)) >>> 0);
-  state.random = ((state.random ^ (state.random >>> 17)) >>> 0);
-  state.random = ((state.random ^ (state.random << 5)) >>> 0);
-  return state.random / 4294967296;
+function random(state, key = "random") {
+  let seed = state[key];
+  seed ^= seed << 13;
+  seed ^= seed >>> 17;
+  seed ^= seed << 5;
+  state[key] = seed >>> 0;
+  return state[key] / 4294967296;
 }
 function emit(state, type, details = {}) {
   if (state.events.length === MAX_EVENTS) state.events.shift();
@@ -37,9 +42,11 @@ export function createGame({ mode = "classic", seed = 2026 } = {}) {
     threshold: START_THRESH, overloadLimit: 14,
     reserveTrains: 3, trainTotal: 3, availableTunnels: 2, tunnelTotal: 2, carriageBonus: 0,
     pendingUpgrades: [], failedStation: null,
+    rush: null, rushWeek: 0, rushBoosted: 0, rushBonus: 0, demandEnabled: true,
     delivered: 0, spawned: 0, recovered: 0, transfers: 0, edits: 0, events: [],
     nextPassenger: 1, nextTrain: 1, nextStation: 0, nextSpawn: 2.1,
     random: (Number(seed) >>> 0) || 2026,
+    rushRandom: ((Number(seed) ^ 0x9e3779b9) >>> 0) || 1,
   };
   spawnDueStations(state);
   for (let i = 0; i < state.stations.length; i++) {
@@ -59,9 +66,9 @@ function spawnDueStations(state) {
   }
 }
 
-function enqueueNewPassenger(state, station, shape) {
+function enqueueNewPassenger(state, station, shape, rushId = null) {
   const passenger = {
-    id: state.nextPassenger++, shape, origin: station.id, born: state.elapsed,
+    id: state.nextPassenger++, shape, origin: station.id, born: state.elapsed, rushId,
     lastLine: null, transfers: 0, replans: 0, alightAt: null, boardedAt: null,
   };
   station.waiting.push(passenger);
@@ -74,6 +81,32 @@ export function destinationShapes(state, originId) {
   return [...new Set(state.stations.filter(s => s.id !== originId).map(s => s.shape))];
 }
 
+function preferredShapes(state, station) {
+  const shapes = destinationShapes(state, station.id);
+  const different = shapes.filter(shape => shape !== station.shape);
+  return different.length ? different : shapes;
+}
+
+function pickRushDemand(state) {
+  const rush = state.rush;
+  if (!rush) return null;
+  // Don't use a short event to push a station that is already close to
+  // overcrowding over the line. Normal arrivals may still do so.
+  const candidates = state.stations.filter(station => station.waiting.length < Math.min(MAX_WAITING, state.threshold - 1));
+  const randomPick = options => options[Math.floor(random(state, "rushRandom") * options.length)];
+  let station, shape;
+  if (rush.id === "commute" || rush.id === "fireworks") {
+    const destination = randomPick(rush.focusIds.map(id => getStation(state, id)).filter(Boolean));
+    if (!destination) return null;
+    station = randomPick(candidates.filter(origin => origin.id !== destination.id && origin.shape !== destination.shape));
+    shape = destination.shape;
+  } else {
+    station = randomPick(candidates.filter(origin => rush.focusIds.includes(origin.id)));
+    if (station) shape = randomPick(preferredShapes(state, station));
+  }
+  return station && shape ? { station, shape } : null;
+}
+
 function spawnPassenger(state) {
   // New riders favour the city centre slightly, while every unlocked station is eligible.
   // Suppression when queues are saturated is not a loss: a request was never spawned.
@@ -82,9 +115,49 @@ function spawnPassenger(state) {
   const picked = random(state);
   const station = options[0].id === "ben-thanh" && picked < .16
     ? options[0] : options[Math.floor(random(state) * options.length)];
-  let shapes = [...new Set(state.stations.filter(s => s.id !== station.id && s.shape !== station.shape).map(s => s.shape))];
-  if (!shapes.length) shapes = destinationShapes(state, station.id);
-  enqueueNewPassenger(state, station, shapes[Math.floor(random(state) * shapes.length)]);
+  const shapes = preferredShapes(state, station);
+  const defaultShape = shapes[Math.floor(random(state) * shapes.length)];
+  const bias = state.rush && random(state, "rushRandom") < .36 ? pickRushDemand(state) : null;
+  if (bias) {
+    state.rushBoosted++;
+    enqueueNewPassenger(state, bias.station, bias.shape, state.rush.id);
+  } else enqueueNewPassenger(state, station, defaultShape);
+}
+
+function rushDefinition(state) {
+  const id = RUSH_KINDS[(state.week - 1) % RUSH_KINDS.length];
+  const has = id => !!getStation(state, id);
+  if (id === "airport" && has("tan-son-nhat")) return { id, focusIds: ["tan-son-nhat"] };
+  if (id === "fireworks" && has("ben-thanh") && has("thu-thiem")) return { id, focusIds: ["ben-thanh", "thu-thiem"] };
+  if (id === "commute") return { id, focusIds: ["ben-thanh"] };
+  return { id: "rain", focusIds: ["ba-son", "tan-cang", "thao-dien"].filter(has) };
+}
+
+function endRush(state) {
+  if (!state.rush) return;
+  emit(state, "rush-end", { id: state.rush.id });
+  state.rush = null;
+}
+
+function updateRush(state) {
+  if (state.rush && state.elapsed >= state.rush.endsAt) endRush(state);
+  const startsAt = (state.week - 1) * WEEK_LENGTH + RUSH_OFFSET;
+  if (!state.rush && state.rushWeek !== state.week && state.elapsed >= startsAt) {
+    state.rushWeek = state.week;
+    const endsAt = startsAt + RUSH_DURATION;
+    const { id, focusIds } = rushDefinition(state);
+    state.rush = { id, focusIds, startsAt, endsAt, bonusTimes: state.week < 3 ? [startsAt + 7] : [startsAt + 6, startsAt + 13] };
+    emit(state, "rush-start", { id, focusIds: [...focusIds], startsAt, endsAt });
+  }
+  const rush = state.rush;
+  if (!rush?.bonusTimes.length || state.elapsed < rush.bonusTimes[0]) return;
+  rush.bonusTimes.shift();
+  if (!state.demandEnabled) return;
+  const bonus = pickRushDemand(state);
+  if (bonus) {
+    state.rushBonus++;
+    enqueueNewPassenger(state, bonus.station, bonus.shape, rush.id);
+  }
 }
 
 export function routeTunnelCost(state, stops, loop = false) {
@@ -448,7 +521,8 @@ function tick(state) {
   state.elapsed = state.ticks * STEP;
   state.day = Math.min(Math.floor(state.elapsed / DAY_LENGTH) + 1, state.week * 7);
   spawnDueStations(state);
-  if (state.elapsed >= state.nextSpawn) {
+  updateRush(state);
+  if (state.demandEnabled && state.elapsed >= state.nextSpawn) {
     spawnPassenger(state);
     // Smooth growth, not a cliff at a calendar boundary.
     state.nextSpawn += Math.max(.72, 2.07 - state.elapsed * .0061) * (.85 + random(state) * .3);
@@ -464,6 +538,7 @@ function tick(state) {
     if (station.overload >= state.overloadLimit && state.mode === "classic") {
       state.status = "gameover";
       state.failedStation = station.id;
+      endRush(state);
       emit(state, "gameover", { stationId: station.id });
       return;
     }

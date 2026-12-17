@@ -113,3 +113,117 @@ a { color: var(--accent); }
   .station-target[data-selected="true"] { border: 2px solid Highlight; }
   .route-mark { forced-color-adjust: none; outline: 1px solid ButtonText; }
 }
+
+/* Full-bleed play surface: all surrounding controls are independent floating clusters. */
+:root {
+  --paper:#faf5e8; --panel:#fffaf0; --ink:#272d3b; --muted:#4d5867;
+  --faint:#d8d3cc; --accent:#2450a3; --pale:#e7eefc; --warn:#9b263f;
+  --glass:#fffaf0e8; --glass-shadow:0 3px 12px #53482a13, 0 10px 32px #53482a12;
+  --edge-top:max(12px,env(safe-area-inset-top)); --edge-right:max(16px,env(safe-area-inset-right));
+  --edge-left:max(16px,env(safe-area-inset-left)); --edge-bottom:max(14px,env(safe-area-inset-bottom));
+  --board-top:115px; --board-bottom:146px;
+}
+:root[data-theme="night"] {
+  color-scheme:dark; --paper:#080f23; --panel:#192742; --ink:#f2f6ff; --muted:#c0cbe9;
+  --faint:#405074; --accent:#9bbdff; --pale:#2b3961; --warn:#ff8ca6;
+  --glass:#101c35e9; --glass-shadow:0 3px 12px #0005, 0 10px 28px #03091855;
+}
+body { overflow:hidden; }
+.game { position:fixed; inset:0; display:block; padding:0; width:100%; max-width:none; height:100dvh; min-height:0; }
+.map-board { position:absolute; inset:0; border:0; border-radius:0; background:var(--paper); }
+#game-map { display:block; }
+.desk { position:absolute; inset:0; display:block; z-index:2; pointer-events:none; }
+.desk-top { display:contents; }
+.back, .top-actions, .hud, .console, .rush-toast {
+  pointer-events:auto; background:var(--glass); border:1px solid var(--faint);
+  box-shadow:var(--glass-shadow); backdrop-filter:blur(12px) saturate(150%);
+  -webkit-backdrop-filter:blur(12px) saturate(150%);
+}
+.back { position:absolute; top:var(--edge-top); left:var(--edge-left); border-radius:32px; padding:0 12px; color:var(--ink); font-weight:720; }
+.back > span:first-child { font-size:18px; line-height:1; }
+.top-actions { position:absolute; top:var(--edge-top); right:var(--edge-right); border-radius:30px; padding:3px; gap:0; }
+.top-actions button, .hud-actions button { border:0; border-radius:50%; padding:0; width:44px; min-width:44px; height:44px; min-height:44px; background:transparent; color:var(--ink); }
+.top-actions button:hover:not(:disabled), .hud-actions button:hover:not(:disabled) { background:var(--pale); }
+.top-actions .language { font-size:12px; }
+.theme-sun, [aria-pressed=true] .theme-moon { display:none; }
+[aria-pressed=true] .theme-sun { display:inline; }
+.hud { position:absolute; top:var(--edge-top); right:calc(var(--edge-right) + 150px); border-radius:30px; padding:3px 4px 3px 9px; min-height:52px; gap:7px; color:var(--ink); }
+.hud-actions { margin-left:0; gap:0; }
+.hud .wide { display:none; }
+.hud-day { font-size:11px; }
+.hud-score { color:var(--accent); min-width:78px; font-weight:750; font-variant-numeric:tabular-nums; text-align:center; }
+.year { border-radius:20px; background:var(--pale); color:var(--accent); font-size:11px; padding:4px 7px; }
+.game-clock { width:36px; height:36px; position:relative; flex:0 0 36px; display:grid; place-items:center; }
+.game-clock svg, .game-clock span { grid-area:1/1; }
+.game-clock span { font-size:11px; font-weight:800; }
+.game-clock circle { fill:none; transform:rotate(-90deg); transform-origin:center; stroke-width:3; }
+.clock-track { stroke:var(--faint); }
+.clock-progress { stroke:var(--accent); stroke-linecap:round; stroke-dasharray:100; stroke-dashoffset:var(--progress,100); }
+.console { position:absolute; z-index:2; bottom:var(--edge-bottom); left:50%; transform:translateX(-50%); width:max-content; max-width:calc(100% - 2 * var(--edge-left)); border-radius:26px; padding:6px 8px 7px; gap:3px 7px; }
+.console-meta { justify-content:center; }
+.pools { color:var(--muted); font-size:11px; gap:12px; font-weight:700; }
+.line-dock { overflow-x:auto; justify-content:flex-start; gap:4px; margin:0; min-width:0; padding:3px; scrollbar-width:thin; }
+.line-dock button { position:relative; display:block; min-height:44px; height:44px; width:44px; min-width:44px; justify-content:center; padding:0; border-radius:50%; color:var(--ink); background:var(--panel); border:2px solid var(--route); font-size:12px; box-shadow:none; }
+.line-dock button[aria-pressed="true"] { background:var(--pale); border-color:var(--route); box-shadow:0 0 0 2px var(--ink); }
+.route-mark, .line-dock small { display:none; }
+.line-actions { gap:2px; }
+.line-actions button { width:auto; min-width:44px; height:44px; min-height:44px; border:0; border-radius:24px; font-size:12px; padding:0 8px; }
+.line-actions button:disabled { background:transparent; color:var(--muted); opacity:.67; }
+.line-actions button:focus-visible, .top-actions button:focus-visible, .hud-actions button:focus-visible { outline-offset:-3px; }
+#map-toast { top:calc(var(--edge-top) + 61px); bottom:auto; z-index:1; }
+.rush-toast { position:absolute; pointer-events:none; z-index:1; top:calc(var(--edge-top) + 57px); left:50%; transform:translateX(-50%); display:flex; align-items:center; width:max-content; max-width:calc(100% - 28px); padding:6px 11px; gap:6px; border-radius:17px; color:var(--ink); line-height:1.25; font-size:11px; text-align:center; }
+.rush-toast strong { color:var(--warn); }
+.game-dialog { background:var(--panel); border-color:var(--faint); }
+.game-dialog::backdrop { background:#22284346; }
+[data-theme="night"] .game-dialog::backdrop { background:#0107168f; }
+.modal-motif span:first-child { background:#007aff; }
+.modal-motif span:nth-child(2) { background:#ff3b30; }
+.modal-motif span:last-child { background:#ff9500; }
+.mode-pick { background:var(--pale); }
+.primary, .primary:hover:not(:disabled) { color:#fff; background:#2450a3; border-color:#2450a3; }
+.primary:hover:not(:disabled) { background:#193c80; }
+[data-theme="night"] .primary, [data-theme="night"] .primary:hover:not(:disabled) { color:#101e35; background:#a7c4ff; border-color:#a7c4ff; }
+[data-theme="night"] .primary.danger { color:#28101b; background:#ff8ca6; border-color:#ff8ca6; }
+[data-theme="night"] button:disabled { color:var(--muted); background:var(--panel); }
+[data-theme="night"] .station-target:disabled, [data-theme="night"] .line-actions button:disabled { background:transparent; }
+[data-theme="night"] button:focus-visible, [data-theme="night"] a:focus-visible { outline-color:#c5d8ff; }
+.map-toast[data-error="true"] { background:#9b263f; color:#fff; }
+@media (max-width:780px) {
+  :root { --edge-top:max(8px,env(safe-area-inset-top)); --edge-left:max(9px,env(safe-area-inset-left)); --edge-right:max(9px,env(safe-area-inset-right)); --edge-bottom:max(9px,env(safe-area-inset-bottom)); --board-top:167px; --board-bottom:126px; }
+  .game { padding:0; min-height:0; }
+  .desk-title { margin:0; }
+  .hud { top:calc(var(--edge-top) + 55px); right:var(--edge-right); gap:5px; }
+  .console { width:max-content; align-items:stretch; }
+  .line-dock { justify-content:safe center; }
+  .line-actions { justify-content:center; width:100%; }
+  .line-actions button:not(.utility) { flex:0 1 auto; }
+  .rush-toast { top:calc(var(--edge-top) + 111px); }
+  #map-toast { top:calc(var(--edge-top) + 148px); }
+}
+@media (max-height:480px) {
+  :root { --board-top:120px; --board-bottom:96px; }
+  .console { display:grid; grid-template-columns:auto auto; }
+  .hud { top:var(--edge-top); right:calc(var(--edge-right) + 143px); }
+  #map-toast, .rush-toast { top:calc(var(--edge-top) + 55px); }
+}
+@media (max-width:360px) {
+  .hud { padding-inline-start:5px; gap:4px; }
+  .hud-day { font-size:10px; }
+  .hud-score { min-width:42px; font-size:10px; }
+  .rush-toast { font-size:10px; gap:4px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hud-score[data-pulse="true"] { animation:rider-score-pop 340ms ease-out; }
+  @keyframes rider-score-pop { 40%{ transform:scale(1.08); } }
+  .rush-toast:not([hidden]) { animation:rush-enter 220ms ease-out; }
+  @keyframes rush-enter { from { opacity:0; transform:translate(-50%,-6px); } }
+}
+@media (forced-colors:active) {
+  .back,.top-actions,.hud,.console,.rush-toast { border:1px solid ButtonText; }
+}
+/* Paired notices never compete with each other or cover controls. */
+@media (min-width:781px) {
+  #map-toast { left:var(--edge-left); right:auto; justify-self:auto; }
+}
+[data-theme="night"] .map-toast:not([data-error="true"]) { background:#25385e; color:#f6f8ff; }
+.hud-score { min-width:56px; margin-inline:4px; }

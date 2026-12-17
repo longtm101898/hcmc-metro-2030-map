@@ -47,14 +47,14 @@ function audit(e, s) {
 }
 
 test("curated world stays on land, clear of edges and safely spaced at every stage", async () => {
-  const { STATIONS, RIVER, CANAL, STAGE_BOUNDS, riverCrossings, validateWorld, pointInPolygon, MIN_STATION_SPACING } = await world;
+  const { STATIONS, RIVER, CANALS, STAGE_BOUNDS, riverCrossings, validateWorld, pointInPolygon, MIN_STATION_SPACING } = await world;
   assert.deepEqual(validateWorld(), []);
   assert.equal(STATIONS.filter(s => s.appears === 0).length, 3);
   assert.deepEqual(new Set(STATIONS.filter(s => s.appears === 0).map(s => s.shape)), new Set(["circle", "triangle", "square"]));
   for (const a of STATIONS) {
     for (const b of STATIONS) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= MIN_STATION_SPACING);
     assert.equal(pointInPolygon(a, RIVER), false);
-    assert.equal(pointInPolygon(a, CANAL), false);
+    assert.ok(CANALS.every(canal => !pointInPolygon(a, canal)));
     const year = a.appears >= 210 ? 2045 : a.appears >= 126 ? 2035 : a.appears >= 42 ? 2030 : 2026;
     const [left, top, right, bottom] = STAGE_BOUNDS[year];
     assert.ok(a.x - left >= .035 && right - a.x >= .035 && a.y - top >= .022 && bottom - a.y >= .035, a.id + " is inside its safe stage projection");
@@ -64,6 +64,23 @@ test("curated world stays on land, clear of edges and safely spaced at every sta
   assert.equal(riverCrossings(t, b), 1);
   assert.equal(riverCrossings(t, s), 0);
   assert.equal(riverCrossings(b, b), 0);
+});
+
+test("rounded river and both canal ribbons share water at their mouths, with exact game colors", async () => {
+  const { RIVER_PATH, CANAL_PATHS, RIVER, CANALS, LINE_STYLES, pointInPolygon } = await world;
+  assert.equal(CANAL_PATHS.length, 2);
+  assert.equal(RIVER_PATH[0][0], "M");
+  assert.equal(RIVER_PATH.at(-1)[0], "Z");
+  assert.ok(RIVER_PATH.slice(1, -1).every(command => command[0] === "C" && command.length === 7));
+  for (const outline of CANALS) {
+    const inside = outline.filter(([x, y]) => pointInPolygon({ x, y }, RIVER));
+    assert.ok(inside.length >= 8, "not merely a tangent join");
+    assert.ok(inside.length < outline.length / 2, "canal mostly lies outside river");
+    assert.ok(!pointInPolygon({ x: outline[0][0], y: outline[0][1] }, RIVER));
+  }
+  assert.deepEqual(LINE_STYLES.map(line => line.color), [
+    "#007AFF", "#FF3B30", "#FF9500", "#AF52DE", "#34C759", "#FF2D55",
+  ]);
 });
 
 test("instant starter payoff, validated destinations, no early airport or special riders", async () => {
@@ -211,13 +228,67 @@ test("frame clamping, weekly pause, classic loss and non-terminal zen", async ()
   assert.equal(challenge.availableTunnels, 3);
   advanceTo(e, challenge, 90);
   assert.equal(challenge.status, "gameover");
-  assert.equal(challenge.failedStation, B);
+  const failed = station(challenge, challenge.failedStation);
+  assert.ok(failed.waiting.length > challenge.threshold);
+  assert.equal(failed.overload, challenge.overloadLimit);
   assert.ok(challenge.elapsed >= 42 && challenge.elapsed < 65);
   advanceTo(e, zen, 95);
   assert.equal(zen.status, "playing");
   assert.ok(zen.stations.some(station => station.overload >= zen.overloadLimit));
   audit(e, challenge);
   audit(e, zen);
+});
+
+test("weekly local rushes have an 18-second window, bounded additional demand, and valid local destinations", async () => {
+  const e = await engine;
+  const s = e.createGame({ mode: "zen", seed: 2026 });
+  const starts = [], ends = [], tagged = new Map();
+  e.editRoute(s, "m1", B, T);
+  e.editRoute(s, "m2", T, S);
+  for (let i = 0; i < 640; i++) {
+    e.advance(s, .25);
+    if (s.pendingUpgrades.length) update(e, s);
+    if (station(s, F) && !s.routes[0].stops.includes(F)) {
+      assert.ok(e.editRoute(s, "m1", B, F).ok);
+    }
+    for (const event of s.events.splice(0)) {
+      if (event.type === "rush-start") {
+        assert.ok(event.focusIds.every(id => station(s, id)), "rush may only point to unlocked places");
+        starts.push(event);
+      }
+      if (event.type === "rush-end") ends.push([event.id, s.elapsed]);
+    }
+    for (const passenger of [...s.stations.flatMap(x => x.waiting), ...s.routes.flatMap(x => x.trains.flatMap(t => t.passengers))]) {
+      if (!passenger.rushId || tagged.has(passenger.id)) continue;
+      tagged.set(passenger.id, { ...passenger });
+      assert.ok(e.destinationShapes(s, passenger.origin).includes(passenger.shape));
+      if (passenger.rushId === "airport") assert.equal(passenger.origin, F);
+      if (["commute", "fireworks"].includes(passenger.rushId)) assert.equal(passenger.shape, "triangle");
+    }
+  }
+  assert.deepEqual(starts.map(event => [event.id, event.startsAt, event.endsAt]), [
+    ["commute", 12, 30], ["rain", 54, 72], ["airport", 96, 114], ["fireworks", 138, 156],
+  ]);
+  assert.deepEqual(ends.map(([id, time]) => [id, Math.floor(time)]), [["commute", 30], ["rain", 72], ["airport", 114], ["fireworks", 156]]);
+  assert.ok(s.rushBonus > 0 && s.rushBonus <= 6);
+  assert.ok(s.rushBoosted > 4);
+  assert.deepEqual(new Set([...tagged.values()].map(rider => rider.rushId)), new Set(starts.map(rush => rush.id)));
+  audit(e, s);
+});
+
+test("airport and fireworks fall back to rain if associated stations haven't unlocked", async () => {
+  const [e, w] = await Promise.all([engine, world]);
+  const s = e.createGame({ mode: "zen" });
+  s.nextStation = w.STATIONS.length; // Fixture: only the three starter stops can appear.
+  const seen = [];
+  for (let i = 0; i < 640; i++) {
+    e.advance(s, .25);
+    if (s.pendingUpgrades.length) update(e, s);
+    seen.push(...s.events.splice(0).filter(event => event.type === "rush-start"));
+  }
+  assert.deepEqual(seen.map(event => event.id), ["commute", "rain", "rain", "rain"]);
+  assert.ok(seen.every(event => event.focusIds.every(id => station(s, id))));
+  audit(e, s);
 });
 
 test("additional trains enter separated positions instead of bunching at one end", async () => {
@@ -272,7 +343,7 @@ test("252-second expanding city converges for fixed seeds and drains all trips",
     const played = zen.delivered, spawned = zen.spawned, transfers = zen.transfers;
     // Stop new demand (test only). All already-generated riders must arrive,
     // rather than being kept in an inaccessible queue or aboard forever.
-    zen.nextSpawn = 10000;
+    zen.demandEnabled = false;
     for (let i = 0; i < 400; i++) {
       e.advance(zen, .25);
       if (zen.pendingUpgrades.length) {

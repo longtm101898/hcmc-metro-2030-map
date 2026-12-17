@@ -1,5 +1,7 @@
 export const copy = Object.freeze({
   vi: {
+    backShort: "Bản đồ", night: "Chế độ đêm", dayTheme: "Chế độ sáng", clock: "Tuần / Ngày", tutorialVisual: "Kéo để nối hai ga",
+    rush: {commute:["Tan tầm · 17:30","Khách dồn về trung tâm"],rain:["Mưa chiều Sài Gòn","Thêm khách chọn đi metro"],airport:["Chuyến bay vừa hạ cánh","Khách sân bay tăng nhanh"],fireworks:["Pháo hoa Thủ Thiêm","Khách đổ về Bến Thành và Thủ Thiêm"]},
     title: "Mini Metro TP.HCM", back: "Bản đồ quy hoạch", disclaimer: "Chế độ trò chơi mô phỏng · Lấy cảm hứng từ mạng lưới Metro TP.HCM",
     mapTitle: "Sơ đồ trò chơi", mapStations: "Ga trên sơ đồ", lines: "Tuyến của bạn", lineGroup: "Chọn tuyến", modeGroup: "Chế độ chơi",
     pause: "Tạm dừng", resume: "Tiếp tục", soundOn: "Bật tiếng", soundOff: "Tắt tiếng", speedOn: "Chuyển tốc độ 2×", speedOff: "Chuyển tốc độ 1×",
@@ -19,7 +21,7 @@ export const copy = Object.freeze({
     tunnelCost: n => "−" + n + " hầm vượt sông", tunnelRefund: n => "+" + n + " hầm hoàn lại", outOfTunnels: "Hết hầm vượt sông",
     cannotEdit: "Chưa nối được đoạn này. Thử nối từ đầu tuyến.", noTrain: "Không còn tàu trong kho.", needsRoute: "Nối ít nhất hai ga trước.", trainAdded: "Đã thêm tàu.", trainRemoved: "Tàu đã về kho.", lineCleared: "Đã xóa tuyến.", noTrainToRemove: "Tuyến chưa có tàu.",
     river: "SÔNG SÀI GÒN", canal: "Kênh Nhiêu Lộc – Thị Nghè", district: "THỦ THIÊM", orientation: "SƠ ĐỒ MÔ PHỎNG",
-    day: (w,d) => "Tuần " + w + " · Ngày " + d, score: n => n + " khách đã chở", reserve: n => n + " tàu trong kho", tunnels: n => n + " hầm còn lại",
+    day: (w,d) => "Tuần " + w + " · Ngày " + d, score: n => n + " khách đã chở", shortScore: n => n + " khách", reserve: n => n + " tàu trong kho", tunnels: n => n + " hầm còn lại",
     target: (name,shape,n,warning) => name + ", " + shape + ", " + n + " khách đang chờ" + (warning ? ", sắp quá tải" : ""),
     lineSummary: (name,stops,trains) => name + ", " + stops + " ga, " + trains + " tàu",
     statDelivered: "Khách đã chở", statDay: "Thời gian", statYear: "Mốc đạt được", statStation: "Ga quá tải", best: "Kỷ lục", unknown: "Không rõ",
@@ -34,6 +36,8 @@ export const copy = Object.freeze({
     }
   },
   en: {
+    backShort: "Map", night: "Night mode", dayTheme: "Day mode", clock: "Week / Day", tutorialVisual: "Drag to connect",
+    rush: {commute:["Evening rush · 17:30","Riders are heading downtown"],rain:["Saigon rain","More riders are taking the metro"],airport:["A flight just landed","Airport ridership is rising"],fireworks:["Thu Thiem fireworks","Riders are heading to Ben Thanh and Thu Thiem"]},
     title: "Mini Metro HCMC", back: "Planning map", disclaimer: "Simulation game · Inspired by the Ho Chi Minh City metro network",
     mapTitle: "Simulation map", mapStations: "Stations on the map", lines: "Your lines", lineGroup: "Choose a line", modeGroup: "Game mode",
     pause: "Pause", resume: "Resume", soundOn: "Turn sound on", soundOff: "Mute sound", speedOn: "Switch to 2× speed", speedOff: "Switch to 1× speed",
@@ -54,7 +58,7 @@ export const copy = Object.freeze({
     outOfTunnels: "No river tunnels left", cannotEdit: "Cannot build that segment. Try starting from a line end.",
     noTrain: "No trains left in the depot.", needsRoute: "Connect at least two stations first.", trainAdded: "Train added.", trainRemoved: "Train returned to the depot.", lineCleared: "Line cleared.", noTrainToRemove: "This line has no train.",
     river: "SAIGON RIVER", canal: "Nhieu Loc – Thi Nghe Canal", district: "THU THIEM", orientation: "SCHEMATIC GAME MAP",
-    day: (w,d) => "Week " + w + " · Day " + d, score: n => n + (n === 1 ? " rider delivered" : " riders delivered"), reserve: n => n + (n === 1 ? " train in depot" : " trains in depot"), tunnels: n => n + (n === 1 ? " tunnel left" : " tunnels left"),
+    day: (w,d) => "Week " + w + " · Day " + d, score: n => n + (n === 1 ? " rider delivered" : " riders delivered"), shortScore: n => n + (n === 1 ? " rider" : " riders"), reserve: n => n + (n === 1 ? " train in depot" : " trains in depot"), tunnels: n => n + (n === 1 ? " tunnel left" : " tunnels left"),
     target: (name,shape,n,warning) => name + ", " + shape + ", " + n + " waiting" + (warning ? ", crowding warning" : ""),
     lineSummary: (name,stops,trains) => name + ", " + stops + " stops, " + trains + " trains",
     statDelivered: "Riders delivered", statDay: "Time reached", statYear: "Year reached", statStation: "Crowded station", best: "Best score", unknown: "Unknown",
