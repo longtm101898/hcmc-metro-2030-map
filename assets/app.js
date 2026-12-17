@@ -1724,6 +1724,7 @@ function selectMapMode(mode) {
       if (projectStatus(project.code, project.stage) === "Đang vận hành") state.projects[project.code] = true;
     }
   }
+  if (!document.getElementById("searchResults").hidden) renderSearchResults();
   renderStageControls();
   renderProjectList();
   renderMap();
@@ -2080,8 +2081,16 @@ function groupStationNameResults(results, query) {
     : [result]);
 }
 
+function searchAllowsProject(code, stage) {
+  // Places are still searchable in either mode; only route/station matches
+  // must respect the rider's explicit choice to see operating service.
+  return progressAllows(code) &&
+    (state.mode !== "service" || projectStatus(code, stage) === "Đang vận hành");
+}
+
 function searchNoResultsMessage() {
   if (state.progress.size) return "Không có kết quả khớp bộ lọc tiến độ. Thử bỏ lọc rồi tìm lại.";
+  if (state.mode === "service") return "Không tìm thấy kết quả. Chọn Quy hoạch để tìm tuyến chưa vận hành, hoặc mở Điểm đến để tìm ga gần nơi bạn muốn đến.";
   const alternate = document.getElementById("addressToggle");
   return alternate && !alternate.hidden
     ? `Không tìm thấy kết quả phù hợp. Tìm một nơi để xem ga gần đó? Mở mục “${alternate.textContent}”.`
@@ -2103,12 +2112,12 @@ function renderSearchResults() {
   }
 
   const projectResults = sortedProjects()
-    .filter(project => progressAllows(project.code))
+    .filter(project => searchAllowsProject(project.code, project.stage))
     .map((project) => ({ type: "project", project, score: projectSearchScore(project, query) }))
     .filter(({ score }) => Number.isFinite(score));
   const stationResults = stationsData.features
     .map((feature, index) => ({ type: "station", feature, index, score: stationSearchScore(feature, query) }))
-    .filter(({ feature, score }) => Number.isFinite(score) && progressAllows(feature.properties.project_code));
+    .filter(({ feature: { properties }, score }) => Number.isFinite(score) && searchAllowsProject(properties.project_code, properties.stage));
   const exactPlaces = new Set(findCuratedDestinations(query.text));
   // Without the explicit disambiguation rule, preserve the ordinary terminal results.
   const destinations = findCuratedDestinations(query.text, { partial: true })
@@ -2367,6 +2376,11 @@ function centerStationPopup(feature, keyboardOrigin, colocated = [], { ownCamera
 function chooseSearchResult(index, { keyboard = false } = {}) {
   const result = activeSearchResults[index];
   if (!result) return;
+  const route = result.type === "project" ? result.project : result.feature?.properties;
+  if (route && !searchAllowsProject(route.code ?? route.project_code, route.stage)) {
+    renderSearchResults();
+    return;
+  }
   addressTool?.close();
   nearbyTool?.close();
   const input = document.getElementById("projectSearch");
@@ -3052,6 +3066,14 @@ function setupLoadedControls() {
   // Leaflet invalidates the map dimensions after the window event. Size the
   // popup only when Leaflet has the new viewport, not with its old cached size.
   window.addEventListener("resize", () => syncPanelState({ deferPopupFit: true }));
+  // Short viewports and translated labels can wrap the bottom map actions.
+  // Use their rendered height rather than guessing how many rows they need.
+  if (window.ResizeObserver) {
+    const actions = document.querySelector(".map-task-actions");
+    new ResizeObserver(([entry]) => document.documentElement.style.setProperty(
+      "--mobile-map-task-height", `${Math.ceil(entry.contentRect.height)}px`,
+    )).observe(actions);
+  }
   map.on("resize", () => {
     refreshPopupOptions(activePopup);
     scheduleRouteInspection();

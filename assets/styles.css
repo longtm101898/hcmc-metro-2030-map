@@ -1925,6 +1925,12 @@ body:has(.leaflet-popup) .map-quick-actions {
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+
+  body.sidebar-collapsed:not(.nearby-picking):not(:has(.leaflet-popup)) .basemap-notice {
+    /* Leave a gap above the bottom shortcuts, including when they wrap. */
+    bottom: calc(34px + var(--mobile-map-task-height, 93px) + env(safe-area-inset-bottom));
+    max-height: max(64px, calc(100dvh - 148px - var(--mobile-map-task-height, 93px) - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  }
 }
 
 @media (min-width: 500px) and (max-width: 760px) {

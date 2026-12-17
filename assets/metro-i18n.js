@@ -54,6 +54,7 @@
     "Tìm ga, tuyến, điểm đến có sẵn…": "Find stations, routes or known places…",
     "Tìm ga, tuyến hoặc điểm đến có sẵn": "Find a station, route or known place",
     "Xóa tìm kiếm": "Clear search",
+    "Không tìm thấy kết quả. Chọn Quy hoạch để tìm tuyến chưa vận hành, hoặc mở Điểm đến để tìm ga gần nơi bạn muốn đến.": "No results. Choose Planning to search future routes, or open Places to find metro near where you’re going.",
     "Kết quả tìm kiếm": "Search results",
     "Đóng thẻ điểm đến": "Close place information",
     "Xem ga": "Show station",

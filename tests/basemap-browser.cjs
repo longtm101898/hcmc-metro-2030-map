@@ -439,6 +439,61 @@ test('ignored in-flight errors from the detached Streets layer cannot re-open th
   await noUnexpected(page, seen, errors);
 });
 
+for (const [width,height] of [[390,844],[320,568],[568,320]]) {
+  test('collapsed mobile ' + width + '×' + height + ' keeps task shortcuts and Gray tile recovery independently tappable', async t => {
+    let grayFails = true;
+    const {page,seen,errors} = await setup(t, {
+      viewport:{width,height}, touch:true,
+      status:kind => kind === 'gray' && grayFails ? 503 : 200,
+    });
+    const notice = page.locator('#basemapNotice');
+    const retry = page.locator('#retryBasemap');
+    const noMap = page.locator('#hideBasemap');
+    const address = page.locator('#addressEntry');
+    const guide = page.locator('#line1GuideOpen');
+    await notice.waitFor();
+    assert(await address.isVisible());
+    assert(await guide.isVisible());
+    for (const control of [retry, noMap, address, guide]) {
+      const box = await control.boundingBox();
+      assert(box && box.width >= 44 && box.height >= 44);
+      const hit = await control.evaluate(el => {
+        const b = el.getBoundingClientRect();
+        return [b.top + 3, b.bottom - 3].every(y =>
+          el.contains(document.elementFromPoint(b.x + b.width / 2, y)));
+      });
+      assert(hit, `Both ends of ${await control.getAttribute('id')} must reach the button: ${JSON.stringify(box)}`);
+    }
+    const camera = await mapCenter(page);
+    grayFails = false;
+    await retry.tap();
+    await rendered(page, 'gray');
+    await notice.waitFor({state:'hidden'});
+    await address.tap();
+    await page.locator('#addressPanel').waitFor();
+    await page.locator('#panelClose').tap();
+    await page.locator('#addressPanel').waitFor({state:'hidden'});
+    assert.deepEqual(await mapCenter(page), camera);
+    only(seen, 'gray');
+    await noUnexpected(page, seen, errors);
+
+    // Use a cold browser context so the preceding successful tiles cannot
+    // mask a new simulated outage when testing the other recovery action.
+    const fresh = await setup(t, {
+      viewport:{width,height}, touch:true, status:() => 503,
+    });
+    await fresh.page.locator('#basemapNotice').waitFor();
+    const freshCamera = await mapCenter(fresh.page);
+    await fresh.page.locator('#hideBasemap').tap();
+    await rendered(fresh.page, 'none');
+    await fresh.page.locator('#basemapNotice').waitFor({state:'hidden'});
+    assert.deepEqual(await mapCenter(fresh.page), freshCamera);
+    assert.equal(await fresh.page.locator('#panelToggle').getAttribute('aria-expanded'), 'false');
+    only(fresh.seen, 'gray');
+    await noUnexpected(fresh.page, fresh.seen, fresh.errors);
+  });
+}
+
 for (const [width,height] of [[320,568],[568,320]]) {
   test('mobile ' + width + '×' + height + ' recover tile failure with a real touch while drawer is open', async t => {
     const {page,seen,errors} = await setup(t, {

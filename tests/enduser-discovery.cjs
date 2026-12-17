@@ -412,6 +412,40 @@ test('ambiguity appends the complete ordinary result list without duplicate term
   assert.match((await search(page, 'Cho Ben Thanh'))[0], /Điểm đến.*L101/s);
 });
 
+test('mobile in-service search keeps planned lines out and Suối Tiên Metro 1 available', async t => {
+  const {page} = await setup(t, {mobile:true, touch:true});
+  await open(page, '#base=none');
+  await page.locator('#modeShortcut').tap();
+  await page.locator('#panelToggle').tap();
+  const options = await search(page, 'suoi tien');
+  assert(options.some(option => /L114/.test(option)));
+  assert(!options.some(option => /B\.1 · mục tiêu/.test(option)), options.join('\n'));
+  assert.equal(await page.locator('#projectSearch').getAttribute('aria-activedescendant'), null);
+  await page.getByRole('option').filter({hasText:'L114'}).tap();
+  await page.locator('.leaflet-popup .popup-title').waitFor();
+  await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get('mode') === 'service');
+  assert.equal(await page.locator('#serviceMode').getAttribute('aria-pressed'), 'true');
+  await page.locator('#panelToggle').tap();
+  await page.locator('#planningMode').tap();
+  assert((await search(page, 'Metro 1 Bình Dương')).some(option => /B\.1 · mục tiêu/.test(option)));
+  await page.getByRole('option').filter({hasText:'B.1 · mục tiêu'}).tap();
+  await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get('focus') === 'B.1');
+});
+
+test('desktop English service search excludes an exact planned station without changing shared scope', async t => {
+  const {page} = await setup(t);
+  await open(page, '#base=none&mode=service&lang=en');
+  const input = page.locator('#projectSearch');
+  assert.deepEqual(await search(page, 'ST07'), []);
+  await page.getByText('No results. Choose Planning to search future routes, or open Places to find metro near where you’re going.', {exact:true}).first().waitFor();
+  await input.press('Enter');
+  assert.equal(await page.locator('#serviceMode').getAttribute('aria-pressed'), 'true');
+  assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('mode'), 'service');
+  await page.locator('#planningMode').press('Enter');
+  await input.focus();
+  assert((await page.getByRole('option').allTextContents()).some(option => /ST07/.test(option)));
+});
+
 test('airport keeps the planned route separate and clears the card on actual changes', async t => {
   const { page } = await setup(t);
   await open(page);
@@ -419,7 +453,7 @@ test('airport keeps the planned route separate and clears the card on actual cha
   const input = page.locator('#projectSearch');
   const options = await search(page, 'Sân bay Tân Sơn Nhất');
   assert.match(options[0], /Điểm đến.*Chưa có ga metro đang vận hành phục vụ sân bay/s);
-  assert(options.slice(1).some(x => /H\.6a · mục tiêu 2030/.test(x)));
+  assert(!options.slice(1).some(x => /H\.6a · mục tiêu 2030/.test(x)));
   // The existing map switch writes its URL on the next animation frame.
   await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get('mode') === 'service');
   const before = await mapProfile(page);
@@ -432,6 +466,8 @@ test('airport keeps the planned route separate and clears the card on actual cha
   assert.deepEqual(await mapProfile(page), before);
   await input.focus();
   assert(await card.isVisible(), 'focus alone deliberately does not clear a card');
+  await page.locator('#planningMode').click();
+  await input.focus();
   await page.getByRole('option', { name: /H\.6a · mục tiêu 2030/ }).click();
   assert(!(await card.isVisible()));
   assert.equal(await page.locator('#planningMode').getAttribute('aria-pressed'), 'true');
