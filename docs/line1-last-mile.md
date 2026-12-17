@@ -1,0 +1,14 @@
+# Metro 1 last mile reference
+
+Reviewed 2026-12-16. The guide keys its notes to the exact operating H.1a stations L101–L114 and records three independent categories. A category with a source is still only partial: a known exit, pedestrian approach, parking rule or bus connection is not a complete inventory or real-time guarantee. "Unknown" means the project has not verified information, not that an option is absent.
+
+| Category | Partial, with source | Unknown |
+| --- | ---: | ---: |
+| Exits and pedestrian approach | 11 | 3 |
+| Parking | 10 | 4 |
+| Bus | 3 | 11 |
+
+- Exact data and publication/effective-date metadata live in `assets/metro-line1-last-mile.js`. The [operator parking notice reported by VGP](https://tphcm.chinhphu.vn/lap-dat-thang-may-tai-cac-cau-vuot-bo-hanh-tuyen-metro-1-101260105155500013.htm) describes known lots and day/overnight restrictions. Parking access coordinates, capacity and live availability were not verified.
+- The seven lift locations use the public [placement announcement](https://tphcm.chinhphu.vn/lap-dat-thang-may-tai-cac-cau-vuot-bo-hanh-tuyen-metro-1-101260105155500013.htm) and [commissioning report](https://tphcm.chinhphu.vn/khanh-thanh-he-thong-thang-may-tai-cau-vuot-bo-hanh-cac-nha-ga-tren-cao-tuyen-metro-so-1-101261117141252306.htm), not assumptions about a step-free route. The [park](https://suoitien.vn/metro-ben-thanh-suoi-tien) identifies L113; the [bus terminal operator](https://benxemiendongmoi.com.vn/Post/Detail/s/thue-quay-ban-ve-xe-khach-thang-02-2025) confirms the L114 pedestrian corridor. Exact terminal exit numbers and opening hours were not verified.
+- Bus information is intentionally limited to connections corroborated by published station references. The [2026 route adjustment](https://ttbc-hcm.gov.vn/tphcm-thay-doi-lo-trinh-hang-loat-tuyen-xe-buyt-tu-ngay-1-1-2026-1020287.html) names 155 at Bến Thành and 159 at Văn Thánh/Tân Cảng. The [launch notice](https://tphcm.chinhphu.vn/150-xe-buyt-dien-ket-noi-metro-so-1-san-sang-cho-khach-101241218142514531.htm) identifies 158 for Tân Cảng, with its listing retained in the [2026 Gazette](https://congbao.hochiminhcity.gov.vn/cong-bao/van-ban/nghi-quyet/so/09-2026-nq-hdnd/ngay/19-06-2026/tai-ve/49494?cbid=49646). Old station mappings on the launch list may have changed; do not treat them as verified now. No frequency, subsidy or stop location is promised.
+- Walking links use [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started) and [Apple's unified Maps URLs](https://developer.apple.com/documentation/mapkit/unified-map-urls). Both links pass only the public station reference point from the existing bundle in walking mode. This is not a surveyed entrance. No app fetch, location permission, source location or history/hash sharing is needed; the user's apps handle their own origin when explicitly opened.

@@ -44,6 +44,9 @@
     const list = get("addressResults");
     const submit = get("addressSubmit");
     const suggestions = get("addressSuggestions");
+    const options = get("addressLocalOptions");
+    let localOptions = [];
+    let activeOption = -1;
     const landmarkButton = get("addressLandmark");
     landmarkButton.hidden = !landmark;
     const manual = get("addressManual");
@@ -57,7 +60,60 @@
       ? "Không lưu nội dung tìm kiếm hay đưa điểm ghim vào liên kết chia sẻ."
       : "Chỉ có địa điểm được xác minh. Chưa hỗ trợ tìm địa chỉ bất kỳ.";
 
+    function selectOption(index) {
+      activeOption = index;
+      for (const [i, option] of Array.from(options.children).entries()) {
+        option.setAttribute("aria-selected", String(i === index));
+        option.classList.toggle("is-active", i === index);
+      }
+      const selected = options.children[index];
+      if (selected) {
+        input.setAttribute("aria-activedescendant", selected.id);
+        const row = selected.getBoundingClientRect();
+        const listBox = options.getBoundingClientRect();
+        if (row.top < listBox.top) options.scrollTop += row.top - listBox.top;
+        if (row.bottom > listBox.bottom) options.scrollTop += row.bottom - listBox.bottom;
+      } else input.removeAttribute("aria-activedescendant");
+    }
+
+    function dismissOptions() {
+      localOptions = [];
+      options.replaceChildren();
+      options.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+      selectOption(-1);
+    }
+
+    function offerOptions() {
+      dismissOptions();
+      const query = input.value.trim();
+      if (panel.hidden || current || !list.hidden || query.length > 120) return;
+      localOptions = findCurated(query, { partial: true, defaults: true }).slice(0, 8);
+      if (!localOptions.length) return;
+      for (const [i, item] of localOptions.entries()) {
+        const row = document.createElement("li");
+        row.id = `address-option-${i}`;
+        row.setAttribute("role", "option");
+        row.setAttribute("aria-selected", "false");
+        row.className = "search-result address-local-option";
+        const name = document.createElement("span");
+        name.textContent = item.label;
+        const detail = document.createElement("small");
+        detail.textContent = item.stationLabel
+          ? `Điểm đến · Xuống ${item.stationLabel}`
+          : item.address || item.body;
+        row.append(name, detail);
+        row.addEventListener("mousedown", (event) => event.preventDefault());
+        row.addEventListener("click", () => choose(item));
+        options.append(row);
+      }
+      options.hidden = false;
+      options.scrollTop = 0;
+      input.setAttribute("aria-expanded", "true");
+    }
+
     function stop() {
+      dismissOptions();
       current?.abort();
       current = null;
       submit.removeAttribute("aria-busy");
@@ -109,7 +165,7 @@
           source.target = "_blank";
           source.rel = "noopener noreferrer";
           source.textContent = "Nguồn vị trí";
-          detail.append("Địa điểm xác minh · " + item.address + " · ", source);
+          detail.append((item.reference ? "Điểm tham chiếu · " : "Địa điểm xác minh · ") + item.address + " · ", source);
           if (item.venueUrl) {
             const venue = source.cloneNode();
             venue.href = item.venueUrl;
@@ -141,6 +197,7 @@
     }
 
     function choose(item) {
+      dismissOptions();
       if (!onChoose(item)) {
         recover("Không mở được điểm này. Bạn có thể ghim trên bản đồ.");
         return;
@@ -158,7 +215,7 @@
         input.focus({ preventScroll: true });
         return;
       }
-      const curated = findCurated(query);
+      const curated = findCurated(query, { partial: true });
       if (curated.length) {
         showResults(curated);
         return;
@@ -206,7 +263,37 @@
         manual.focus({ preventScroll: true });
       });
     });
-    input.addEventListener("input", stop);
+    input.addEventListener("focus", offerOptions);
+    input.addEventListener("input", () => {
+      stop();
+      offerOptions();
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.isComposing) return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        if (options.hidden) offerOptions();
+        if (!localOptions.length) return;
+        event.preventDefault();
+        const change = event.key === "ArrowDown" ? 1 : -1;
+        const next = activeOption < 0 ? (change > 0 ? 0 : localOptions.length - 1)
+          : (activeOption + change + localOptions.length) % localOptions.length;
+        selectOption(next);
+      } else if (event.key === "Enter" && activeOption >= 0) {
+        event.preventDefault();
+        choose(localOptions[activeOption]);
+      } else if (event.key === "Tab" && !options.hidden) dismissOptions();
+      else if (event.key === "Escape" && !options.hidden) {
+        event.preventDefault();
+        event.stopPropagation();
+        dismissOptions();
+      }
+    });
+    panel.addEventListener("focusout", (event) => {
+      if (event.relatedTarget && event.relatedTarget !== input) dismissOptions();
+    });
+    document.addEventListener("pointerdown", (event) => {
+      if (event.target !== input && !options.contains(event.target)) dismissOptions();
+    });
     panel.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       event.preventDefault();

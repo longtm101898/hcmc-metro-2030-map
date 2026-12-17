@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="vi" data-metro-saved-at="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#eef5ff" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Metro 1 ngoại tuyến</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="stylesheet" href="./guide.css?v=1" />
+  <script src="./guide.js?v=1" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="line-badge" data-copy="badge">Tuyến số 1 · 14 ga</p>
+      <h1 data-copy="title">Metro 1 ngoại tuyến</h1>
+      <p class="route">Bến Thành ↔ Bến xe Suối Tiên</p>
+    </header>
+
+    <section class="panel offline">
+      <h2 data-copy="saveTitle">Lưu để đi không cần mạng</h2>
+      <p data-copy="intro">Bản gọn chỉ có sơ đồ và thông tin tham khảo Metro 1. Không có bản đồ, định vị hay dữ liệu trực tiếp.</p>
+      <p id="saveStatus" role="status" tabindex="-1" data-copy="unsaved">Chưa lưu trên trình duyệt này.</p>
+      <button id="save" type="button" hidden data-copy="save">Lưu bản ngoại tuyến</button>
+      <noscript><p>Cần JavaScript để lưu; vẫn có thể đọc hướng dẫn bên dưới.</p></noscript>
+    </section>
+
+    <section class="panel">
+      <h2 data-copy="schematic">Thứ tự 14 ga</h2>
+      <p data-copy="notScale">Sơ đồ không theo tỷ lệ.</p>
+      <div class="directions" role="group" aria-label="Hướng đi">
+        <button type="button" id="east" aria-pressed="true" hidden data-copy="east">Về Bến xe Suối Tiên</button>
+        <button type="button" id="west" aria-pressed="false" hidden data-copy="west">Về Bến Thành</button>
+      </div>
+      <ol id="stops" class="stops" role="list">
+        <li data-station="L101">Ga Bến Thành</li>
+        <li data-station="L102">Ga Nhà Hát Thành Phố</li>
+        <li data-station="L103">Ga Ba Son</li>
+        <li data-station="L104">Ga Công viên Văn Thánh</li>
+        <li data-station="L105">Ga Tân Cảng</li>
+        <li data-station="L106">Ga Thảo Điền</li>
+        <li data-station="L107">Ga An Phú</li>
+        <li data-station="L108">Ga Rạch Chiếc</li>
+        <li data-station="L109">Ga Phước Long</li>
+        <li data-station="L110">Ga Bình Thái</li>
+        <li data-station="L111">Ga Thủ Đức</li>
+        <li data-station="L112">Ga Khu Công Nghệ Cao</li>
+        <li data-station="L113">Ga Đại học Quốc gia</li>
+        <li data-station="L114">Bến xe Suối Tiên</li>
+      </ol>
+    </section>
+
+    <section class="panel">
+      <h2 data-copy="reference">Giờ &amp; vé tham khảo</h2>
+      <p data-copy="referenceDate">Nguồn kiểm tra ngày 16/12/2026. Thông tin có thể thay đổi; hãy kiểm tra lại trước khi đi.</p>
+      <h3 data-copy="fare">Khoảng giá vé lượt đã công bố</h3>
+      <dl class="pairs">
+        <dt data-copy="cash">Tiền mặt</dt><dd>7.000–20.000 ₫</dd>
+        <dt data-copy="cashless">Không tiền mặt</dt><dd>6.000–19.000 ₫</dd>
+      </dl>
+      <p data-copy="fareCaution">Theo quyết định ngày 21/11/2024. Giá từng chặng không có trong bản này.</p>
+      <details>
+        <summary data-copy="timetable">Lịch tháng 12/2026 (tham khảo)</summary>
+        <p data-copy="oldSchedule">Khung chạy cả tuyến áp dụng 02–31/12/2026, giờ Việt Nam. Không phải giờ chuyến đầu/cuối tại mỗi ga và không xác nhận lịch ngày bạn đi.</p>
+        <dl class="pairs">
+          <dt data-copy="early">Thứ Hai–Thứ Năm</dt><dd>05:00–22:00</dd>
+          <dt data-copy="late">Thứ Sáu–Chủ nhật</dt><dd>05:00–23:00</dd>
+          <dt data-copy="holidays">Riêng 24 và 31/12/2026</dt><dd>05:00–23:00</dd>
+        </dl>
+      </details>
+      <p id="offlineSources" data-copy="onlineOnly">Cần kết nối mạng để mở nguồn chính thức hoặc bản đồ đầy đủ.</p>
+      <ul id="onlineSources" class="links" hidden>
+        <li><a href="https://hurc.metrohcm.ttgt.vn/lich-chay-tau?lang=vi-vn&amp;tenant=hurc" data-copy="operator">Tra giờ và vé tại HURC</a></li>
+        <li><a href="https://tphcm.chinhphu.vn/chot-gia-ve-di-tau-dien-metro-so-1-101241121125611214.htm" data-copy="fareSource">Nguồn mức giá · Cổng Chính phủ</a></li>
+        <li><a href="https://tphcm.chinhphu.vn/metro-so-1-keo-dai-thoi-gian-hoat-dong-den-23h-vao-cuoi-tuan-101261201214943929.htm" data-copy="timeSource">Nguồn lịch 12/2026 · Cổng Chính phủ</a></li>
+        <li><a href="../" id="fullMap" data-copy="fullMap">Trở lại bản đồ metro TP.HCM</a></li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

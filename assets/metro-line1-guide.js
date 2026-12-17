@@ -16,12 +16,12 @@
           typeof original !== "string" || !original.trim() ||
           feature.geometry?.type !== "Point" || !Array.isArray(feature.geometry.coordinates) || feature.geometry.coordinates.length !== 2 ||
           !feature.geometry.coordinates.every(Number.isFinite)) return [];
-      stops.set(code, { code, name: names[code] || original.trim(), index });
+      stops.set(code, { code, name: names[code] || original.trim(), index, coordinates: [...feature.geometry.coordinates] });
     }
     return stops.size === expectedCodes.length ? expectedCodes.map(code => stops.get(code)) : [];
   }
 
-  function create({ document, features, reference, onMap }) {
+  function create({ document, features, reference, onMap, canShowOnMap = () => true }) {
     const get = id => document.getElementById(id);
     const dialog = get("line1Guide");
     const launcher = get("line1GuideOpen");
@@ -36,8 +36,10 @@
     const next = get("line1GuideNext");
     const access = get("line1GuideAccess");
     const mapButton = get("line1GuideShowStop");
+    const progressNotice = get("line1GuideProgressNotice");
     const service = get("line1GuideService");
     const stops = orderedStops(features);
+    const trip = root.MetroLine1Trip?.create({ document, stops, reference });
     let toward = "east";
     let current = null;
 
@@ -67,6 +69,13 @@
       }));
       station.hidden = !current;
       if (!current) return;
+      const blocked = !canShowOnMap(current.index);
+      mapButton.disabled = blocked;
+      if (progressNotice) {
+        progressNotice.hidden = !blocked;
+        if (blocked) mapButton.setAttribute("aria-describedby", progressNotice.id);
+        else mapButton.removeAttribute("aria-describedby");
+      }
       const following = rows[rows.findIndex(stop => stop === current) + 1];
       stationTitle.textContent = current.name;
       next.textContent = following ? `Ga kế tiếp: ${following.name}` : "Đây là ga cuối theo hướng đã chọn.";
@@ -83,7 +92,9 @@
       if (!button) return;
       current = stops.find(stop => stop.code === button.dataset.stop);
       render();
-      const details = reference?.createStationAccess(document, { projectCode: "H.1a", stationCode: current.code });
+      const details = reference?.createStationAccess(document, {
+        projectCode: "H.1a", stationCode: current.code, coordinates: current.coordinates,
+      });
       access.replaceChildren();
       if (details) access.append(details);
       else {
@@ -97,6 +108,7 @@
     launcher.addEventListener("click", () => {
       toward = "east";
       current = null;
+      trip?.reset();
       access.replaceChildren();
       const disclosure = service.querySelector("details");
       if (disclosure) disclosure.open = false;
@@ -107,7 +119,7 @@
     });
     get("line1GuideClose").addEventListener("click", () => dialog.close());
     mapButton.addEventListener("click", () => {
-      if (!current) return;
+      if (!current || !canShowOnMap(current.index)) return;
       dialog.close("map");
       onMap(current.index);
     });

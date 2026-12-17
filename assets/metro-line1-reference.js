@@ -1,8 +1,9 @@
 (function (root, factory) {
-  const reference = factory();
+  const reference = factory(typeof module === "object" && module.exports
+    ? require("./metro-line1-last-mile.js") : root.MetroLine1LastMile);
   if (typeof module === "object" && module.exports) module.exports = reference;
   else root.MetroLine1Reference = reference;
-})(globalThis, function () {
+})(globalThis, function (lastMile) {
   "use strict";
 
   const HURC_HOME = "https://hurc.metrohcm.ttgt.vn/trang-chu?lang=vi-vn&tenant=hurc";
@@ -12,10 +13,6 @@
     hours: ["Lịch tuyến công bố 02/12/2026", "https://tphcm.chinhphu.vn/metro-so-1-keo-dai-thoi-gian-hoat-dong-den-23h-vao-cuoi-tuan-101261201214943929.htm"],
     fares: ["Bảng giá công bố 21/11/2024", "https://tphcm.chinhphu.vn/chot-gia-ve-di-tau-dien-metro-so-1-101241121125611214.htm"],
     operator: ["HURC", HURC_HOME],
-    access: ["Vị trí thang máy và quy định giữ xe · 05/01/2026", "https://tphcm.chinhphu.vn/lap-dat-thang-may-tai-cac-cau-vuot-bo-hanh-tuyen-metro-1-101260105155500013.htm"],
-    lift: ["Khánh thành thang máy · 17/11/2026", "https://tphcm.chinhphu.vn/khanh-thanh-he-thong-thang-may-tai-cau-vuot-bo-hanh-cac-nha-ga-tren-cao-tuyen-metro-so-1-101261117141252306.htm"],
-    busConnection: ["Nguồn kết nối tuyến 158 · 18/12/2024", "https://tphcm.chinhphu.vn/150-xe-buyt-dien-ket-noi-metro-so-1-san-sang-cho-khach-101241218142514531.htm"],
-    busRoute: ["Danh mục tuyến buýt · Công báo 2026", "https://congbao.hochiminhcity.gov.vn/cong-bao/van-ban/nghi-quyet/so/09-2026-nq-hdnd/ngay/19-06-2026/tai-ve/49494?cbid=49646"],
     busLookup: ["Tra điểm đón và chiều trên MultiGo", MULTIGO],
   };
 
@@ -25,30 +22,16 @@
     ["Riêng 24 và 31/12/2026", "05:00–23:00"],
   ];
   const frequency = "Giờ cao điểm: 6–7 phút/chuyến. Các khung khác: 8, 10, 12 hoặc 15 phút/chuyến tùy lịch.";
+  const singleFareBands = Object.freeze([
+    Object.freeze(["Vé lượt · tiền mặt", "7.000–20.000 ₫"]),
+    Object.freeze(["Vé lượt · không tiền mặt", "6.000–19.000 ₫"]),
+  ]);
   const fares = [
-    ["Vé lượt · tiền mặt", "7.000–20.000 ₫"],
-    ["Vé lượt · không tiền mặt", "6.000–19.000 ₫"],
+    ...singleFareBands,
     ["Vé ngày / vé 3 ngày", "40.000 / 90.000 ₫"],
     ["Vé tháng phổ thông", "300.000 ₫"],
     ["Vé tháng học sinh, sinh viên", "150.000 ₫"],
   ];
-
-  const pilot = new Map([
-    ["L101", [
-      ["Ra khỏi ga", "Đi chợ Bến Thành: Lối 3, đường Phan Chu Trinh, cạnh chợ.", ["operator"]],
-      ["Gửi xe", "Thông báo có điểm gửi xe qua đêm tại ga; chưa xác minh cổng bãi.", ["access"]],
-      ["Đi buýt", "Tra trạm và chiều xe buýt quanh ga trước khi đi.", ["busLookup"]],
-    ]],
-    ["L105", [
-      ["Thang máy", "Thang máy cầu vượt bộ hành nằm trên vỉa hè Nguyễn Hữu Cảnh. Chưa có thông tin tình trạng hoạt động theo thời gian thực.", ["access", "lift"]],
-      ["Gửi xe", "Gửi trong ngày, từ 06:00 đến trước 23:00 theo thông báo; không gửi qua đêm.", ["access"]],
-      ["Đi buýt", "Tuyến 158 (Bến xe buýt Văn Thánh–Cư xá Thanh Đa) được công bố kết nối ga. Kiểm tra trạm và chiều trước khi đi.", ["busLookup", "busConnection", "busRoute"]],
-    ]],
-    ["L106", [
-      ["Gửi xe", "Bãi ở đầu cầu bộ hành phía Võ Nguyên Giáp cho gửi qua đêm. Bãi dưới ga chỉ giữ xe trong ngày, từ 06:00 đến trước 23:00.", ["access"]],
-      ["Đi buýt", "Tra trạm và chiều xe buýt quanh ga trước khi đi.", ["busLookup"]],
-    ]],
-  ]);
 
   function node(document, tag, value) {
     const element = document.createElement(tag);
@@ -121,29 +104,52 @@
     return details;
   }
 
-  function createStationAccess(document, { projectCode, stationCode } = {}) {
-    if (projectCode !== "H.1a" || !/^L10[1-9]$|^L11[0-4]$/.test(stationCode || "")) return null;
+  function createStationAccess(document, { projectCode, stationCode, coordinates } = {}) {
+    const record = lastMile?.forStation({ projectCode, stationCode });
+    if (!record) return null;
     const section = node(document, "section");
     section.className = "line1-reference line1-reference--access";
     section.append(node(document, "h3", "Tiếp cận ga"));
-    const rows = pilot.get(stationCode);
-    if (!rows) {
-      section.append(node(document, "p", "Chưa xác minh thông tin chặng cuối cho ga này."),
-        link(document, "Xem thông tin ga tại HURC", HURC_HOME));
-      return section;
+    const walkLinks = lastMile.walkingLinks(coordinates);
+    if (walkLinks.length) {
+      section.append(node(document, "p", "Chỉ đường đi bộ đến điểm ga trên bản đồ, không phải một lối ra cụ thể. Chọn điểm xuất phát trong ứng dụng bản đồ."));
+      const actions = node(document, "p");
+      actions.className = "line1-walking-actions";
+      for (const [name, href] of walkLinks) {
+        actions.append(link(document, name, href));
+      }
+      section.append(actions);
     }
+    const unver = {
+      exits: "Chưa xác minh vị trí lối ra cho ga này. Xem sơ đồ ga HURC.",
+      parking: "Chưa xác minh bãi gửi xe tại ga này.",
+      bus: "Chưa xác minh tuyến buýt hoặc điểm đón cụ thể tại ga này.",
+    };
     const list = node(document, "ul");
     list.className = "line1-reference__list";
-    for (const [label, value, ids] of rows) {
+    for (const [key, title] of Object.entries(lastMile.categories)) {
       const row = node(document, "li");
+      const entry = record[key];
       const text = node(document, "p");
-      text.append(node(document, "strong", label + ": "), value);
-      row.append(text, citation(document, ids));
+      text.append(node(document, "strong", title + ": "), entry.text || unver[key]);
+      if (entry.status === "partial") text.append(" Thông tin chưa đầy đủ.");
+      row.append(text);
+      if (entry.sourceIds.length) {
+        const citations = node(document, "p");
+        citations.className = "line1-reference__source";
+        entry.sourceIds.forEach((id, i) => {
+          if (i) citations.append(" · ");
+          const source = lastMile.sources[id];
+          citations.append(link(document, source.title, source.url));
+        });
+        row.append(citations);
+      }
+      if (key === "bus") row.append(citation(document, ["busLookup"]));
       list.append(row);
     }
-    section.append(list);
+    section.append(list, link(document, "Xem thông tin ga tại HURC", HURC_HOME));
     return section;
   }
 
-  return Object.freeze({ createServiceDetails, createStationAccess });
+  return Object.freeze({ createServiceDetails, createStationAccess, singleFareBands, fareSource: Object.freeze([...sources.fares]) });
 });

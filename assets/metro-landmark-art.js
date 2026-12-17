@@ -6,6 +6,7 @@
   "use strict";
 
   const MIN_ZOOM = 15;
+  const ZOOM_HINT = `Hình địa danh có thể hiện từ mức zoom ${MIN_ZOOM}. Bật lớp rồi chọn Xem thử để đi tới một địa danh.`;
   const MIN_SIZE = 44;
   const NARROW_VIEW = 760;
   const ART_GAP = 3;
@@ -216,7 +217,7 @@
       const hint = (message) => {
         if (enabled && message !== status.textContent) status.textContent = message;
       };
-      if (!closeZoom) hint("Phóng to bản đồ để xem hình địa danh.");
+      if (!closeZoom) hint(ZOOM_HINT);
       if (activeDetail || picking) hint("Hình tạm ẩn khi xem chi tiết hoặc ghim điểm.");
       if (reducedColors.matches) hint("Hình được ẩn ở chế độ tương phản cao. Vẫn có thể tìm địa danh.");
       if (!enabled || moving || !closeZoom || reducedColors.matches || activeDetail || picking) {
@@ -281,7 +282,7 @@
     section.hidden = false;
     toggle.addEventListener("change", () => {
       enabled = toggle.checked;
-      if (!enabled) status.textContent = "Phóng to bản đồ để xem hình địa danh.";
+      if (!enabled) status.textContent = ZOOM_HINT;
       refresh();
     });
     const startMove = () => {

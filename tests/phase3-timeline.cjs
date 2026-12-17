@@ -1,0 +1,200 @@
+/* Phase 3 real geometry, legacy sharing and interaction for the network timeline. */
+const { createServer } = require("node:http");
+const { readFile } = require("node:fs/promises");
+const { extname, resolve, sep } = require("node:path");
+const { once } = require("node:events");
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+const { chromium } = require("playwright");
+
+const root = resolve(process.env.METRO_QA_ROOT || resolve(__dirname, ".."));
+const mime = {
+  ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
+  ".geojson": "application/geo+json", ".svg": "image/svg+xml",
+};
+const initialHash = "#z=15&lat=10.775&lng=106.703&stages=2030&fit=0&base=none";
+const desktop = { width: 1440, height: 900 };
+const phone = { width: 390, height: 844 };
+let browser, server, base;
+
+before(async () => {
+  server = createServer(async (request, response) => {
+    try {
+      const { pathname } = new URL(request.url, "http://localhost");
+      const file = resolve(root, pathname === "/" ? "index.html" : "." + pathname);
+      assert(file.startsWith(root + sep));
+      response.writeHead(200, { "Content-Type": mime[extname(file)] ?? "application/octet-stream" })
+        .end(await readFile(file));
+    } catch {
+      response.writeHead(404).end();
+    }
+  }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  base = `http://127.0.0.1:${server.address().port}`;
+  browser = await chromium.launch(process.env.CHROMIUM_BIN ? { executablePath: process.env.CHROMIUM_BIN } : {});
+});
+
+after(async () => {
+  await browser?.close();
+  if (server?.listening) await new Promise(resolve => server.close(resolve));
+});
+
+async function open(t, { viewport = desktop, hash = initialHash } = {}) {
+  const touch = viewport.width <= 760;
+  const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, reducedMotion: "reduce" });
+  t.after(() => context.close());
+  await context.route("https://**/*", route => route.fulfill({ status: 204 }));
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+  await page.goto(base + "/" + hash);
+  await page.locator("#loading").waitFor({ state: "hidden" });
+  return { page, errors };
+}
+
+
+
+const timeline = page => page.locator("#networkTimeline");
+const step = (page, preset) => timeline(page).locator(`[data-network-year="${preset}"]`);
+const status = page => page.locator("#networkTimelineStatus");
+const stage = (page, id) => page.locator(`#stageControls [data-stage="${id}"]`);
+const snapshot = page => page.evaluate(() => ({
+  mode: state.mode, projects: { ...state.projects }, stages: { ...state.stages },
+  camera: [map.getZoom(), map.getCenter().lat, map.getCenter().lng],
+  focus: state.focusProject, historyLength: history.length,
+  lines: routeLayers.map(({ props }) => ({ route: props.project_code, stage: props.stage })),
+  hash: Object.fromEntries(new URLSearchParams(location.hash.slice(1))),
+}));
+async function waitPreset(page, preset) {
+  await page.waitForFunction(preset => {
+    const current = document.querySelector('#networkTimeline [aria-pressed="true"]');
+    return (current?.dataset.networkYear ?? "custom") === preset;
+  }, preset);
+}
+async function quiet(page, errors) {
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.deepEqual(errors, []);
+}
+async function scope(page, expected) {
+  const actual = await snapshot(page);
+  assert.deepEqual([...new Set(actual.lines.map(x => x.stage))].sort(), expected);
+  assert.equal(Object.hasOwn(actual.hash, "timeline"), false);
+  return actual;
+}
+
+for (const viewport of [desktop, phone]) {
+  test(`timeline presets control actual routes and give truthful captions at ${viewport.width}×${viewport.height}`, async t => {
+    const { page, errors } = await open(t, { viewport, hash: initialHash + "&hide=H.2a1&stations=0&focus=H.1a" });
+    const touch = viewport === phone;
+    if (touch) await page.locator("#panelToggle").tap();
+    await waitPreset(page, "2030");
+    const original = await scope(page, ["2030"]);
+    assert.equal(original.focus, "H.1a");
+
+    // Use native touch and keyboard, not injected click or map API.
+    const choose = async name => {
+      if (touch) await step(page, name).tap();
+      else await step(page, name).press("Space");
+      await waitPreset(page, name);
+    };
+    await choose("2035");
+    for (const id of ["2030", "2035", "2045", "reference"]) {
+      assert.equal(await stage(page, id).getAttribute("aria-pressed"), String(["2030", "2035"].includes(id)));
+    }
+    const planned35 = await scope(page, ["2030", "2035"]);
+    assert.match(await status(page).innerText(), /cộng dồn.*2030.*2035/);
+    assert.equal(planned35.historyLength, original.historyLength + 1);
+    assert.equal(planned35.lines.some(x => x.route === "H.2a1"), false);
+    assert.equal(planned35.hash.hide, "H.2a1");
+    assert.equal(planned35.hash.stations, "0");
+    assert.equal(planned35.hash.base, "none");
+    assert.equal(planned35.focus, "H.1a");
+    assert.deepEqual(planned35.camera, original.camera);
+
+    await choose("2045");
+    const planned45 = await scope(page, ["2030", "2035", "2045"]);
+    assert.match(await status(page).innerText(), /2030.*2035.*2045/);
+    assert.match(await page.locator("#networkTimelineNotice").innerText(), /không phải ngày mở cửa/);
+    assert.equal(planned45.hash.stages, "2030,2035,2045");
+    assert.equal(planned45.historyLength, original.historyLength + 2);
+
+    await choose("current");
+    const now = await scope(page, ["2030"]);
+    assert.equal(now.mode, "service");
+    assert.equal(now.hash.mode, "service");
+    assert.equal(now.focus, "H.1a");
+    assert.equal(now.hash.stages, "2030,2035,2045", "preserve manual planning scope behind operating mode");
+    assert.deepEqual([...new Set(now.lines.map(x => x.route))], ["H.1a"]);
+    assert.match(await status(page).innerText(), /2026.*chỉ tuyến đang vận hành/);
+    assert.equal(await page.locator("#planningLayers").isVisible(), false);
+    const boxes = await timeline(page).locator("button").evaluateAll(buttons => {
+      const parent = document.getElementById("networkTimeline").getBoundingClientRect();
+      return buttons.map(button => {
+        const box = button.getBoundingClientRect();
+        return box.left >= parent.left - 1 && box.right <= parent.right + 1 && box.height >= 44;
+      });
+    });
+    assert.deepEqual(boxes, [true, true, true, true]);
+    if (!touch) assert.equal(await step(page, "current").evaluate(el => document.activeElement === el), true);
+    await quiet(page, errors);
+  });
+}
+
+test("legacy mixed, empty and reference selections show custom and Back/Forward restore actual presets", async t => {
+  const { page, errors } = await open(t, {
+    hash: initialHash.replace("stages=2030", "stages=2035,reference"),
+  });
+  await waitPreset(page, "custom");
+  assert.match(await status(page).innerText(), /Tùy chọn/);
+  const original = await scope(page, ["2035", "reference"]);
+  await step(page, "2030").click();
+  await waitPreset(page, "2030");
+  await stage(page, "reference").click();
+  await waitPreset(page, "custom");
+  await step(page, "2035").click();
+  await waitPreset(page, "2035");
+  const middle = await scope(page, ["2030", "2035"]);
+  assert.equal(middle.hash.stages, "2030,2035");
+  await page.goBack();
+  await waitPreset(page, "custom");
+  const intermediate = await scope(page, ["2030", "reference"]);
+  assert.equal(intermediate.hash.stages, "2030,reference", "outgoing manual toggle survived the preset's history push");
+  await page.goBack();
+  await waitPreset(page, "custom");
+  const parsedOriginal = await scope(page, ["2035", "reference"]);
+  assert.equal(parsedOriginal.hash.stages, original.hash.stages);
+  await page.goForward();
+  await page.goForward();
+  await waitPreset(page, "2035");
+  assert.equal((await snapshot(page)).hash.stages, middle.hash.stages);
+  await page.evaluate(() => { location.hash = "#z=15&lat=10.775&lng=106.703&stages=&base=none&fit=0"; });
+  await waitPreset(page, "custom");
+  const empty = await scope(page, []);
+  assert.equal(empty.hash.stages, "");
+  assert.equal(await page.locator("#mapEmpty").isVisible(), true);
+  await quiet(page, errors);
+});
+
+test("current preset clears only incompatible focus and retains hidden-route choices", async t => {
+  const { page, errors } = await open(t, {
+    hash: initialHash + "&hide=H.1a&focus=H.2a1",
+  });
+  const starting = await snapshot(page);
+  assert.equal(starting.focus, "H.2a1");
+  await step(page, "current").click();
+  await waitPreset(page, "current");
+  const now = await scope(page, []);
+  assert.equal(now.focus, null);
+  assert.equal(now.hash.hide, "H.1a");
+  assert.deepEqual(now.camera, starting.camera);
+  assert.equal(await page.locator("#mapEmpty").isVisible(), true);
+  await step(page, "2045").click();
+  await waitPreset(page, "2045");
+  const planned = await scope(page, ["2030", "2035", "2045"]);
+  assert.equal(planned.projects["H.1a"], false);
+  assert.equal(planned.lines.some(x => x.route === "H.1a"), false);
+  assert.equal(planned.focus, null);
+  await quiet(page, errors);
+});

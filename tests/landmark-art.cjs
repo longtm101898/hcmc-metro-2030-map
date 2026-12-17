@@ -443,3 +443,30 @@ test("interrupted drawer movement does not strand art or paint through the reope
   assert.equal(page.url(), camera);
   assert.deepEqual(errors, []);
 });
+
+test("landmark zoom guidance is explicit and station structure stays readable without a popup link", async t => {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844, touch: true }]) {
+    const { page, errors } = await open(t, landmarkView.replace("z=17", "z=14"), viewport);
+    await page.locator("#basemapToggle").click();
+    assert.match(await page.locator("#landmarkArtStatus").innerText(), /zoom 15.*Xem thử/);
+    await page.locator("#landmarkArtToggle").check();
+    assert.match(await page.locator("#landmarkArtStatus").innerText(), /zoom 15.*Xem thử/);
+    await page.locator("#basemapToggle").click();
+    const panelToggle = page.locator("#panelToggle");
+    if (await panelToggle.isVisible()) await panelToggle.click();
+    const search = page.locator("#projectSearch");
+    await search.fill("L101");
+    await page.getByRole("option").filter({ hasText: /L101/ }).first().waitFor();
+    await search.press("Enter");
+    const popup = page.locator(".leaflet-popup");
+    await popup.getByText("Kết cấu", { exact: true }).waitFor();
+    assert.equal(await popup.locator("dt").filter({ hasText: /^Kết cấu$/ }).evaluate(node =>
+      node.nextElementSibling.textContent.trim()), "Ngầm");
+    assert.equal(await popup.getByRole("link", { name: "Ngầm", exact: true }).count(), 0);
+    const notes = page.locator(".data-notes");
+    assert.match(await notes.textContent(), /\(HCM\/GTCC\)\./);
+    assert.equal(await notes.locator("a").filter({ hasText: "Thông tin 3 ga ngầm và 11 ga trên cao" }).count(), 1);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    assert.deepEqual(errors, []);
+  }
+});

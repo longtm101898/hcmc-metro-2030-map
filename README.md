@@ -129,7 +129,7 @@ Run `node scripts/configure-basemap.cjs` as an optional build command before ser
 
 ## Nearby stations
 
-Open **Ga gần đây** in the filter drawer. Pick a point on the map, use the center of the visible map, or explicitly request one position from the device. If enabled, the optional [address search](docs/address-search.md) can also supply a temporary pin; route planning is not included. The app keeps the chosen point in memory only and does not send, store, or add it to shared links. It does not move the camera to that point.
+Open **Ga gần đây** in the filter drawer. Pick a point on the map, use the center of the visible map, or explicitly request one position from the device. If enabled, the optional [address search](docs/address-search.md) can also supply a temporary pin; route planning is not included. The app keeps the chosen point in memory only and does not send, store, or add it to shared links. Manual, device and typed-address pins do not move the camera. On desktop, explicitly selecting a public local destination can frame its nearby radius when auto-fit is enabled; only the ordinary visible camera is reflected in shared links.
 
 Choose 500 m or 1 km. Results use the active route and stage filters, and show at most three operating and three planned or not-yet-operating stops. Distances are straight lines to mapped station points, not walking distances or station entrances; planned locations are approximate. If the device reports an accuracy radius at least as large as the selected search radius, or does not provide a usable accuracy radius, the app cautions that the nearby results may change. Manual and address pins are not labeled as device fixes.
 
@@ -201,3 +201,7 @@ When reusing the map, keep these attributions visible:
 ### Sharing a station or destination
 
 The existing Share action preserves an open destination card or a uniquely coded station in the view URL. On a phone, use the station popup’s **Chia sẻ ga** button without closing the popup. The optional `detail` fragment is validated against the bundled data; legacy links still restore the map and search query without selecting a result. Sharing does not add the nearby pin or GPS fix.
+
+### Offline Metro 1 guide
+
+In **Đi Metro 1**, open **Bản Metro 1 ngoại tuyến** and choose **Lưu bản ngoại tuyến** while online. It saves a compact 14-stop schematic and dated fare/service references, not the live map. See [scope, limitations and versioning](docs/metro1-offline.md).

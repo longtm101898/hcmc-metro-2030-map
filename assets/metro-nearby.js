@@ -6,7 +6,7 @@
   const addressAttribution = '<a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener noreferrer">© MapTiler</a>';
   const distanceFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 
-  function create({ map, features, isVisible, isOperating, stationName, stationMeta, isMobile, centerPoint, showDrawer, hideDrawer, onOpen, onChangeAddress }) {
+  function create({ map, features, isVisible, isProgressFiltered = () => false, isOperating, stationName, stationMeta, isMobile, centerPoint, onFrame, showDrawer, hideDrawer, onOpen, onChangeAddress }) {
     const model = window.MetroNearbyModel;
     if (!model) return null;
 
@@ -24,11 +24,16 @@
     const placeName = get("nearbyPlaceName");
     const placeSource = get("nearbyPlaceSource");
     const placeDetails = get("nearbyPlaceDetails");
+    const referenceContext = get("nearbyReference");
+    const referencePosition = get("nearbyReferencePosition");
+    const referenceVenue = get("nearbyReferenceVenue");
     const fullPlaceName = get("nearbyFullPlaceName");
     const closest = get("nearbyClosestOperating");
     const changeAddress = get("nearbyChangeAddress");
     const actions = get("nearbyActions");
     const privacy = get("nearbyPrivacy");
+    const walkingToggle = get("nearbyWalkingToggle");
+    const walkingNote = get("nearbyWalkingNote");
     const setText = (element, text) => {
       if (element.textContent !== text) element.textContent = text;
     };
@@ -39,6 +44,7 @@
     let circle = null;
     let markerName = "";
     let selectedPlace = "";
+    let selectedReference = null;
     // Undefined for non-device points, null if reported accuracy is unusable.
     let deviceAccuracy;
     let armed = false;
@@ -65,6 +71,7 @@
       point = null;
       markerName = "";
       selectedPlace = "";
+      selectedReference = null;
       deviceAccuracy = undefined;
       highlight.clearLayers();
       pin = null;
@@ -111,6 +118,7 @@
       clearPoint();
       outcome = "";
       radius = 500;
+      if (walkingToggle) walkingToggle.checked = false;
       get("nearbyRadius").querySelector('[value="500"]').checked = true;
       panel.hidden = true;
       toggle.setAttribute("aria-expanded", "false");
@@ -162,7 +170,7 @@
         : distanceFormatter.format(Math.round(meters / 10) * 10) + " m";
     }
 
-    function renderList(id, stations) {
+    function renderList(id, stations, { walking = false } = {}) {
       const group = get(id);
       const list = group.querySelector("ol");
       const rows = document.createDocumentFragment();
@@ -179,6 +187,15 @@
         distance.className = "nearby-distance";
         distance.textContent = formatDistance(distanceMeters);
         row.append(name, context, distance);
+        if (walking) {
+          const minutes = model.walkingReferenceMinutes(distanceMeters);
+          if (minutes !== null) {
+            const walk = document.createElement("small");
+            walk.className = "nearby-walking-reference";
+            walk.textContent = `≈ ${minutes} phút quy đổi đường chim bay`;
+            row.append(walk);
+          }
+        }
         rows.append(row);
       }
       list.replaceChildren(rows);
@@ -203,7 +220,15 @@
         ? civicLine : "Địa chỉ đã chọn";
       const hasFullAddress = showAddress && compactName !== selectedPlace;
       setText(placeName, showAddress ? compactName : "");
-      setText(placeSource, !showAddress ? "" : known ? "Xác minh" : "MapTiler");
+      setText(placeSource, !showAddress ? "" : selectedReference ? "Tham chiếu" : known ? "Xác minh" : "MapTiler");
+      referenceContext.hidden = !showAddress || !selectedReference;
+      if (referenceContext.hidden) {
+        referencePosition.removeAttribute("href");
+        referenceVenue.removeAttribute("href");
+      } else {
+        referencePosition.href = selectedReference.sourceUrl;
+        referenceVenue.href = selectedReference.venueUrl;
+      }
       placeDetails.hidden = !hasFullAddress;
       setText(fullPlaceName, hasFullAddress ? selectedPlace : "");
       if (showAddress) heading.setAttribute("aria-describedby", hasFullAddress ? "nearbyFullPlaceName" : "nearbyPlaceName");
@@ -220,10 +245,30 @@
       pin.bringToFront();
       const nearby = model.findNearby(features, { point, radius, isVisible, isOperating });
       const first = nearby.operating[0];
-      setText(closest, !showAddress ? "" : first
-        ? `${stationName(first.feature.properties)} · ${formatDistance(first.distanceMeters)} đường chim bay`
-        : "Không có ga đang chạy trong bán kính này.");
-      renderList("nearbyOperating", nearby.operating);
+      const scoped = isProgressFiltered();
+      const qualify = (element, unfiltered, english) => {
+        if (scoped) element.dataset.i18n = english;
+        else delete element.dataset.i18n;
+        const message = scoped ? unfiltered.slice(0, -1) + " trên các tuyến đang hiện." : unfiltered;
+        setText(element, message);
+      };
+      qualify(get("nearbyOperating").querySelector(".nearby-empty"),
+        "Không có ga đang vận hành trong bán kính đã chọn.",
+        "No operating stations within the selected radius on visible routes.");
+      qualify(get("nearbyPlanning").querySelector(".nearby-empty"),
+        "Không có ga quy hoạch hoặc chưa vận hành trong bán kính đã chọn.",
+        "No planned or unopened stations within the selected radius on visible routes.");
+      if (showAddress && !first) {
+        qualify(closest, "Không có ga đang chạy trong bán kính này.", "No operating station within this radius on visible routes.");
+      } else {
+        delete closest.dataset.i18n;
+        setText(closest, showAddress
+          ? `${stationName(first.feature.properties)} · ${formatDistance(first.distanceMeters)} đường chim bay`
+          : "");
+      }
+      const walking = Boolean(walkingToggle?.checked);
+      if (walkingNote) walkingNote.hidden = !walking;
+      renderList("nearbyOperating", nearby.operating, { walking });
       renderList("nearbyPlanning", nearby.planning);
       const inView = map.getBounds().contains([point[1], point[0]]);
       const range = radius === 500 ? "500 m" : "1 km";
@@ -342,6 +387,7 @@
       refresh();
       revealAccuracyCaution();
     });
+    walkingToggle?.addEventListener("change", refresh);
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       if (armed || (!panel.hidden && panel.contains(event.target))) {
@@ -361,16 +407,18 @@
       mark([latLng.lng, latLng.lat], "Điểm đã ghim");
     }, true);
 
-    function dropAddressPin({ lat, lng, source, label }, { returnFocus = null } = {}) {
+    function dropAddressPin({ lat, lng, source, label, reference, sourceUrl, venueUrl }, { returnFocus = null, frameNearby = false } = {}) {
       if (!model.normalizePoint([lng, lat])) return false;
       abortLocation();
       stopPlacement();
       clearPoint();
       showDrawer();
+      if (source === "curated" && reference) selectedReference = { sourceUrl, venueUrl };
       const name = typeof label === "string" ? label.trim().slice(0, 180) : "";
       mark([lng, lat], source === "curated" ? landmarkOrigin : addressOrigin, { label: name });
       addressReturnFocus = returnFocus;
       showPanel();
+      if (frameNearby && source === "curated" && !isMobile() && circle) onFrame?.(circle.getBounds());
       return true;
     }
 

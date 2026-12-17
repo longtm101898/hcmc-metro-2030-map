@@ -634,3 +634,51 @@ test('short landscape: a real drag keeps picking armed; explicit drawer reopenin
   assert.match(await status(page).innerText(), /Đã hủy đặt ghim/);
   await noLeak(seen);
 });
+
+test('optional walking reference adds only local straight-line equivalents without changing eligible stations or sharing', async t => {
+  for (const [width, height] of [[1440,900], [390,844]]) {
+    const touch = width < 760;
+    const seen = await setup(t,{viewport:{width,height},touch});
+    const {page} = seen;
+    const turn = touch ? 'tap' : 'click';
+    const before = await center(page);
+    const linkBefore = page.url();
+    await openNearby(page,turn);
+    assert.equal(await page.locator('#nearbyWalkingToggle').isVisible(),false);
+    await button(page,'Locate')[turn]();
+    await gpsCount(page,1);
+    await gpsReply(page,0,betweenStations,{accuracy:16});
+    const toggle=page.locator('#nearbyWalkingToggle');
+    assert.equal(await toggle.isChecked(),false);
+    async function snapshot() {
+      return page.locator('li[data-nearby-station]').evaluateAll(rows => rows.map(row =>
+        [row.dataset.nearbyStation, row.querySelector('.nearby-distance').textContent]));
+    }
+    await operating(page).first().waitFor();
+    const nearest=await snapshot();
+    assert.equal(await page.locator('.nearby-walking-reference').count(),0);
+    await toggle[turn]();
+    assert.deepEqual(await snapshot(),nearest);
+    assert.match(await page.locator('#nearbyWalkingNote').innerText(), /đường chim bay.*3,6 km\/h.*Không phải thời gian theo lối đi thực tế/s);
+    assert.match(await operating(page).first().innerText(), /≈ 7 phút quy đổi đường chim bay/);
+    assert.equal(await planning(page).locator('.nearby-walking-reference').count(),0);
+    assert.deepEqual(await center(page),before);
+    assert.equal(page.url(),linkBefore);
+    await radius(page,1000)[turn]();
+    const expanded=await snapshot();
+    assert(expanded.length >= nearest.length);
+    await toggle[turn]();
+    assert.deepEqual(await snapshot(),expanded);
+    assert.equal(await page.locator('.nearby-walking-reference').count(),0);
+    assert.equal(await page.locator('#nearbyWalkingNote').isVisible(),false);
+    await toggle[turn]();
+    await button(page,'Close')[turn]();
+    await openNearby(page,turn);
+    assert.equal(await toggle.isChecked(),false);
+    assert.equal(page.url(),linkBefore);
+    assert.deepEqual(await center(page),before);
+    assert.deepEqual(seen.external,[]);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await noLeak(seen,true);
+  }
+});

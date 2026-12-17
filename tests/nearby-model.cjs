@@ -119,3 +119,13 @@ test("classic browser script exposes the same model without module loading", () 
   vm.runInNewContext(fs.readFileSync(modelFile, "utf8"), context);
   assert.equal(typeof context.window.MetroNearbyModel.findNearby, "function");
 });
+
+test("optional walking reference converts straight-line metres using 60 m/min only", () => {
+  const { walkingReferenceMinutes } = require(modelFile);
+  for (const [meters, minutes] of [[0,1], [1,1], [60,1], [60.01,2], [299.99,5], [500,9], [1000,17]]) {
+    assert.equal(walkingReferenceMinutes(meters), minutes);
+  }
+  for (const invalid of [NaN, Infinity, -1, null, undefined, "420"]) {
+    assert.equal(walkingReferenceMinutes(invalid), null);
+  }
+});
