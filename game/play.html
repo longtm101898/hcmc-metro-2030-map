@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f4f7f3">
+  <meta name="description" content="Trò chơi mô phỏng nối tuyến, đưa khách qua sông và điều phối tàu trong bối cảnh TP.HCM.">
+  <title>Mini Metro TP.HCM</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="stylesheet" href="./ui.css">
+  <script type="module" src="./ui.mjs"></script>
+</head>
+<body>
+  <main class="game" id="game" aria-labelledby="game-title">
+    <header class="desk">
+      <div class="desk-top">
+        <a id="back-to-map" class="back" href="../"><span aria-hidden="true">‹</span><span data-copy="back">Bản đồ quy hoạch</span></a>
+        <div class="top-actions">
+          <button type="button" id="game-language" class="language" aria-label="English">EN</button>
+          <button type="button" id="sound-game" class="sound" aria-pressed="false" aria-label="Bật tiếng"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="sound-muted" d="m17 9 5 6m0-6-5 6"/><path class="sound-audible" d="M17 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></svg></button>
+        </div>
+      </div>
+      <div class="desk-title">
+        <h1 id="game-title">Mini Metro TP.HCM</h1>
+        <p data-copy="disclaimer">Chế độ trò chơi mô phỏng · Lấy cảm hứng từ mạng lưới Metro TP.HCM</p>
+      </div>
+      <div class="hud">
+        <span class="year" id="game-year">2026</span>
+        <span class="hud-day" id="game-day">Tuần 1 · Ngày 1</span>
+        <span class="hud-score" id="game-delivered">0 khách đã chở</span>
+        <div class="hud-actions">
+          <button type="button" id="speed-game" aria-pressed="false">1×</button>
+          <button type="button" id="pause-game" aria-pressed="false" aria-label="Tạm dừng"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="pause-icon" d="M9 5v14m6-14v14"/><path class="play-icon" d="m9 5 10 7-10 7z"/></svg><span class="wide" data-copy="pause">Tạm dừng</span></button>
+        </div>
+      </div>
+    </header>
+    <section class="map-board" id="map-board" aria-labelledby="map-title">
+      <h2 id="map-title" class="sr-only" data-copy="mapTitle">Sơ đồ trò chơi</h2>
+      <canvas id="game-map" aria-hidden="true"></canvas>
+      <div id="station-overlay" role="group" aria-label="Ga trên sơ đồ"></div>
+      <p id="map-toast" class="map-toast" hidden></p>
+    </section>
+    <div class="console">
+      <div class="console-meta">
+        <strong data-copy="lines">Tuyến của bạn</strong>
+        <div class="pools">
+          <span id="reserve-trains">3 tàu trong kho</span>
+          <span id="available-tunnels">2 hầm còn lại</span>
+        </div>
+      </div>
+      <div id="line-dock" class="line-dock" role="group" aria-label="Chọn tuyến"></div>
+      <div class="line-actions">
+        <button type="button" id="add-train"><span aria-hidden="true">＋</span> <span data-copy="train">Tàu</span></button>
+        <button type="button" id="remove-train"><span aria-hidden="true">−</span> <span data-copy="train">Tàu</span></button>
+        <button type="button" id="delete-line"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3m2 0-1 13H8L7 7"/></svg><span data-copy="clearLine">Xóa tuyến</span></button>
+        <button type="button" id="game-help" class="utility" aria-label="Hướng dẫn" aria-haspopup="dialog">?</button>
+      </div>
+      <p id="game-hint" class="game-hint" data-copy="tutorial">Kéo từ ga này sang ga khác để nối tuyến.</p>
+    </div>
+    <div id="game-feedback" role="status" class="sr-only"></div>
+  </main>
+  <dialog id="start-dialog" class="game-dialog" aria-labelledby="start-title">
+    <div class="modal-motif" aria-hidden="true"><span></span><span></span><span></span></div>
+    <p class="modal-kicker" data-copy="startKicker">BÀN ĐIỀU PHỐI · SÀI GÒN</p>
+    <h2 id="start-title" data-copy="startTitle">Một chuyến qua sông</h2>
+    <p class="modal-text" data-copy="startBody">Nối các ga, đưa khách đến đúng hình và giữ sân ga thông thoáng.</p>
+    <div class="mode-pick" role="group" aria-label="Chế độ chơi">
+      <button type="button" data-mode="classic" aria-pressed="true" data-copy="classic">Thử thách</button>
+      <button type="button" data-mode="zen" aria-pressed="false" data-copy="zen">Thư giãn</button>
+    </div>
+    <p id="mode-explanation" class="mode-explanation"></p>
+    <button type="button" id="start-game" class="primary" data-copy="start">Bắt đầu chơi</button>
+    <div class="modal-foot"><a id="start-back" href="../" data-copy="back">Bản đồ quy hoạch</a><button type="button" class="modal-lang" id="start-language">English</button></div>
+  </dialog>
+  <dialog id="upgrade-dialog" class="game-dialog" aria-labelledby="upgrade-title">
+    <p class="modal-kicker" data-copy="weekComplete">HẾT TUẦN</p>
+    <h2 id="upgrade-title" data-copy="chooseUpgrade">Chọn một nâng cấp</h2>
+    <p class="modal-text" data-copy="upgradeBody">Đồng hồ tạm dừng cho đến khi bạn chọn.</p>
+    <div id="upgrade-options" class="upgrade-options"></div>
+  </dialog>
+  <dialog id="result-dialog" class="game-dialog" aria-labelledby="result-title">
+    <p class="modal-kicker" data-copy="endKicker">TỔNG KẾT</p>
+    <h2 id="result-title" data-copy="gameOver">Ga đã quá tải</h2>
+    <dl class="result-stats" id="result-stats"></dl>
+    <button type="button" id="restart-game" class="primary" data-copy="restart">Chơi lại</button>
+    <button type="button" id="share-result" class="secondary" data-copy="share">Chia sẻ kết quả</button>
+    <textarea id="share-copy" class="share-copy" rows="4" readonly hidden aria-label="Kết quả để sao chép"></textarea>
+    <div id="share-status" role="status"></div>
+  </dialog>
+  <dialog id="help-dialog" class="game-dialog" aria-labelledby="help-title">
+    <h2 id="help-title" data-copy="help">Hướng dẫn</h2>
+    <ul class="help-list">
+      <li data-copy="helpDrag">Chọn một tuyến. Kéo giữa hai ga hoặc chạm từng ga để nối. Tàu bắt đầu chạy khi tuyến nối hai ga và có tàu.</li>
+      <li data-copy="helpShape">Hành khách màu đen chờ đến ga có cùng hình. Hai tuyến gặp nhau tại một ga thì khách có thể đổi tàu một lần.</li>
+      <li data-copy="helpTrim">Kéo ga cuối về ga kế bên để rút ngắn. Nối hai đầu của tuyến từ ba ga trở lên để tạo vòng.</li>
+      <li data-copy="helpTunnel">Mỗi đoạn cắt sông cần hầm. Hầm được trả lại khi bỏ đoạn tương ứng.</li>
+      <li data-copy="helpMode">Thử thách kết thúc khi ga quá tải quá lâu. Thư giãn không có Game Over.</li>
+    </ul>
+    <button type="button" id="close-help" class="primary" data-copy="continue">Tiếp tục</button>
+  </dialog>
+  <dialog id="delete-dialog" class="game-dialog" aria-labelledby="delete-title">
+    <h2 id="delete-title" data-copy="clearLine">Xóa tuyến</h2>
+    <p class="modal-text" data-copy="deleteBody">Tàu về kho; khách về ga và có thể đi tuyến khác.</p>
+    <button type="button" id="confirm-delete" class="primary danger" data-copy="clearLine">Xóa tuyến</button>
+    <button type="button" id="cancel-delete" class="secondary" data-copy="cancel">Hủy</button>
+  </dialog>
+</body>
+</html>

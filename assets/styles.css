@@ -2460,7 +2460,8 @@ body:has(.leaflet-popup) .line1-guide-open {
   overflow-wrap: anywhere;
 }
 
-#line1OfflineGuide {
+#line1OfflineGuide,
+#metroGameLaunch {
   display: inline-flex;
   align-items: center;
 }
