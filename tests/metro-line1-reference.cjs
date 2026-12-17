@@ -33,7 +33,8 @@ test("service details keep line hours, publication and year-bound exceptions dis
   assert.match(service.textContent, /Riêng 24 và 31\/12\/202605:00–23:00/);
   assert.match(service.textContent, /6–7 phút\/chuyến.*8, 10, 12 hoặc 15/);
   assert.match(service.textContent, /không phải giờ chuyến đầu\/cuối/);
-  assert.ok(elements(service, "a").some(a => new URL(a.href).pathname === "/lich-chay-tau"));
+  assert.ok(elements(service, "a").some(a => new URL(a.href).pathname === "/tin-tuc"));
+  assert.ok(elements(service, "a").every(a => new URL(a.href).pathname !== "/lich-chay-tau"));
   assert.ok(elements(service, "a").some(a => a.textContent.includes("02/12/2026")));
 });
 
@@ -55,6 +56,10 @@ test("fare modes and time passes stay distinct and no per-pair estimate is offer
   ]);
   assert.match(service.textContent, /Vé tháng học sinh, sinh viên/);
   assert.match(service.textContent, /không phải giá giữa hai ga cụ thể/);
+  assert.match(service.textContent, /chọn ga trong ứng dụng HCMC Metro HURC hoặc hỏi tại ga/);
+  for (const hostname of ["apps.apple.com", "play.google.com"]) {
+    assert.ok(elements(service, "a").some(a => new URL(a.href).hostname === hostname));
+  }
 });
 
 test("Tân Cảng identifies one lift, day parking and a sourced bus without promising live status", () => {

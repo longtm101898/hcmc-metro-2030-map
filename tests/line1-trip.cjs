@@ -1,3 +1,4 @@
+const {openRiderSheet} = require('./control-ui-helpers.cjs');
 const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { extname, resolve, sep } = require('node:path');
@@ -6,7 +7,7 @@ const assert = require('node:assert/strict');
 const { after, before, test } = require('node:test');
 const { chromium } = require('playwright');
 const { orderedStops } = require('../assets/metro-line1-guide.js');
-const { describeTrip } = require('../assets/metro-line1-trip.js');
+const { describeTrip, estimatedTrainMinutes } = require('../assets/metro-line1-trip.js');
 
 const root = resolve(__dirname, '..');
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.geojson': 'application/geo+json' };
@@ -72,7 +73,7 @@ test('all Metro 1 pairs preserve ordered stops, opposite endpoint and exact hop 
       const expected = [];
       for (let k = i + step; k !== j; k += step) expected.push(stops[k]);
       assert.deepEqual(out, { state: "ready", terminal: step > 0 ? stops[13] : stops[0],
-        stationCount: Math.abs(j - i), intermediate: expected });
+        stationCount: Math.abs(j - i), intermediate: expected, estimatedMinutes: estimatedTrainMinutes(i, j) });
     }
   }
   assert.deepEqual(describeTrip(stops, "", "L101"), { state: "empty" });
@@ -84,6 +85,27 @@ test('all Metro 1 pairs preserve ordered stops, opposite endpoint and exact hop 
   const sparse = [...stops];
   delete sparse[0];
   assert.deepEqual(describeTrip(sparse, "L103", "L105"), { state: "unavailable" });
+});
+
+test('onboard estimate uses the actual MAUR track distances and historical dwell allowance', () => {
+  // 620 m, 2,380 m, 4,009 m with two intermediate dwells, and the entire 18,817 m.
+  assert.equal(estimatedTrainMinutes(0, 1), 1);
+  assert.equal(estimatedTrainMinutes(10, 11), 3);
+  assert.equal(estimatedTrainMinutes(2, 5), 6);
+  assert.equal(estimatedTrainMinutes(0, 13), 30);
+  assert.equal(estimatedTrainMinutes(2, 2), null);
+  assert.equal(estimatedTrainMinutes(0, 14), null);
+  assert.equal(estimatedTrainMinutes(-1, 0), null);
+  assert.equal(estimatedTrainMinutes(1, 0.5), null);
+  for (let i = 0; i < 14; i++) {
+    let previous = 0;
+    for (let j = i + 1; j < 14; j++) {
+      const minutes = estimatedTrainMinutes(i, j);
+      assert.equal(minutes, estimatedTrainMinutes(j, i));
+      assert(minutes >= previous && minutes <= 30);
+      previous = minutes;
+    }
+  }
 });
 
 const active = page => page.evaluate(() => document.activeElement.id);
@@ -118,8 +140,12 @@ test('keyboard-only trip planning exposes both directions and does not change sc
   assert.deepEqual(await page.locator('#line1TripStops li').allTextContents(), ['Ga Tân Cảng', 'Ga Văn Thánh']);
   assert.match(await page.locator('#line1TripFareNote').innerText(), /không phải giá của cặp ga/);
   assert.deepEqual(await page.locator('#line1TripFares dd').allTextContents(), ['7.000–20.000 ₫','6.000–19.000 ₫']);
-  assert.match(await page.locator('#line1TripTiming').innerText(), /Chưa có thời gian trên tàu đã xác minh cho cặp ga này/);
-  assert.doesNotMatch(await page.locator('#line1TripTiming').innerText(), /29 phút/);
+  assert.match(await page.locator('#line1TripTiming').innerText(), /Ước tính trên tàu: khoảng 6 phút\./);
+  assert.match(await page.locator('#line1TripTiming').innerText(), /Không phải giờ đến theo thời gian thực, không gồm chờ tàu hoặc đi bộ/);
+  const timingSources = await page.locator('#line1TripTiming a').evaluateAll(links => links.map(a => new URL(a.href).host));
+  assert.deepEqual(timingSources, ['thamvan.mae.gov.vn', 'www.qdnd.vn']);
+  const fareLinks = await page.locator('#line1TripLinks a').evaluateAll(links => links.map(a => new URL(a.href).host));
+  assert.deepEqual(fareLinks, ['apps.apple.com', 'play.google.com', 'tphcm.chinhphu.vn']);
   assert.match(await page.getByRole('link', { name: /Cách mua vé qua VNeID/ }).getAttribute('href'),
     /^https:\/\/tphcm\.chinhphu\.vn\//);
   await swap.press('Enter');
@@ -149,6 +175,7 @@ test('touch trip planner adjacent and full line remain usable and truthful on mo
   for (const [width, height] of [[390, 844], [568, 320]]) {
     const { page, errors } = await setup(t, { width, height }, { touch: true, hash: '#base=none' });
     const hash = await currentHash(page);
+    await openRiderSheet(page);
     await page.locator('#line1GuideOpen').tap();
     await page.locator('#line1TripToggle').tap();
     const from = page.locator('#line1TripFrom');
@@ -157,11 +184,12 @@ test('touch trip planner adjacent and full line remain usable and truthful on mo
     await from.selectOption('L101');
     await to.selectOption('L102');
     assert.match(await status.innerText(), /dừng ở 1 ga/);
+    assert.match(await page.locator('#line1TripTiming').innerText(), /khoảng 1 phút/);
     assert.equal(await page.locator('.line1-trip__stops').isVisible(), false);
     await to.selectOption('L114');
     assert.match(await status.innerText(), /dừng ở 13 ga/);
     assert.match(await page.locator('#line1TripTiming').innerText(),
-      /Tham khảo toàn tuyến: khoảng 29 phút.*22\/12\/2024.*không gồm thời gian chờ tàu hay đi bộ/s);
+      /Ước tính trên tàu: khoảng 30 phút.*12\/2024.*không gồm chờ tàu hoặc đi bộ/s);
     const disclosure = page.locator('.line1-trip__stops summary');
     await disclosure.tap();
     assert.equal(await page.locator('#line1TripStops li').count(), 12);
@@ -169,7 +197,7 @@ test('touch trip planner adjacent and full line remain usable and truthful on mo
     await swap.tap();
     assert.match(await status.innerText(), /Đi hướng Ga Bến Thành/);
     await page.locator('#line1TripLinks').scrollIntoViewIfNeeded();
-    const canRead = await page.getByRole('link', { name: /Tra lịch và vé tại HURC/ }).evaluate(el => {
+    const canRead = await page.getByRole('link', { name: /HCMC Metro HURC trên iPhone/ }).evaluate(el => {
       const r = el.getBoundingClientRect();
       return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
     });
@@ -185,8 +213,23 @@ test('touch trip planner adjacent and full line remain usable and truthful on mo
 
 test('a missing operating station does not expose a partial trip planner', async t => {
   const { page, errors } = await setup(t, { width: 390, height: 844 }, { touch: true, missing: true });
+  await openRiderSheet(page);
   await page.locator('#line1GuideOpen').tap();
   assert.equal(await page.locator('#line1Trip').isVisible(), false);
   assert.match(await page.locator('#line1GuideUnavailable').innerText(), /Không có đủ dữ liệu/);
+  assert.deepEqual(errors, []);
+});
+
+test('English trip guidance translates modeled timing and names the official fare handoffs', async t => {
+  const { page, errors } = await setup(t, { width: 390, height: 844 }, { touch: true, hash: '#base=none&lang=en' });
+  await openRiderSheet(page);
+  await page.locator('#line1GuideOpen').tap();
+  await page.locator('#line1TripToggle').tap();
+  await page.locator('#line1TripFrom').selectOption('L101');
+  await page.locator('#line1TripTo').selectOption('L102');
+  await page.getByText('Estimated time on the train: about 1 minute.', { exact: true }).waitFor();
+  assert.match(await page.locator('#line1TripTiming').innerText(), /Based on track distance and HURC’s December 2024 trial reference.*not a live arrival estimate/s);
+  assert.match(await page.locator('#line1TripFareNote').innerText(), /not the fare for the selected stations/);
+  assert.equal(await page.getByRole('link', { name: /^HCMC Metro HURC for iPhone/ }).count(), 1);
   assert.deepEqual(errors, []);
 });

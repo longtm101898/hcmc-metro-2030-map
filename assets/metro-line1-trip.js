@@ -5,9 +5,27 @@
 })(globalThis, function () {
   "use strict";
 
-  const HURC_LOOKUP = "https://hurc.metrohcm.ttgt.vn/lich-chay-tau?lang=vi-vn&tenant=hurc";
   const VNEID_INFO = "https://tphcm.chinhphu.vn/nguoi-dan-mua-ve-xe-buyt-va-metro-tren-vneid-101261015230041126.htm";
-  const FULL_LINE_SOURCE = "https://tphcm.baochinhphu.vn/nguoi-dan-tphcm-hao-huc-trai-nghiem-chuyen-metro-dau-tien-101241222154957649.htm";
+  const TRIAL_SOURCE = "https://www.qdnd.vn/kinh-te/tin-tuc/metro-ben-thanh-suoi-tien-van-hanh-thu-dot-cuoi-truoc-khi-chay-chinh-thuc-806658";
+  const CHAINAGE_SOURCE = "https://thamvan.mae.gov.vn/Uploads/16122024/1I%28Scan%29%20B%C3%A1o%20c%C3%A1o%20%C4%91%E1%BB%81%20xu%E1%BA%A5t%20c%E1%BA%A5p%20GPMT_B%E1%BA%BFn%20Th%C3%A0nh%20Su%E1%BB%91i%20Ti%C3%AAn.pdf#page=19";
+  // MAUR public permit dossier, Table 2. Distances are from track chainage,
+  // not straight-line coordinates or the full 19.7 km including depot approach.
+  const CHAINAGE_METRES = Object.freeze([4, 624, 1587, 3520, 4438, 5596, 6553, 8207, 9673, 11066, 12810, 15190, 16765, 18821]);
+  // Dec 2024 HURC final trial reference: 29m30s end-to-end including
+  // 30s at each intermediate stop, as reported by QDND. This is a model,
+  // not a present-day timetable, live ETA or an assumption of even stop spacing.
+  const END_TO_END_SECONDS = 29 * 60 + 30;
+  const INTERMEDIATE_STOP_SECONDS = 30;
+  const LINE_METRES = CHAINAGE_METRES.at(-1) - CHAINAGE_METRES[0];
+  const RUNNING_SECONDS = END_TO_END_SECONDS - (CHAINAGE_METRES.length - 2) * INTERMEDIATE_STOP_SECONDS;
+
+  function estimatedTrainMinutes(start, end) {
+    if (![start, end].every(index => Number.isInteger(index) && index >= 0 && index < CHAINAGE_METRES.length)
+        || start === end) return null;
+    const running = RUNNING_SECONDS * Math.abs(CHAINAGE_METRES[end] - CHAINAGE_METRES[start]) / LINE_METRES;
+    const dwell = (Math.abs(end - start) - 1) * INTERMEDIATE_STOP_SECONDS;
+    return Math.max(1, Math.round((running + dwell) / 60));
+  }
 
   function isOrderedLine1(stops) {
     return Array.isArray(stops) && stops.length === 14 && Array.from({ length: 14 }, (_, i) => {
@@ -16,7 +34,7 @@
     }).every(Boolean);
   }
 
-  // An operating-line itinerary, not a timetable, fare engine or inter-line router.
+  // An operating-line itinerary and rough onboard estimate, not a timetable or fare engine.
   function describeTrip(stops, from, to) {
     if (!isOrderedLine1(stops)) return { state: "unavailable" };
     if (!from || !to) return { state: "empty" };
@@ -32,6 +50,7 @@
       terminal: eastbound ? stops.at(-1) : stops[0],
       stationCount: Math.abs(end - start),
       intermediate,
+      estimatedMinutes: estimatedTrainMinutes(start, end),
     };
   }
 
@@ -77,12 +96,16 @@
     bands.replaceChildren(...rates.flatMap(([label, amount]) => [node("dt", label), node("dd", amount)]));
     bands.hidden = !rates.length;
     rateNote.textContent = rates.length
-      ? "Khung giá niêm yết cho cả tuyến, không phải giá của cặp ga đang chọn."
+      ? "Khung giá niêm yết cho cả tuyến, không phải giá của cặp ga đang chọn. Tra giá chính xác trong ứng dụng HURC hoặc tại ga."
       : "Chưa có khung vé lượt được xác minh tại đây.";
     const source = reference?.fareSource;
     if (rates.length && source) bandSource.append(link(source[0], source[1]));
     else bandSource.hidden = true;
-    links.append(link("Tra lịch và vé tại HURC", HURC_LOOKUP), " · ", link("Cách mua vé qua VNeID", VNEID_INFO));
+    const officialLookup = reference?.officialFareLinks ?? [];
+    [...officialLookup, ["Cách mua vé qua VNeID", VNEID_INFO]].forEach(([label, href], index) => {
+      if (index) links.append(" · ");
+      links.append(link(label, href));
+    });
 
     function paint() {
       const trip = describeTrip(stops, from.value, to.value);
@@ -98,14 +121,14 @@
       }
       status.textContent = "Đi hướng " + trip.terminal.name + ". Tàu dừng ở " +
         trip.stationCount + " ga (tính cả ga đến). Không đổi tàu.";
-      timing.replaceChildren();
-      if (trip.stationCount === 13) {
-        timing.append("Tham khảo toàn tuyến: khoảng 29 phút theo ",
-          link("thông tin khai trương 22/12/2024", FULL_LINE_SOURCE),
-          "; không gồm thời gian chờ tàu hay đi bộ, không phải giờ đến theo thời gian thực.");
-      } else {
-        timing.textContent = "Chưa có thời gian trên tàu đã xác minh cho cặp ga này. Tra lịch ở từng ga tại HURC.";
-      }
+      timing.replaceChildren(
+        node("strong", "Ước tính trên tàu: khoảng " + trip.estimatedMinutes + " phút."),
+        " Tính theo ",
+        link("cự ly đường ray", CHAINAGE_SOURCE),
+        " và ",
+        link("mốc chạy thử HURC tháng 12/2024", TRIAL_SOURCE),
+        ". Không phải giờ đến theo thời gian thực, không gồm chờ tàu hoặc đi bộ.",
+      );
       const hasIntermediate = trip.intermediate.length > 0;
       list.parentElement.hidden = !hasIntermediate;
       if (hasIntermediate) list.append(...trip.intermediate.map(stop => node("li", stop.name)));
@@ -135,5 +158,5 @@
     return Object.freeze({ reset });
   }
 
-  return Object.freeze({ create, describeTrip });
+  return Object.freeze({ create, describeTrip, estimatedTrainMinutes });
 });

@@ -125,6 +125,7 @@
     let enabled = false;
     let moving = false;
     let pending = false;
+    let sampleRetry = null;
 
     function remove(id) {
       const marker = markers.get(id)?.marker;
@@ -298,12 +299,27 @@
     map.on("moveend", endMove);
     map.on("resize popupopen popupclose", queueRefresh);
     options.addEventListener("toggle", queueRefresh);
+    // During the explicit sample transition, an old Canvas-adjacent label can
+    // overlap the sample before the browser finishes updating map chrome.
+    // Re-check after the drawer's 240ms transition, but never move the map or
+    // override real collision checks.
+    function recheckSample() {
+      if (!sampleRetry || !enabled || options.open || markers.has(sample.id) ||
+          map.getZoom() !== sampleRetry.zoom || !map.getCenter().equals(sampleRetry.center)) return;
+      queueRefresh();
+    }
+    map.on("tooltipclose", recheckSample);
     example?.addEventListener("click", () => {
       if (!enabled || !sample || example.hidden || example.disabled ||
           reducedColors.matches || document.body.classList.contains("nearby-picking")) return;
       options.open = false;
       summary.focus({ preventScroll: true });
       onExample(sample);
+      if (sampleRetry) view.clearTimeout(sampleRetry.timer);
+      sampleRetry = { zoom: map.getZoom(), center: map.getCenter(), timer: view.setTimeout(() => {
+        recheckSample();
+        sampleRetry = null;
+      }, 300) };
     });
     // The class observer runs at the START of the slide, when the drawer may
     // still cover a safe marker. Re-evaluate its actual rectangle at settlement.

@@ -3,6 +3,7 @@
  *   node --test tests/runtime-regressions.cjs
  * Set CHROMIUM_BIN to use an existing Chromium rather than Playwright's download.
  */
+const {openDisclosure} = require('./control-ui-helpers.cjs');
 const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { extname, resolve, sep } = require('node:path');
@@ -82,6 +83,7 @@ function camera(page) {
 }
 
 async function shareUrl(page) {
+  await openDisclosure(page, '#sidebarUtilities');
   await page.locator('#shareMap').click();
   await page.getByRole('button', { name: 'Đã chép', exact: true }).waitFor();
   return page.evaluate(() => navigator.clipboard.readText());
@@ -128,6 +130,7 @@ test('out-of-range and fractional zoom parameters fall back to a valid fit', asy
 test('a direct focus link without a camera still frames the route with autoFit off', async t => {
   const { page } = await setup(t);
   await open(page);
+  await openDisclosure(page, '#advancedFilters');
   await page.locator('#fitToggle').uncheck();
   await page.locator('.project-item[data-project="H.1a"] .project-focus').click();
   const expected = await camera(page);
@@ -145,6 +148,7 @@ for (const mobile of [false, true]) {
     const { page } = await setup(t, { mobile });
     await open(page);
     if (mobile) await page.locator('#panelToggle').click();
+    await openDisclosure(page, '#advancedFilters');
     await page.locator('#fitToggle').uncheck();
     const initial = await camera(page);
     await page.locator('.project-item[data-project="H.1a"] .project-focus').click();
@@ -160,10 +164,13 @@ for (const mobile of [false, true]) {
     }, framed.lng.toFixed(5));
     const panned = await camera(page);
     if (mobile) await page.locator('#panelToggle').click();
+    await openDisclosure(page, '#advancedFilters');
     await page.locator('#stationToggle').uncheck();
     assert.deepEqual(await camera(page), panned);
+    await openDisclosure(page, '#advancedFilters');
     await page.locator('#stationToggle').check();
     assert.deepEqual(await camera(page), panned);
+    await openDisclosure(page, '#advancedFilters');
     await page.locator('#fitToggle').check();
     assert.notDeepEqual(await camera(page), panned, 'Turning autoFit on still fits');
   });

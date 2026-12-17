@@ -1,3 +1,4 @@
+const {openDisclosure} = require('./control-ui-helpers.cjs');
 const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { extname, resolve, sep } = require('node:path');
@@ -76,6 +77,7 @@ test('desktop saves a planned route, reloads, hides revisit under service filter
   assert.equal(resultHash(page).get('favorite'), null);
   await page.reload();
   await page.locator('#loading').waitFor({state:'hidden'});
+  await openDisclosure(page, '#sidebarUtilities');
   await page.locator('#metroFavorites > summary').click();
   const item = page.locator('[data-favorite-row="route:B.2"]');
   assert.match(await item.innerText(), /B\.2/);
@@ -106,6 +108,7 @@ test('mobile saves an exact shared station, revisits it and preserves its code a
   assert.match(resultHash(page).get('detail'), /H\.1a:L101/);
   await popup.locator('.leaflet-popup-close-button').tap();
   if (await page.locator('#panelToggle').isVisible()) await page.locator('#panelToggle').tap();
+  await openDisclosure(page, '#sidebarUtilities');
   await page.locator('#metroFavorites > summary').tap();
   const item = page.locator('[data-favorite-row="station:H.1a:L101"]');
   assert.match(await item.innerText(), /Ga Bến Thành.*L101/s);
@@ -125,6 +128,7 @@ test('unavailable old items are remove-only, not restored as a route or location
   await page.evaluate(() => localStorage.setItem('metro-favorites', JSON.stringify(['route:OLD', 'route:OLD', { lat: 1 }, 'not html <b>'])));
   await page.reload();
   await page.locator('#loading').waitFor({state:'hidden'});
+  await openDisclosure(page, '#sidebarUtilities');
   await page.locator('#metroFavorites > summary').click();
   const item = page.locator('[data-favorite-row="route:OLD"]');
   assert.equal(await page.locator('[data-favorite-row]').count(), 1);
@@ -149,6 +153,7 @@ test('blocked favorites storage falls back to visible session-only messaging wit
   const route = page.locator('.project-item[data-project="H.1a"]');
   await route.locator('summary').click();
   await route.locator('[data-favorite-toggle]').click();
+  await openDisclosure(page, '#sidebarUtilities');
   await page.locator('#metroFavorites > summary').click();
   assert.equal(await page.locator('#metroFavoritesTitle').innerText(), 'Saved stations & routes');
   assert.match(await page.locator('#metroFavoritesInfo').innerText(), /reset when the page is reloaded/);

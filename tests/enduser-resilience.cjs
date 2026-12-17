@@ -1,5 +1,6 @@
 /* Public entry-point tests. Run with Node 20+, Playwright, and its Chromium or
  * CHROMIUM_BIN=/path/to/chromium. METRO_ENGINE=webkit also works if installed. */
+const {openDisclosure} = require('./control-ui-helpers.cjs');
 const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { extname, resolve, sep } = require('node:path');
@@ -86,6 +87,7 @@ async function clipboard(page, legacy = false) {
   }, { legacy });
 }
 async function share(page) {
+  await openDisclosure(page, '#sidebarUtilities');
   await page.locator('#shareMap').press('Enter');
   await page.getByRole('button', {name: 'Đã chép', exact: true}).waitFor();
   return page.evaluate(() => window.copiedForTest);
@@ -100,10 +102,14 @@ test('same-tab URL, actual Share, and Back/Forward restore complete view and def
   await clipboard(page);
   await ready(page, '#z=15&lat=10.78415&lng=106.7084&stages=2030&q=ba+son');
   const first = await share(page);
+  await openDisclosure(page, '#advancedFilters');
   await page.locator('[data-stage="2030"]').click();
+  await openDisclosure(page, '#advancedFilters');
   await page.locator('[data-stage="2035"]').click();
   await page.locator('#projectSearch').fill('H.3');
+  await openDisclosure(page, '#advancedFilters');
   await page.locator('#stationToggle').uncheck();
+  await openDisclosure(page, '#advancedFilters');
   await page.locator('#fitToggle').uncheck();
   const second = await share(page);
   assert.notEqual(first, second);
@@ -142,6 +148,7 @@ test('default planning mode and off-stage route affordances match the actual map
   await ready(page);
   const route = page.locator('.project-item[data-project="H.1a"] input');
   assert.equal(await route.isChecked(), true);
+  await openDisclosure(page, '#advancedFilters');
   await page.locator('[data-stage="2030"]').click();
   assert.equal(await route.isChecked(), false);
   assert.equal(await page.locator('#mapEmpty').isVisible(), true);
@@ -163,6 +170,7 @@ test('default planning mode and off-stage route affordances match the actual map
   await page.locator('#loading').waitFor({ state: 'hidden' });
   assert.equal(await page.locator('#serviceMode').getAttribute('aria-pressed'), 'true');
   await page.locator('#planningMode').click();
+  await openDisclosure(page, '#advancedFilters');
   assert.equal(await page.locator('#planningLayers').isVisible(), true);
   assert(Number(await page.locator('.project-item').count()) > 1);
 });
@@ -178,6 +186,7 @@ test('phone first visible action opens search and reset restores the fresh colla
     const [a,b] = await Promise.all([input.boundingBox(), page.getByRole('option').first().boundingBox()]);
     assert(a && b && a.y >= 0 && a.y + a.height < dims[1] && b.y >= 0 && b.y + b.height < dims[1], `search and result both visible: ${dims}`);
     await input.press('Tab'); // Leave the combobox before using a lower sidebar control.
+    await openDisclosure(page, '#sidebarUtilities');
     await page.locator('#resetFilters').tap();
     assert.equal(await page.locator('#panelToggle').isVisible(), true);
     assert.deepEqual(await camera(page), fresh);
@@ -282,6 +291,8 @@ test('pending bundle keeps controls honestly unavailable, then preserves open dr
   assert.equal(await page.locator('#sidebar').getAttribute('aria-hidden'),'false');
   assert.equal(await page.locator('#projectSearch').isDisabled(),false);
   assert.equal(await page.locator('#projectSearch').inputValue(),'ba son');
+  assert.equal(await page.locator('#searchResults').isVisible(), false, 'restored text must not cover the rider tools before search focus');
+  await page.locator('#projectSearch').focus();
   assert.equal(await page.getByRole('option').filter({hasText:'Ga Ba Son'}).isVisible(), true);
 });
 
@@ -364,6 +375,7 @@ test('native raster cap keeps z20 in URL; base-only retry preserves selected sta
 test('native forced colors distinguish on/off stage and station switches', { skip: engine==='webkit' }, async t => {
   const {page} = await setup(t,{forcedColors:'active'});
   await ready(page);
+  await openDisclosure(page, '#advancedFilters');
   const stage = page.locator('[data-stage="2030"]');
   const active = await stage.screenshot();
   await stage.click();

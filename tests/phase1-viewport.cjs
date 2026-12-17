@@ -1,4 +1,5 @@
 /* Phase 1 camera behavior through the shipped static entry and real geometry. */
+const {openDisclosure} = require('./control-ui-helpers.cjs');
 const { createServer } = require("node:http");
 const { readFile } = require("node:fs/promises");
 const { extname, resolve, sep } = require("node:path");
@@ -78,18 +79,25 @@ async function noPageErrors(page, errors) {
 for (const viewport of [desktop, phone]) {
   test(`Bỏ zoom, focused checkbox and stage restore the exact camera at ${viewport.width}×${viewport.height}`, async t => {
     const { page, errors } = await open(t, { viewport });
-    assert.deepEqual(await current(page), firstCamera);
     for (const exit of ["unzoom", "checkbox", "stage"]) {
       await openDrawer(page);
+      await page.waitForFunction(() => map.getSize().x === innerWidth && map.getSize().y === innerHeight);
+      // The shared center can differ by one Leaflet display pixel on mobile.
+      // Compare restoration to the actual settled pre-action view, not rounding
+      // of the decimal coordinates embedded in the URL.
+      const beforeFocus = await current(page);
+      assert.equal(beforeFocus.z, firstCamera.z);
+      assert(Math.abs(beforeFocus.lat - firstCamera.lat) <= .000011 &&
+        Math.abs(beforeFocus.lng - firstCamera.lng) <= .000011);
       await zoomLine(page).click();
       await waitFocus(page, "H.1a");
-      assert.notDeepEqual(await current(page), firstCamera, "route was actually framed");
+      assert.notDeepEqual(await current(page), beforeFocus, "route was actually framed");
       await openDrawer(page);
       if (exit === "unzoom") await zoomLine(page).click();
       else if (exit === "checkbox") await line(page).getByRole("checkbox").uncheck();
-      else await page.locator('.stage-button[data-stage="2030"]').click();
+      else { await openDisclosure(page, '#advancedFilters'); await page.locator('.stage-button[data-stage="2030"]').click(); }
       await waitFocus(page, null);
-      assert.deepEqual(await current(page), firstCamera, exit);
+      assert.deepEqual(await current(page), beforeFocus, exit);
       if (exit === "checkbox") await line(page).getByRole("checkbox").check();
       if (exit === "checkbox") {
         // Re-enabling an ordinary filter can auto-fit. Return to the exact
@@ -123,6 +131,7 @@ test("a manual drag or disabling auto-fit wins over the pre-focus camera", async
   await zoomLine(page).click();
   await waitFocus(page, null);
   assert.deepEqual(await current(page), panned);
+  await openDisclosure(page, '#advancedFilters');
   await page.locator("#fitToggle").uncheck();
   await zoomLine(page).click();
   await waitFocus(page, "H.1a");
@@ -195,10 +204,12 @@ test("desktop Landmark selection puts the actual 500 m radius inside the unobscu
 test("mobile Landmark selection keeps the camera and offers the Nearby result", async t => {
   const { page, errors } = await open(t, { viewport: phone });
   await openDrawer(page);
+  await page.waitForFunction(() => map.getSize().x === innerWidth && map.getSize().y === innerHeight);
+  const before = await current(page);
   await page.locator("#projectSearch").fill("Landmark 81");
   await page.locator("#searchResults").getByRole("option", { name: /Landmark 81/ }).tap();
   assert.match(await page.locator("#nearbyClosestOperating").innerText(), /Tân Cảng.*420 m/);
-  assert.deepEqual(await current(page), firstCamera);
+  assert.deepEqual(await current(page), before);
   await noPageErrors(page, errors);
 });
 

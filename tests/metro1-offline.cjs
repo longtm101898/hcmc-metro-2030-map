@@ -1,3 +1,4 @@
+const {openRiderSheet} = require('./control-ui-helpers.cjs');
 const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { extname, resolve, sep } = require('node:path');
@@ -13,7 +14,7 @@ let server;
 let browser;
 let origin;
 let requests = [];
-let version = 1;
+let version = 2;
 let guideStatus = 200;
 let broken;
 let plain = false;
@@ -33,7 +34,15 @@ before(async () => {
       const file = resolve(root, filename);
       assert(file.startsWith(root + sep));
       let body = await readFile(file);
-      if (url.pathname === path + 'sw.js') body = body.toString().replace('CACHE_PREFIX + "1"', 'CACHE_PREFIX + "' + version + '"');
+      if (version === 1) {
+        if (url.pathname === path + 'sw.js') body = body.toString()
+          .replace('CACHE_PREFIX + "2"', 'CACHE_PREFIX + "1"').replace('guide.js?v=2', 'guide.js?v=1');
+        if (url.pathname === path + 'guide') body = body.toString()
+          .replace('guide.js?v=2', 'guide.js?v=1').replace('/tin-tuc?', '/lich-chay-tau?')
+          .replace('Xem thông báo Metro 1 tại HURC', 'Tra giờ và vé tại HURC');
+        if (url.pathname === path + 'guide.js') body = body.toString()
+          .replace('See Metro Line 1 updates from HURC', 'Check hours and fares with HURC');
+      }
       if (!plain && url.pathname === path + 'guide' && changed) body = body.toString().replace('Sơ đồ không theo tỷ lệ.', 'Sơ đồ bản máy chủ mới.');
       res.writeHead(200, { 'Content-Type': mime[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' }).end(body);
     } catch { res.writeHead(404).end(); }
@@ -75,7 +84,7 @@ async function save(page, touch = false) {
   assert.equal(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL), origin + path + 'sw.js');
 }
 
-async function packageKeys(page, name = 'hcmc-metro1-offline-v1') {
+async function packageKeys(page, name = 'hcmc-metro1-offline-v2') {
   return page.evaluate(async n => (await (await caches.open(n)).keys()).map(r => r.url), name);
 }
 
@@ -88,6 +97,10 @@ test('guide stop list and installed file dimensions match source data and manife
   const found = [...html.matchAll(/<li data-station="(L\d+)">([^<]+)<\/li>/g)].map(match => match.slice(1));
   assert.equal(found.length, 14);
   assert.deepEqual(found, expected);
+  const manifestLinks = [...html.matchAll(/<link rel="manifest" href="([^"]+)"\s*\/>/g)].map(match => match[1]);
+  assert.deepEqual(manifestLinks, ['./manifest.webmanifest']);
+  const mapHtml = await readFile(resolve(root, 'index.html'), 'utf8');
+  assert.doesNotMatch(mapHtml, /<link\s+rel=["']manifest["']/i, 'The main map is outside the offline guide scope');
   const manifest = JSON.parse(await readFile(resolve(root, 'metro1-offline/manifest.webmanifest'), 'utf8'));
   assert.deepEqual([manifest.id, manifest.start_url, manifest.scope, manifest.display], ['./guide', './guide', './', 'standalone']);
   for (const { src, sizes } of manifest.icons) {
@@ -112,6 +125,7 @@ test('desktop keyboard saves from the actual map guide link and isolation preser
   const rootHash = '/#lang=en&z=13';
   await page.goto(origin + rootHash);
   await page.locator('#loading').waitFor({ state: 'hidden' });
+  await openRiderSheet(page);
   await page.locator('#line1GuideOpen').click();
   const launch = page.locator('#line1OfflineGuide');
   assert.equal(await launch.textContent(), 'Offline Metro 1 guide');
@@ -124,7 +138,7 @@ test('desktop keyboard saves from the actual map guide link and isolation preser
   assert.equal(await page.evaluate(() => document.activeElement.id), 'saveStatus');
   const keys = await packageKeys(page);
   assert.deepEqual(keys.map(k => k.slice(origin.length + path.length)).sort(), [
-    'guide', 'guide.css?v=1', 'guide.js?v=1', 'icon-192.png', 'icon-512.png', 'icon.svg', 'manifest.webmanifest',
+    'guide', 'guide.css?v=1', 'guide.js?v=2', 'icon-192.png', 'icon-512.png', 'icon.svg', 'manifest.webmanifest',
   ]);
   await context.addCookies([{ name: 'test_auth', value: 'do-not-package', url: origin }]);
   const from = requests.length;
@@ -214,7 +228,8 @@ test('network-first serves fresh pages and auth/removal statuses, with an explic
 
 test('incomplete first install fails softly and retries; new worker waits then only prunes its older package', async t => {
   const { context, page } = await session(t);
-  t.after(() => { broken = undefined; version = 1; changed = false; });
+  version = 1;
+  t.after(() => { broken = undefined; version = 2; changed = false; });
   await startGuide(page);
   await page.evaluate(async () => { await caches.open('neighbor-v1'); });
   broken = path + 'icon-512.png';
@@ -224,7 +239,8 @@ test('incomplete first install fails softly and retries; new worker waits then o
   assert.equal(await page.locator('#stops li').count(), 14);
   broken = undefined;
   await save(page);
-  assert.equal((await packageKeys(page)).length, 7);
+  assert.equal((await packageKeys(page, 'hcmc-metro1-offline-v1')).length, 7);
+  assert.match(await page.locator('[data-copy=operator]').getAttribute('href'), /\/lich-chay-tau\?/);
   version = 2;
   changed = true;
   await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
@@ -238,6 +254,12 @@ test('incomplete first install fails softly and retries; new worker waits then o
   await context.setOffline(true);
   await startGuide(latest);
   assert.equal(await latest.locator('[data-copy=notScale]').textContent(), 'Sơ đồ bản máy chủ mới.');
+  assert.equal(await latest.locator('[data-copy=operator]').textContent(), 'Xem thông báo Metro 1 tại HURC');
+  const english = await context.newPage();
+  await startGuide(english, 'guide#en');
+  assert.equal(await english.locator('h1').textContent(), 'Offline Metro 1 guide');
+  assert.match(await english.locator('[data-copy=operator]').getAttribute('href'), /\/tin-tuc\?/);
+  assert.equal(await english.locator('[data-copy=operator]').textContent(), 'See Metro Line 1 updates from HURC');
 });
 
 test('short landscape has no horizontal scroll and an explicit save can restore independently evicted files', async t => {
@@ -247,7 +269,7 @@ test('short landscape has no horizontal scroll and an explicit save can restore 
   await startGuide(page);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 568);
   await save(page, true);
-  await page.evaluate(() => caches.delete('hcmc-metro1-offline-v1'));
+  await page.evaluate(() => caches.delete('hcmc-metro1-offline-v2'));
   await startGuide(page);
   assert.equal(await page.locator('#save').isVisible(), true);
   await save(page, true);

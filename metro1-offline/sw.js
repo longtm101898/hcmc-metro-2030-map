@@ -2,14 +2,14 @@
 
 // Bump this on any package change. Scope stays /metro1-offline/; never serve the map root.
 const CACHE_PREFIX = "hcmc-metro1-offline-v";
-const CACHE = CACHE_PREFIX + "1";
+const CACHE = CACHE_PREFIX + "2";
 const scope = new URL(self.registration.scope);
 const local = path => new URL(path, scope).href;
 const page = local("guide");
 const pageAlias = local("guide.html");
 const files = new Map([
   [local("guide.css?v=1"), "text/css"],
-  [local("guide.js?v=1"), "javascript"],
+  [local("guide.js?v=2"), "javascript"],
   [local("manifest.webmanifest"), "json"],
   [local("icon.svg"), "image/svg+xml"],
   [local("icon-192.png"), "image/png"],

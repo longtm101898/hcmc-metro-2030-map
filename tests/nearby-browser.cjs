@@ -3,6 +3,7 @@
  * Uses actual station geometry; GPS callbacks and raster tiles are fixtures.
  * node --test tests/nearby-browser.cjs (METRO_ENGINE=webkit also supported)
  */
+const {openDisclosure} = require('./control-ui-helpers.cjs');
 const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { extname, resolve, sep } = require('node:path');
@@ -132,6 +133,7 @@ async function gpsReply(page, index, outcome, metadata={accuracy:16}) {
   },{index,outcome,metadata});
 }
 async function share(page) {
+  await openDisclosure(page, '#sidebarUtilities');
   await page.locator('#shareMap').press('Enter');
   await page.waitForFunction(()=>document.querySelector('#shareMap').textContent === 'Đã chép');
   return page.evaluate(()=>qaNearby.clipboard);
@@ -264,14 +266,17 @@ test('results follow actual layer, route and service filters but not the marker 
   await tapMap(page,taoDan);
   await contains(planning(page),/Tao Đàn/i);
   const planned=await planning(page).allTextContents();
+  await openDisclosure(page, '#advancedFilters');
   await page.locator('#stationToggle').uncheck();
   assert.deepEqual(await planning(page).allTextContents(),planned);
   assert.equal(await page.evaluate(()=>stationLayer.getLayers().length),0);
   await page.locator('.project-item[data-project="H.2a1"] .project-checkbox').uncheck();
   assert.equal((await planning(page).allTextContents()).filter(row=>/Tao Đàn/i.test(row)).length,1);
+  await openDisclosure(page, '#advancedFilters');
   await page.locator('[data-stage="2030"]').press('Enter');
   assert.equal(await planning(page).count(),0);
   assert.equal(await operating(page).count(),0);
+  await openDisclosure(page, '#advancedFilters');
   await page.locator('[data-stage="2030"]').press('Enter');
   await contains(planning(page),/Tao Đàn/i);
   await radius(page,1000).press('Space');

@@ -3,6 +3,7 @@
  * responses are fixed; the map/data bundle and click handlers are unmodified.
  * node --test tests/ux-pr1.cjs (METRO_ENGINE=webkit also supported)
  */
+const {openDisclosure} = require('./control-ui-helpers.cjs');
 const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { extname, resolve, sep } = require('node:path');
@@ -165,8 +166,11 @@ for (const [width, height] of positive) {
     const fresh = await camera(page);
     await drawer(page, true);
     assert.deepEqual(await camera(page), fresh, 'opening a sheet does not pan');
+    await openDisclosure(page, '#advancedFilters');
     await page.locator('#fitToggle').uncheck();
+    await openDisclosure(page, '#advancedFilters');
     await page.locator('[data-stage="2035"]').click();
+    await openDisclosure(page, '#advancedFilters');
     await page.locator('#stationToggle').uncheck();
     const search = input(page);
     await search.fill('cho ben thanh');
@@ -190,8 +194,10 @@ for (const [width, height] of positive) {
     assert.equal(await page.locator('#fitToggle').isChecked(), false);
     assert.equal(await page.locator('#stationToggle').isChecked(), false);
     assert.deepEqual(await camera(page), before);
+    await openDisclosure(page, '#sidebarUtilities');
     await page.locator('#resetFilters').scrollIntoViewIfNeeded();
     assert(await page.locator('.sidebar-scroll').evaluate(el=>el.scrollTop)>0,'test has actually scrolled the panel');
+    await openDisclosure(page, '#sidebarUtilities');
     await page.locator('#resetFilters').click();
     await drawer(page, true);
     assert.equal(await page.locator('.sidebar-scroll').evaluate(el=>el.scrollTop),0);
@@ -286,9 +292,11 @@ for (const [width,height] of [[1440,900],...positive]) {
 test('overview hides station layers and hit targets through z10 without blocking search', async t => {
   const { page, errors }=await setup(t,{hash:'#z=10&lat=10.78000&lng=106.70000&stages=2030&fit=0'});
   await expectedCamera(page,{z:10,lat:10.78000,lng:106.70000});
+  await openDisclosure(page, '#advancedFilters');
   const markerToggle=page.locator('#stationToggle');
   assert(await markerToggle.isChecked());
   assert.deepEqual(await inspectMarkers(page),{radii:[],labels:0});
+  await openDisclosure(page, '#advancedFilters');
   await page.locator('[data-stage="2045"]').press('Enter');
   assert.deepEqual(await inspectMarkers(page),{radii:[],labels:0});
   for(let i=11;i<=13;i++){

@@ -7,7 +7,11 @@
   "use strict";
 
   const HURC_HOME = "https://hurc.metrohcm.ttgt.vn/trang-chu?lang=vi-vn&tenant=hurc";
-  const HURC_LOOKUP = "https://hurc.metrohcm.ttgt.vn/lich-chay-tau?lang=vi-vn&tenant=hurc";
+  const HURC_UPDATES = "https://hurc.metrohcm.ttgt.vn/tin-tuc?lang=vi-vn&tenant=hurc";
+  const officialFareLinks = Object.freeze([
+    Object.freeze(["HCMC Metro HURC trên iPhone", "https://apps.apple.com/vn/app/hcmc-metro-hurc/id6449395180"]),
+    Object.freeze(["HCMC Metro HURC trên Android", "https://play.google.com/store/apps/details?id=com.fts.metro"]),
+  ]);
   const MULTIGO = "https://multigo.golabs.vn/huong-dan-su-dung/tra-cuu-thong-tin-tuyen-xe/";
   const sources = {
     hours: ["Lịch tuyến công bố 02/12/2026", "https://tphcm.chinhphu.vn/metro-so-1-keo-dai-thoi-gian-hoat-dong-den-23h-vao-cuoi-tuan-101261201214943929.htm"],
@@ -99,7 +103,13 @@
       pairs(document, fares),
       node(document, "p", "Vé lượt thay đổi theo chặng; mức trên không phải giá giữa hai ga cụ thể."),
       citation(document, ["fares"]),
-      link(document, "Tra lịch theo ga và bảng giá tại HURC", HURC_LOOKUP),
+      link(document, "Xem thông báo Metro 1 tại HURC", HURC_UPDATES),
+      node(document, "p", "Để biết giá theo cặp ga, chọn ga trong ứng dụng HCMC Metro HURC hoặc hỏi tại ga."),
+      ...officialFareLinks.map(([label, href]) => {
+        const p = node(document, "p");
+        p.append(link(document, label, href));
+        return p;
+      }),
     );
     return details;
   }
@@ -151,5 +161,5 @@
     return section;
   }
 
-  return Object.freeze({ createServiceDetails, createStationAccess, singleFareBands, fareSource: Object.freeze([...sources.fares]) });
+  return Object.freeze({ createServiceDetails, createStationAccess, singleFareBands, officialFareLinks, fareSource: Object.freeze([...sources.fares]) });
 });

@@ -2,6 +2,7 @@
  * Basemap entry-point regressions. Run: node --test tests/basemap-browser.cjs
  * METRO_ENGINE=webkit also supported. Public basemap responses are intercepted.
  */
+const {openDisclosure} = require('./control-ui-helpers.cjs');
 const { createServer } = require('node:http');
 const { readFile } = require('node:fs/promises');
 const { extname, resolve, sep } = require('node:path');
@@ -136,6 +137,7 @@ async function choose(page, value, method = 'click') {
   await selected(page, value);
 }
 async function share(page) {
+  await openDisclosure(page, '#sidebarUtilities');
   await page.locator('#shareMap').press('Enter');
   await page.waitForFunction(() => document.querySelector('#shareMap').textContent === 'Đã chép');
   return page.evaluate(() => window.lastShare);
@@ -449,12 +451,11 @@ for (const [width,height] of [[390,844],[320,568],[568,320]]) {
     const notice = page.locator('#basemapNotice');
     const retry = page.locator('#retryBasemap');
     const noMap = page.locator('#hideBasemap');
-    const address = page.locator('#addressEntry');
-    const guide = page.locator('#line1GuideOpen');
+    const address = page.locator('#addressToggle');
+    const sheet = page.locator('#panelToggle');
     await notice.waitFor();
-    assert(await address.isVisible());
-    assert(await guide.isVisible());
-    for (const control of [retry, noMap, address, guide]) {
+    assert(await sheet.isVisible());
+    for (const control of [retry, noMap, sheet]) {
       const box = await control.boundingBox();
       assert(box && box.width >= 44 && box.height >= 44);
       const hit = await control.evaluate(el => {
@@ -469,6 +470,7 @@ for (const [width,height] of [[390,844],[320,568],[568,320]]) {
     await retry.tap();
     await rendered(page, 'gray');
     await notice.waitFor({state:'hidden'});
+    await sheet.tap();
     await address.tap();
     await page.locator('#addressPanel').waitFor();
     await page.locator('#panelClose').tap();

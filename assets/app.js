@@ -446,17 +446,19 @@ function isMobileLayout() {
 function popupPadding(station = false) {
   const { paddingTopLeft, paddingBottomRight } = fitPadding();
   if (station && isMobileLayout()) {
-    const top = map.getContainer().getBoundingClientRect().top;
-    // Station popups can grow repeatedly as their route disclosures are opened.
-    // Leave a stable band for the top controls before measuring the contents.
-    const chromeBottom = ["basemapToggle", "panelToggle"].reduce((bottom, id) => {
+    const view = map.getContainer().getBoundingClientRect();
+    // Toolbar and collapsed sheet occupy opposite edges; a bottom dock
+    // must never become the top inset for a station or route popup.
+    for (const id of ["basemapToggle", "panelToggle"]) {
       const control = document.getElementById(id);
       const rect = control?.getBoundingClientRect();
-      return rect?.width && rect.height && getComputedStyle(control).visibility !== "hidden"
-        ? Math.max(bottom, Math.ceil(rect.bottom - top + 4))
-        : bottom;
-    }, paddingTopLeft[1]);
-    paddingTopLeft[1] = chromeBottom;
+      if (!rect?.width || !rect.height || getComputedStyle(control).visibility === "hidden") continue;
+      if (rect.top < view.top + view.height / 2) {
+        paddingTopLeft[1] = Math.max(paddingTopLeft[1], Math.ceil(rect.bottom - view.top + 4));
+      } else {
+        paddingBottomRight[1] = Math.max(paddingBottomRight[1], Math.ceil(view.bottom - rect.top + 4));
+      }
+    }
   }
   return { paddingTopLeft, paddingBottomRight };
 }
@@ -698,6 +700,22 @@ function registerRouteInspection(props, layer, casing, line, outline) {
     routeHover = null;
     scheduleRouteInspection();
   });
+}
+
+// Canvas already resolves exact intersections (including station priority).
+// Only a touch on otherwise-empty map gets a second chance, to the closest
+// displayed track in CSS pixels. No invisible stroke covers other features.
+function openNearbyRouteOnTouch(event) {
+  const native = event.originalEvent;
+  if (event.sourceTarget !== map || !event.layerPoint || routeInspectionBlocked() ||
+      (native?.pointerType !== "touch" && !native?.sourceCapabilities?.firesTouchEvents) ||
+      native.target.closest?.(".leaflet-control, .leaflet-popup, .leaflet-marker-icon")) return;
+  let best = null;
+  for (const record of routeLayers) {
+    const point = record.layer.closestLayerPoint(event.layerPoint);
+    if (point && point.distance <= 14 && (!best || point.distance <= best.point.distance)) best = { record, point };
+  }
+  if (best) best.record.layer.openPopup(map.layerPointToLatLng(best.point));
 }
 
 function lineDetails(props) {
@@ -1458,10 +1476,14 @@ function renderLocationView() {
   if (activeBasemap?.id !== requestedBase) unmountBasemap();
   document.getElementById("stationToggle").checked = state.showStations;
   document.getElementById("fitToggle").checked = state.autoFit;
-  document.getElementById("projectSearch").value = state.searchQuery;
+  const search = document.getElementById("projectSearch");
+  search.value = state.searchQuery;
   renderStageControls();
   renderProjectList();
-  renderSearchResults();
+  // A shared/restored query filters routes, but must not obscure the rider tools
+  // if the person is interacting outside the search field.
+  if (document.activeElement === search) renderSearchResults();
+  else clearSearchResults();
   renderMap({ forceFit: Boolean(state.focusProject), skipFit: Boolean(initialUrlView) });
   if (initialUrlView) {
     map.setView([initialUrlView.lat, initialUrlView.lng], initialUrlView.zoom, { animate: false });
@@ -1616,6 +1638,7 @@ function selectTimelinePreset(preset) {
   const leavingFocus = Boolean(focus && !featureVisible({ project_code: focus.code, stage: focus.stage }));
   if (leavingFocus) state.focusProject = null;
   useSmartInitialFit = false;
+  if (!document.getElementById("searchResults").hidden) renderSearchResults();
   renderStageControls();
   renderProjectList();
   if (leavingFocus) renderAfterLeavingFocus();
@@ -1632,6 +1655,14 @@ function setupNetworkTimeline() {
   });
   for (const button of timeline.querySelectorAll("button")) button.disabled = false;
   document.addEventListener("metro-language-change", syncNetworkTimeline);
+}
+
+function syncAdvancedFilters() {
+  const badge = document.getElementById("advancedFilterCount");
+  const custom = activeTimelinePreset() === "custom" ? 1 : 0;
+  const count = custom + state.progress.size + Number(!state.showStations) + Number(!state.autoFit);
+  badge.hidden = !count;
+  if (badge.textContent !== String(count)) badge.textContent = String(count);
 }
 
 function syncProgressControls() {
@@ -1687,15 +1718,11 @@ function setupProgressControls() {
 
 function syncVisibilityControls() {
   const service = state.mode === "service";
-  document.getElementById("planningMode").setAttribute("aria-pressed", String(!service));
-  document.getElementById("serviceMode").setAttribute("aria-pressed", String(service));
   document.getElementById("planningLayers").hidden = service;
   document.getElementById("serviceCaption").hidden = !service;
-  const shortcut = document.getElementById("modeShortcut");
-  shortcut.setAttribute("aria-pressed", String(service));
-  shortcut.textContent = service ? "Chỉ tuyến đang chạy · bật" : "Chỉ tuyến đang chạy";
   syncNetworkTimeline();
   syncProgressControls();
+  syncAdvancedFilters();
   syncDestinationMapControl(activeDestination);
   const anyVisible = projects.some(({ code, stage }) => featureVisible({ project_code: code, stage }));
   const progressEmpty = !anyVisible && state.progress.size > 0 &&
@@ -1712,24 +1739,6 @@ function syncVisibilityControls() {
   document.getElementById("restoreLayers").hidden = progressEmpty;
 }
 
-function selectMapMode(mode) {
-  if (state.mode === mode) return;
-  focusSequence += 1;
-  state.mode = mode;
-  state.focusProject = null;
-  routeFocusCamera = null;
-  useSmartInitialFit = false;
-  if (mode === "service") {
-    for (const project of projects) {
-      if (projectStatus(project.code, project.stage) === "Đang vận hành") state.projects[project.code] = true;
-    }
-  }
-  if (!document.getElementById("searchResults").hidden) renderSearchResults();
-  renderStageControls();
-  renderProjectList();
-  renderMap();
-}
-
 function restoreVisibleLayers() {
   focusSequence += 1;
   state.stages = { "2030": true, "2035": false, "2045": false, reference: false };
@@ -1741,9 +1750,9 @@ function restoreVisibleLayers() {
   renderProjectList();
   renderMap();
   const focusTarget = document.getElementById("sidebar").classList.contains("is-collapsed")
-    ? document.getElementById("modeShortcut")
-    : document.getElementById(state.mode === "service" ? "serviceMode" : "planningMode");
-  focusTarget.focus();
+    ? document.getElementById("panelToggle")
+    : document.querySelector("[data-network-year][aria-pressed=true]");
+  focusTarget?.focus();
 }
 
 function renderStageControls() {
@@ -2090,7 +2099,7 @@ function searchAllowsProject(code, stage) {
 
 function searchNoResultsMessage() {
   if (state.progress.size) return "Không có kết quả khớp bộ lọc tiến độ. Thử bỏ lọc rồi tìm lại.";
-  if (state.mode === "service") return "Không tìm thấy kết quả. Chọn Quy hoạch để tìm tuyến chưa vận hành, hoặc mở Điểm đến để tìm ga gần nơi bạn muốn đến.";
+  if (state.mode === "service") return "Không tìm thấy kết quả. Chọn mốc quy hoạch (2030, 2035 hoặc 2045) để tìm tuyến chưa vận hành, hoặc mở Điểm đến để tìm ga gần nơi bạn muốn đến.";
   const alternate = document.getElementById("addressToggle");
   return alternate && !alternate.hidden
     ? `Không tìm thấy kết quả phù hợp. Tìm một nơi để xem ga gần đó? Mở mục “${alternate.textContent}”.`
@@ -2642,6 +2651,7 @@ function setupSearch() {
   const closeCard = () => {
     clearDestinationCard();
     input.focus({ preventScroll: true });
+    clearSearchResults();
   };
   document.getElementById("destinationClose").addEventListener("click", closeCard);
   document.getElementById("destinationCard").addEventListener("keydown", (event) => {
@@ -2690,6 +2700,7 @@ function setupSearch() {
       event.stopPropagation();
       clearQuery();
     }
+    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && results.hidden && input.value.trim()) renderSearchResults();
     if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !results.hidden && activeSearchResults.length) {
       event.preventDefault();
       const down = event.key === "ArrowDown";
@@ -2761,8 +2772,10 @@ function setupPanel() {
     }
     setPanelCollapsed(false);
     const input = document.getElementById("projectSearch");
-    if (!input.disabled) input.focus({ preventScroll: true });
-    else if (event.detail === 0) close.focus();
+    // Reopening a sheet with a retained query must not reopen its dropdown
+    // on top of the rider tools. A tap can focus the real field explicitly.
+    if (!input.disabled && (event.detail === 0 || !input.value.trim())) input.focus({ preventScroll: true });
+    else close.focus({ preventScroll: true });
   });
   close.addEventListener("click", () => {
     setPanelCollapsed(true, { moveFocus: true });
@@ -2817,7 +2830,16 @@ function setupPanel() {
       document.getElementById("projectSearch").focus();
       return;
     }
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && !event.defaultPrevented) {
+      const focusedDisclosure = document.activeElement?.closest("details[open]");
+      const expanded = focusedDisclosure?.closest("#advancedFilters, #sidebarUtilities")
+        ? focusedDisclosure : null;
+      if (expanded) {
+        event.preventDefault();
+        expanded.open = false;
+        expanded.querySelector("summary")?.focus();
+        return;
+      }
       if (document.querySelector(".leaflet-popup")) {
         map.closePopup();
         return;
@@ -3013,6 +3035,7 @@ function setupLoadedControls() {
       },
     });
   }
+  map.on("click", openNearbyRouteOnTouch);
   map.on("movestart", () => {
     if (!routeHover) return;
     routeHover = null;
@@ -3066,14 +3089,6 @@ function setupLoadedControls() {
   // Leaflet invalidates the map dimensions after the window event. Size the
   // popup only when Leaflet has the new viewport, not with its old cached size.
   window.addEventListener("resize", () => syncPanelState({ deferPopupFit: true }));
-  // Short viewports and translated labels can wrap the bottom map actions.
-  // Use their rendered height rather than guessing how many rows they need.
-  if (window.ResizeObserver) {
-    const actions = document.querySelector(".map-task-actions");
-    new ResizeObserver(([entry]) => document.documentElement.style.setProperty(
-      "--mobile-map-task-height", `${Math.ceil(entry.contentRect.height)}px`,
-    )).observe(actions);
-  }
   map.on("resize", () => {
     refreshPopupOptions(activePopup);
     scheduleRouteInspection();
@@ -3105,23 +3120,18 @@ function setupLoadedControls() {
   });
   document.getElementById("fitToggle").addEventListener("change", (event) => {
     state.autoFit = event.target.checked;
+    syncAdvancedFilters();
     if (state.autoFit) renderMap();
     else scheduleUrlSync();
   });
   setupNetworkTimeline();
   setupProgressControls();
-  document.getElementById("planningMode").addEventListener("click", () => selectMapMode("planning"));
-  document.getElementById("serviceMode").addEventListener("click", () => selectMapMode("service"));
-  document.getElementById("modeShortcut").addEventListener("click", () => {
-    selectMapMode(state.mode === "service" ? "planning" : "service");
-  });
   document.getElementById("fitAllNetwork")?.addEventListener("click", fitAllVisibleNetwork);
   document.getElementById("restoreLayers").addEventListener("click", restoreVisibleLayers);
   document.getElementById("resetFilters").addEventListener("click", resetFilters);
   for (const id of ["projectSearch", "stationToggle", "fitToggle", "planningMode", "serviceMode", "shareMap", "resetFilters"]) {
     document.getElementById(id).disabled = false;
   }
-  document.getElementById("modeShortcut").hidden = false;
   document.getElementById("fitAllNetwork").hidden = false;
   document.getElementById("basemapSwitcher").hidden = !basemapPresets.gray;
 }

@@ -1,3 +1,4 @@
+const {openRiderSheet} = require('./control-ui-helpers.cjs');
 const { createServer } = require("node:http");
 const { readFile } = require("node:fs/promises");
 const { extname, resolve, sep } = require("node:path");
@@ -240,6 +241,7 @@ test("full-network, basemap and rider guide controls do not overlap across the d
     await page.locator('input[name="basemap"][value="satellite"]').click();
     assert.match(await page.locator("#basemapToggleLabel").innerText(), /Vệ tinh/);
     await verifyControls(page);
+    await openRiderSheet(page);
     await page.locator("#line1GuideOpen").click();
     await page.locator("#line1Guide").waitFor();
     assert.deepEqual(errors, []);
@@ -249,13 +251,15 @@ test("full-network, basemap and rider guide controls do not overlap across the d
 test("mobile portrait and short landscape keep guide accessible with the basemap menu open", async t => {
   for (const [width, height] of [[320, 568], [568, 320], [760, 640]]) {
     const { page, errors } = await open(t, landmarkView.replace("&base=none", ""), { width, height, touch: true });
+    await openRiderSheet(page);
     await verifyControls(page);
     await page.locator("#basemapToggle").tap();
     const menu = await page.locator(".basemap-options").boundingBox();
     const guide = await page.locator("#line1GuideOpen").boundingBox();
-    const address = await page.locator("#addressEntry").boundingBox();
+    const address = await page.locator("#addressToggle").boundingBox();
     assert(disjoint(menu, guide) && disjoint(menu, address), JSON.stringify({width, height, menu, guide, address}));
     await page.locator("#basemapToggle").press("Escape");
+    await openRiderSheet(page);
     await page.locator("#line1GuideOpen").tap();
     await page.locator("#line1Guide").waitFor();
     assert.deepEqual(errors, []);
@@ -469,4 +473,27 @@ test("landmark zoom guidance is explicit and station structure stays readable wi
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     assert.deepEqual(errors, []);
   }
+});
+
+test("explicit Landmark 81 sample rechecks a transient tooltip without moving its camera", async t => {
+  const { page, errors } = await open(t, "#z=13&lat=10.77682&lng=106.70282&stages=2030&fit=0&base=none", { width: 1280, height: 800 });
+  await page.locator("#basemapToggle").click();
+  await page.locator("#landmarkArtToggle").check();
+  await page.evaluate(() => {
+    document.getElementById("landmarkArtExample").addEventListener("click", () => {
+      const staleLabel = document.createElement("div");
+      staleLabel.className = "leaflet-tooltip";
+      staleLabel.textContent = "Old label during map settlement";
+      staleLabel.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none";
+      document.body.append(staleLabel);
+      setTimeout(() => staleLabel.remove(), 130);
+    }, { capture: true, once: true });
+  });
+  await page.locator("#landmarkArtExample").press("Enter");
+  await page.waitForFunction(() => map.getZoom() === 18);
+  const center = await page.evaluate(() => map.getCenter());
+  await landmark(page).waitFor();
+  assert.deepEqual(await page.evaluate(() => map.getCenter()), center);
+  assert.equal(await page.locator("#basemapToggle").evaluate(el => el === document.activeElement), true);
+  assert.deepEqual(errors, []);
 });
