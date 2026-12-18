@@ -1,0 +1,865 @@
+(function () {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const app = $('station-app');
+  const canvas = $('view-canvas');
+  const guide = $('guide-button');
+  const guideLabel = $('guide-label');
+  const status = $('guide-status');
+  const b1Overview = $('b1-overview');
+  const b1Branches = $('b1-branches');
+  const b1Gallery = $('b1-gallery'), b1GalleryNote = $('b1-gallery-note');
+  const b1RoutePanel=$('b1-route-panel'),b1RouteSelect=$('b1-exit-route'),b1RouteGo=$('b1-route-go'),
+    b1RouteHome=$('b1-route-home'),b1RouteReadout=$('b1-route-readout');
+  const fallback = [
+    {id:'concourse', level:'B1', title:'Sảnh Bến Thành', desc:'Từ sảnh B1, đi theo biển Tuyến 1 đến lối xuống ke ga.', advanceLabel:'Xem lối xuống ke ga', holdAfterCheckpoints:true},
+    {id:'approach', level:'B1 → B2', title:'Lối xuống ke ga', desc:'Bạn đã đến lối xuống tầng B2, nơi tàu Metro số 1 đón khách.', advanceLabel:'Xuống tầng B2', holdAfterCheckpoints:true},
+    {id:'platform', level:'B2', title:'Ke ga Metro số 1', desc:'Đây là khu vực đón tàu hướng Suối Tiên. Đứng phía trong dải chờ.', advanceLabel:'Đến khu vực chờ tàu'},
+  ];
+
+  const actual = window.MetroStationWorld?.zones;
+  const hasWorld = Array.isArray(actual) && actual.length >= 3;
+  const zones = fallback.map((zone,index) => {
+    const authored = hasWorld ? (actual.find(item => item.id === zone.id) || actual[index]) : {};
+    return {...zone, ...authored, desc: authored.desc || zone.desc, advanceLabel: authored.advanceLabel || zone.advanceLabel};
+  });
+  let renderer = null;
+  const makeCanvasProjection=target=>window.MetroStationRenderer?.(target);
+  try { if (hasWorld) renderer=window.MetroStationLit?.(canvas,makeCanvasProjection)||makeCanvasProjection(canvas); }
+  catch (_) { try { renderer=makeCanvasProjection(canvas); } catch (_) { renderer=null; } }
+  let has3d = Boolean(renderer?.available);
+  app.dataset.scene = has3d ? '3d' : 'fallback';
+  app.dataset.engine = renderer?.engine || (has3d ? "canvas-projection" : "text");
+  $('fallback-note').hidden = has3d;
+  document.querySelector('.movement').hidden = !has3d;
+
+  const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let motionOverride = null;
+  const reducesMotion = () => motionOverride ?? preference.matches;
+  let zix = 0;
+  let st = 0;
+  let complete = false;
+  let pose = {};
+  let bearingText = '';
+  let quietStatusDepth = 0;
+  let animation = null;
+  let frame = null;
+  let lastTime = 0;
+  let pointer = null;
+  let heldForward = null;
+  let b1OverviewOpen = false;
+  let routePhase='idle',routeId='',manualBranch='';
+  let suppressForwardClickUntil = 0;
+  let rotatedForwardTouch = null;
+  const forwardButton = $('walk-forward');
+  const keys = new Set();
+  const motion = $('motion-toggle');
+  motion.hidden = !has3d;
+  const CAMERA_DEFAULT = {x:0, y:1.64, z:0, yaw:0, pitch:0, fov:.98, horizontalFov:1.17, centerY:.5};
+  const PI2 = Math.PI * 2;
+  const clamp = (value,min,max) => Math.max(min,Math.min(value,max));
+  const activeZone = () => zones[zix];
+  const activeCheckpoint = () => activeZone().checkpoints?.[st];
+  const guideBusy = () => Boolean(animation?.blocking);
+  const setGuideAvailability = () => guide.setAttribute('aria-disabled',String(guideBusy()));
+  const normalizeAngle = angle => ((angle+Math.PI)%PI2+PI2)%PI2-Math.PI;
+  const atStairHead = () => Boolean(has3d && window.MetroStationWorld?.descent?.length &&
+    activeZone().id==='approach' && st===0 && !animation?.blocking &&
+    pose.x>=.24 && pose.x<=1.88 && pose.z>=33.10 && pose.z<=33.86);
+  function atModeledGates(beforeGuidedStop=true){
+    const zone=activeZone(), area=zone.gateObservationArea;
+    return Boolean(has3d && zone.id==='concourse' && (!beforeGuidedStop||st<2) && !animation?.blocking && area &&
+      pose.x>=area.minX && pose.x<=area.maxX && pose.z>=area.minZ && pose.z<=area.maxZ);
+  }
+  function paintLocalAffordance(){
+    const stairs=String(atStairHead()), gates=String(atModeledGates());
+    if(app.dataset.atGates!==gates)app.dataset.atGates=gates;
+    if(app.dataset.atStairs!==stairs){
+      app.dataset.atStairs=stairs;
+      if(activeZone().id==='approach'&&st===0&&!bearingText)
+        guideLabel.textContent=stairs==='true'?'Tiếp tục theo hướng dẫn':(activeCheckpoint()?.label||activeZone().advanceLabel);
+    }
+  }
+
+  function tellB1Overview(open) {
+    b1OverviewOpen=open;
+    if(app.dataset.b1View!==(open||'walk'))app.dataset.b1View=open||'walk';
+    for(const [button,mode,label] of [[b1Overview,'layout','Bố cục B1'],[b1Branches,'branches','Nhánh lối ra'],[b1Gallery,'gallery','Nhìn xuống ke']]){
+      if(!button)continue;
+      const active=open===mode;
+      button.textContent=active?'Về góc trước':label;
+      button.setAttribute('aria-pressed',String(active));
+      if(button.hasAttribute('aria-label'))button.setAttribute('aria-label',active?'Về góc trước ở sảnh B1':label);
+    }
+    if(b1GalleryNote)b1GalleryNote.hidden=open!=='gallery';
+    const title=$('zone-title');
+    const nextTitle=open==='gallery'?'Nhìn xuống ke B2':activeZone().title;
+    if(title.textContent!==nextTitle)title.textContent=nextTitle;
+  }
+  function paintB1Route(){
+    if(!b1RoutePanel)return;
+    const zone=activeZone(),ready=has3d&&zone.id==='concourse'&&Boolean(zone.exitStops);
+    b1RoutePanel.hidden=!ready;
+    if(!ready)return;
+    const walking=routePhase==='walking',branch=zone.branchAt?.(pose)||'';
+    const text=walking?(routeId==='home'?'Đang đi về sảnh B1. Có thể dừng bất cứ lúc nào.':
+      'Đang đi tới lối '+routeId+'. Có thể dừng để tự đi.'):
+      routePhase==='arrived'&&routeId!=='home'&&String(branch)===routeId
+        ? 'Đã đến điểm dừng trong nhà của lối '+routeId+'. Không đi tiếp lên mặt đất.'
+        : branch?'Đang ở nhánh lối '+branch+' trong mô phỏng.':
+        reducesMotion()?'Giảm chuyển động: xem điểm dừng ngay, hoặc tự đi từng bước.':
+        'Tự đi bằng mũi tên hoặc chọn một nhánh trong mô phỏng.';
+    if(b1RouteReadout.textContent!==text)b1RouteReadout.textContent=text;
+    for(const [key,value] of Object.entries({b1Route:routeId,b1RouteStop:routePhase,b1Branch:String(branch)}))
+      if(app.dataset[key]!==value)app.dataset[key]=value;
+    const goText=walking?'Dừng':reducesMotion()?'Xem điểm dừng':'Đi tới';
+    if(b1RouteGo.textContent!==goText)b1RouteGo.textContent=goText;
+    b1RouteGo.title=reducesMotion()?'Giảm chuyển động: đổi ngay góc nhìn tới điểm dừng mô phỏng.':'Đi bộ trong cảnh 3D tới điểm dừng.';
+    b1RouteHome.title=reducesMotion()?'Giảm chuyển động: đổi ngay góc nhìn về sảnh.':'Đi bộ về sảnh trong cảnh 3D.';
+    b1RouteGo.setAttribute('aria-pressed',String(walking));
+    b1RouteGo.disabled=b1RouteHome.disabled=guideBusy()&&!animation?.b1Route;
+    b1RouteSelect.disabled=walking||guideBusy();
+    if(!walking&&String(branch)!==manualBranch){
+      manualBranch=String(branch);
+      if(branch)announce('Đã tới nhánh mô phỏng lối '+branch+'.');
+    }
+  }
+  function render() {
+    paintLocalAffordance();
+    paintB1Route();
+    if(b1Overview){
+      b1Overview.hidden = !(atModeledGates(false)||b1OverviewOpen==='layout'||b1OverviewOpen==='branches')||!has3d||!activeZone().b1OverviewPose;
+    }
+    if(b1Branches){
+      b1Branches.hidden=!(atModeledGates(false)||b1OverviewOpen==='layout'||b1OverviewOpen==='branches')||!has3d||!activeZone().b1BranchesPose;
+    }
+    if(b1Gallery){
+      b1Gallery.hidden=!has3d||!activeZone().b1Gallery;
+      const busy=String(guideBusy());
+      if(b1Gallery.getAttribute('aria-disabled')!==busy)b1Gallery.setAttribute('aria-disabled',busy);
+    }
+    if (!has3d) return;
+    const zone = activeZone();
+    const lookout=b1OverviewOpen==='gallery'?zone.b1Gallery:null;
+    const view=lookout?.pose||(b1OverviewOpen==='layout'?zone.b1OverviewPose:b1OverviewOpen==='branches'?zone.b1BranchesPose:pose);
+    const frame = renderer.render(lookout?.scene||zone.scene, view, {
+      moving:!b1OverviewOpen&&Boolean(animation||keys.size||pointer||heldForward?.started)
+    });
+    if(!has3d)return; // graphics loss may switch modes synchronously inside render
+    const activeEngine=renderer.engine || 'canvas-projection';
+    if(app.dataset.engine!==activeEngine)app.dataset.engine=activeEngine;
+    // One mesh and one set of GPU buffers per physical space. The overlay
+    // uses projection of the real waypoint, not a duplicate full-room mesh.
+    const target = complete||b1OverviewOpen||routePhase==='walking'||manualBranch ? null : activeCheckpoint();
+    if (target?.pose && !animation?.blocking) {
+      window.MetroStationWayfinding?.mark(renderer.project?.([target.pose.x,(zone.floorY??0)+.035,target.pose.z]),target.id,frame);
+    } else window.MetroStationWayfinding?.mark(null);
+  }
+
+  function announce(text) { if(!quietStatusDepth)status.textContent = text; }
+  function withoutInterimStatus(action) {
+    quietStatusDepth++;
+    try { action(); } finally { quietStatusDepth--; }
+  }
+  function visitDescription(defaultText) {
+    return window.MetroStationWayfinding?.describeVisit?.(activeZone().id,st,complete) || defaultText;
+  }
+  function announceVisit(defaultText, intro = '') { announce(intro + visitDescription(defaultText)); }
+  function currentLocationStatus() {
+    const location=activeZone();
+    return location.id==='approach'
+      ? 'Góc nhìn lối xuống từ sảnh B1 tới ke B2.'
+      : 'Vị trí hiện tại: '+location.title+', tầng '+location.level+'.';
+  }
+  function textFallbackStatus() {
+    return 'Đã chuyển sang tham quan bằng chữ. '+currentLocationStatus()+' Dùng nút hướng dẫn để đi tiếp.';
+  }
+
+  function paintUI(announceChange = false) {
+    paintLocalAffordance();
+    const zone = activeZone();
+    app.dataset.zone = zone.id;
+    app.dataset.complete = String(complete);
+    app.dataset.checkpoint = String(st);
+    app.dataset.motion = reducesMotion() ? 'reduced' : 'full';
+    $('zone-title').textContent = b1OverviewOpen==='gallery'?'Nhìn xuống ke B2':zone.title;
+    $('zone-level').textContent = zone.level;
+    $('fallback-label').textContent = zone.level;
+    $('objective-eyebrow').textContent = complete ? 'ĐÃ ĐẾN NƠI' : `CHẶNG ${zix+1}/${zones.length}`;
+    $('objective').textContent = complete ? 'Bạn đã đến ke ga Metro số 1' : 'Tìm ke ga Metro số 1';
+    $('zone-desc').textContent = complete ? 'Bạn có thể nhìn quanh ke ga B2 hoặc bắt đầu lại từ sảnh B1.' : zone.desc;
+    const textAction = !has3d && window.MetroStationWayfinding?.labelTextAction?.(zone.id,st,complete);
+    guideLabel.textContent = bearingText || textAction || (complete ? 'Về sảnh B1' :
+      (atStairHead() ? 'Tiếp tục theo hướng dẫn' : (activeCheckpoint()?.label || zone.advanceLabel)));
+    setGuideAvailability();
+    motion.setAttribute('aria-pressed', String(reducesMotion()));
+    const dots = $('scene-steps');
+    dots.replaceChildren(...zones.map((_,i) => {
+      const span = document.createElement('span');
+      span.className = 'step-dot';
+      span.dataset.current = String(zix === i);
+      return span;
+    }));
+    if (announceChange) announceVisit(complete ? 'Đã đến nơi. Bạn đang ở ke ga Metro số 1, tầng B2.' : `${zone.level}. ${zone.title}. ${zone.desc}`);
+  }
+
+  function segmentBlocked(a,b,obstacles=[]) {
+    return obstacles.some(box=>{
+      let enter=0,leave=1;
+      for(const [axis,lo,hi] of [['x',box.minX,box.maxX],['z',box.minZ,box.maxZ]]){
+        const d=b[axis]-a[axis];
+        if(Math.abs(d)<1e-9){
+          if(a[axis]<=lo||a[axis]>=hi)return false;
+        }else{
+          const l=(lo-a[axis])/d,h=(hi-a[axis])/d;
+          enter=Math.max(enter,Math.min(l,h));leave=Math.min(leave,Math.max(l,h));
+          if(enter>=leave)return false;
+        }
+      }
+      return true;
+    });
+  }
+
+  // Clip one movement segment against the union of public walk
+  // rectangles. Coverage must be continuous, so neither a quick tap nor
+  // an automatic corridor corner can skip across a solid wall.
+  function walkSegment(a,b,regions){
+    if(!regions?.length)return true;
+    const ranges=[];
+    for(const r of regions){
+      let lo=0,hi=1;
+      for(const [k,min,max] of [['x',r.minX,r.maxX],['z',r.minZ,r.maxZ]]){
+        const d=b[k]-a[k],epsilon=1e-7;
+        if(Math.abs(d)<epsilon){if(a[k]<min-epsilon||a[k]>max+epsilon){lo=2;break;}}
+        else{
+          const s=(min-a[k])/d,t=(max-a[k])/d;
+          lo=Math.max(lo,Math.min(s,t));hi=Math.min(hi,Math.max(s,t));
+          if(lo>hi+epsilon)break;
+        }
+      }
+      if(lo<=hi+1e-7)ranges.push([lo,hi]);
+    }
+    let end=0;
+    ranges.sort((p,q)=>p[0]-q[0]);
+    for(const [lo,hi] of ranges){
+      if(lo>end+1e-7)break;
+      end=Math.max(end,hi);
+      if(end>=1-1e-7)return true;
+    }
+    return false;
+  }
+  function ruleBounds(candidate) {
+    const zone = activeZone();
+    if (zone.bounds) {
+      const {minX,maxX,minZ,maxZ} = zone.bounds;
+      candidate.x = clamp(candidate.x,minX,maxX);
+      candidate.z = clamp(candidate.z,minZ,maxZ);
+    }
+    const blocked = zone.obstacles?.some(obstacle => (
+      candidate.x > obstacle.minX && candidate.x < obstacle.maxX &&
+      candidate.z > obstacle.minZ && candidate.z < obstacle.maxZ
+    ));
+    if (blocked || zone.canWalk?.(candidate) === false) {
+      candidate.x = pose.x;
+      candidate.z = pose.z;
+    }
+    return candidate;
+  }
+
+  function shift(from,forward,strafe,discrete = false) {
+    const to=ruleBounds({...from, x:from.x+Math.sin(from.yaw)*forward+Math.cos(from.yaw)*strafe,
+      z:from.z+Math.cos(from.yaw)*forward-Math.sin(from.yaw)*strafe});
+    // A single B1 tap or reduced-motion key step can span a thin fare
+    // paddle while both ends are clear. Use the same authored obstacles
+    // as manual collision and the photo approach, not a wider gate.
+    const zone=activeZone();
+    if(zone.id==='concourse'&&((discrete&&segmentBlocked(from,to,zone.obstacles))||
+      !walkSegment(from,to,zone.walkRegions)))return {...from};
+    return to;
+  }
+
+  function openZone(index, speak = true) {
+    stopForwardHold();
+    zix = index;
+    routePhase='idle';routeId='';manualBranch='';
+    app.dataset.b1Route='';app.dataset.b1RouteStop='idle';app.dataset.b1Branch='';
+    tellB1Overview(false);
+    bearingText = '';
+    st = 0;
+    complete = false;
+    pose = {...CAMERA_DEFAULT,...activeZone().camera};
+    paintUI(speak);
+    render();
+  }
+
+  function endAnimation() {
+    if (!animation) return;
+    const a = animation;
+    animation = null;
+    pose = {...a.to};
+    if (a.done) a.done();
+    else { paintUI(); render(); }
+  }
+
+  function schedule() {
+    if (frame === null) frame = requestAnimationFrame(tick);
+  }
+
+  function animateTo(to, duration, done, blocking = false, detour = null) {
+    if (animation?.blocking) return;
+    animation = null;
+    if (reducesMotion() || !has3d || duration <= 0) {
+      pose = {...to};
+      if (done) done();
+      else render();
+      return;
+    }
+    animation = {from:{...pose}, to:{...to}, start:performance.now(), duration, done, blocking};
+    if(detour?.points.length){
+      const from=animation.from;
+      const route=[from,...detour.points,to],lengths=[0];
+      for(let i=1;i<route.length;i++)lengths.push(lengths.at(-1)+Math.hypot(route[i].x-route[i-1].x,route[i].z-route[i-1].z));
+      const total=lengths.at(-1);
+      const viewKeys=['y','pitch','fov','horizontalFov','centerY'];
+      const path=route.map((point,i)=>{
+        const u=lengths[i]/total;
+        return {...point,yaw:normalizeAngle(from.yaw+normalizeAngle(to.yaw-from.yaw)*u),
+          ...Object.fromEntries(viewKeys.map(key=>[key,from[key]+(to[key]-from[key])*u]))};
+      });
+      Object.assign(animation,{path,lengths,total,duration:Math.min(detour.maxDuration,540+total*176)});
+    }
+    // Script blocks activation while animating; unlike native .disabled this
+    // keeps keyboard focus on the Guide, so Enter can continue the tour.
+    if (blocking) setGuideAvailability();
+    schedule();
+  }
+
+  function guidedFloorDetour(from,to,zone,{publicOnly=false}={}) {
+    const {bounds,obstacles=[],paidInterior,walkRegions}=zone;
+    if(!bounds||!obstacles.length)return null;
+    // Existing travelers on the paid side may return through a modeled
+    // open gate; don't send a public-side route across the paid enclosure.
+    const avoidPaid=Boolean(publicOnly&&paidInterior&&!segmentBlocked(from,from,[paidInterior]));
+    const active=avoidPaid?[...obstacles,paidInterior]:obstacles;
+    const blocked=(a,b)=>segmentBlocked(a,b,active)||!walkSegment(a,b,walkRegions);
+    if(!blocked(from,to))return null;
+    const nodes=[from,to,...(zone.navPoints||[]).filter(p=>!blocked(p,p))];
+    for(const b of active)
+      for(const x of [b.minX-.12,b.maxX+.12])
+        for(const z of [b.minZ-.12,b.maxZ+.12]){
+          const p={x,z};
+          if(x>=bounds.minX&&x<=bounds.maxX&&z>=bounds.minZ&&z<=bounds.maxZ&&!blocked(p,p))nodes.push(p);
+        }
+
+    // Distances through visible authored collision corners, only for the
+    // occasional photo approach blocked by an authored column or the stair.
+    const cost=nodes.map(()=>Infinity),previous=nodes.map(()=>-1),done=nodes.map(()=>false);
+    const length=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z);
+    cost[0]=0;
+    for(let k=0;k<nodes.length;k++){
+      let best=-1;
+      for(let i=0;i<nodes.length;i++)if(!done[i]&&Number.isFinite(cost[i])&&(best<0||cost[i]<cost[best]))best=i;
+      if(best===-1||best===1)break;
+      done[best]=true;
+      for(let j=0;j<nodes.length;j++)if(!done[j]){
+        const next=cost[best]+length(nodes[best],nodes[j]);
+        if(next<cost[j]&&!blocked(nodes[best],nodes[j])){cost[j]=next;previous[j]=best;}
+      }
+    }
+    if(previous[1]<0)return [];
+    const route=[to];
+    for(let j=previous[1];j>=0;j=previous[j])route.unshift(nodes[j]);
+
+    const lerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t});
+    const rounded=[];
+    for(let i=1;i<route.length-1;i++){
+      const a=route[i-1],corner=route[i],b=route[i+1];
+      const span=Math.min(.34,length(corner,a)*.35,length(corner,b)*.35);
+      const lead=lerp(corner,a,span/length(corner,a)),trail=lerp(corner,b,span/length(corner,b));
+      const arc=[lead,.25,.50,.75,trail].map(q=>typeof q==='number'
+        ?lerp(lerp(lead,corner,q),lerp(corner,trail,q),q):q);
+      const test=[rounded.at(-1)||from,...arc,b];
+      if(test.slice(1).every((p,j)=>!blocked(test[j],p)))rounded.push(...arc);
+      else rounded.push(corner);
+    }
+    return rounded;
+  }
+
+  function stopB1Route(speak=true){
+    if(!animation?.b1Route)return false;
+    animation=null; routePhase='paused';
+    setGuideAvailability();paintB1Route();
+    if(speak)announce('Đã dừng đi tự động. Dùng các nút mũi tên để đi tiếp.');
+    return true;
+  }
+  function walkB1Route(id){
+    const zone=activeZone();
+    if(!has3d||zone.id!=='concourse'||(guideBusy()&&!animation?.b1Route))return;
+    if(animation?.b1Route)stopB1Route(false);
+    const to=String(id)==='home'?zone.home:zone.exitStops?.[id];
+    if(!to)return;
+    stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;tellB1Overview(false);
+    const from={...pose},detour=guidedFloorDetour(from,to,zone,{publicOnly:true});
+    if(detour&&!detour.length){
+      announce('Chưa tìm được lối đi trong mô phỏng từ vị trí này. Hãy thử lùi ra sảnh.');render();return;
+    }
+    routeId=String(id);routePhase='walking';
+    const arrive=()=>{
+      routePhase='arrived';
+      setGuideAvailability();render();
+      announce(id==='home'?'Đã về sảnh B1.':'Đã đến điểm dừng trong nhà của lối '+id+'.');
+    };
+    if(reducesMotion()||Math.hypot(from.x-to.x,from.z-to.z)<.08){
+      pose={...CAMERA_DEFAULT,...to};arrive();return;
+    }
+    const raw=[from,...(detour||[]),to].filter((p,i,list)=>i===0||Math.hypot(p.x-list[i-1].x,p.z-list[i-1].z)>1e-6);
+    const first=raw[1],distance=Math.hypot(first.x-from.x,first.z-from.z);
+    if(distance>.84){
+      const k=.64/distance;
+      raw.splice(1,0,{x:from.x+(first.x-from.x)*k,z:from.z+(first.z-from.z)*k});
+    }
+    const points=raw.map((p,i,list)=>{
+      if(i===0)return from;
+      if(i===list.length-1)return {...CAMERA_DEFAULT,...to};
+      const nxt=list[i+1];
+      return {...CAMERA_DEFAULT,...p,yaw:Math.atan2(nxt.x-p.x,nxt.z-p.z),pitch:.036,fov:1.04,horizontalFov:1.27};
+    });
+    const lengths=[0];
+    for(let i=1;i<points.length;i++)lengths.push(lengths.at(-1)+Math.hypot(points[i].x-points[i-1].x,points[i].z-points[i-1].z));
+    const total=lengths.at(-1);
+    animation={b1Route:true,path:points,lengths,total,start:performance.now(),
+      duration:Math.min(17500,1150+total*252),to:points.at(-1),blocking:true,done:arrive};
+    bearingText='';
+    setGuideAvailability();render();
+    announce(id==='home'?'Đang đi bộ về sảnh B1.':'Đang đi bộ tới nhánh mô phỏng lối '+id+'.');
+    schedule();
+  }
+  b1RouteGo?.addEventListener('click',()=>{if(!stopB1Route())walkB1Route(b1RouteSelect?.value);else render();});
+  b1RouteHome?.addEventListener('click',()=>walkB1Route('home'));
+  $('ground-open')?.addEventListener('click',()=>{if(stopB1Route(false))render();});
+
+  function descend() {
+    const path = window.MetroStationWorld?.descent;
+    if (!has3d || reducesMotion() || !Array.isArray(path) || path.length < 2) { openZone(zix+1); return; }
+    const view = {...CAMERA_DEFAULT,...pose};
+    const first = {...CAMERA_DEFAULT,...path[0]};
+    const yawError = normalizeAngle(first.yaw-view.yaw);
+    const pitchError = first.pitch-view.pitch;
+    const yawDelta = Math.abs(yawError)>.52 ? yawError : 0;
+    const pitchDelta = Math.abs(pitchError)>.31 ? pitchError : 0;
+    // The visitor may turn freely before deliberately asking to descend. Gently
+    // face the steps while stationary before starting the very same walk.
+    const align = yawDelta || pitchDelta ? {
+      from:view,yawDelta,pitchDelta,
+      duration:Math.max(400,Math.abs(yawDelta)*1500/1.68,Math.abs(pitchDelta)*1500/.78),
+    } : null;
+    const facing = align ? {...view,yaw:normalizeAngle(view.yaw+yawDelta),pitch:view.pitch+pitchDelta} : view;
+    const points = [facing,...path.map(p=>({...CAMERA_DEFAULT,...p}))];
+    let total = 0;
+    const lengths = [0];
+    for(let i=1;i<points.length;i++) {
+      const a=points[i-1], b=points[i];
+      total += Math.max(.35,Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z));
+      lengths.push(total);
+    }
+    bearingText = align ? 'Đang xoay về thang bộ…' : 'Đang xuống tầng B2…';
+    animation = {path:points,lengths,total,align,start:performance.now(),duration:5200,to:points.at(-1),blocking:true,done:()=>openZone(zix+1)};
+    paintUI();
+    announce(align ? 'Đang xoay tại chỗ về phía thang bộ.' : 'Đang đi xuống B2 từ lối thang bộ.');
+    schedule();
+  }
+
+  app.addEventListener('metro-station:descend',()=>{
+    if(!atStairHead())return;
+    keys.clear();pointer=null;
+    descend();
+  });
+  app.addEventListener('metro-station:view-approach',()=>{
+    if(!atModeledGates())return;
+    // A deliberate staged viewpoint, not a contiguous route inferred from
+    // the photos. Simply walking through the modeled gates never triggers it.
+    keys.clear();pointer=null;animation=null;
+    openZone(1);
+  });
+
+  app.addEventListener('metro-station:graphics-unavailable',event=>{
+    event.preventDefault();
+    if(!has3d)return;
+    const focused=document.activeElement;
+    const recoverFocus=Boolean(focused?.closest('#view-canvas,.movement,#motion-toggle,.wf-stair-action,#b1-overview,#b1-branches,#b1-gallery,#b1-route-panel'));
+    stopB1Route(false);
+    tellB1Overview(false);
+    if(b1Overview)b1Overview.hidden=true;
+    if(b1Branches)b1Branches.hidden=true;
+    if(b1Gallery)b1Gallery.hidden=true;
+    has3d=false;
+    stopForwardHold();
+    keys.clear();pointer=null;
+    app.dataset.scene='fallback';app.dataset.engine='text';
+    $('fallback-note').hidden=false;
+    if(b1RoutePanel)b1RoutePanel.hidden=true;
+    document.querySelector('.movement').hidden=true;
+    motion.hidden=true;
+    // A requested scene change may finish while rendering is lost. Keep
+    // the accessible status to one notice that includes the actual result.
+    withoutInterimStatus(()=>{
+      if(animation)endAnimation();
+      else paintUI();
+    });
+    window.MetroStationWayfinding?.mark(null);
+    announce(textFallbackStatus());
+    if(recoverFocus&&!guideBusy())guide.focus({preventScroll:true});
+  });
+
+  function renderManual(dt) {
+    let forward = Number(keys.has('w') || keys.has('arrowup')) - Number(keys.has('s') || keys.has('arrowdown'));
+    let strafe = Number(keys.has('d')) - Number(keys.has('a'));
+    if (forward && strafe) { forward *= .7071; strafe *= .7071; }
+    const rotation = Number(keys.has('arrowright'))-Number(keys.has('arrowleft'));
+    if (rotation) pose.yaw = normalizeAngle(pose.yaw+rotation*1.65*dt);
+    if (forward || strafe) pose = shift(pose, forward*2.35*dt, strafe*2.35*dt);
+    if (forward || strafe || rotation) render();
+  }
+
+  function tick(now) {
+    frame = null;
+    const elapsed = lastTime ? Math.max(0,(now-lastTime)/1000) : .016;
+    const dt = Math.min(.045,elapsed);
+    lastTime = now;
+    // DOM lostpointercapture can arrive only on the next pointer event.
+    // Check the actual capture while the finger is still stationary as well.
+    if(heldForward?.captured&&!forwardButton.hasPointerCapture(heldForward.id)){
+      if(stopForwardHold({cancelled:true})&&!animation)render();
+    }
+    if (animation) {
+      const a = animation;
+      let sinceStart = now-a.start;
+      if(a.b1Route){
+        // If this renderer loses frames, slow the simulated walk rather
+        // than skip half a corridor in a single frame to catch up.
+        const delta=Math.max(0,now-(a.routeTick??a.start));
+        a.routeTick=now;
+        a.routeElapsed=(a.routeElapsed||0)+Math.min(100,delta);
+        sinceStart=a.routeElapsed;
+      }
+      if(a.align&&sinceStart<a.align.duration){
+        const q=clamp(sinceStart/a.align.duration,0,1),ease=q*q*(3-2*q);
+        const {from,yawDelta,pitchDelta}=a.align;
+        pose={...from,yaw:normalizeAngle(from.yaw+yawDelta*ease),pitch:from.pitch+pitchDelta*ease};
+        render();
+        if(animation)schedule();
+        return;
+      }
+      if(a.align&&!a.align.completed){
+        a.align.completed=true;
+        bearingText='Đang xuống tầng B2…';
+        paintUI();
+        announce('Đang đi xuống B2 từ lối thang bộ.');
+      }
+      const t = clamp((sinceStart-(a.align?.duration||0))/a.duration,0,1);
+      if (t >= 1) endAnimation();
+      else {
+        const ease = t*t*(3-2*t);
+        let from=a.from,to=a.to,u=ease;
+        if(a.path){
+          const at=ease*a.total;
+          let i=1;while(i<a.path.length-1&&a.lengths[i]<at)i++;
+          from=a.path[i-1];to=a.path[i];
+          u=(at-a.lengths[i-1])/(a.lengths[i]-a.lengths[i-1]);
+        }
+        const lerp = k => from[k]+(to[k]-from[k])*u;
+        pose = {...from, x:lerp('x'), y:lerp('y'), z:lerp('z'),
+          yaw:normalizeAngle(from.yaw+normalizeAngle(to.yaw-from.yaw)*u),pitch:lerp('pitch'),
+          fov:lerp('fov'),horizontalFov:lerp('horizontalFov'),centerY:lerp('centerY')};
+        render();
+      }
+    } else if (heldForward && now >= heldForward.after) {
+      const seconds = heldForward.started ? Math.min(.12,elapsed) : .016;
+      heldForward.started = true;
+      // Keep ordinary small collision probes even when the software GPU
+      // drops a frame. Holding stays on B1 and cannot activate any waypoint.
+      const parts = Math.max(1,Math.ceil(seconds/.04));
+      for(let i=0;i<parts;i++)pose = shift(pose,4.1*seconds/parts,0);
+      render();
+    } else if (keys.size) renderManual(dt);
+    if (animation || keys.size || heldForward) schedule();
+    else lastTime = 0;
+  }
+
+  function reachCheckpoint(intro = '') {
+    st += 1;
+    const zone = activeZone();
+    if (st < (zone.checkpoints?.length || 0)) {
+      paintUI();
+      render();
+      announceVisit(`Đã tới điểm chỉ dẫn. Tiếp theo: ${guideLabel.textContent}.`,intro);
+    } else if (zix+1 < zones.length) {
+      if (zone.holdAfterCheckpoints) {
+        paintUI();
+        render();
+        announceVisit(`Đã tới điểm chỉ dẫn. Tiếp theo: ${zone.advanceLabel}.`,intro);
+      } else openZone(zix+1);
+    } else {
+      complete = true;
+      paintUI(!intro);
+      render();
+      if(intro)announceVisit('Đã đến nơi. Bạn đang ở ke ga Metro số 1, tầng B2.',intro);
+    }
+  }
+
+  guide.addEventListener('keydown',event=>{
+    // A held Enter can repeat after unlock; a Space pressed while busy
+    // can queue a release-click after unlock. A fresh available press
+    // keeps its native behavior, as do pointer and assistive clicks.
+    const activation=event.key==='Enter'||event.key===' '||event.key==='Spacebar';
+    if(activation&&(guideBusy()||event.repeat))event.preventDefault();
+  });
+  guide.addEventListener('click', () => {
+    if (animation?.blocking) return;
+    stopForwardHold();
+    tellB1Overview(false);
+    if (complete) { openZone(0); return; }
+    keys.clear();
+    const zone = activeZone();
+    const next = activeCheckpoint();
+    if (!next?.pose) {
+      if (zone.id === 'approach' && zix+1 < zones.length && window.MetroStationWorld?.descent) descend();
+      else if (zix+1 < zones.length) openZone(zix+1);
+      else { complete = true; paintUI(true); render(); }
+      return;
+    }
+    const to = {...CAMERA_DEFAULT,...pose,...next.pose};
+    to.yaw = Number.isFinite(next.pose.yaw) ? next.pose.yaw : Math.atan2(to.x-pose.x,to.z-pose.z);
+    const dist = Math.hypot(to.x-pose.x,to.z-pose.z);
+    const isLotus = zone.id==='concourse'&&next.id==='lotus';
+    const sameFloorPhoto = zone.id==='platform'||isLotus||(zone.id==='concourse'&&next.id==='gates');
+    const detour=sameFloorPhoto&&has3d&&!reducesMotion()?guidedFloorDetour(pose,to,zone):null;
+    if(detour&&!detour.length){
+      // If no safe local animation exists, show the promised viewing point
+      // explicitly, not a camera that walks through a concrete obstacle.
+      const intro=zone.id==='platform'?'Đã đổi góc nhìn trên ke B2. ':'Đã đổi góc nhìn ở sảnh B1. ';
+      animateTo(to,0,()=>reachCheckpoint(intro),true);
+    }else animateTo(to,dist<.20 ? 0 : Math.min(3200,540+dist*176),reachCheckpoint,true,
+      detour?{points:detour,maxDuration:isLotus?3200:4800}:null);
+  });
+
+  function inspectB1View(mode){
+    if(!has3d||animation?.blocking||activeZone().id!=='concourse')return;
+    if(mode==='gallery'?!activeZone().b1Gallery:!atModeledGates(false)&&!['layout','branches'].includes(b1OverviewOpen))return;
+    stopForwardHold({cancelled:true});
+    endCanvasCapture();keys.clear();animation=null;
+    tellB1Overview(b1OverviewOpen===mode?false:mode);
+    render();
+    announce(b1OverviewOpen==='layout'
+      ?'Góc nhìn bố cục B1: hai cụm cổng vé, sảnh công cộng và quầy dịch vụ.'
+      :b1OverviewOpen==='branches'
+        ?'Góc nhìn các nhánh ở sảnh B1. Vị trí chỉ minh họa, không phải chỉ đường.'
+        :b1OverviewOpen==='gallery'
+          ?'Góc nhìn riêng từ B1 xuống ke Metro 1 ở B2. Lan can kính thẳng ở B1; kính cong nằm trên cửa chắn ke B2. Không mô phỏng đường nối từ sảnh.'
+          :'Đã trở về góc nhìn trước ở sảnh B1.');
+  }
+  b1Overview?.addEventListener('click',()=>inspectB1View('layout'));
+  b1Branches?.addEventListener('click',()=>inspectB1View('branches'));
+  b1Gallery?.addEventListener('click',()=>inspectB1View('gallery'));
+  $('reset-button').addEventListener('click', () => {
+    animation = null; keys.clear(); pointer = null;
+    openZone(0);
+  });
+  motion.addEventListener('click', () => {
+    stopForwardHold();
+    const reduce = !reducesMotion();
+    motionOverride = reduce;
+    if(reduce&&stopB1Route(false)){
+      paintUI();render();announce('Đã giảm chuyển động và dừng đi tự động tại chỗ.');return;
+    }
+    const finishesVisit = reduce && guideBusy();
+    // The reached stop and the setting belong to the same deliberate action.
+    // A live region should not discard the former in a second write.
+    if(finishesVisit)withoutInterimStatus(endAnimation);
+    else if(reduce&&animation)endAnimation();
+    paintUI();
+    const setting=reduce?'Đã giảm chuyển động. Các bước chuyển cảnh sẽ đổi ngay.':'Đã bật chuyển động khi đổi cảnh.';
+    if(!finishesVisit){announce(setting);return;}
+    if(!has3d){announce(textFallbackStatus()+' '+setting);return;}
+    const zone=activeZone(), reached=visitDescription(currentLocationStatus());
+    const floor=reached.includes(zone.level)||zone.id==='approach'?'':'Tầng '+zone.level+'. ';
+    announce(setting+' '+floor+reached);
+  });
+  preference.addEventListener?.('change', () => {
+    stopForwardHold();
+    if (reducesMotion() && animation&&!stopB1Route(false)) endAnimation();
+    paintUI();render();
+  });
+
+  function nudge(by, rotation) {
+    if (!has3d || (animation?.blocking&&!animation.b1Route)) return;
+    stopB1Route(false);
+    stopForwardHold();
+    keys.clear();
+    tellB1Overview(false);
+    if (rotation) animateTo({...pose,yaw:normalizeAngle(pose.yaw+by),pitch:0},200);
+    else animateTo(shift(pose,by,0,true),210);
+  }
+  $('look-left').addEventListener('click', () => nudge(-.48,true));
+  $('look-right').addEventListener('click', () => nudge(.48,true));
+  $('walk-back').addEventListener('click', () => nudge(-.75,false));
+  function stopForwardHold({cancelled=false}={}) {
+    if (!heldForward) return false;
+    const {id,started} = heldForward;
+    heldForward = null;
+    if (started || cancelled) suppressForwardClickUntil = performance.now()+750;
+    if (forwardButton.hasPointerCapture?.(id)) forwardButton.releasePointerCapture(id);
+    return started;
+  }
+  forwardButton.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    suppressForwardClickUntil = 0;
+    rotatedForwardTouch = null;
+    stopB1Route(false);
+    if(b1OverviewOpen){tellB1Overview(false);render();}
+    if (event.pointerType !== 'touch' || !has3d || reducesMotion() || activeZone().id !== 'concourse' || animation?.blocking || pointer || heldForward) return;
+    heldForward = {id:event.pointerId, x:event.clientX, y:event.clientY, after:performance.now()+280, started:false};
+    try { forwardButton.setPointerCapture?.(event.pointerId); } catch (_) { /* Implicit touch capture also works. */ }
+    heldForward.captured=Boolean(forwardButton.hasPointerCapture?.(event.pointerId));
+    schedule();
+  });
+  window.addEventListener('pointermove', event => {
+    const h=heldForward;
+    if(!h||event.pointerId!==h.id||Math.hypot(event.clientX-h.x,event.clientY-h.y)<24)return;
+    if(stopForwardHold({cancelled:true})&&!animation)render();
+  });
+  for(const name of ['pointerup','pointercancel','lostpointercapture']){
+    const target=name==='lostpointercapture'?forwardButton:window;
+    target.addEventListener(name,event=>{
+      if(heldForward?.id!==event.pointerId)return;
+      if(stopForwardHold({cancelled:name!=='pointerup'})&&!animation)render();
+    });
+  }
+  forwardButton.addEventListener('contextmenu',event=>{if(heldForward)event.preventDefault();});
+  forwardButton.addEventListener('click', event => {
+    // Some touch browsers still synthesize a click at release. Never add
+    // another step after a hold, but preserve keyboard/screen-reader clicks.
+    // A device rotation may relocate the button without dispatching the
+    // old touch's release yet. Drop its click regardless of elapsed time.
+    const rotatedRelease=rotatedForwardTouch!==null&&(
+      event.pointerId===rotatedForwardTouch||event.pointerType==='touch'||event.pointerId==null
+    );
+    if(event.detail>0&&(rotatedRelease||performance.now()<suppressForwardClickUntil)){
+      suppressForwardClickUntil=0;
+      return;
+    }
+    nudge(.75,false);
+  });
+
+  const recognized = new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
+  window.addEventListener('keydown', event => {
+    const k = event.key.toLowerCase();
+    if(k==='escape'&&stopB1Route()){event.preventDefault();render();return;}
+    if(k==='escape'&&!document.querySelector('dialog[open]')&&b1OverviewOpen==='gallery'){
+      event.preventDefault();tellB1Overview(false);render();
+      announce('Đã trở về góc nhìn trước ở sảnh B1.');b1Gallery?.focus({preventScroll:true});return;
+    }
+    if (!has3d || document.activeElement!==canvas || !recognized.has(k) || event.altKey || event.ctrlKey || event.metaKey ||
+        event.target.closest?.('input,textarea,select,summary,[contenteditable]')) return;
+    event.preventDefault();
+    stopB1Route(false);
+    if (animation?.blocking) return;
+    tellB1Overview(false);
+    if (reducesMotion()) {
+      if (event.repeat || keys.has(k)) return;
+      keys.add(k);
+      if (k === 'arrowleft' || k === 'arrowright') pose.yaw = normalizeAngle(pose.yaw+(k==='arrowleft' ? -.28 : .28));
+      else if (k === 'a' || k==='d') pose = shift(pose,0,k==='a' ? -.45 : .45,true);
+      else pose = shift(pose,k==='w'||k==='arrowup' ? .55 : -.55,0,true);
+      render();
+      return;
+    }
+    animation = null;
+    if (!keys.has(k)) {
+      keys.add(k);
+      renderManual(.042);
+    }
+    schedule();
+  });
+  window.addEventListener('keyup', event => {
+    if(keys.delete(event.key.toLowerCase())&&!keys.size&&!animation)render();
+  });
+  function release() {
+    const wasHolding=stopForwardHold({cancelled:true});
+    const moving=keys.size||pointer||wasHolding;keys.clear();pointer=null;
+    if(moving&&!animation&&!document.hidden)render();
+  }
+  function endCanvasCapture(){
+    const drag=pointer;
+    pointer=null;
+    if(drag&&canvas.hasPointerCapture?.(drag.id))canvas.releasePointerCapture(drag.id);
+  }
+  function cancelTouchesOnRotation(){
+    const held = heldForward;
+    const drag = pointer?.touch ? pointer : null;
+    if(!held&&!drag)return;
+    if(held){
+      rotatedForwardTouch=held.id;
+      stopForwardHold({cancelled:true});
+    }
+    if(drag)endCanvasCapture();
+    if(!animation&&!document.hidden)render();
+  }
+  window.addEventListener('orientationchange',cancelTouchesOnRotation,{passive:true});
+  window.screen.orientation?.addEventListener?.('change',cancelTouchesOnRotation);
+  window.addEventListener('blur', release);
+  canvas.addEventListener('blur', release);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      release();
+      if (animation&&!stopB1Route(false)) endAnimation();
+    } else if(!animation)render();
+  });
+
+  window.addEventListener('pointerdown',event=>{
+    // A second finger can land outside the canvas in a compact native
+    // pinch. Relinquish camera ownership before browser pointercancel.
+    if(event.pointerType==='touch'&&!event.isPrimary&&pointer?.reservesVerticalPan){
+      endCanvasCapture();
+      if(!animation)render();
+    }
+  },{capture:true,passive:true});
+
+  canvas.addEventListener('pointerdown', event => {
+    if(event.pointerType==='touch'&&!event.isPrimary)return;
+    if(event.button===0&&stopB1Route(false))render();
+    if (event.button !== 0 || pointer || animation?.blocking) return;
+    animation = null;
+    if(b1OverviewOpen){tellB1Overview(false);render();}
+    canvas.focus({preventScroll:true});
+    // Short landscape layouts reserve vertical touch drags for scrolling.
+    // Chromium can send a move before it cancels an individual scroll.
+    const reservesVerticalPan = event.pointerType==='touch' &&
+      getComputedStyle(canvas).touchAction.split(/\s+/).includes('pan-y');
+    pointer = {id:event.pointerId, x:event.clientX, y:event.clientY,touch:event.pointerType==='touch',reservesVerticalPan};
+    canvas.setPointerCapture?.(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (event.pointerId !== pointer?.id || animation?.blocking) return;
+    const dx = event.clientX-pointer.x, dy = event.clientY-pointer.y;
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+    pose.yaw = normalizeAngle(pose.yaw-dx*.007);
+    if(!pointer.reservesVerticalPan)pose.pitch = clamp(pose.pitch+dy*.006,-.43,.69);
+    render();
+  });
+  for (const name of ['pointerup','pointercancel','lostpointercapture']) {
+    canvas.addEventListener(name, event => {
+      if(pointer?.id===event.pointerId){pointer=null;if(!animation)render();}
+    });
+  }
+  if ('ResizeObserver' in window) new ResizeObserver(() => { if (!animation) render(); }).observe(canvas);
+  else window.addEventListener('resize', render, {passive:true});
+  app.addEventListener('metro-station:wayfinding-ready',()=>{
+    if(!has3d)paintUI();
+    announceVisit(activeZone().desc);
+  });
+  openZone(0,false);
+  guide.disabled=false; // initial HTML guard only, until event handlers are bound
+})();

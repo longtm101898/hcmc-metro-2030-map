@@ -1,0 +1,253 @@
+[data-wayfinding="ready"] #scene-steps { display: none; }
+
+/* Keep the optional action and milestone strip in one non-intercepting
+   dock so large type never makes them overlap. */
+.wf-dock {
+  position: absolute;
+  inset: auto 13px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 2;
+}
+.wf-trail {
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 5px 8px;
+  list-style: none;
+  border: 1px solid #b0c9c17a;
+  border-radius: 9px;
+  color: #f2f5ef;
+  background: #112124f2;
+  font-size: .69rem;
+  line-height: 1;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.wf-trail li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 0;
+}
+
+.wf-trail li + li::before {
+  content: "›" / "";
+  color: #a3b9b3;
+  margin-right: 2px;
+}
+
+.wf-trail li[aria-current="step"] {
+  color: #ffe5ad;
+  font-weight: 800;
+}
+
+.wf-number {
+  display: inline-grid;
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  min-width: 1.15em;
+  min-height: 1.15em;
+  place-items: center;
+  border: 1px solid #9bb4ae;
+  border-radius: 50%;
+  color: #dce7e3;
+  font-size: .59rem;
+  line-height: 1;
+}
+
+.wf-trail [aria-current="step"] .wf-number {
+  border-color: #ffe5ad;
+  background: #ffe5ad;
+  color: #202d29;
+}
+
+.wf-trail [data-passed="true"] .wf-number {
+  border-style: dashed;
+}
+
+.wf-cue {
+  position: absolute;
+  inset: 0 auto auto 0;
+  color: #ffe6ac;
+  border: 1px solid #ffe6ac;
+  border-radius: 7px;
+  background: #102326f7;
+  font-weight: 750;
+  font-size: .73rem;
+  line-height: 1;
+  pointer-events: none;
+  padding: 5px 7px;
+  max-width: calc(100% - 8px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  z-index: 1;
+  margin-top: -8px;
+  /* Keep the entire label in the viewport at larger text sizes without
+     moving the world point or doing a read/measure on every frame. */
+  --cue-shift-x: clamp(3px, calc(var(--cue-x, 0px) - 50%), calc(var(--cue-w, 0px) - 100% - 3px));
+  transform: translate3d(var(--cue-shift-x), calc(var(--cue-y, 0px) - 100%), 0);
+}
+
+.wf-cue::after {
+  content: "";
+  width: 1px;
+  height: 7px;
+  background: #ffe6ac;
+  position: absolute;
+  top: 100%;
+  left: clamp(6px, calc(var(--cue-x, 0px) - var(--cue-shift-x)), calc(100% - 6px));
+  transform: translateX(-50%);
+}
+
+@media(max-width: 400px) {
+  .wf-dock { inset: auto 8px 9px; gap: 6px; }
+  .wf-trail { gap: 6px; padding: 3px 6px; font-size: .66rem; }
+}
+
+@media(forced-colors: active) {
+  .wf-trail, .wf-cue { border-color: CanvasText; color: CanvasText; background: Canvas; }
+  .wf-trail li[aria-current="step"] {
+    background: Canvas; color: CanvasText; text-decoration: underline; text-underline-offset: 2px;
+  }
+  .wf-trail [aria-current="step"] .wf-number {
+    background: Canvas; color: CanvasText; border: 2px solid CanvasText;
+  }
+}
+
+.wf-stair-action {
+  order: -1;
+  align-self: center;
+  display: inline-flex;
+  pointer-events: auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  min-width: 110px;
+  max-width: calc(100% - 12px);
+  overflow-wrap: anywhere;
+  padding: 6px 13px;
+  border: 1px solid #b9f1df;
+  border-radius: 11px;
+  color: #effffb;
+  background: #153a37;
+  box-shadow: 0 3px 12px #10231bb8;
+  font-size: .88rem;
+  font-weight: 800;
+  z-index: 3;
+}
+.wf-stair-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  min-width: 1.3em;
+  min-height: 1.3em;
+  border-radius: 6px;
+  background: #c9f1e5;
+  color: #163a37;
+  font-size: 1rem;
+}
+.wf-stair-action:focus-visible { outline-color: #fff4c4; }
+@media(forced-colors:active) {
+  .wf-stair-action, .wf-stair-icon { background: ButtonFace; color: ButtonText; border: 1px solid ButtonText; }
+}
+@media(max-width:360px) {
+  .wf-trail {
+    align-self: stretch;
+    justify-content: space-between;
+    gap: 3px;
+    padding-inline: 5px;
+    font-size: .61rem;
+  }
+  .wf-trail li { gap: 3px; }
+  .wf-trail li + li::before { margin-right: 0; }
+  .wf-number { width: 13px; height: 13px; font-size: .54rem; }
+}
+
+/* Text visits put the evidence-based narration in reach instead of dedicating
+   most of a short screen to an empty illustrative scene. */
+[data-scene="fallback"] .viewport {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: clamp(130px, 23dvh, 168px);
+  height: auto;
+  padding: 10px;
+}
+[data-scene="fallback"] #fallback-label {
+  display: none;
+}
+[data-scene="fallback"] :is(.zone-stack, .fallback-note, .wf-dock) {
+  position: relative;
+  inset: auto;
+  max-width: 100%;
+}
+[data-scene="fallback"] .zone-stack {
+  order: -1;
+}
+[data-scene="fallback"] .fallback-note {
+  z-index: 1;
+}
+[data-scene="fallback"] .wf-dock {
+  width: 100%;
+  margin-top: auto;
+}
+[data-scene="fallback"] .wf-trail {
+  align-self: flex-start;
+  justify-content: flex-start;
+}
+@media (forced-colors: active) {
+  [data-scene="fallback"] .fallback-note {
+    color: CanvasText;
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+}
+
+/* Let the text labels wrap before either adjacent touch button is pushed
+   past its group. The button boxes stay independently hittable at large type. */
+@media (max-width: 680px) {
+  .movement .control-caption {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+/* On a very short landscape screen, leave room for the first Guide action.
+   Let large text keep a taller scene and scroll natively from the canvas. */
+@media (max-width: 720px) and (max-height: 405px) and (orientation: landscape) {
+  [data-scene="3d"] .viewport {
+    height: max(7.625rem, calc(100dvh - 204px));
+  }
+
+  [data-scene="3d"] #view-canvas {
+    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
+  }
+
+  [data-scene="3d"] .wf-dock {
+    flex-flow: row wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+
+  [data-scene="3d"] .wf-stair-action {
+    order: 1;
+    align-self: flex-end;
+    margin-inline-start: auto;
+  }
+}

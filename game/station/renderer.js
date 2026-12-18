@@ -1,0 +1,265 @@
+/* Tiny perspective renderer for a closed, authored station scene. No assets or dependencies. */
+(() => {
+  'use strict';
+
+  const NEAR = 0.10;
+  const DPR_LIMIT = 1.6;
+  const DEFAULT_VFOV = .98;
+  const HORIZONTAL_FOV = 1.17;
+  const numeric = (x, fallback = 0) => Number.isFinite(x) ? x : fallback;
+  const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+
+  window.MetroStationRenderer = function MetroStationRenderer(canvas) {
+    const ctx = canvas.getContext('2d', {alpha: false});
+    let width = 0, height = 0, ratio = 1;
+    let view = null;
+    const queue = [];
+    let lastFaces = null;
+    let lastSigns = null;
+    let points = [], byFace = [], localPoints = [];
+    let lastBoxWidth = 0, lastBoxHeight = 0, motion = false;
+    const wantedRatio = () => clamp(numeric(window.devicePixelRatio, 1), 1, motion ? 1 : DPR_LIMIT);
+
+    // Cache shared world vertices for static meshes. A floor change swaps the arrays.
+    function prepare(scene) {
+      const faces = scene.faces || [];
+      const signs = scene.signs || [];
+      if (faces === lastFaces && signs === lastSigns) return;
+      lastFaces = faces; lastSigns = signs;
+      points = [];
+      const seen = new Map();
+      byFace = faces.map(face => {
+        const verts = face.p || [];
+        return verts.map(point => {
+          const id = point.join(',');
+          if (seen.has(id)) return seen.get(id);
+          const i = points.length;
+          points.push(point);
+          seen.set(id, i);
+          return i;
+        });
+      });
+      localPoints = points.map(() => [0, 0, 0]);
+    }
+
+    function resize() {
+      const box = canvas.getBoundingClientRect();
+      width = Math.max(1, box.width || canvas.clientWidth || canvas.width || 1);
+      height = Math.max(1, box.height || canvas.clientHeight || canvas.height || 1);
+      ratio = wantedRatio();
+      const pxw = Math.max(1, Math.round(width * ratio));
+      const pxh = Math.max(1, Math.round(height * ratio));
+      if (canvas.width !== pxw || canvas.height !== pxh) {
+        canvas.width = pxw;
+        canvas.height = pxh;
+      }
+      lastBoxWidth = box.width;
+      lastBoxHeight = box.height;
+      return {width, height, ratio};
+    }
+
+    function updateView(camera) {
+      const box = canvas.getBoundingClientRect();
+      if (box.width !== lastBoxWidth || box.height !== lastBoxHeight ||
+          ratio !== wantedRatio() || !width) resize();
+      const yaw = numeric(camera.yaw);
+      const pitch = clamp(numeric(camera.pitch), -1.3, 1.3);
+      const fov = clamp(numeric(camera.fov, DEFAULT_VFOV), .42, 1.65);
+      const horizontalFov = clamp(numeric(camera.horizontalFov, HORIZONTAL_FOV), .6, 1.65);
+      const focal = Math.min(height * .5 / Math.tan(fov * .5), width * .5 / Math.tan(horizontalFov * .5));
+      view = {
+        x: numeric(camera.x), y: numeric(camera.y, 1.56), z: numeric(camera.z),
+        cy: Math.cos(yaw), sy: Math.sin(yaw), cp: Math.cos(pitch), sp: Math.sin(pitch),
+        ox: width * .5,
+        oy: height * clamp(numeric(camera.centerY, .5), .25, .7),
+        focal,
+      };
+    }
+
+    function cameraSpace(p, target = [0, 0, 0]) {
+      const dx = p[0] - view.x, dy = p[1] - view.y, dz = p[2] - view.z;
+      const horizontalZ = view.sy * dx + view.cy * dz;
+      target[0] = view.cy * dx - view.sy * dz;
+      target[1] = view.cp * dy - view.sp * horizontalZ;
+      target[2] = view.sp * dy + view.cp * horizontalZ;
+      return target;
+    }
+
+    function screen(point) {
+      const scale = view.focal / point[2];
+      return [view.ox + point[0] * scale, view.oy - point[1] * scale];
+    }
+
+    // Clip BEFORE dividing by depth so walking past scenery never stretches it across the screen.
+    function clipNear(verts) {
+      const result = [];
+      let before = verts[verts.length - 1];
+      let inBefore = before[2] >= NEAR;
+      for (const p of verts) {
+        const inside = p[2] >= NEAR;
+        if (inside !== inBefore) {
+          const t = (NEAR - before[2]) / (p[2] - before[2]);
+          result.push([
+            before[0] + (p[0] - before[0]) * t,
+            before[1] + (p[1] - before[1]) * t,
+            NEAR,
+          ]);
+        }
+        if (inside) result.push(p);
+        before = p;
+        inBefore = inside;
+      }
+      return result;
+    }
+
+    function project(point) {
+      if (!view) return null;
+      const v = cameraSpace(Array.isArray(point) ? point : [point.x, point.y, point.z]);
+      if (!Number.isFinite(v[2]) || v[2] < NEAR) return null;
+      const [x, y] = screen(v);
+      return { x, y, depth: v[2], scale: view.focal / v[2], visible: x >= 0 && y >= 0 && x <= width && y <= height };
+    }
+
+    function drawFace(entry) {
+      const {face, poly} = entry;
+      ctx.globalAlpha = clamp(numeric(face.alpha, 1), 0, 1);
+      ctx.beginPath();
+      ctx.moveTo(poly[0][0], poly[0][1]);
+      for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i][0], poly[i][1]);
+      if (!face.open) ctx.closePath();
+      if (face.fill && !face.open) {
+        ctx.fillStyle = face.fill;
+        ctx.fill();
+      }
+      if (face.stroke) {
+        ctx.strokeStyle = face.stroke;
+        ctx.lineWidth = clamp(numeric(face.lineWidth, 1), .3, 8);
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+    }
+
+    function drawSign(entry) {
+      const {sign, center, pos} = entry;
+      const main = sign.text ?? '';
+      const lines = Array.isArray(main) ? main.map(v => String(v)) : String(main).split('\n');
+      if (sign.secondary ?? sign.subtext) lines.push(String(sign.secondary ?? sign.subtext));
+      if (!lines.some(Boolean)) return;
+      const fontPx = (sign.size ?? .3) * view.focal / center[2];
+      if (fontPx < numeric(sign.minPx, 6)) return;
+      const size = Math.min(fontPx, numeric(sign.maxPx, Math.max(95, width * .23)));
+      // Fixed wall signs may opt into foreshortening while freestanding gameplay
+      // labels default to camera-facing for readability.
+      let squeeze = 1;
+      if (Number.isFinite(sign.yaw)) {
+        squeeze = Math.abs(Math.cos(sign.yaw) * view.cy + Math.sin(sign.yaw) * view.sy);
+        if (squeeze < .15) return;
+      }
+      const lineWidths = [];
+      const isSub = i => i !== 0;
+      const setFont = i => {
+        ctx.font = (isSub(i) ? (sign.subWeight ?? 600) : (sign.weight ?? 750)) +
+          ' ' + (isSub(i) ? size * .61 : size) + 'px ' +
+          (sign.font || 'system-ui, -apple-system, sans-serif');
+      };
+      for (let i = 0; i < lines.length; i++) {
+        setFont(i);
+        lineWidths.push(ctx.measureText(lines[i]).width);
+      }
+      const textWidth = Math.max(...lineWidths);
+      const paddingX = size * numeric(sign.padX, .45);
+      const paddingY = size * numeric(sign.padY, .3);
+      const displayW = Number.isFinite(sign.width) ? sign.width * view.focal / center[2] : textWidth + paddingX * 2;
+      const step = size * .92;
+      const displayH = Number.isFinite(sign.height) ? sign.height * view.focal / center[2] : size * 1.18 + (lines.length - 1) * step + paddingY * 2;
+      if (pos[0] + displayW < 0 || pos[1] + displayH < 0 || pos[0] - displayW > width || pos[1] - displayH > height) return;
+
+      ctx.save();
+      ctx.translate(pos[0], pos[1]);
+      ctx.scale(squeeze, 1);
+      ctx.globalAlpha = clamp(numeric(sign.alpha, 1), 0, 1);
+      if (sign.bg || sign.background) {
+        ctx.fillStyle = sign.bg || sign.background;
+        ctx.fillRect(-displayW / 2, -displayH / 2, displayW, displayH);
+      }
+      if (sign.border) {
+        ctx.strokeStyle = sign.border;
+        ctx.lineWidth = Math.max(.6, Math.min(2, size * .05));
+        ctx.strokeRect(-displayW / 2, -displayH / 2, displayW, displayH);
+      }
+      const top = -(lines.length - 1) * step * .5;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      for (let i = 0; i < lines.length; i++) {
+        setFont(i);
+        ctx.fillStyle = (isSub(i) && sign.secondaryColor) || sign.color || '#f6fafc';
+        ctx.fillText(lines[i], 0, top + step * i + (i === 0 ? 0 : size * .04), Math.max(1, displayW - paddingX * 1.2));
+      }
+      ctx.restore();
+    }
+
+    function render(scene, camera = {}, options = {}) {
+      if (!ctx || !scene) return null;
+      motion = Boolean(options.moving);
+      updateView(camera);
+      prepare(scene);
+      ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+      ctx.globalAlpha = 1;
+      if (scene.background && typeof scene.background === 'object') {
+        const gradient = ctx.createLinearGradient(0, 0, 0, height);
+        gradient.addColorStop(0, scene.background.top || scene.background[0] || '#171e24');
+        gradient.addColorStop(1, scene.background.bottom || scene.background[1] || '#14191d');
+        ctx.fillStyle = gradient;
+      } else ctx.fillStyle = scene.background || '#192228';
+      ctx.fillRect(0, 0, width, height);
+
+      for (let i = 0; i < points.length; i++) cameraSpace(points[i], localPoints[i]);
+      queue.length = 0;
+      for (let i = 0; i < lastFaces.length; i++) {
+        const face = lastFaces[i];
+        if(face.cpuBelow!=null&&view.y>face.cpuBelow)continue;
+        let verts = byFace[i].map(idx => localPoints[idx]);
+        // Open faces are for small floor details; all filled geometry uses near clipping.
+        if (verts.length < (face.open ? 2 : 3) || verts.every(p => p[2] < NEAR)) continue;
+        const near = verts.some(p => p[2] < NEAR);
+        if (near) verts = clipNear(verts);
+        if (verts.length < (face.open ? 2 : 3)) continue;
+        const poly = verts.map(screen);
+        if (poly.every(p => p[0] < -3) || poly.every(p => p[0] > width + 3) ||
+            poly.every(p => p[1] < -3) || poly.every(p => p[1] > height + 3)) continue;
+        // Tiny procedural rivets/score lines on the richer meshes need not
+        // overwork the compatibility renderer once they are sub-pixel.
+        if (!face.stroke && !face.open) {
+          let loX=Infinity,hiX=-Infinity,loY=Infinity,hiY=-Infinity;
+          for (const q of poly) {
+            loX=Math.min(loX,q[0]);hiX=Math.max(hiX,q[0]);
+            loY=Math.min(loY,q[1]);hiY=Math.max(hiY,q[1]);
+          }
+          if ((hiX-loX)*(hiY-loY)<.48) continue;
+        }
+        const depth = verts.reduce((n, p) => n + p[2], 0) / verts.length + numeric(face.depthBias);
+        queue.push({face, poly, depth, layer: numeric(face.cpuLayer, numeric(face.layer)), order: i});
+      }
+
+      for (let i = 0; i < lastSigns.length; i++) {
+        const sign = lastSigns[i];
+        const center = cameraSpace([sign.x, sign.y, sign.z]);
+        if (!Number.isFinite(center[2]) || center[2] < NEAR || center[2] > numeric(sign.maxDistance, 80)) continue;
+        queue.push({sign, center, pos: screen(center), depth: center[2] + numeric(sign.depthBias, -.02), layer: numeric(sign.layer), order: lastFaces.length + i});
+      }
+      queue.sort((a, b) => a.layer - b.layer || b.depth - a.depth || a.order - b.order);
+      for (const entry of queue) {
+        if (entry.face) drawFace(entry);
+        else {
+          ctx.globalAlpha = 1;
+          drawSign(entry);
+        }
+      }
+      ctx.globalAlpha = 1;
+      return {width, height, ratio, count: queue.length};
+    }
+
+    return {available: Boolean(ctx), render, resize, project};
+  };
+})();
