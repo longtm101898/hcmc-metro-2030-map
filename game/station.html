@@ -37,18 +37,22 @@
       <canvas id="view-canvas" tabindex="0" aria-label="Khung cảnh ga 3D" aria-describedby="key-description"></canvas>
       <div class="fallback-scene" aria-hidden="true"><div class="fallback-arch"></div><span id="fallback-label">B1</span></div>
       <p id="fallback-note" class="fallback-note" hidden>Chế độ tham quan bằng chữ</p>
-      <div id="zone-stack" class="zone-stack">
-        <span id="zone-level" class="zone-level">B1</span>
-        <h2 id="zone-title" class="zone-title">Sảnh Bến Thành</h2>
-      </div>
       <div class="scene-shadow" aria-hidden="true"></div>
       <div class="target reticle" id="reticle" aria-hidden="true"></div>
       <div id="scene-steps" class="scene-steps" aria-hidden="true"></div>
-      <p id="b1-gallery-note" class="b1-gallery-note" hidden>Góc nhìn riêng · Không mô phỏng đường nối</p>
-      <div class="b1-view-controls" role="group" aria-label="Góc nhìn sảnh B1">
-        <button type="button" id="b1-overview" class="b1-overview" aria-label="Góc nhìn bố cục B1" aria-pressed="false" hidden>Bố cục B1</button>
-        <button type="button" id="b1-branches" class="b1-overview" aria-label="Góc nhìn các nhánh lối ra B1" aria-pressed="false" hidden>Nhìn nhánh lối ra</button>
-        <button type="button" id="b1-gallery" class="b1-overview" aria-pressed="false" hidden>Nhìn xuống ke</button>
+      <div class="zone-overlay">
+        <div class="zone-heading">
+          <div id="zone-stack" class="zone-stack">
+            <span id="zone-level" class="zone-level">B1</span>
+            <h2 id="zone-title" class="zone-title">Sảnh Bến Thành</h2>
+          </div>
+          <p id="b1-gallery-note" class="b1-gallery-note" hidden>Góc nhìn riêng · Không mô phỏng đường nối</p>
+        </div>
+        <div class="b1-view-controls" role="group" aria-label="Góc nhìn sảnh B1">
+          <button type="button" id="b1-overview" class="b1-overview" aria-label="Góc nhìn bố cục B1" aria-pressed="false" hidden>Bố cục B1</button>
+          <button type="button" id="b1-branches" class="b1-overview" aria-label="Góc nhìn các nhánh lối ra B1" aria-pressed="false" hidden>Nhìn nhánh lối ra</button>
+          <button type="button" id="b1-gallery" class="b1-overview" aria-pressed="false" hidden>Nhìn xuống ke</button>
+        </div>
       </div>
     </section>
     <section id="b1-route-panel" class="b1-route-panel" aria-label="Đi bộ đến các lối ra B1" hidden>

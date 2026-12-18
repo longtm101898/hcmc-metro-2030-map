@@ -21,9 +21,12 @@ h1{font-size:clamp(1.06rem,2.3vw,2.05rem);line-height:1.17;margin:2px 0 0;letter
 #view-canvas,.fallback-scene{position:absolute;inset:0;display:block;width:100%;height:100%}
 #view-canvas{touch-action:none;cursor:grab}
 #view-canvas:active{cursor:grabbing}
-.zone-stack{position:absolute;left:16px;top:16px;display:flex;align-items:center;gap:9px;padding:7px 11px 7px 7px;max-width:calc(100% - 32px);background:#112022e8;border:1px solid #a6d8c975;border-radius:12px;pointer-events:none}
+/* Keep viewport title and scope note in flow at larger text sizes. */
+.zone-overlay{position:absolute;inset:16px 12px 0;z-index:4;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.zone-heading{display:grid;justify-items:start;gap:4px;max-width:100%;margin-inline-start:4px;flex:0 0 auto}
+.zone-stack{display:flex;align-items:center;gap:9px;padding:7px 11px 7px 7px;max-width:100%;background:#112022e8;border:1px solid #a6d8c975;border-radius:12px;pointer-events:none}
 .zone-level{display:grid;place-items:center;min-width:29px;min-height:25px;background:#a6d8c9;color:#102b2a;padding:3px 5px;border-radius:6px;white-space:nowrap;font-size:.74rem;font-weight:900}
-.zone-title{margin:0;color:#f3f7f2;font-size:.82rem;font-weight:700}
+.zone-title{margin:0;overflow-wrap:anywhere;color:#f3f7f2;font-size:.82rem;font-weight:700}
 .scene-shadow{position:absolute;inset:auto 0 0;height:18%;background:linear-gradient(0deg,#08121471,transparent);pointer-events:none;z-index:-1}
 .reticle{position:absolute;left:50%;top:49%;width:8px;height:8px;transform:translate(-50%,-50%);border:1px solid #f5f2cf;border-radius:50%;box-shadow:0 0 0 2px #14202263;opacity:.75;pointer-events:none}
 .scene-steps{position:absolute;bottom:14px;right:16px;display:flex;gap:7px;padding:8px 9px;border-radius:999px;background:#112022dc;pointer-events:none}
@@ -57,7 +60,7 @@ h1{font-size:clamp(1.06rem,2.3vw,2.05rem);line-height:1.17;margin:2px 0 0;letter
 @media(max-width:680px){
   .shell{padding:max(11px,env(safe-area-inset-top)) max(11px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(11px,env(safe-area-inset-left))}
   .station-heading{gap:9px;margin-bottom:10px}.line-id{width:37px;height:39px;border-radius:11px;font-size:1.2rem}
-  .viewport{height:clamp(230px,calc(100dvh - 302px),580px);border-radius:16px}.zone-stack{left:9px;top:9px;max-width:calc(100% - 18px)}
+  .viewport{height:clamp(230px,calc(100dvh - 302px),580px);border-radius:16px}.zone-overlay{inset:9px 12px 0}.zone-heading{margin-inline-start:0}
   .console{display:grid;gap:7px;margin-top:8px}.mission{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:9px;border-radius:12px}
   .mission-text{padding:0 2px}.mission h2{margin:1px 0 2px}.mission p:not(.kicker){font-size:.77rem}
   .guide{width:100%;min-height:46px;padding:7px 11px}
@@ -79,16 +82,22 @@ h1{font-size:clamp(1.06rem,2.3vw,2.05rem);line-height:1.17;margin:2px 0 0;letter
 @media(max-width:680px){
   .b1-route-panel{grid-template-columns:minmax(0,1fr) auto auto;padding:5px 7px;gap:4px 5px}
   .b1-route-panel button,.b1-route-panel select{padding-inline:6px;font-size:.76rem}
-  [data-zone=concourse][data-scene="3d"] .viewport{height:clamp(222px,calc(100dvh - 418px),460px)}
+  [data-zone=concourse][data-scene="3d"] .viewport{height:clamp(222px,calc(100dvh - 418px),460px);min-height:min(290px,9rem)}
 }
 @media(max-width:350px){.b1-route-panel button,.b1-route-panel select{font-size:.70rem}}
-.b1-view-controls{position:absolute;z-index:4;right:12px;bottom:54px;left:12px;display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px;pointer-events:none}
-/* Within a public exit branch, keep the permanent B1 preview available
-   without laying its pill over local floor/tactile details. */
-[data-b1-view=walk][data-b1-branch]:not([data-b1-branch=""]) .b1-view-controls{top:11px;bottom:auto}
-@media(max-width:350px){[data-b1-view=walk][data-b1-branch]:not([data-b1-branch=""]) .b1-view-controls{top:53px}}
+.b1-view-controls{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px;pointer-events:none;flex:0 0 auto;margin-block:auto 54px}
+/* In an exit branch the gallery pill sits clear of floor details and can
+   wrap below the title at larger text sizes. In the gallery the return
+   stays separate from the title and from the scope notice above it. */
+[data-b1-view=walk][data-b1-branch]:not([data-b1-branch=""]) .zone-overlay{flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;align-content:flex-start}
+[data-b1-view=walk][data-b1-branch]:not([data-b1-branch=""]) .b1-view-controls{margin:0 0 0 auto;max-width:100%}
+/* A separate look into B2 is not a step on the guided walk. Restore
+   steps upon returning, without competing for space with the close button. */
+[data-b1-view=gallery] .wf-trail{display:none}
+[data-scene=fallback] .zone-overlay{position:relative;inset:auto;display:block;align-self:stretch}
+[data-scene=fallback] .b1-view-controls{display:none}
 .b1-overview{pointer-events:auto;min-height:44px;max-width:100%;padding:5px 12px;border-radius:12px;background:#112022f2;color:#fff1b3;border:1px solid #fcdf9c;font-weight:700;font-size:.8rem;line-height:1.15;box-shadow:0 3px 12px #11202277}
-.b1-gallery-note{position:absolute;z-index:4;top:54px;left:12px;max-width:calc(100% - 24px);margin:0;padding:4px 8px;border-radius:7px;background:#142022eb;color:#f7f3df;font-size:.72rem;line-height:1.22;pointer-events:none}
+.b1-gallery-note{max-width:100%;margin:0;padding:4px 8px;border-radius:7px;background:#142022eb;color:#f7f3df;font-size:.72rem;line-height:1.22;overflow-wrap:anywhere;pointer-events:none}
 .b1-gallery-note[hidden],.b1-overview[hidden],[data-b1-view=gallery] .reticle{display:none}.b1-overview[aria-pressed=true]{color:#142022;background:#fff0bb}
 .b1-overview:focus-visible,.b1-sources a:focus-visible{outline:2px solid #ffe289;outline-offset:3px}
 .b1-sources a{color:#ffdf9a}
