@@ -107,6 +107,10 @@
     face(layer,[[lo,bot,far],[lo,bot,near],[lo,top,near],[lo,top,far]],'#52726c',wall);
   }
 
+  // Looking down means a solid upper floor always occludes lower geometry
+  // along the same ray. Depth sort only within each group, otherwise the
+  // average depth of a long slab lets far column tops poke through it.
+  const paintBand={reserve:0,B2:1,atrium:2,B1:3,daylight:4,G:5};
   const enabled = {G:true,B1:true,B2:true,reserve:true};
   const layerText = {G:'G, mặt đất',B1:'B1, sảnh',B2:'B2, ke đảo',reserve:'B3 đến B4, lớp minh họa'};
   const visibleLayer = l => l==='atrium' ? enabled.B1&&enabled.B2 : l==='daylight' ? enabled.G&&enabled.B1 : enabled[l];
@@ -153,16 +157,16 @@
       if (!visibleLayer(f.layer)) continue;
       const poly = sectionFace(f.polygon,axis,edge).map(project);
       if (poly.length<3)continue;
-      drawn.push({f,poly,d:poly.reduce((z,p)=>z+p.d,0)/poly.length+f.bias});
+      drawn.push({f,poly,band:paintBand[f.layer],d:poly.reduce((z,p)=>z+p.d,0)/poly.length+f.bias});
     }
     for(const {layer,a,b,c,d,top,bot} of solids){
       if(!visibleLayer(layer)||edge<=(axis===2?c:a)||edge>=(axis===2?d:b))continue;
       const cap=axis===2?[[a,bot,edge],[b,bot,edge],[b,top,edge],[a,top,edge]]
         :[[edge,bot,c],[edge,bot,d],[edge,top,d],[edge,top,c]];
       const poly=cap.map(project),fill=layer==='atrium'?'#c6ac83':layer==='B2'?'#57847e':'#83a99b';
-      drawn.push({f:{fill,stroke:'#254344',opacity:1},poly,d:poly.reduce((sum,p)=>sum+p.d,0)/4+.04});
+      drawn.push({f:{fill,stroke:'#254344',opacity:1},poly,band:paintBand[layer],d:poly.reduce((sum,p)=>sum+p.d,0)/4+.04});
     }
-    drawn.sort((a,b)=>a.d-b.d);
+    drawn.sort((a,b)=>a.band-b.band || a.d-b.d);
     const fragment=document.createDocumentFragment();
     for(const {f,poly} of drawn){
       const attrs={points:poly.map(p=>pt(p).map(v=>v.toFixed(2)).join(',')).join(' '),fill:f.fill,stroke:f.stroke,'stroke-width':'.8','stroke-linejoin':'round',opacity:f.opacity};
