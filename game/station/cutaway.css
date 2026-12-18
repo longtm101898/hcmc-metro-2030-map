@@ -1,0 +1,52 @@
+.station-view-mode{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 7px;width:max-content;max-width:100%;padding:3px;background:#102629;border:1px solid #42635e;border-radius:13px}
+.station-view-mode button,.cutaway-tools button{min-height:44px;min-width:44px;padding:5px 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:#e8f0ec;font-size:.8rem;font-weight:730;line-height:1.2;text-align:center;overflow-wrap:anywhere}
+.station-view-mode button[aria-disabled=true]{cursor:wait;opacity:.63}
+.station-view-mode button[aria-pressed=true],.cutaway-tools button[aria-pressed=true]{background:#cdece2;color:#133638;border-color:#b2ded3}
+[data-station-mode=cut] :is(#station-walkthrough,#b1-route-panel,.console,#ground-open,#reset-button){display:none!important}
+.station-cutaway{min-width:0;border:1px solid #547169;border-radius:20px;padding:clamp(10px,2.2vw,22px);background:#13292b;box-shadow:0 16px 40px #060e1175}
+.cutaway-header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin-bottom:10px}
+.cutaway-header h2{margin:3px 0 0;font-size:clamp(1.1rem,2.2vw,1.65rem);line-height:1.15;letter-spacing:-.02em;overflow-wrap:anywhere}
+.cutaway-scope{padding:5px 8px;border:1px solid #877750;border-radius:7px;background:#292b25;color:#ffe8ae;font-size:.69rem;font-weight:700;line-height:1.25}
+.cutaway-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,16rem);gap:10px}
+.cutaway-figure{min-width:0;margin:0;padding:5px;border:1px solid #3d625d;border-radius:12px;background:radial-gradient(ellipse at 50% 23%,#254747,#10272b 82%)}
+.cutaway-model{display:block;width:100%;height:auto;max-height:min(58vh,560px);min-height:150px;cursor:grab;touch-action:pan-y;border-radius:8px}
+.cutaway-model:active{cursor:grabbing}
+.cutaway-model:focus-visible,.cutaway-tools input:focus-visible{outline:3px solid #9fe9d4;outline-offset:1px}
+.cutaway-model text{font:800 21px system-ui,sans-serif;fill:#122729}
+.cutaway-model .cutaway-caption{font-size:14px}
+.cutaway-figure figcaption,.cutaway-figure>p{margin:0;padding:5px 8px 8px;color:#d1e9e2;font-size:.76rem;line-height:1.42}
+.cutaway-controls{display:flex;flex-direction:column;min-width:0;gap:6px}
+.cutaway-tools{display:grid;gap:4px;min-width:0;margin:0;padding:5px 7px 7px;border:1px solid #3e625c;border-radius:10px;background:#182f32;color:#f1f6f1}
+.cutaway-tools legend{padding-inline:4px;color:#c6eadc;font-size:.78rem;font-weight:780}
+.cutaway-tools button{width:100%;border-color:#37514e}
+.cutaway-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.cutaway-range{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px;padding:3px 3px 0;font-size:.78rem;line-height:1.2}
+#cutaway-depth{width:100%;min-width:0;min-height:44px;margin:0;accent-color:#cdece2}
+.cutaway-layers label{display:grid;grid-template-columns:auto minmax(2.6em,auto) minmax(0,1fr);align-items:center;gap:5px;min-height:44px;padding:4px 3px;color:#e7f3ec;font-size:.75rem;line-height:1.15;cursor:pointer;border-radius:6px}
+.cutaway-layers label:hover{background:#223f41}
+.cutaway-layers input{accent-color:#aadecd;width:17px;height:17px;margin:0}
+.cutaway-layers label span{overflow-wrap:anywhere}
+.cutaway-evidence{margin:7px 0 0;color:#d1e9e2;font-size:.76rem;line-height:1.42}
+.cutaway-evidence summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:720}
+.cutaway-evidence summary::before{content:"▸";margin-right:.45em}
+.cutaway-evidence[open] summary::before{content:"▾"}
+.cutaway-evidence a{color:#ffe2a0}
+.cutaway-evidence p{margin:0 0 .55em}
+.cutaway-evidence ul{margin:.4em 0;padding-inline-start:1.2em}
+@media(max-width:680px){
+  .station-view-mode{margin-block-end:5px;width:100%;padding:2px;gap:3px}
+  .station-view-mode button{flex:1}
+  .cutaway-workspace{grid-template-columns:minmax(0,1fr)}
+  .cutaway-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  .cutaway-model{max-height:none;min-height:0}
+  .cutaway-model text{font-size:25px}
+  .cutaway-model .cutaway-caption{display:none}
+  .cutaway-layers label{grid-template-columns:auto minmax(0,1fr)}
+  .cutaway-layers label span{grid-column:2}
+  .station-cutaway{border-radius:14px}
+}
+@media(max-width:330px){.cutaway-controls{grid-template-columns:minmax(0,1fr)}}
+@media(forced-colors:active){
+  .station-view-mode button[aria-pressed=true],.cutaway-tools button[aria-pressed=true]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight}
+  .cutaway-model{forced-color-adjust:none}
+}

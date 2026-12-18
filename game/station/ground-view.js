@@ -13,6 +13,23 @@
     const viewport=canvas?.parentElement;
     if(!open||typeof dialog?.showModal!=='function'||!viewport)return;
     let renderer,initialized=false,frame=0,variant='1',pulse=0,motionStarted=0,lastPulse=0;
+    let orbit=0,pitch=0,drag=null;
+    const orbitControls=dialog.querySelector('.ground-orbit');
+    const resetView=()=>{orbit=0;pitch=0;};
+    function orbitView(camera){
+      if(!orbit&&!pitch)return camera;
+      const initial=camera.yaw??0,r=key==='ground'?5.5:2.65;
+      const yaw=initial+orbit, tilt=(camera.pitch??0)+pitch;
+      return {...camera,yaw,pitch:tilt,
+        x:(camera.x??0)+r*(Math.sin(initial)-Math.sin(yaw)),
+        z:(camera.z??0)+r*(Math.cos(initial)-Math.cos(yaw))};
+    }
+    function rotate(dy,dp=0){
+      const max=key==='ground'?.275:.18;
+      orbit=Math.min(max,Math.max(-max,orbit+dy));
+      pitch=Math.min(.16,Math.max(-.16,pitch+dp));
+      schedule();
+    }
     const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
     const boards=new Map();
     const label=dialog.querySelector('#exit-caption');
@@ -36,6 +53,7 @@
         if(renderer?.available){
           const mode=renderer.engine||'canvas-projection';
           dialog.dataset.groundEngine=mode;
+          if(orbitControls)orbitControls.hidden=mode==='text';
           if(mode==='text')return;
           if(!boards.has(variant))boards.set(variant,build(variant));
           const board=boards.get(variant);
@@ -43,7 +61,7 @@
             const elapsed=motionStarted?performance.now()-motionStarted:Infinity;
             const animate=key==='exit'&&variant==='1'&&mode==='webgl-lighting'&&board.scene.escalator&&
               elapsed<3000&&!document.hidden&&!reduce.matches&&app.dataset.motion!=='reduced';
-            renderer.render(board.scene,board.camera,{stepPhase:animate?elapsed%610/610:0});
+            renderer.render(board.scene,orbitView(board.camera),{moving:Boolean(drag),stepPhase:animate?elapsed%610/610:0});
             if(animate&&!pulse){
               const tick=now=>{
                 pulse=0;
@@ -58,12 +76,35 @@
         }
       }catch(_){renderer=null;}
       dialog.dataset.groundEngine='text';
+      if(orbitControls)orbitControls.hidden=true;
     }
     const schedule=()=>{if(dialog.open&&!frame)frame=requestAnimationFrame(paint);};
+    orbitControls?.addEventListener('click',event=>{
+      const button=event.target.closest('button[data-orbit]');
+      if(!button)return;
+      if(button.dataset.orbit==='reset'){resetView();schedule();}
+      else rotate(button.dataset.orbit==='left'?-.11:.11);
+    });
+    canvas.addEventListener('pointerdown',event=>{
+      if(!dialog.open||event.button!==0||!event.isPrimary||dialog.dataset.groundEngine==='text')return;
+      drag={id:event.pointerId,x:event.clientX,y:event.clientY,touch:event.pointerType==='touch'};
+      canvas.setPointerCapture?.(event.pointerId);
+    });
+    canvas.addEventListener('pointermove',event=>{
+      if(event.pointerId!==drag?.id)return;
+      const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+      drag.x=event.clientX;drag.y=event.clientY;
+      if(drag.touch&&Math.abs(dx)<Math.abs(dy))return; // mobile dialog can still scroll
+      rotate(-dx*.004,drag.touch?0:dy*.004);
+    });
+    for(const kind of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(kind,event=>{
+      if(event.pointerId===drag?.id){drag=null;schedule();}
+    });
     for(const button of selectors)button.addEventListener('click',()=>{
       const next=button.dataset.variant;
       if(next===variant||!captions[next])return;
       variant=next;
+      resetView();
       motionStarted=performance.now();
       lastPulse=0;
       if(pulse){cancelAnimationFrame(pulse);pulse=0;}
@@ -86,6 +127,7 @@
     open.addEventListener('click',()=>{
       if(dialog.open||open.hidden||open.disabled)return;
       dialog.showModal();
+      resetView();
       motionStarted=performance.now();
       lastPulse=0;
       schedule();
@@ -99,6 +141,8 @@
       else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
     });
     dialog.addEventListener('close',()=>{
+      if(drag&&canvas.hasPointerCapture?.(drag.id))canvas.releasePointerCapture(drag.id);
+      drag=null;
       if(frame){cancelAnimationFrame(frame);frame=0;}
       if(pulse){cancelAnimationFrame(pulse);pulse=0;}
       if(open.isConnected&&!open.hidden&&!open.disabled)open.focus({preventScroll:true});

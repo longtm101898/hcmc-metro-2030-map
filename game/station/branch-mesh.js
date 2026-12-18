@@ -86,18 +86,52 @@
       // than painting the whole side white or adding a fictitious rail.
       face([[t-side*.054,.401,d],[t-side*.054,.409+rise,D],[t-side*.054,.449+rise,D],[t-side*.054,.445,d]],'#dbe2da',3);
     }
-    function upperCut(l,r,D,rise){
-      // Read as a cropped upper landing instead of stair treads striking a
-      // flat wall. This shadowed recess stops at the model boundary.
-      const d=end-.026, y=.02+rise, top=H-.15;
-      flat(l,r,D,d,y,'#a1a9a0',2);
-      // Pale light at the cropped edge suggests a continuing rise, without
-      // rendering a traversable doorway or claiming where the route leads.
-      across(l+.015,r-.015,y,top,d,'#d0cfc1',12);
-      face([[l,y,d-.048],[r,y,d-.048],[r,y+.19,d],[l,y+.14,d]],'#9ba79c',2);
-      across(l-.035,r+.035,top,top+.045,d-.034,'#b0bcb0',3);
-      face([[l,y,d-.075],[l,top,d-.075],[l+.08,top,d],[l+.07,y,d]],'#a4afa3',2);
-      face([[r-.08,y,d],[r-.08,top,d],[r,top,d-.075],[r,y,d-.075]],'#aab5a8',2);
+    function upperCut(l,r,D,rise,{edge=1}={}){
+      // A short, entirely scenic landing, with an offset return and indirect
+      // daylight on its floor/soffit. The terminal wall remains opaque
+      // behind it. Neither this landing nor the implied continuation is walkable.
+      const d=end-.026,y=.02+rise,top=H-.10,span=r-l;
+      const corner=edge>0?r-span*.29:l+span*.29;
+      const [nearSide,farSide]=edge>0?[l,corner]:[corner,r];
+      const [brightL,brightR]=edge>0?[corner,r]:[l,corner];
+      const faceDepth=D+(d-D)*.53;
+      flat(l,r,D,d,y,'#b0b8ad',2);
+      flat(brightL,brightR,faceDepth,d,y+.004,'#ced4c5',12);
+      flat(brightL,brightR,d-.10,d,y+.007,'#d3dfd4',12);
+      across(nearSide,farSide,y,top,faceDepth,'#abb5aa',2);
+      across(nearSide+.02,farSide-.02,y+.045,top-.04,faceDepth-.007,'#b2bcb1',2);
+      along(corner,faceDepth,d,y,top,'#a5b3a8',2);
+      // The far patch is a wall catching light from above, not a
+      // self-emissive doorway and not a sightline to the surface.
+      const colors=['#b4c1b5','#c2cdc1','#cedacf','#dde6dc'];
+      for(let i=0;i<colors.length;i++){
+        const Y=y+(top-y)*i/colors.length;
+        across(brightL,brightR,Y,y+(top-y)*(i+1)/colors.length,d,colors[i],12);
+      }
+      flat(l,r,faceDepth,d,top,'#c9d2c6',12);
+      flat(brightL,brightR,d-.115,d,top-.005,'#e2e7dc',5);
+      across(l,r,top,top+.05,faceDepth-.01,'#c0c8bc',3);
+      // Small bounced highlight spills onto the landing, not the treads.
+      flat(brightL,brightR,D+.04,faceDepth,y+.008,'#b8c8bc',2);
+    }
+    function liftReference(){
+      // HURC confirms a lift at Exit 1. This is a shallow illustrated
+      // amenity reference against the side cladding, not a lift shaft,
+      // accessible route model, or statement of its true door location.
+      const t=-w+.044,d=start+.94,D=d+1.12;
+      along(t,d,D,.032,2.292,'#9eaeac',3);
+      along(t+.008,d+.060,D-.06,.039,2.19,'#536466',3);
+      for(const [lo,hi] of [[d+.09,d+.55],[d+.567,D-.09]]){
+        along(t+.013,lo,hi,.050,2.155,'#acbab9',3);
+        along(t+.018,lo+.073,Math.min(lo+.122,hi),.06,2.13,'#c6d0cc',3);
+      }
+      along(t+.018,d+.503,d+.620,2.193,2.252,'#263535',6);
+      along(t+.021,d-.18,d-.105,1.01,1.18,'#738788',3);
+      along(t+.028,d-.162,d-.125,1.088,1.117,'#e6e0af',5);
+      along(t-.004,d-.215,D+.145,2.36,2.70,'#123458',3);
+      const [x,Y,z]=P([t+.015,2.53,(d+D)/2-.028]);
+      g.sign(x,Y,z,'Thang máy',.15,{width:1.30,height:.26,color:'#f8f4e9',
+        yaw:Math.PI,frontOnly:true,secondary:'Elevator · Minh họa',maxPx:15,minPx:2});
     }
     function stairs(l,r,d,D,n,rise,escalator=false){
       const run=(D-d)/n, h=rise/n, base=.02;
@@ -168,7 +202,7 @@
     }
     const h=H-.07;
     if(number===1){
-      const d=start+.37,D=end-.15,rise=Math.min(1.24,h-1.8);
+      const d=start+.37,D=end-.51,rise=Math.min(1.24,h-1.8);
       const stairL=-Math.min(w-.24,2.16),stairR=.18,escL=.37,escR=Math.min(w-.23,1.63);
       tiledEnd();
       warningPad(stairL+.035,stairR-.038,d-.31,d-.07);
@@ -176,21 +210,27 @@
       stairs(stairL,stairR,d,D,8,rise);
       stairs(escL,escR,d+.027,D,10,rise,true);
       upperCut(stairL,escR,D,rise);
+      liftReference();
       // Broad granite fixed flight, one visibly slimmer escalator with
       // polished body and dark handrails; only the local mouth is modeled.
       pier(-2.02,start+.26,.26,H-.004);
-      plaque(-2.03,1.70,start-.018,1,.57);
+      // The badge and blade sit beside, not over, the stair mouth.
+      const badge=-Math.min(w-.46,2.77), signD=start-.018;
+      across(badge-.055,badge+.055,.025,1.28,signD+.018,'#909d97',3);
+      along(badge+.054,signD+.017,signD+.105,.025,1.28,'#657773',3);
+      flat(badge-.16,badge+.16,signD-.06,signD+.17,.034,'#8e9b95',3);
+      plaque(badge,1.70,signD,1,.57);
       overhead(-.31,Math.min(h-.26,2.68),start+.38,'Lối ra 1','Exit 1',2.14);
       combPlate(escL+.012,escR-.012,d-.29,d+.018);
       polishedStart(escL-.025,d+.027,D,rise,-1);
       polishedStart(escR+.025,d+.027,D,rise,1);
     } else if(number===2){
-      const throat=Math.min(w-.14,1.23),d=start+.95,D=end-.086;
+      const throat=Math.min(w-.14,1.23),d=start+.95,D=end-.37;
       tiledEnd(true);
       tactileGuide(-.57,Math.max(.25,start-4.53),d-.30,.162);
       warningPad(-throat+.02,throat-.02,d-.305,d-.014);
       stairs(-throat,throat,d,D,7,1.03);
-      upperCut(-throat,throat,D,1.03);
+      upperCut(-throat,throat,D,1.03,{edge:-1});
       plaque(-w+.34,1.68,start+.11,2,.51);
       overhead(.55,Math.min(h-.20,2.54),start+.40,'Lối ra 2','Exit 2',1.42);
       // The wall has framed panels in the actual photo. These neutral
@@ -214,12 +254,21 @@
       for(let i=0;i<3;i++)bins(-w+.31+i*.31,end-.32);
     } else if(number===6){
       const w2=Math.min(w-.20,1.04),l=-w2+.29,r=w2+.34;
-      const d=start+.31,D=end-.105,rise=Math.min(1.48,h-1.79);
+      const d=start+.31,D=end-.425,rise=Math.min(1.48,h-1.79);
       tiledEnd();
-      for(const t of [l-.08,r+.08]){
-        along(t,d-.063,end,.024,h-.2,'#c1c5bd');
-        for(let y=.27;y<h-.43;y+=.47)along(t-(t<0?-.007:.007),d+.006,end,y,y+.009,'#92978c',3);
+      const litSide=l-.08,otherSide=r+.08;
+      for(const t of [litSide,otherSide]){
+        along(t,d-.063,end,.024,H,'#c1c5bd');
+        for(let y=.27;y<H-.18;y+=.47)along(t+(t<0?.007:-.007),d+.006,end,y,y+.009,'#a2aba1',3);
+        across(t-.018,t+.018,.024,H,d-.067,'#b0b9ac',3);
       }
+      // Close the narrow scenic recess behind the sign. A slim warm
+      // luminaire, stone backing and floor bounce replace the unlit void.
+      across(-w+.025,litSide-.01,.023,H,end-.085,'#b9c0b5',2);
+      along(litSide-.012,d+.13,end-.093,.12,H-.025,'#c5cbc0',12);
+      flat(-w+.055,litSide-.060,d+.14,end-.10,H-.017,'#d8dbd0',12);
+      flat(-w+.16,litSide-.17,d+.36,end-.33,H-.025,'#eee8d8',5);
+      flat(-w+.10,litSide-.044,d+.57,end-.105,.008,'#babfb1',2);
       warningPad(l+.017,r-.017,d-.30,d-.012);
       stairs(l,r,d,D,10,rise);
       upperCut(l,r,D,rise);

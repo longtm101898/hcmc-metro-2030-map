@@ -256,9 +256,78 @@
       xy(x+.053,.102,x+1.096,2.209,liftZ+.133,'#76909259',4);
       xy(x+.024,.08,x+.059,2.233,liftZ+.147,'#aabbb8',3);
     }
-    xy(-2.96,2.49,2.96,2.92,liftZ+.16,'#293949',2);
-    xy(-2.53,2.58,-2.15,2.83,liftZ+.171,'#e1b448',5);
-    xy(2.15,2.58,2.53,2.83,liftZ+.171,'#c8aa53',5);
+    // Passenger-visible lift fascia, not a navigable lift or inferred shaft.
+    // Original icon and bilingual legend replace the two blank yellow tabs.
+    const liftBoardZ=liftZ+.21;
+    box(-1.68,2.50,liftZ+.15,3.36,.58,.052,['#27364a','#33465a','#4f6068'],2);
+    sign(.18,2.79,liftBoardZ,'Thang máy',.24,{width:2.58,height:.55,bg:'#f2cc5e',
+      color:'#232b2e',secondary:'Elevator',yaw:Math.PI,frontOnly:true,minPx:3.4});
+    xy(-1.05,2.535,-.61,3.045,liftBoardZ+.002,'#343e46',5);
+    // Use simple polygons so the icon doesn't depend on an emoji font.
+    xy(-.986,2.636,-.683,2.919,liftBoardZ+.006,'#ffda70',5);
+    xy(-.963,2.656,-.706,2.897,liftBoardZ+.010,'#343e46',5);
+    xy(-.847,2.667,-.823,2.809,liftBoardZ+.014,'#ffda70',5);
+    face([[-.941,2.782,liftBoardZ+.015],[-.887,2.833,liftBoardZ+.015],[-.834,2.782,liftBoardZ+.015]],'#ffda70',5);
+    face([[-.835,2.753,liftBoardZ+.015],[-.78,2.701,liftBoardZ+.015],[-.727,2.753,liftBoardZ+.015]],'#ffda70',5);
+
+    // Hitachi's passenger-facing blue/white livery and three cars. This
+    // stationary set has no timing, machinery or operational behavior.
+    // The scene compresses length along the rails; real set length 61.5 m
+    // is reference context, not a claim that these are as-built coordinates.
+    const carTrack=R+1.36, carHalf=.93, carL=16.36, carGap=.24, carA=-8.25;
+    const carBlue='#1260a7', carLight='#e3e9e7', carGlass='#2e4d60';
+    const carSide=carTrack-carHalf;
+    function carSideBand(x,y0,y1,a,b,col,mat){yz(y0,a,y1,b,x,col,mat);}
+    function trainNose(z,s){
+      const end=z+s*.43;
+      const point=(dx,y,t)=>[carTrack+dx,y,z+(end-z)*t];
+      // Rounded, slightly raked nose; construct from broad planes rather
+      // than texture decals or high-density circles.
+      face([point(-carHalf,-.43,0),point(-.77,-.43,1),point(-.77,1.39,1),point(-carHalf,1.57,0)],carLight,3);
+      face([point(carHalf,-.43,0),point(.77,-.43,1),point(.77,1.39,1),point(carHalf,1.57,0)],carLight,3);
+      face([point(-.77,1.39,1),point(.77,1.39,1),point(.64,1.78,.20),point(-.64,1.78,.20)],carLight,3);
+      xy(carTrack-.77,-.43,carTrack+.77,1.39,end,carLight,3);
+      const fz=end+s*.008;
+      xy(carTrack-.66,.49,carTrack+.66,1.26,fz,carBlue,3);
+      face([[carTrack-.63,.75,fz+s*.006],[carTrack+.63,.75,fz+s*.006],[carTrack+.51,1.22,fz+s*.006],[carTrack-.51,1.22,fz+s*.006]],'#243e50',3);
+      xy(carTrack-.62,.33,carTrack-.44,.40,fz+s*.011,'#f7f0d7',5);
+      xy(carTrack+.44,.33,carTrack+.62,.40,fz+s*.011,'#f7f0d7',5);
+    }
+    for(let i=0;i<3;i++){
+      const a=carA+i*(carL+carGap),b=a+carL;
+      // Window and door faces are short repeated strips for stable Canvas
+      // painter ordering; WebGL places them in one cached solid mesh.
+      xz(carSide,a,carTrack+carHalf,b,-.44,'#333e45',3);
+      xz(carSide,a,carTrack+carHalf,b,1.65,'#c2ccc9',3);
+      xz(carTrack-.73,a,carTrack+.73,b,1.78,carLight,3);
+      for(const side of [-1,1]){
+        const x=carTrack+side*carHalf;
+        face([[x,1.65,a],[carTrack+side*.73,1.78,a],[carTrack+side*.73,1.78,b],[x,1.65,b]],'#d2dcda',3);
+        for(let q=a;q<b-.01;q+=2.04){
+          const t=Math.min(q+2.04,b);
+          carSideBand(x,-.44,1.65,q,t,carLight,3);
+          carSideBand(x+side*.004,-.28,.07,q,t,'#556975',3);
+          carSideBand(x+side*.005,.13,.49,q,t,carBlue,3);
+          carSideBand(x+side*.004,1.47,1.55,q,t,'#1f74b0',3);
+          if(t-q<.73)continue;
+          const door=Math.round((q-a)/2.04)%2===1;
+          if(door){
+            carSideBand(x+side*.011,.04,1.418,q+.37,t-.35,'#9eafb3',3);
+            carSideBand(x+side*.014,.53,1.292,q+.46,t-.44,carGlass,3);
+            carSideBand(x+side*.017,.12,1.418,(q+t)*.5-.016,(q+t)*.5+.015,'#3c5260',3);
+          }else{
+            carSideBand(x+side*.011,.57,1.347,q+.17,t-.19,'#96aab2',3);
+            carSideBand(x+side*.014,.629,1.294,q+.23,t-.25,carGlass,3);
+            carSideBand(x+side*.017,1.159,1.204,q+.24,t-.26,'#b2c8c635',4);
+          }
+        }
+      }
+      if(i===0)trainNose(a,-1);else xy(carTrack-.80,-.33,carTrack+.80,1.62,a,'#46545b',3);
+      if(i===2)trainNose(b,1);else{
+        xy(carTrack-.80,-.33,carTrack+.80,1.62,b,'#46545b',3);
+        box(carTrack-.68,-.23,b,.1+1.26,1.69,carGap,['#263138','#37454b','#4b585d'],3);
+      }
+    }
 
     // Frosted platform doors with measured-sense depth, repeating slim bright
     // frames and subdued interior beyond. Nothing is inferred about hardware.
@@ -271,7 +340,10 @@
         yz(.12,z,2.71,t,at(1.87),'#1e282d',2);
         yz(.225,z+.15,1.045,t-.105,at(1.75),'#435153',3);
         yz(1.22,z+.11,1.37,t-.10,at(1.73),'#293e63',3);
-        yz(.23,z+.11,2.46,t-.09,at(.054),k%2?'#3e4c56bc':'#43515abe',10);
+        // Retain the dark falloff and full door frames; the train-side
+        // glazing lets the blue waist stripe read as an object behind it.
+        const trainBay=side>0&&t>carA&&z<carA+3*carL+2*carGap;
+        yz(.23,z+.11,2.46,t-.09,at(.054),trainBay?'#52687971':k%2?'#3e4c56bc':'#43515abe',10);
         yz(.075,z,.22,t,at(.023),'#565a57',3);
         yz(2.48,z,2.745,t,at(.008),'#252b2c',3);
         yz(2.298,z+.10,2.37,t-.10,at(.047),'#cfd3ca',3);
@@ -303,6 +375,25 @@
           yz(3.025,z+.08,3.105,t-.080,at(-.052),'#e9e9e1',2);
           yz(3.050,z+.104,3.059,t-.104,at(-.062),'#87a2bc',5);
           for(let q=z+.17;q<t-.13;q+=.135)yz(3.044,q,3.066,q+.011,at(-.065),'#486ca5',5);
+        }
+        if(side>0&&[4,8,12].includes(k)){
+          // Schematic header line, not a route map that can be used at the station.
+          const lineZ=mid-(t-z)*.36,lineEnd=mid+(t-z)*.36;
+          yz(3.020,lineZ-.045,3.202,lineEnd+.045,at(-.084),'#e6ece7',5);
+          yz(3.096,lineZ,3.121,lineEnd,at(-.087),'#1a62a5',5);
+          for(let i=0;i<7;i++){
+            const q=lineZ+(lineEnd-lineZ)*i/6;
+            yz(3.072,q-.012,3.145,q+.012,at(-.092),i===0?'#e9ae48':'#40638b',5);
+          }
+        }
+        if(trainBay&&k%2===0&&z>-.4&&z<21){
+          // Separate original queue chevrons sit inboard of the tactile strip.
+          for(const q of [mid-.26,mid+.26]){
+            const x=ex-.99,y=.017;
+            face([[x,y,q],[x-.29,y,q-.105],[x-.29,y,q-.042],[x-.17,y,q],
+                  [x-.29,y,q+.042],[x-.29,y,q+.105]],'#2f718e',7);
+            xz(x-.55,q-.046,x-.405,q+.046,y,'#d1a245',7);
+          }
         }
         yz(3.262,z,3.313,t,at(-.012),'#b6c2b8',3);
       }
@@ -408,14 +499,23 @@
       for(const x of [-4.18,4.16])box(x-.04,.014,z,.075,y+.072,.075,['#173870','#142c56','#495e86'],3);
       box(-4.18,y+.14,z,8.42,.16,.095,['#234b96','#163165','#45619e'],2);
     }
-    signBeam(flightStart-.88,2.87);
-    sign(0,2.896,flightStart-.905,'↑  Lối ra',.24,{height:.47,width:3.52,bg:'#ffcf37',color:'#282a26',secondary:'Exit',secondaryColor:'#252925',yaw:0,frontOnly:true});
-    sign(-3.5,2.895,flightStart-.907,'Thang cuốn →',.154,{width:1.30,height:.43,bg:'#ffcf37',color:'#282a26',secondary:'Escalator',yaw:0,frontOnly:true});
-    sign(3.52,2.895,flightStart-.909,'← Lối lên',.16,{width:1.24,height:.43,bg:'#ffcf37',color:'#282a26',secondary:'Concourse',yaw:0,frontOnly:true});
-    signBeam(16.10,3.03);
-    sign(0,3.041,16.214,'Đi Bến xe Suối Tiên',.20,{width:4.43,height:.42,bg:'#204b99',color:'#f1f4f1',secondary:'To Suoi Tien Terminal',yaw:Math.PI,frontOnly:true});
-    sign(-3.59,3.042,16.216,'Thang máy',.145,{width:1.17,height:.40,bg:'#fed14b',color:'#232725',secondary:'Elevator',yaw:Math.PI,frontOnly:true});
-    sign(3.60,3.042,16.216,'Thang máy',.145,{width:1.17,height:.40,bg:'#fed14b',color:'#232725',secondary:'Elevator',yaw:Math.PI,frontOnly:true});
+    const beamZ=15.71,beamY=2.88,frontZ=beamZ-.026,backZ=beamZ+.119;
+    signBeam(beamZ,beamY);
+    // On the upper lookout the old x=-3.50 end plaque overlapped the
+    // column centred at (-3.71,16.25). Tighten the legend, not the columns.
+    function waymark(x,z,vn,en,w,yaw=0){sign(x,beamY,z,vn,.166,{width:w,height:.418,
+      bg:'#ffcf37',color:'#282a26',secondary:en,secondaryColor:'#252925',yaw,frontOnly:true});}
+    sign(0,beamY,frontZ,'↑  Lối ra',.24,{height:.458,width:2.62,bg:'#ffcf37',color:'#282a26',secondary:'Exit',secondaryColor:'#252925',yaw:0,frontOnly:true});
+    waymark(-2.49,frontZ,'Thang cuốn →','Escalator',1.45);
+    waymark(2.31,frontZ,'← Lối lên','Concourse',1.31);
+    sign(0,beamY,backZ,'Đi Bến xe Suối Tiên',.195,{width:3.02,height:.43,bg:'#204b99',color:'#f1f4f1',secondary:'To Suoi Tien Terminal',yaw:Math.PI,frontOnly:true});
+    waymark(-2.31,backZ,'Thang máy','Elevator',1.27,Math.PI);
+    waymark(2.25,backZ,'Thang máy','Elevator',1.19,Math.PI);
+    // Passenger-information display is intentionally timeless and labelled.
+    for(const x of [3.14,3.97])box(x,beamY+.011,beamZ+.020,.028,.15,.032,['#4d5559','#596265','#666b6a'],3);
+    box(3.02,beamY-.39,beamZ-.028,1.12,.42,.077,['#263133','#353e42','#424e51'],3);
+    sign(3.58,beamY-.18,beamZ-.042,'Tuyến 1',.142,{width:1.10,height:.37,bg:'#2b3033',
+      color:'#ffcb67',secondary:'Mô phỏng',secondaryColor:'#fff1bc',yaw:0,frontOnly:true,minPx:4});
     // Public labels at both regular platform edges; no imported logos or maps.
     const pose=(x,y,z,yaw,pitch,fov,horizontalFov,centerY=.50)=>({x,y,z,yaw,pitch,fov,horizontalFov,centerY});
     const bottom=pose(.26,1.63,14.88,Math.PI,-.015,.94,1.28);
@@ -457,7 +557,7 @@
           {id:'screen-doors',label:'Xem cửa chắn ke ga',pose:platformSide},
         ],
         photoPose:platformPhoto,
-        desc:'Bạn đang ở giữa hai dãy cửa chắn ke ga. Có thể nhìn lại cụm thang vừa đi xuống hoặc nhìn dọc sân ga.',
+        desc:'Bạn đang ở giữa hai dãy cửa chắn ke ga. Đoàn tàu Tuyến 1 đỗ trong cảnh minh họa; bảng mô phỏng không báo giờ thật.',
       },
     };
   };

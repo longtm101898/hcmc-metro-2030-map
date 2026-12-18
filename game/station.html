@@ -20,6 +20,8 @@
   <script defer src="station/app.js"></script>
   <script defer src="station/wayfinding.js"></script>
   <script defer src="station/ground-view.js"></script>
+  <link rel="stylesheet" href="station/cutaway.css">
+  <script defer src="station/cutaway.js"></script>
 </head>
 <body>
   <main id="station-app" class="shell" data-zone="concourse" data-scene="fallback" data-complete="false">
@@ -33,7 +35,11 @@
         <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none"><path d="M4 11a8 8 0 1 1 2 6M4 11V5m0 6h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
     </header>
-    <section class="viewport" aria-labelledby="zone-title">
+    <div id="station-view-mode" class="station-view-mode" role="group" aria-label="Chế độ xem ga" hidden>
+      <button id="station-mode-walk" type="button" aria-pressed="true" aria-controls="station-walkthrough">Đi bộ</button>
+      <button id="station-mode-cut" type="button" aria-pressed="false" aria-controls="station-cutaway">Mặt cắt 3D</button>
+    </div>
+    <section class="viewport" id="station-walkthrough" aria-labelledby="zone-title">
       <canvas id="view-canvas" tabindex="0" aria-label="Khung cảnh ga 3D" aria-describedby="key-description"></canvas>
       <div class="fallback-scene" aria-hidden="true"><div class="fallback-arch"></div><span id="fallback-label">B1</span></div>
       <p id="fallback-note" class="fallback-note" hidden>Chế độ tham quan bằng chữ</p>
@@ -54,6 +60,55 @@
           <button type="button" id="b1-gallery" class="b1-overview" aria-pressed="false" hidden>Nhìn xuống ke</button>
         </div>
       </div>
+    </section>
+    <section id="station-cutaway" class="station-cutaway" aria-labelledby="cutaway-heading" hidden>
+      <header class="cutaway-header">
+        <div>
+          <p class="kicker">GA BẾN THÀNH · MẶT CẮT</p>
+          <h2 id="cutaway-heading">Từ mặt đất xuống ke Metro 1</h2>
+        </div>
+        <span class="cutaway-scope">Minh họa · Không theo tỷ lệ</span>
+      </header>
+      <div class="cutaway-workspace">
+        <figure class="cutaway-figure">
+          <svg id="cutaway-model" class="cutaway-model" viewBox="0 0 820 485" tabindex="0" role="img" aria-labelledby="cutaway-graphic-title" aria-describedby="cutaway-help">
+            <title id="cutaway-graphic-title">Mô hình mặt cắt ga Bến Thành từ G đến B4</title>
+            <g id="cutaway-faces" aria-hidden="true"></g>
+            <g id="cutaway-labels" aria-hidden="true"></g>
+          </svg>
+          <figcaption id="cutaway-help">Kéo ngang hoặc dùng ← → trên mô hình để xoay. Giếng trời G–B1 và ô nhìn xuống B2 là hai khoảng mở khác nhau.</figcaption>
+          <p id="cutaway-unavailable" hidden>Mô hình đồ họa không khả dụng. Xem mô tả tầng bên cạnh.</p>
+        </figure>
+        <div class="cutaway-controls">
+          <fieldset class="cutaway-tools">
+            <legend>Hướng cắt</legend>
+            <div class="cutaway-chips">
+              <button type="button" data-cut-direction="length" aria-pressed="true">Dọc</button>
+              <button type="button" data-cut-direction="width" aria-pressed="false">Ngang</button>
+            </div>
+            <label class="cutaway-range" for="cutaway-depth">Độ mở mặt cắt <output id="cutaway-depth-value" for="cutaway-depth">30%</output></label>
+            <input id="cutaway-depth" type="range" min="0" max="64" step="1" value="30">
+            <button type="button" id="cutaway-reset">Đặt lại góc nhìn</button>
+          </fieldset>
+          <fieldset class="cutaway-tools cutaway-layers">
+            <legend>Tầng đang xem</legend>
+            <label><input type="checkbox" data-cut-layer="G" checked> <strong>G</strong><span>Mặt đất · Mái giếng trời</span></label>
+            <label><input type="checkbox" data-cut-layer="B1" checked> <strong>B1</strong><span>Sảnh và cổng soát vé</span></label>
+            <label><input type="checkbox" data-cut-layer="B2" checked> <strong>B2</strong><span>Ke đảo của Tuyến 1</span></label>
+            <label><input type="checkbox" data-cut-layer="reserve" checked> <strong>B3–B4</strong><span>Khối minh họa tầng sâu</span></label>
+          </fieldset>
+        </div>
+      </div>
+      <p id="cutaway-status" class="sr-only" role="status"></p>
+      <details class="cutaway-evidence">
+        <summary>Cách đọc và nguồn tham chiếu</summary>
+        <p>Mái kính hoa sen lấy sáng từ mặt đất xuống sảnh B1. Từ sảnh, một ô thông tầng riêng cho phép nhìn xuống ke đảo B2. Mô hình chỉ diễn giải mối quan hệ này, không đặt các khoảng mở hay lối đi theo tọa độ thực.</p>
+        <p>Giếng trời được công bố Ø21,6 m × 6 m. Kích thước toàn ga được báo cáo khác nhau: 235 × 45 × khoảng 30 m hoặc 236 × 60 × khoảng 32 m. Không dùng các số này để suy ra cao độ từng tầng. B3–B4 chỉ là lớp minh họa, không thể hiện bố trí bên trong.</p>
+        <ul>
+          <li><a href="https://www.jstage.jst.go.jp/article/aijt/32/80/32_362/_pdf/-char/ja#page=5" target="_blank" rel="noopener noreferrer">Nhóm thiết kế · Mục 4.5, Hình 6–7</a> và <a href="https://www.nikken.co.jp/en/projects/hochiminh_ben_thanh_station.html" target="_blank" rel="noopener noreferrer">ảnh ga hoàn thành · Nikken Sekkei</a></li>
+          <li><a href="https://tphcm.chinhphu.vn/can-canh-ga-ngam-lon-nhat-tuyen-metro-so-1-101230829121007782.htm" target="_blank" rel="noopener noreferrer">Thông số công bố · Báo Chính phủ</a> · <a href="https://ttbc-hcm.gov.vn/tong-hop-thong-tin-bao-chi-lien-quan-den-tp-ho-chi-minh-ngay-26-4-2023-1004645.html" target="_blank" rel="noopener noreferrer">Trung tâm Báo chí TP.HCM</a> · <a href="https://hurc.metrohcm.ttgt.vn/" target="_blank" rel="noopener noreferrer">thông tin hành khách · HURC</a></li>
+        </ul>
+      </details>
     </section>
     <section id="b1-route-panel" class="b1-route-panel" aria-label="Đi bộ đến các lối ra B1" hidden>
       <label class="b1-route-pick">
@@ -109,9 +164,9 @@
       </details>
     </footer>
     <button class="ground-open" id="ground-open" type="button" aria-haspopup="dialog" hidden>Xem mặt đất và lối ra</button>
-    <p id="key-description" class="sr-only">Dùng W A S D để đi và phím trái phải để xoay khi khung cảnh được chọn. Nhấn Tab để sang nút điều khiển.</p>
+    <p id="key-description" class="sr-only">Khi chọn khung cảnh, dùng W A S D để đi, phím trái phải để xoay. Cuộn chuột hoặc nhấn cộng, trừ để thu phóng, phím 0 để trở về mặc định. Nhấn Tab để sang nút điều khiển.</p>
     <p id="guide-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
-    <noscript><p class="nojs">Bật JavaScript để đi quanh ga. Trong bản mô phỏng này, bạn bắt đầu ở sảnh B1, đi theo biển Metro số 1 và xuống ke ga B2.</p></noscript>
+    <noscript><p class="nojs">Bật JavaScript để đi quanh ga. Trong bản mô phỏng này, bạn bắt đầu ở sảnh B1, đi theo biển Metro số 1 và xuống ke ga B2. Mái kính hoa sen lấy sáng cho sảnh B1; ô nhìn xuống ke đảo B2 là khoảng mở riêng.</p></noscript>
   </main>
   <dialog class="ground-dialog" id="ground-dialog" aria-labelledby="ground-heading" aria-describedby="ground-scope">
     <header class="ground-header">
@@ -125,6 +180,12 @@
     </header>
     <figure class="ground-figure">
       <div class="ground-scene" aria-hidden="true"><canvas id="ground-canvas"></canvas></div>
+      <div class="ground-orbit" role="group" aria-label="Xoay góc nhìn minh họa" hidden>
+        <span class="ground-orbit-hint" aria-hidden="true">Kéo ngang để xoay</span>
+        <button type="button" data-orbit="left" aria-label="Xoay góc nhìn sang trái">↶</button>
+        <button type="button" data-orbit="right" aria-label="Xoay góc nhìn sang phải">↷</button>
+        <button type="button" data-orbit="reset">Đặt lại góc</button>
+      </div>
       <figcaption id="ground-caption">Nhìn từ phía Công viên 23/9, mái kính tròn là giếng trời B1, không phải cửa xuống ga. Đây là góc nhìn riêng, không nối với đoạn đi bộ trong ga.</figcaption>
     </figure>
     <section aria-labelledby="ground-exit-title" class="ground-exits">
@@ -158,6 +219,12 @@
         <button type="button" data-variant="6" aria-pressed="false">Lối 6</button>
       </div>
       <div class="ground-scene" aria-hidden="true"><canvas id="exit-canvas"></canvas></div>
+      <div class="ground-orbit" role="group" aria-label="Xoay góc nhìn minh họa" hidden>
+        <span class="ground-orbit-hint" aria-hidden="true">Kéo ngang để xoay</span>
+        <button type="button" data-orbit="left" aria-label="Xoay góc nhìn sang trái">↶</button>
+        <button type="button" data-orbit="right" aria-label="Xoay góc nhìn sang phải">↷</button>
+        <button type="button" data-orbit="reset">Đặt lại góc</button>
+      </div>
       <figcaption id="exit-caption" aria-live="polite">Lối 1: góc riêng tại chân thang cuốn, cạnh thang bộ. Cảnh này không thể hiện đường đi hay khoảng cách từ cổng soát vé.</figcaption>
     </figure>
     <details class="ground-exits exit-details">

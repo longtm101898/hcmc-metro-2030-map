@@ -120,3 +120,17 @@ h1{font-size:clamp(1.06rem,2.3vw,2.05rem);line-height:1.17;margin:2px 0 0;letter
 [data-zone=concourse][data-motion=full] #walk-forward{touch-action:none;-webkit-touch-callout:none;user-select:none}
 
 .guide[aria-disabled=true]{cursor:progress;opacity:.76}
+
+/* Progress paint does not occupy another row or interrupt keyboard activation. */
+.guide{position:relative;overflow:hidden}
+.guide[aria-disabled=true]::after{content:"";position:absolute;left:0;bottom:0;width:var(--walk-progress,0%);height:4px;background:#487b69;pointer-events:none}
+[data-b1-view]:not([data-b1-view=walk]) .wf-trail,
+[data-b1-view]:not([data-b1-view=walk]) .reticle{display:none}
+.b1-overview[aria-disabled=true]{cursor:progress;opacity:.72}
+@media(min-width:1001px) and (min-height:621px){
+  .viewport{height:clamp(390px,70vh,740px)}
+  .console{margin-top:8px;gap:8px}
+  .mission{padding-block:7px}
+  .movement{padding-block:5px}
+}
+@media(forced-colors:active){.guide[aria-disabled=true]::after{background:Highlight;forced-color-adjust:none}}

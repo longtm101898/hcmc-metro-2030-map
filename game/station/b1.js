@@ -757,17 +757,24 @@
     servicePair(8.11,38.62);
     // Self-service machine and fare-adjustment machine remain separate,
     // as in HURC's B1 list. Only the ticket machine is shown beside Bank 2.
-    function machine(x,z,txt,en){
-      const w=.78, h=1.94;
-      box(g,x,.01,z,w,h,.62,['#888f8e','#64767a','#c5cbc6'],3);
+    function machine(x,z,txt,en,towardHall=false){
+      const w=.78,h=1.94,d=.62,start=faces.length;
+      const place=([X,Y,Z])=>[x+Z-z,Y,z+w-(X-x)];
+      box(g,x,.01,z,w,h,d,['#888f8e','#64767a','#c5cbc6'],3);
       facade(g,x+.037,.24,x+w-.037,h-.06,z-.005,'#7d939c',3);
       facade(g,x+.087,.99,x+w-.087,1.52,z-.009,'#1f3647',6);
       facade(g,x+.123,1.026,x+w-.123,1.475,z-.014,'#bddae1',5);
       facade(g,x+.19,.68,x+w-.19,.77,z-.016,'#3d4e55',7);
-      signService(x+w*.5,1.79,z-.024,txt,en);
-      obstacles.push({minX:x-.17,maxX:x+w+.17,minZ:z-.17,maxZ:z+.79});
+      if(towardHall)for(let i=start;i<faces.length;i++)faces[i].p=faces[i].p.map(place);
+      const pos=[x+w*.5,1.77,z-.025];
+      g.sign(...(towardHall?place(pos):pos),txt,.16,{bg:'#183360',color:'#f1f1e8',
+        secondary:en,width:.75,height:.22,frontOnly:true,yaw:towardHall?Math.PI/2:0,maxPx:15,minPx:3});
+      obstacles.push({minX:x-.17,maxX:x+(towardHall?d:w)+.17,
+        minZ:z-.17,maxZ:z+(towardHall?w:d)+.17});
     }
-    machine(11.75,35.82,'Máy bán vé','Tickets');
+    // Move the TVM away from the round support at (11.65, 36.0) in
+    // model units. Align it with the clear wall bay between two mouths.
+    machine(13.80,30.95,'Máy bán vé','Tickets',true);
     machine(-2.80,39.21,'Điều chỉnh giá vé','Fare adjustment');
     // A traveler photo documents a public directory. It is not a wall
     // across the open view. Keep its original safety footprint represented
