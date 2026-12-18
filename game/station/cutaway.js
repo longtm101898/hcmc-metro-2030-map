@@ -184,7 +184,8 @@
       group.append(make('path',{d:`M ${x+51} ${top+15} H ${a+4}`,stroke:'#acd2c7',fill:'none','stroke-width':'1.3'}));
       group.append(make('rect',{x,y:top,width:51,height:30,rx:7,fill:k==='reserve'?'#adbfbb':'#d7eee6'}));
       const name=make('text',{x:x+25,y:top+22,'text-anchor':'middle'});name.textContent=label;group.append(name);
-      if(desc){
+      // The controls contain the expanded captions; keep the narrow transverse labels clear.
+      if(desc&&opts.axis==='length'){
         const tag=make('text',{x:x+4,y:top+46,class:'cutaway-caption',style:'fill:#d8eee5;paint-order:stroke;stroke:#12282a;stroke-width:3px;stroke-linejoin:round'});tag.textContent=desc;group.append(tag);
       }
       labelFrag.append(group);
