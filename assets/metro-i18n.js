@@ -54,6 +54,7 @@
     "Công cụ đi metro": "Rider tools",
     "Bộ lọc nâng cao": "Advanced filters",
     "Tiện ích bản đồ": "Map utilities",
+    "Chơi Metro mini": "Play the metro game",
     "Tìm ga, tuyến, điểm đến có sẵn…": "Find stations, routes or known places…",
     "Tìm ga, tuyến hoặc điểm đến có sẵn": "Find a station, route or known place",
     "Xóa tìm kiếm": "Clear search",
@@ -435,6 +436,8 @@
     document.documentElement.lang = current;
     const offlineGuide = document.getElementById("line1OfflineGuide");
     if (offlineGuide) offlineGuide.hash = current;
+    const metroGame = document.getElementById("metroGameLaunch");
+    if (metroGame) metroGame.hash = "lang=" + current;
     document.title = current === "en" ? "Ho Chi Minh City Metro to 2030" : "Bản đồ metro TP.HCM đến 2030";
     document.querySelectorAll("[data-metro-lang]").forEach(button => {
       button.setAttribute("aria-pressed", String(button.dataset.metroLang === current));
