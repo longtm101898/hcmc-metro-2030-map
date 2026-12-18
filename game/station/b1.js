@@ -115,9 +115,10 @@
         const stone=z>boundaryZ&&x>-8.1&&x<paidEdgeX?rgbMix(floor,'#a6a094',.16):floor;
         // Beyond the lotus approach, the DRFC opened-hall photograph reads
         // as pale mottled stone interrupted by narrow, low-contrast joints.
-        const lobby=z>=25.25;
-        const finish=lobby?hallStone[(11*i+j*7+i*j)%hallStone.length]:stone;
-        const joint=lobby?rgbMix(finish,'#827d75',.22):'#626761';
+        const threshold=smooth((z-22.14)/4.44);
+        const lobby=threshold>.13;
+        const finish=rgbMix(stone,hallStone[(11*i+j*7+i*j)%hallStone.length],threshold);
+        const joint=rgbMix(rgbMix(stone,'#484e49',.31),rgbMix(finish,'#827d75',.16),threshold);
         const seam=lobby?.005:.008;
         plate(g,x,z,xx,zz,0,finish,lobby?13:1,{layer:-1});
         plate(g,x,z,Math.min(x+seam,xx),zz,.0017,joint,lobby?2:6,{layer:-.98});
@@ -154,7 +155,7 @@
         for(const [z,zz] of pieces){
         g.yz(0,z,.14,zz,x,'#747b7c');last(g,3);
         const archBay=zz>cz-9.8&&z<cz+14.8;
-        const publicPanel=!archBay&&z>25.2;
+        const publicPanel=!archBay&&z>23.8;
         g.yz(.14,z,1.96,zz,x,publicPanel?(i%4===1?'#e1dbd1':'#dcd8cf'):shade(i%3===0?'#c7cbc6':'#c2c6c2',x,(z+zz)/2,archBay?.54:.61),
           publicPanel?'#a5a49a25':'#5963603b');last(g,2);
         g.yz(1.96,z,low,zz,x,publicPanel?'#e4e1d8':shade('#d4d6ce',x,(z+zz)/2,archBay?.49:.52),
@@ -175,6 +176,17 @@
         }
         }
       }
+    }
+    // A few shallow, original wall inserts make the long public lane read
+    // independently of the fare frontage. No posters, text or door positions
+    // are reproduced from the rider photograph. Inserts lie flush with the
+    // modeled perimeter and never intrude into the walker footprint.
+    for(const [z,tone,shadeTone] of [[24.9,'#6f8183','#889b9c'],[27.08,'#7a817e','#a1aaa5'],[31.1,'#818889','#999f9d']]){
+      const x=left+.044, w=1.28;
+      g.yz(.78,z,2.26,z+w,x,'#a5a7a2');last(g,3);
+      g.yz(.815,z+.033,2.224,z+w-.032,x+.006,'#bdbdb4');last(g,3);
+      g.yz(.856,z+.074,2.181,z+w-.077,x+.012,tone);last(g,2);
+      poly(g,[[x+.015,.858,z+.19],[x+.015,.858,z+.50],[x+.015,2.175,z+w-.15],[x+.015,2.175,z+w-.35]],shadeTone,2);
     }
     for(const branch of mouths){
       const {wall,side,a,b,dmax,H,number}=branch, span=b-a, endWalk=dmax-3.18;
@@ -658,8 +670,24 @@
     }
     // Do not use route arrows for the second bank: this is a local view,
     // intended to show the zoning relationship rather than station directions.
-    overheadSign(g,-.94,3.12,30.71,'Cửa 1',.23,'Gate 1',{top:low,span:1.07,bg:'#123472',width:1.73,maxPx:16});
-    overheadSign(g,.87,3.12,30.71,'Tuyến 1',.25,'Line 1',{top:low,span:1.08,bg:'#15346a',width:1.65,maxPx:16});
+    // The photographed west-side bank features a shallow black split
+    // passenger-information display on slim hangers. This is a static
+    // illustration, not a timetable, platform assignment or live advice.
+    const displayZ=30.70;
+    for(const x of [-1.53,1.50])
+      box(g,x,3.38,displayZ,.027,low-3.38,.034,['#646967','#484f51','#9ca19e'],3);
+    box(g,-1.87,2.92,displayZ-.009,3.73,.51,.125,['#333735','#1c2427','#686e68'],3);
+    facade(g,-1.796,2.965,-.033,3.389,displayZ-.017,'#252924',6);
+    facade(g,.033,2.965,1.786,3.389,displayZ-.017,'#252924',6);
+    for(const x of [-.915,.915])
+      facade(g,x-.78,3.035,x+.78,3.050,displayZ-.021,'#886e40',5);
+    g.sign(-.915,3.205,displayZ-.026,'Tuyến 1',.162,{color:'#ffdc86',width:1.55,height:.230,yaw:0,frontOnly:true,maxPx:17});
+    g.sign(.915,3.205,displayZ-.026,'Suối Tiên',.164,{color:'#ffdc86',width:1.55,height:.230,yaw:0,frontOnly:true,maxPx:17});
+    // Small localized recessed grille: visible at a photographed gate
+    // angle, not the default treatment of the public hall ceiling.
+    for(let i=0;i<9;i++)
+      plate(g,-2.16,30.87+i*.085,2.14,30.895+i*.085,panelY-.008,i%3===0?'#888a81':'#74796f',6);
+    overheadSign(g,-2.12,2.66,30.75,'Cửa 1',.155,'Gate 1',{top:low,span:.52,bg:'#17396f',width:1.12,height:.35,maxPx:13});
     overheadSign(g,8.87,3.15,34.8,'Cửa 2',.24,'Gate 2',{top:low,span:1.34,bg:'#123472',width:2.16,maxPx:17});
 
     // These low straight boundaries partition the paid area. The real-like
@@ -679,7 +707,7 @@
       rod(g,[ax,H,az],[bx,H,bz],.047,.038,polished,3);
       rod(g,[ax,.106,az],[bx,.106,bz],.038,.029,polished,3);
     }
-    // Low glass boundaries at both gates frame the paid/public separation.
+    // Slim steel boundaries at both gates frame the paid/public separation.
     for(const [ax,az,bx,bz] of [
       [-8.12, boundaryZ, -3.83,boundaryZ],[3.19,boundaryZ,paidEdgeX,boundaryZ],
       [paidEdgeX,boundaryZ,paidEdgeX,bank2z-.05],
@@ -690,29 +718,36 @@
       obstacles.push({minX:Math.min(ax,bx)-.17,maxX:Math.max(ax,bx)+.17,
         minZ:Math.min(az,bz)-.17,maxZ:Math.max(az,bz)+.17});
     }
-    // Separate staffed ticket and information windows on the public side.
-    // Shapes follow dated lobby photographs; no claimed survey coordinates.
+    // Recess the public-facing desks into the existing protected footprint
+    // rather than presenting a bank of dark opaque kiosks. See the inset,
+    // silver-trimmed information glazing in the published TTXVN closeup.
     function servicePair(x,z){
-      const dims={width:4.62,depth:1.95,roof:2.78};
-      const {width,depth,roof}=dims, seam=x+2.31;
-      const foot=['#8b9999','#707f80','#bcc6c2'];
-      box(g,x,.003,z,width,.10,depth,foot,3);
-      box(g,x,.10,z+.05,width,.92,depth-.05,['#8e9998','#748584','#bfc9c4'],3);
-      box(g,x,2.47,z-.025,width,.34,depth+.035,['#c0c8c3','#84928f','#d1d7cf'],3);
-      box(g,x,.10,z+depth-.09,width,roof-.10,.09,['#768989','#899997','#9baba7'],2);
-      for(const a of [x,seam,x+width-.058]){
-        box(g,a,.90,z-.006,.058,1.62,.055,railSteel,3);
-        box(g,a,.96,z+.03,.04,1.53,depth-.07,railSteel,3);
+      const width=4.62,depth=1.95,roof=2.78,c=x+2.31;
+      const stone=['#c5c4bb','#a3aaa5','#e0ddd4'];
+      const silver=['#aab3b1','#7f8c8c','#cdd3cd'];
+      box(g,x,.003,z,width,.12,depth,stone,2);
+      box(g,x,.12,z+.10,width,.89,depth-.10,stone,2);
+      box(g,x,2.43,z,width,.35,depth,stone,2);
+      box(g,x,.12,z+depth-.13,width,roof-.12,.13,stone,2);
+      for(const a of [x,c-.06,x+width-.13]){
+        box(g,a,.98,z,.13,1.47,depth,silver,3);
+        facade(g,a-.008,.98,a+.139,2.435,z-.007,'#c4c8c3',3);
       }
-      for(const a of [x+.085,seam+.078]){
-        facade(g,a,1.55,a+2.14,2.465,z-.021,'#a1cbce',4,{alpha:.42});
-        facade(g,a,1.018,a+2.14,1.34,z-.023,'#789a9b',4,{alpha:.45});
-        box(g,a+.17,.971,z+.43,1.66,.087,.69,foot,3);
-        box(g,a-.03,.998,z-.146,1.94,.09,.21,['#8b9290','#788987','#e3e3d8'],3);
-        box(g,a+1.14,1.036,z+.34,.42,.33,.12,['#23323d','#415057','#677879'],3);
+      for(const [i,a] of [x+.133,c+.076].entries()){
+        const inside=z+.71;
+        // Thin sill, metal mullion, one glazed information window; the
+        // neighboring ticket window has an unobstructed transaction gap.
+        box(g,a,1.01,z-.14,1.98,.055,.99,silver,3);
+        box(g,a+.55,1.083,inside+.29,.86,.29,.18,['#525d60','#717b7c','#a4a9a3'],3);
+        facade(g,a,2.406,a+1.98,2.45,z-.011,'#c4c9c3',3);
+        g.xz(a+.12,inside,a+1.86,inside+.76,2.409,'#fbf6e6');last(g,5);
+        if(i===1){
+          facade(g,a+.026,1.13,a+1.95,2.406,z+.135,'#bdcdd0',4,{alpha:.23});
+          facade(g,a+.90,1.065,a+.937,2.432,z+.113,'#9da9aa',3);
+        }
       }
-      signService(x+1.13,2.64,z-.036,'Quầy bán vé','Ticket office');
-      signService(x+3.48,2.64,z-.036,'Thông tin','Information');
+      signService(x+1.13,2.62,z-.036,'Quầy bán vé','Ticket office');
+      signService(x+3.48,2.62,z-.036,'Thông tin','Information');
       obstacles.push({minX:x-.17,maxX:x+width+.17,minZ:z-.31,maxZ:z+depth+.16});
     }
     function signService(x,y,z,txt,en){
@@ -734,24 +769,22 @@
     }
     machine(11.75,35.82,'Máy bán vé','Tickets');
     machine(-2.80,39.21,'Điều chỉnh giá vé','Fare adjustment');
-    // A public exit board is documented immediately beyond the gates.
-    // This original yellow-wing display occupies the existing rear scenery,
-    // beyond the walk limit. It contains no copied station map or directions.
+    // A traveler photo documents a public directory. It is not a wall
+    // across the open view. Keep its original safety footprint represented
+    // by a low thin rail, and a modest freestanding insert to one side.
+    // The abstract graphic carries no station plan, arrows or text.
     const boardZ=40.08,boardX=.48;
     obstacles.push({minX:boardX-3.31,maxX:boardX+3.31,minZ:boardZ-.17,maxZ:boardZ+.48});
-    box(g,boardX-3.16,.03,boardZ,6.32,3.83,.31,
-      ['#c2c5be','#a4aba4','#d8d9d0'],3);
-    for(let off=-3.05;off<3.09;off+=.76)
-      facade(g,boardX+off,.20,boardX+off+.012,3.76,boardZ-.014,'#a9afa8',3);
-    facade(g,boardX-1.80,1.34,boardX+1.80,2.60,boardZ-.038,'#aeb4a9',3);
-    facade(g,boardX-1.74,1.39,boardX+1.74,2.56,boardZ-.046,'#efeee3',5);
-    facade(g,boardX-1.74,2.43,boardX+1.74,2.56,boardZ-.055,'#e4bf3d',5);
-    facade(g,boardX-1.70,1.41,boardX+1.70,1.485,boardZ-.054,'#214070',5);
-    const palette={color:'#172029',height:1.05,frontOnly:true,yaw:0,minPx:2};
-    const boardLabel=(x,txt,sub,w)=>g.sign(x,2.02,boardZ-.088,txt,.415,{...palette,secondary:sub,width:w});
-    boardLabel(boardX,'Lối ra','Exits',2.72);
+    rail(boardX-3.16,boardZ,boardX+3.16,boardZ,.96);
+    const bx=boardX+1.66;
+    for(const x of [bx-.64,bx+.59])
+      box(g,x,.032,boardZ-.028,.063,1.77,.115,['#a8afad','#797f7c','#d4d6ce'],3);
+    box(g,bx-.70,1.01,boardZ-.035,1.40,.84,.08,['#9da4a1','#757f7e','#d3d5ce'],3);
+    facade(g,bx-.648,1.06,bx+.647,1.8,boardZ-.043,'#e5e5dc',5);
+    facade(g,bx-.648,1.692,bx+.647,1.8,boardZ-.049,'#a7a99d',3);
+    facade(g,bx-.61,1.105,bx+.61,1.16,boardZ-.050,'#a1a99e',3);
     overheadSign(g,-2.28,3.27,19.82,'Lối ra',.23,'Exit',{top:low,span:1.11,bg:'#edd247',color:'#192324',width:1.74,height:.46,maxPx:17});
-    overheadSign(g,-.21,3.27,19.82,'↑  Tuyến 1',.25,'Line 1',{top:low,span:1.16,bg:'#14366e',width:1.81,height:.46,maxPx:18});
+    overheadSign(g,-.21,3.27,19.82,'Tuyến 1',.25,'Line 1',{top:low,span:1.16,bg:'#14366e',width:1.81,height:.46,maxPx:18});
 
     return {
       scene:g.out, floorY:0,
@@ -761,9 +794,10 @@
       branchAt:p=>mouths.find(m=>m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,
       gateObservationArea:{minX:-4.25,maxX:3.5,minZ:boundaryZ-4.3,maxZ:38.4},
       camera:{x:.08,y:1.64,z:1.7,yaw:0,pitch:.42,fov:1.18,horizontalFov:1.23,centerY:.49},
-      // One staged side view of the modeled public lobby. It exposes the
-      // turn in the fare boundary without moving the visitor's walk pose.
-      b1OverviewPose:{x:9.59,y:1.81,z:24.80,yaw:-.58,pitch:-.035,fov:1.12,horizontalFov:1.40,centerY:.48},
+      // One eye-level view beside the colonnade. Compare the open public
+      // lane, staffed frontage and offset fare boundary without relocating
+      // the walker or claiming the precise position of the photographed view.
+      b1OverviewPose:{x:-12.74,y:1.63,z:21.30,yaw:.40,pitch:-.018,fov:1.09,horizontalFov:1.56,centerY:.49},
       b1BranchesPose:{x:8.15,y:1.67,z:30.47,yaw:1.39,pitch:.06,fov:.94,horizontalFov:1.51,centerY:.49},
       checkpoints:[
         {id:'lotus',label:'Nhìn giếng trời',pose:{x:.14,y:1.64,z:4.20,yaw:.00,pitch:.60,fov:1.20,horizontalFov:1.26,centerY:.51}},
