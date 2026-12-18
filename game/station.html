@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101c20">
+  <meta name="description" content="Khám phá ga Bến Thành bằng một chuyến đi bộ 3D từ sảnh B1 xuống ke ga Metro số 1.">
+  <title>Một chuyến qua ga Bến Thành</title>
+  <link rel="stylesheet" href="station/style.css">
+  <link rel="stylesheet" href="station/wayfinding.css">
+  <link rel="stylesheet" href="station/ground.css">
+  <script defer src="station/renderer.js"></script>
+  <script defer src="station/lighting.js"></script>
+  <script defer src="station/branch-mesh.js"></script>
+  <script defer src="station/b1.js"></script>
+  <script defer src="station/transit.js"></script>
+  <script defer src="station/ground.js"></script>
+  <script defer src="station/exit-view.js"></script>
+  <script defer src="station/world.js"></script>
+  <script defer src="station/app.js"></script>
+  <script defer src="station/wayfinding.js"></script>
+  <script defer src="station/ground-view.js"></script>
+</head>
+<body>
+  <main id="station-app" class="shell" data-zone="concourse" data-scene="fallback" data-complete="false">
+    <header class="station-heading">
+      <div class="line-id" aria-hidden="true">1</div>
+      <div class="titles">
+        <p class="kicker">METRO TP.HCM <span aria-hidden="true">·</span> MÔ PHỎNG</p>
+        <h1>Một chuyến qua ga Bến Thành</h1>
+      </div>
+      <button id="reset-button" class="reset" type="button" aria-label="Về đầu chuyến tham quan" title="Về đầu chuyến tham quan">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none"><path d="M4 11a8 8 0 1 1 2 6M4 11V5m0 6h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </header>
+    <section class="viewport" aria-labelledby="zone-title">
+      <canvas id="view-canvas" tabindex="0" aria-label="Khung cảnh ga 3D" aria-describedby="key-description"></canvas>
+      <div class="fallback-scene" aria-hidden="true"><div class="fallback-arch"></div><span id="fallback-label">B1</span></div>
+      <p id="fallback-note" class="fallback-note" hidden>Chế độ tham quan bằng chữ</p>
+      <div class="scene-shadow" aria-hidden="true"></div>
+      <div class="target reticle" id="reticle" aria-hidden="true"></div>
+      <div id="scene-steps" class="scene-steps" aria-hidden="true"></div>
+      <div class="zone-overlay">
+        <div class="zone-heading">
+          <div id="zone-stack" class="zone-stack">
+            <span id="zone-level" class="zone-level">B1</span>
+            <h2 id="zone-title" class="zone-title">Sảnh Bến Thành</h2>
+          </div>
+          <p id="b1-gallery-note" class="b1-gallery-note" hidden>Góc nhìn riêng · Không mô phỏng đường nối</p>
+        </div>
+        <div class="b1-view-controls" role="group" aria-label="Góc nhìn sảnh B1">
+          <button type="button" id="b1-overview" class="b1-overview" aria-label="Góc nhìn bố cục B1" aria-pressed="false" hidden>Bố cục B1</button>
+          <button type="button" id="b1-branches" class="b1-overview" aria-label="Góc nhìn các nhánh lối ra B1" aria-pressed="false" hidden>Nhìn nhánh lối ra</button>
+          <button type="button" id="b1-gallery" class="b1-overview" aria-pressed="false" hidden>Nhìn xuống ke</button>
+        </div>
+      </div>
+    </section>
+    <section id="b1-route-panel" class="b1-route-panel" aria-label="Đi bộ đến các lối ra B1" hidden>
+      <label class="b1-route-pick">
+        <span>Đi bộ trong B1</span>
+        <select id="b1-exit-route" aria-label="Nhánh lối ra trong mô phỏng">
+          <option value="1">Lối 1 · Thang cuốn</option>
+          <option value="2">Lối 2 · Hành lang</option>
+          <option value="3">Lối 3 · Góc biển</option>
+          <option value="6">Lối 6 · Chân thang</option>
+        </select>
+      </label>
+      <button id="b1-route-go" type="button">Đi tới</button>
+      <button id="b1-route-home" type="button">Về sảnh</button>
+      <p id="b1-route-readout">Tự đi bằng các nút mũi tên hoặc chọn một nhánh. Đây là bố cục mô phỏng.</p>
+    </section>
+    <section class="console" aria-label="Đường đi và điều khiển">
+      <div class="mission">
+        <div class="mission-text">
+          <p class="kicker" id="objective-eyebrow">MỤC TIÊU</p>
+          <h2 id="objective">Tìm ke ga Metro số 1</h2>
+          <p id="zone-desc">Bạn đang ở sảnh B1. Đi theo biển chỉ dẫn xuống ke ga.</p>
+        </div>
+        <div class="mission-actions">
+          <button type="button" id="guide-button" class="guide" disabled>
+            <span id="guide-label">Đi theo lối chỉ dẫn</span> <span class="guide-icon" aria-hidden="true">↗</span>
+          </button>
+          <button class="ground-open" id="exit-open" type="button" aria-haspopup="dialog" hidden>Ảnh tham chiếu lối ra</button>
+        </div>
+      </div>
+      <div class="movement" aria-label="Di chuyển và nhìn quanh">
+        <div class="control-set" role="group" aria-label="Nhìn quanh">
+          <button id="look-left" type="button" aria-label="Nhìn sang trái" title="Nhìn sang trái"><span aria-hidden="true">↶</span></button>
+          <span class="control-caption">Nhìn quanh</span>
+          <button id="look-right" type="button" aria-label="Nhìn sang phải" title="Nhìn sang phải"><span aria-hidden="true">↷</span></button>
+        </div>
+        <div class="control-set" role="group" aria-label="Đi bộ">
+          <button id="walk-back" type="button" aria-label="Lùi một bước" title="Lùi một bước"><span aria-hidden="true">↓</span></button>
+          <span class="control-caption">Đi bộ</span>
+          <button id="walk-forward" type="button" aria-label="Tiến một bước" title="Tiến một bước"><span aria-hidden="true">↑</span></button>
+        </div>
+      </div>
+    </section>
+    <footer class="foot">
+      <p>Đi trong không gian minh họa, không dùng làm sơ đồ dẫn đường tại ga. Lối 4–5 chỉ ghi chú theo biển, không có đường đi trong mô phỏng.</p>
+      <button id="motion-toggle" class="motion-toggle" type="button" aria-pressed="false">Giảm chuyển động</button>
+      <details class="b1-sources">
+        <summary>Nguồn bố cục B1</summary>
+        <p>Hai cụm cổng vé phân khu công cộng và khu đã soát vé, tham chiếu <a href="https://img.cnt.traveloka.com/tvlk/blog/2024/12/metro-so-1-11-1024x724.jpg" target="_blank" rel="noopener noreferrer">sơ đồ hành khách tại ga, 20/12/2024</a> và <a href="https://www.nikken.co.jp/en/projects/hochiminh_ben_thanh_station.html" target="_blank" rel="noopener noreferrer">ảnh công trình của Nikken Sekkei</a>. Giếng trời lấy sáng cho B1; khoảng thông tầng nhìn xuống ke B2 được dựng ở góc riêng theo <a href="https://www.jstage.jst.go.jp/article/aijt/32/80/32_362/_pdf/-char/ja#page=5" target="_blank" rel="noopener noreferrer">ảnh và bài của nhóm thiết kế, mục 4.5</a>. Không suy ra vị trí hoặc đường nối giữa hai khu. Chất liệu sảnh theo <a href="https://drfc-ob.com/wp/archives/158129" target="_blank" rel="noopener noreferrer">ảnh hành khách DRFC</a>, dấu hiệu cổng theo <a href="https://www.jpvn.org/movies/2025/202501-HCM/IMG_0671-TH.webp" target="_blank" rel="noopener noreferrer">ảnh Cửa 2 tháng 1/2025</a>. Không dùng mô phỏng để tìm lối đi tại ga.</p>
+      </details>
+      <details id="control-help">
+        <summary>Cách điều khiển</summary>
+        <p>Chạm nút đi theo chỉ dẫn để hoàn thành chuyến tham quan. Dùng nút mũi tên hoặc kéo cảnh để nhìn quanh. Trên máy tính, chọn hoặc nhấn Tab đến khung cảnh; dùng W A S D để đi và ← → để xoay nhìn.</p>
+      </details>
+    </footer>
+    <button class="ground-open" id="ground-open" type="button" aria-haspopup="dialog" hidden>Xem mặt đất và lối ra</button>
+    <p id="key-description" class="sr-only">Dùng W A S D để đi và phím trái phải để xoay khi khung cảnh được chọn. Nhấn Tab để sang nút điều khiển.</p>
+    <p id="guide-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+    <noscript><p class="nojs">Bật JavaScript để đi quanh ga. Trong bản mô phỏng này, bạn bắt đầu ở sảnh B1, đi theo biển Metro số 1 và xuống ke ga B2.</p></noscript>
+  </main>
+  <dialog class="ground-dialog" id="ground-dialog" aria-labelledby="ground-heading" aria-describedby="ground-scope">
+    <header class="ground-header">
+      <div>
+        <p class="kicker">GA BẾN THÀNH · G</p>
+        <h2 id="ground-heading">Nhìn từ mặt đất</h2>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="ground-close" aria-label="Quay lại chuyến tham quan" autofocus>Đóng</button>
+      </form>
+    </header>
+    <figure class="ground-figure">
+      <div class="ground-scene" aria-hidden="true"><canvas id="ground-canvas"></canvas></div>
+      <figcaption id="ground-caption">Nhìn từ phía Công viên 23/9, mái kính tròn là giếng trời B1, không phải cửa xuống ga. Đây là góc nhìn riêng, không nối với đoạn đi bộ trong ga.</figcaption>
+    </figure>
+    <section aria-labelledby="ground-exit-title" class="ground-exits">
+      <h3 id="ground-exit-title">Một số hướng ra mặt đất</h3>
+      <ul>
+        <li><strong>Lối 3</strong><span>Đường Phan Chu Trinh, cạnh Chợ Bến Thành.</span></li>
+        <li><strong>Lối 1, 2</strong><span>Công viên 23/9 và khu vực Quách Thị Trang.</span></li>
+        <li><strong>Lối 6</strong><span>Khu vực đường Hàm Nghi, gần tòa nhà Hỏa xa và đường Huỳnh Thúc Kháng.</span></li>
+      </ul>
+      <p id="ground-scope">Lối 4–5: chưa xác minh lối công cộng lên mặt đất. Góc nhìn không chỉ đường hay cập nhật lối đang mở; khi đi thật, xem biển tại ga.</p>
+      <p class="ground-sources"><a href="https://hurc.metrohcm.ttgt.vn/trang-chu?lang=vi-vn&amp;tenant=hurc" target="_blank" rel="noopener noreferrer">Thông tin HURC</a><a href="https://tuoitre.vn/metro-ben-thanh-suoi-tien-them-bang-chi-dan-hanh-khach-de-tim-duong-ra-100261112080305924.htm" target="_blank" rel="noopener noreferrer">Ảnh biển lối ra · 11/2026</a></p>
+    </section>
+  </dialog>
+  <dialog class="ground-dialog b1-exit-dialog" id="exit-dialog" aria-labelledby="exit-heading" aria-describedby="exit-scope">
+    <header class="ground-header">
+      <div>
+        <p class="kicker">GA BẾN THÀNH · B1</p>
+        <h2 id="exit-heading">Lối ra ở sảnh B1</h2>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="ground-close" aria-label="Quay lại chuyến tham quan" autofocus>Đóng</button>
+      </form>
+    </header>
+    <p id="exit-scope" class="exit-intro">Các góc nhìn dựng theo ảnh, không nối thành đường đi. Cảnh đi bộ B1 và các góc ảnh không nối ra mặt đất.</p>
+    <figure class="ground-figure">
+      <h3 class="exit-scene-title">Chọn một góc nhìn</h3>
+      <div class="exit-scenes" role="group" aria-label="Chọn góc nhìn theo ảnh">
+        <button type="button" data-variant="1" aria-pressed="true">Lối 1</button>
+        <button type="button" data-variant="2" aria-pressed="false">Lối 2</button>
+        <button type="button" data-variant="3" aria-pressed="false">Lối 3</button>
+        <button type="button" data-variant="6" aria-pressed="false">Lối 6</button>
+      </div>
+      <div class="ground-scene" aria-hidden="true"><canvas id="exit-canvas"></canvas></div>
+      <figcaption id="exit-caption" aria-live="polite">Lối 1: góc riêng tại chân thang cuốn, cạnh thang bộ. Cảnh này không thể hiện đường đi hay khoảng cách từ cổng soát vé.</figcaption>
+    </figure>
+    <details class="ground-exits exit-details">
+      <summary>Mốc ngoài ga và nguồn ảnh</summary>
+      <ul>
+        <li><strong>Lối 1</strong><span>Có thang cuốn và thang máy theo HURC. Ảnh chỉ đủ để dựng thang cuốn cạnh thang bộ; không dựng vị trí thang máy.</span></li>
+        <li><strong>Lối 1–2</strong><span>Khu vực Công viên 23/9. Biển lối 1 ghi Phạm Ngũ Lão và Lê Lai; biển lối 2 ghi Lê Lai và Trương Định.</span></li>
+        <li><strong>Lối 3</strong><span>Cạnh Chợ Bến Thành, phía đường Phan Chu Trinh.</span></li>
+        <li><strong>Lối 6</strong><span>Khu vực Hàm Nghi, gần tòa nhà Hỏa xa.</span></li>
+      </ul>
+      <p>Có biển ghi lối 4–5 nhưng chưa đủ nguồn để dựng lối nối lên mặt đất. Không xác nhận lối đang mở hay đường đi thực tế.</p>
+      <p class="ground-sources"><a href="https://hurc.metrohcm.ttgt.vn/" target="_blank" rel="noopener noreferrer">Thông tin HURC</a><a href="https://tuoitre.vn/metro-ben-thanh-suoi-tien-them-bang-chi-dan-hanh-khach-de-tim-duong-ra-100261112080305924.htm" target="_blank" rel="noopener noreferrer">Ảnh lối 1, 2, 3 · Tuổi Trẻ</a><a href="https://media.highsto.net/articles/hcmc-metro" target="_blank" rel="noopener noreferrer">Ảnh chân thang lối 6 · Highsto</a></p>
+    </details>
+  </dialog>
+</body>
+</html>

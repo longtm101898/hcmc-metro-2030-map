@@ -1,0 +1,59 @@
+.ground-open,.ground-close{
+  min-height:44px;min-width:44px;border:1px solid #567972;background:#213b3f;color:#eaf5ef;border-radius:10px;
+  padding:8px 12px;font-weight:700;line-height:1.2
+}
+.ground-open{font-size:.82rem;margin-block:8px 0}
+.ground-dialog{
+  box-sizing:border-box;width:min(760px,calc(100% - 24px));max-height:calc(100% - 24px);max-height:calc(100dvh - 24px);
+  margin:auto;border:1px solid #638278;border-radius:16px;background:#18282b;color:#e8efec;padding:14px;
+  overflow:auto;overscroll-behavior:contain;box-shadow:0 20px 60px #060e11cb
+}
+.ground-dialog::backdrop{background:#071418b0}
+.ground-dialog:not([open]){display:none}
+.ground-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:9px;margin-bottom:10px}
+.ground-header h2{font-size:clamp(1.12rem,2vw,1.48rem);line-height:1.18;margin:3px 0 0}
+.ground-header form{margin:0}
+.ground-figure{margin:0}
+.ground-scene{position:relative;isolation:isolate;height:clamp(172px,42vh,360px);overflow:hidden;border:1px solid #638278;border-radius:12px;background:#9abac8}
+.ground-scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ground-dialog[data-ground-engine=text] .ground-scene{display:none}
+.ground-figure figcaption,.ground-exits p{font-size:.89rem;color:#c3d5ce;line-height:1.48;margin:.6em 0 .7em}
+.ground-exits h3{margin:.9em 0 .35em;font-size:1.05rem}
+.ground-exits ul{padding:0;margin:0 0 9px;list-style:none;border-block-start:1px solid #3a5955}
+.ground-exits li{display:flex;flex-wrap:wrap;gap:.15em .85em;padding:.43em 0;border-block-end:1px solid #3a5955;font-size:.92rem;line-height:1.4}
+.ground-exits li strong{color:#ffdf9c;min-width:4.4em}
+.ground-exits li span{min-width:0;flex:1 1 14em}
+.ground-sources{display:flex;flex-wrap:wrap;gap:4px 12px}
+.ground-sources a{display:inline-flex;align-items:center;min-height:44px;color:#b1efdf;font-weight:700;text-underline-offset:3px}
+.ground-sources a:focus-visible{outline:3px solid #9fe9d4;outline-offset:2px}
+@media(max-width:520px) and (orientation:portrait){.ground-scene{height:clamp(185px,60vw,250px)}}
+@media(max-height:440px){.ground-scene{height:150px}.ground-dialog{padding:10px}}
+@media(forced-colors:active){
+  .ground-dialog,.ground-exits ul,.ground-exits li{border-color:CanvasText}
+  .ground-exits li strong,.ground-figure figcaption,.ground-exits p{color:CanvasText}
+  .ground-sources a{color:LinkText}
+  .ground-sources a:focus-visible{outline-color:Highlight}
+}
+
+.mission-actions{display:grid;gap:6px;min-width:0}
+#exit-open{border-color:#cebf82;color:#ffdf9c;max-width:100%;margin:0;white-space:normal;overflow-wrap:anywhere}
+.exit-intro{color:#c3d5ce;font-size:.89rem;line-height:1.48;margin:.4em 0 .7em}
+.exit-scene-title{font-size:1.05rem;margin:.7em 0 .45em}
+.b1-exit-dialog .ground-scene{height:clamp(175px,36vh,315px)}
+@media(max-width:520px) and (orientation:portrait){.b1-exit-dialog .ground-scene{height:clamp(166px,57vw,230px)}}
+@media(max-height:440px){.b1-exit-dialog .ground-scene{height:144px}}
+@media(forced-colors:active){#exit-open{border-color:ButtonText;color:ButtonText}.exit-intro{color:CanvasText}}
+
+/* The short viewport can scroll to the staircase and its dated references;
+   keep the visible close action available without scrolling back. */
+.b1-exit-dialog{--exit-dialog-pad:14px;padding:var(--exit-dialog-pad);scroll-padding-top:76px}
+.b1-exit-dialog .ground-header{position:sticky;top:calc(-1 * var(--exit-dialog-pad));z-index:2;background:#18282b;padding-top:var(--exit-dialog-pad);margin-top:calc(-1 * var(--exit-dialog-pad));padding-bottom:6px;border-bottom:1px solid #3a5955}
+@media(max-height:440px){.b1-exit-dialog{--exit-dialog-pad:10px}}
+@media(forced-colors:active){.b1-exit-dialog .ground-header{background:Canvas;border-color:CanvasText}}
+
+.exit-scenes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:0 0 7px}
+.exit-details summary{min-height:44px;padding-block:11px;cursor:pointer;font-weight:700;color:#b1efdf}
+@media(max-width:340px){.exit-scenes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.exit-scenes button{min-height:44px;min-width:0;overflow-wrap:anywhere;border:1px solid #567972;background:#213b3f;color:#eaf5ef;border-radius:9px;padding:8px 12px;font-weight:700}
+.exit-scenes button[aria-pressed=true]{background:#ffe1a1;color:#24241d;border-color:#ffe1a1}
+@media(forced-colors:active){.exit-scenes button{background:ButtonFace;color:ButtonText}.exit-scenes button[aria-pressed=true]{border:2px solid Highlight;text-decoration:underline}}
