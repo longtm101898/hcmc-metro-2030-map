@@ -10,8 +10,24 @@
   const b1Overview = $('b1-overview');
   const b1Branches = $('b1-branches');
   const b1Gallery = $('b1-gallery'), b1GalleryNote = $('b1-gallery-note');
+  const b1PublicView = $('b1-public-view'), b1PublicViewNote = $('b1-public-view-note'),
+    b1ViewReturn = $('b1-view-return');
+  const publicViewCopy = new Map([
+    ['west',{title:'Sảnh ngoài · Cổng soát vé 1',note:'Dãy máy bán vé trong hốc tường. Chỉ đổi góc nhìn.'}],
+    ['east',{title:'Sảnh ngoài · Cổng soát vé 2',note:'Sảnh đợi và máy bán vé. Chỉ quan sát, không qua cổng 2.'}],
+    ['exits',{title:'Khu biển lối ra',note:'Biển chỉ lối ra phố, không phải cổng soát vé. Không dùng để tìm đường tại ga.'}]
+  ]);
   const b1RoutePanel=$('b1-route-panel'),b1RouteSelect=$('b1-exit-route'),b1RouteGo=$('b1-route-go'),
     b1RouteHome=$('b1-route-home'),b1RouteReadout=$('b1-route-readout');
+  const transitOpen=$('b1-transit-open'),transitReturn=$('b1-transit-return');
+  const b1Map=window.MetroStationB1Map?.($('b1-map'),$('b1-map-svg'));
+  const liftNote=$('b1-lift-note'),b1Inward=$('b1-route-inward'),
+    b1ExitWalks=$('b1-map-routes'),b1MapFareNote=$('b1-map-fare-note'),exitWalkTo=$('exit-walk-to');
+  const b1FareLabel=$('b1-fare-label'),b1FareTransition=$('b1-fare-transition'),textFareOut=$('b1-text-fare-out');
+  let transitResume=null,b1Fare='public';
+  const b1Names={home:'sảnh ngoài',lotus:'giếng trời hoa sen',gates:'cổng soát vé 1','gate-out':'mặt trong cổng soát vé 1','paid-view':'góc nhìn từ giếng trời',
+    1:'lối 1',2:'lối 2',3:'lối 3',6:'lối 6'};
+  const isExit=id=>/^[1236]$/.test(id);
   const fallback = [
     {id:'concourse', level:'B1', title:'Sảnh Bến Thành', desc:'Từ sảnh B1, đi theo biển Tuyến 1 đến lối xuống ke ga.', advanceLabel:'Xem lối xuống ke ga', holdAfterCheckpoints:true},
     {id:'approach', level:'B1 → B2', title:'Lối xuống ke ga', desc:'Bạn đã đến lối xuống tầng B2, nơi tàu Metro số 1 đón khách.', advanceLabel:'Xuống tầng B2', holdAfterCheckpoints:true},
@@ -48,7 +64,7 @@
   let lastTime = 0;
   let pointer = null;
   let heldForward = null;
-  let b1OverviewOpen = false;
+  let b1OverviewOpen = false, inspectionOpener = null, inspectionZoom = 1, zoom = 1;
   let routePhase='idle',routeId='',manualBranch='';
   let suppressForwardClickUntil = 0;
   let rotatedForwardTouch = null;
@@ -62,7 +78,21 @@
   const activeZone = () => zones[zix];
   const activeCheckpoint = () => activeZone().checkpoints?.[st];
   const guideBusy = () => Boolean(animation?.blocking);
-  const setGuideAvailability = () => guide.setAttribute('aria-disabled',String(guideBusy()));
+  const setGuideAvailability = () => {
+    guide.setAttribute('aria-disabled',String(guideBusy()));
+    if(!guideBusy())guide.style.removeProperty('--walk-progress');
+  };
+  function setWalkProgress(elapsed,duration){
+    if(guideBusy()&&duration>0){
+      // Mutate the progress bar only, never the live-region itinerary.
+      guide.style.setProperty('--walk-progress',Math.round(100*clamp(elapsed/duration,0,1))+'%');
+    }
+  }
+  const inspectionTitle = mode => publicViewCopy.get(mode)?.title ||
+    ({layout:'Bố cục B1 · Góc tham chiếu',branches:'Nhánh lối ra ở B1',gallery:'Nhìn xuống ke B2'})[mode];
+  const currentZoom = () => b1OverviewOpen ? inspectionZoom : zoom;
+  const inspectionPose = (zone,mode) => publicViewCopy.has(mode) ? zone.publicViews?.[mode] :
+    ({layout:zone.b1OverviewPose,branches:zone.b1BranchesPose,gallery:zone.b1Gallery?.pose})[mode];
   const normalizeAngle = angle => ((angle+Math.PI)%PI2+PI2)%PI2-Math.PI;
   const atStairHead = () => Boolean(has3d && window.MetroStationWorld?.descent?.length &&
     activeZone().id==='approach' && st===0 && !animation?.blocking &&
@@ -83,19 +113,54 @@
   }
 
   function tellB1Overview(open) {
+    if(b1OverviewOpen!==open)inspectionZoom=1;
     b1OverviewOpen=open;
+    if(!open)inspectionOpener=null;
     if(app.dataset.b1View!==(open||'walk'))app.dataset.b1View=open||'walk';
-    for(const [button,mode,label] of [[b1Overview,'layout','Bố cục B1'],[b1Branches,'branches','Nhánh lối ra'],[b1Gallery,'gallery','Nhìn xuống ke']]){
-      if(!button)continue;
-      const active=open===mode;
-      button.textContent=active?'Về góc trước':label;
-      button.setAttribute('aria-pressed',String(active));
-      if(button.hasAttribute('aria-label'))button.setAttribute('aria-label',active?'Về góc trước ở sảnh B1':label);
+    for(const [button,mode] of [[b1Overview,'layout'],[b1Branches,'branches'],[b1Gallery,'gallery']]){
+      if(button)button.setAttribute('aria-pressed',String(open===mode));
     }
-    if(b1GalleryNote)b1GalleryNote.hidden=open!=='gallery';
+    if(b1PublicView)b1PublicView.value=publicViewCopy.has(open)?open:'';
+    if(b1PublicViewNote){
+      const scope=publicViewCopy.get(open)?.note||
+        (open==='layout'?'Góc nhìn từ sảnh đã soát vé. Không di chuyển qua cổng.':'');
+      b1PublicViewNote.hidden=!scope;
+      b1PublicViewNote.textContent=scope;
+    }
+    if(b1ViewReturn)b1ViewReturn.hidden=!open;
+    paintSeparateScope();
     const title=$('zone-title');
-    const nextTitle=open==='gallery'?'Nhìn xuống ke B2':activeZone().title;
+    const nextTitle=inspectionTitle(open)||currentZoneTitle();
     if(title.textContent!==nextTitle)title.textContent=nextTitle;
+    $('zone-level').textContent=open?'B1':activeZone().level;
+    // Separate inspection never rewrites the tour location or camera pose.
+  }
+  function paintSeparateScope(){
+    if(b1GalleryNote)b1GalleryNote.hidden=b1OverviewOpen!=='gallery'&&zix===0;
+  }
+  const inB1=()=>activeZone().id==='concourse';
+  const currentZoneTitle=()=>!inB1()?activeZone().title:b1Fare==='paid'?'Sảnh trong khu soát vé':'Sảnh ngoài ga Bến Thành';
+  function gatePose(side=b1Fare) {
+    const fare=activeZone().fare;
+    return side==='paid'?fare?.paidGate:fare?.publicGate;
+  }
+  function atFareCrossing(){
+    const p=gatePose();
+    return Boolean(p&&Math.hypot(pose.x-p.x,pose.z-p.z)<.31);
+  }
+  function fareDestination(id){
+    const zone=activeZone(),paid=b1Fare==='paid';
+    if(id==='gates')return paid?null:gatePose();
+    if(id==='gate-out')return paid?gatePose():null;
+    if(id==='lotus')return paid?zone.fare?.lotusStop:null;
+    if(id==='paid-view')return paid?zone.fare?.lookBack:null;
+    if(id==='home')return paid?gatePose():zone.home;
+    return paid?null:zone.exitStops?.[id];
+  }
+  function currentFareAllows(a,b,zone=activeZone()){
+    const rect=zone.paidInterior;
+    if(!rect)return true;
+    return b1Fare==='paid'?walkSegment(a,b,[rect]):!segmentBlocked(a,b,[rect]);
   }
   function paintB1Route(){
     if(!b1RoutePanel)return;
@@ -103,21 +168,53 @@
     b1RoutePanel.hidden=!ready;
     if(!ready)return;
     const walking=routePhase==='walking',branch=zone.branchAt?.(pose)||'';
-    const text=walking?(routeId==='home'?'Đang đi về sảnh B1. Có thể dừng bất cứ lúc nào.':
-      'Đang đi tới lối '+routeId+'. Có thể dừng để tự đi.'):
-      routePhase==='arrived'&&routeId!=='home'&&String(branch)===routeId
-        ? 'Đã đến điểm dừng trong nhà của lối '+routeId+'. Không đi tiếp lên mặt đất.'
-        : branch?'Đang ở nhánh lối '+branch+' trong mô phỏng.':
-        reducesMotion()?'Giảm chuyển động: xem điểm dừng ngay, hoặc tự đi từng bước.':
-        'Tự đi bằng mũi tên hoặc chọn một nhánh trong mô phỏng.';
+    const lotus=zone.b1MapLandmarks?.lotus;
+    const nearGates=atModeledGates(false),nearLotus=lotus&&Math.hypot(pose.x-lotus.x,pose.z-lotus.z)<8.3;
+    const paid=b1Fare==='paid';
+    const place=paid?(nearGates?'phía trong cổng soát vé 1':nearLotus?'góc ngắm giếng trời · trong khu soát vé':'sảnh trong khu soát vé'):
+      branch?'nhánh lối ra '+branch:nearGates?'trước cổng soát vé 1':'sảnh ngoài · chưa qua cổng';
+    app.dataset.b1Fare=b1Fare;
+    for(const choice of b1RouteSelect.options){
+      const paidOnly=['lotus','paid-view','gate-out'].includes(choice.value);
+      choice.disabled=choice.hidden=paidOnly!==paid;
+    }
+    if(!b1RouteSelect.selectedOptions[0]||b1RouteSelect.selectedOptions[0].disabled)b1RouteSelect.value=paid?'lotus':'gates';
+    const atGate=atFareCrossing();
+    b1FareLabel.textContent=paid?'Đã qua cổng (mô phỏng)':'Chưa qua cổng';
+    b1FareTransition.textContent=atGate?(paid?'Ra sảnh ngoài (mô phỏng)':'Qua cổng (mô phỏng)'):'Tới cổng soát vé 1';
+    b1FareTransition.setAttribute('aria-disabled',String(guideBusy()));
+    b1FareTransition.title=atGate?'Đổi phía cổng trong mô phỏng; không cần vé thật.':
+      'Tới điểm dừng cạnh cổng, không tự đi xuyên qua cổng.';
+    b1FareTransition.classList.toggle('is-ready',atGate);
+    b1RouteHome.textContent=paid?'Tới cổng soát vé 1':'Về sảnh';
+    const targetName=b1Names[routeId]||'điểm đến';
+    const arrived=routePhase==='arrived'&&isExit(routeId)&&branch===Number(routeId)&&
+      Math.hypot(pose.x-zone.exitStops[routeId].x,pose.z-zone.exitStops[routeId].z)<.55;
+    if(b1Inward){
+      b1Inward.hidden=paid||!branch||Boolean(b1OverviewOpen);
+      b1Inward.disabled=guideBusy();
+    }
+    if(b1ExitWalks){
+      b1ExitWalks.hidden=paid;
+      for(const button of b1ExitWalks.querySelectorAll('button'))button.disabled=guideBusy()&&!walking;
+    }
+    if(b1MapFareNote)b1MapFareNote.hidden=!paid;
+    const text=walking?'Đang đi tới '+targetName+' trong B1. Có thể dừng để tự đi.':
+      arrived
+        ? 'Đã đến điểm dừng trong nhà của '+targetName+'. Không đi tiếp lên mặt đất.'
+        : 'Vị trí: '+place+(reducesMotion()?' · Có thể tự đi từng bước.':'.');
     if(b1RouteReadout.textContent!==text)b1RouteReadout.textContent=text;
+    if(liftNote)liftNote.hidden=String(branch)!=='1';
+    b1Map?.paint(zone,pose,{routePath:animation?.b1Route?animation.path:null,routeId,
+      selectId:b1RouteSelect?.value,inspecting:Boolean(b1OverviewOpen),fareTarget:fareDestination(b1RouteSelect.value)});
     for(const [key,value] of Object.entries({b1Route:routeId,b1RouteStop:routePhase,b1Branch:String(branch)}))
       if(app.dataset[key]!==value)app.dataset[key]=value;
     const goText=walking?'Dừng':reducesMotion()?'Xem điểm dừng':'Đi tới';
     if(b1RouteGo.textContent!==goText)b1RouteGo.textContent=goText;
     b1RouteGo.title=reducesMotion()?'Giảm chuyển động: đổi ngay góc nhìn tới điểm dừng mô phỏng.':'Đi bộ trong cảnh 3D tới điểm dừng.';
-    b1RouteHome.title=reducesMotion()?'Giảm chuyển động: đổi ngay góc nhìn về sảnh.':'Đi bộ về sảnh trong cảnh 3D.';
-    b1RouteGo.setAttribute('aria-pressed',String(walking));
+    b1RouteHome.title=paid?'Tới mặt trong cổng soát vé 1; chọn thao tác riêng để ra sảnh ngoài.':
+      reducesMotion()?'Giảm chuyển động: đổi ngay góc nhìn về sảnh ngoài.':'Đi bộ về sảnh ngoài trong cảnh 3D.';
+    b1RouteGo.classList.toggle('is-walking',walking);
     b1RouteGo.disabled=b1RouteHome.disabled=guideBusy()&&!animation?.b1Route;
     b1RouteSelect.disabled=walking||guideBusy();
     if(!walking&&String(branch)!==manualBranch){
@@ -128,22 +225,34 @@
   function render() {
     paintLocalAffordance();
     paintB1Route();
-    if(b1Overview){
-      b1Overview.hidden = !(atModeledGates(false)||b1OverviewOpen==='layout'||b1OverviewOpen==='branches')||!has3d||!activeZone().b1OverviewPose;
+    const inspectionZone=zones[0], busy=String(guideBusy());
+    if(transitOpen)transitOpen.disabled=guideBusy();
+    if(transitReturn)transitReturn.disabled=guideBusy();
+    for(const [button,view] of [[b1Overview,inspectionZone.b1OverviewPose],[b1Branches,inspectionZone.b1BranchesPose],[b1Gallery,inspectionZone.b1Gallery]]){
+      if(!button)continue;
+      button.hidden=!has3d||!view||zix!==0;
+      if(button.getAttribute('aria-disabled')!==busy)button.setAttribute('aria-disabled',busy);
     }
-    if(b1Branches){
-      b1Branches.hidden=!(atModeledGates(false)||b1OverviewOpen==='layout'||b1OverviewOpen==='branches')||!has3d||!activeZone().b1BranchesPose;
+    if(b1PublicView){
+      // Keep the yellow exit plaque visible in the narrow walking branch.
+      // A selected reference still retains its picker and its Return control.
+      const showPublic=has3d&&zix===0&&(b1OverviewOpen||!app.dataset.b1Branch)&&
+        [...publicViewCopy.keys()].some(mode=>inspectionPose(inspectionZone,mode));
+      b1PublicView.hidden=!showPublic;
+      b1PublicView.disabled=guideBusy();
+      if(showPublic)for(const option of b1PublicView.options){
+        if(option.value)option.disabled=!inspectionPose(inspectionZone,option.value);
+      }
     }
-    if(b1Gallery){
-      b1Gallery.hidden=!has3d||!activeZone().b1Gallery;
-      const busy=String(guideBusy());
-      if(b1Gallery.getAttribute('aria-disabled')!==busy)b1Gallery.setAttribute('aria-disabled',busy);
-    }
+    if(b1ViewReturn)b1ViewReturn.hidden=!has3d||zix!==0||!b1OverviewOpen;
     if (!has3d) return;
     const zone = activeZone();
-    const lookout=b1OverviewOpen==='gallery'?zone.b1Gallery:null;
-    const view=lookout?.pose||(b1OverviewOpen==='layout'?zone.b1OverviewPose:b1OverviewOpen==='branches'?zone.b1BranchesPose:pose);
-    const frame = renderer.render(lookout?.scene||zone.scene, view, {
+    const lookout=b1OverviewOpen==='gallery'?inspectionZone.b1Gallery:null;
+    const view=inspectionPose(inspectionZone,b1OverviewOpen)||pose;
+    const lensScale=currentZoom();
+    const lens=angle=>2*Math.atan(Math.tan(angle*.5)/lensScale);
+    const camera=lensScale===1?view:{...view,fov:lens(view.fov??CAMERA_DEFAULT.fov),horizontalFov:lens(view.horizontalFov??CAMERA_DEFAULT.horizontalFov)};
+    const frame = renderer.render(lookout?.scene||(b1OverviewOpen?inspectionZone.scene:zone.scene), camera, {
       moving:!b1OverviewOpen&&Boolean(animation||keys.size||pointer||heldForward?.started)
     });
     if(!has3d)return; // graphics loss may switch modes synchronously inside render
@@ -151,7 +260,7 @@
     if(app.dataset.engine!==activeEngine)app.dataset.engine=activeEngine;
     // One mesh and one set of GPU buffers per physical space. The overlay
     // uses projection of the real waypoint, not a duplicate full-room mesh.
-    const target = complete||b1OverviewOpen||routePhase==='walking'||manualBranch ? null : activeCheckpoint();
+    const target = complete||b1OverviewOpen||zone.id==='concourse' ? null : activeCheckpoint();
     if (target?.pose && !animation?.blocking) {
       window.MetroStationWayfinding?.mark(renderer.project?.([target.pose.x,(zone.floorY??0)+.035,target.pose.z]),target.id,frame);
     } else window.MetroStationWayfinding?.mark(null);
@@ -163,13 +272,15 @@
     try { action(); } finally { quietStatusDepth--; }
   }
   function visitDescription(defaultText) {
+    if(inB1()&&has3d)return currentLocationStatus()+' '+$('zone-desc').textContent;
     return window.MetroStationWayfinding?.describeVisit?.(activeZone().id,st,complete) || defaultText;
   }
   function announceVisit(defaultText, intro = '') { announce(intro + visitDescription(defaultText)); }
   function currentLocationStatus() {
     const location=activeZone();
     return location.id==='approach'
-      ? 'Góc nhìn lối xuống từ sảnh B1 tới ke B2.'
+      ? 'Góc nhìn riêng khu xuống ke B2.'
+      : location.id==='concourse' ? (b1Fare==='paid'?'Vị trí: sảnh trong khu soát vé, tầng B1.':'Vị trí: sảnh ngoài, chưa qua cổng soát vé, tầng B1.')
       : 'Vị trí hiện tại: '+location.title+', tầng '+location.level+'.';
   }
   function textFallbackStatus() {
@@ -183,18 +294,32 @@
     app.dataset.complete = String(complete);
     app.dataset.checkpoint = String(st);
     app.dataset.motion = reducesMotion() ? 'reduced' : 'full';
-    $('zone-title').textContent = b1OverviewOpen==='gallery'?'Nhìn xuống ke B2':zone.title;
-    $('zone-level').textContent = zone.level;
+    $('zone-title').textContent = inspectionTitle(b1OverviewOpen)||currentZoneTitle();
+    $('zone-level').textContent = b1OverviewOpen?'B1':zone.level;
     $('fallback-label').textContent = zone.level;
-    $('objective-eyebrow').textContent = complete ? 'ĐÃ ĐẾN NƠI' : `CHẶNG ${zix+1}/${zones.length}`;
-    $('objective').textContent = complete ? 'Bạn đã đến ke ga Metro số 1' : 'Tìm ke ga Metro số 1';
-    $('zone-desc').textContent = complete ? 'Bạn có thể nhìn quanh ke ga B2 hoặc bắt đầu lại từ sảnh B1.' : zone.desc;
-    const textAction = !has3d && window.MetroStationWayfinding?.labelTextAction?.(zone.id,st,complete);
+    const walkB1=has3d&&zone.id==='concourse', b1=zone.id==='concourse';
+    app.dataset.b1Fare=b1Fare;
+    $('objective-eyebrow').textContent = b1 ? 'MÔ PHỎNG · B1' : complete ? 'ĐÃ ĐẾN NƠI' : 'CẢNH MINH HỌA · B2';
+    $('objective').textContent = b1 ? 'Khám phá sảnh B1' : complete ? 'Bạn đã đến ke ga Metro số 1' : 'Tìm ke ga Metro số 1';
+    $('zone-desc').textContent = b1?(b1Fare==='paid'
+      ?'Đây là sảnh đã qua cổng mô phỏng. Giếng trời và đồng hồ gốm ở B1; khoảng nhìn xuống ke B2 là góc tham chiếu riêng.'
+      :'Bắt đầu ở sảnh ngoài. Tới cổng soát vé 1 rồi chọn qua cổng mô phỏng để vào sảnh có giếng trời. Các nhánh lối ra ở phía công cộng.')
+      :complete?'Bạn có thể nhìn quanh ke ga B2 hoặc trở lại sảnh B1.':zone.desc;
+    paintSeparateScope();
+    guide.hidden=walkB1; // One destination picker owns the visual B1 visit.
+    if(transitOpen)transitOpen.hidden=!walkB1;
+    if(textFareOut)textFareOut.hidden=has3d||!b1||b1Fare!=='paid';
+    if(transitReturn)transitReturn.hidden=!transitResume||zone.id==='concourse';
+    const textAction = !has3d && (b1?(b1Fare==='public'?(st<1?'Tới cổng soát vé 1':'Qua cổng (mô phỏng)'):
+      st<=2?'Đọc về giếng trời':'Xem riêng khu xuống B2'):
+      window.MetroStationWayfinding?.labelTextAction?.(zone.id,st,complete));
     guideLabel.textContent = bearingText || textAction || (complete ? 'Về sảnh B1' :
-      (atStairHead() ? 'Tiếp tục theo hướng dẫn' : (activeCheckpoint()?.label || zone.advanceLabel)));
+      (atStairHead() ? 'Tiếp tục theo hướng dẫn' : (activeCheckpoint()?.label || (walkB1?'Chọn điểm đến trong B1':zone.advanceLabel))));
     setGuideAvailability();
     motion.setAttribute('aria-pressed', String(reducesMotion()));
+    $('b1-text-reference-note').hidden=has3d||!b1||b1Fare!=='public';
     const dots = $('scene-steps');
+    dots.hidden=walkB1;
     dots.replaceChildren(...zones.map((_,i) => {
       const span = document.createElement('span');
       span.className = 'step-dot';
@@ -267,21 +392,57 @@
     return candidate;
   }
 
-  function shift(from,forward,strafe,discrete = false) {
+  function shift(from,forward,strafe) {
     const to=ruleBounds({...from, x:from.x+Math.sin(from.yaw)*forward+Math.cos(from.yaw)*strafe,
       z:from.z+Math.cos(from.yaw)*forward-Math.sin(from.yaw)*strafe});
     // A single B1 tap or reduced-motion key step can span a thin fare
     // paddle while both ends are clear. Use the same authored obstacles
     // as manual collision and the photo approach, not a wider gate.
     const zone=activeZone();
-    if(zone.id==='concourse'&&((discrete&&segmentBlocked(from,to,zone.obstacles))||
-      !walkSegment(from,to,zone.walkRegions)))return {...from};
+    if(zone.id==='concourse'&&(segmentBlocked(from,to,zone.obstacles)||
+      !walkSegment(from,to,zone.walkRegions)||!currentFareAllows(from,to,zone)))return {...from};
     return to;
   }
+
+  function focusWalkScene(){
+    const target=has3d?canvas:$('zone-title');
+    if(!target)return;
+    target.focus({preventScroll:true});
+    const viewport=$('station-walkthrough');
+    const bounds=viewport.getBoundingClientRect();
+    if(bounds.top<0||bounds.bottom>window.innerHeight)
+      viewport.scrollIntoView({block:'start'});
+  }
+
+  function openSeparateTransit(){
+    if(zix!==0||guideBusy())return;
+    stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;
+    transitResume={pose:{...pose},zoom,st,routeId,routePhase,fare:b1Fare};
+    openZone(1,false);
+    announce('Đang xem riêng khu xuống B2. Chưa mô phỏng đường nối từ sảnh B1.');
+    focusWalkScene();
+  }
+
+  function restoreB1(){
+    if(!transitResume){openZone(0);return;}
+    const saved=transitResume;transitResume=null;
+    stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;
+    zix=0;complete=false;st=saved.st;bearingText='';pose=saved.pose;
+    routeId=saved.routeId;routePhase=saved.routePhase;b1Fare=saved.fare;tellB1Overview(false);
+    zoom=saved.zoom;
+    paintUI();render();
+    focusWalkScene();
+    announce('Đã trở lại đúng vị trí trước khi xem khu xuống B2.');
+  }
+
+  transitOpen?.addEventListener('click',openSeparateTransit);
+  transitReturn?.addEventListener('click',restoreB1);
 
   function openZone(index, speak = true) {
     stopForwardHold();
     zix = index;
+    if(index===0){b1Fare='public';if(b1RouteSelect)b1RouteSelect.value='gates';}
+    zoom = 1;
     routePhase='idle';routeId='';manualBranch='';
     app.dataset.b1Route='';app.dataset.b1RouteStop='idle';app.dataset.b1Branch='';
     tellB1Overview(false);
@@ -297,6 +458,7 @@
     if (!animation) return;
     const a = animation;
     animation = null;
+    setGuideAvailability();
     pose = {...a.to};
     if (a.done) a.done();
     else { paintUI(); render(); }
@@ -335,14 +497,12 @@
     schedule();
   }
 
-  function guidedFloorDetour(from,to,zone,{publicOnly=false}={}) {
+  function guidedFloorDetour(from,to,zone,{fareSide=null}={}) {
     const {bounds,obstacles=[],paidInterior,walkRegions}=zone;
     if(!bounds||!obstacles.length)return null;
-    // Existing travelers on the paid side may return through a modeled
-    // open gate; don't send a public-side route across the paid enclosure.
-    const avoidPaid=Boolean(publicOnly&&paidInterior&&!segmentBlocked(from,from,[paidInterior]));
-    const active=avoidPaid?[...obstacles,paidInterior]:obstacles;
-    const blocked=(a,b)=>segmentBlocked(a,b,active)||!walkSegment(a,b,walkRegions);
+    const active=fareSide==='public'&&paidInterior?[...obstacles,paidInterior]:obstacles;
+    const blocked=(a,b)=>segmentBlocked(a,b,active)||!walkSegment(a,b,walkRegions)||
+      (fareSide==='paid'&&paidInterior&&!walkSegment(a,b,[paidInterior]));
     if(!blocked(from,to))return null;
     const nodes=[from,to,...(zone.navPoints||[]).filter(p=>!blocked(p,p))];
     for(const b of active)
@@ -397,18 +557,22 @@
     const zone=activeZone();
     if(!has3d||zone.id!=='concourse'||(guideBusy()&&!animation?.b1Route))return;
     if(animation?.b1Route)stopB1Route(false);
-    const to=String(id)==='home'?zone.home:zone.exitStops?.[id];
-    if(!to)return;
+    if(id==='home'&&b1Fare==='paid')id='gate-out';
+    const to=fareDestination(id);
+    if(!to){announce('Hãy qua cổng mô phỏng trước khi chọn điểm ở phía bên kia.');return;}
+    const targetName=b1Names[id]||'điểm đến';
     stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;tellB1Overview(false);
-    const from={...pose},detour=guidedFloorDetour(from,to,zone,{publicOnly:true});
+    const from={...pose},detour=guidedFloorDetour(from,to,zone,{fareSide:b1Fare});
     if(detour&&!detour.length){
       announce('Chưa tìm được lối đi trong mô phỏng từ vị trí này. Hãy thử lùi ra sảnh.');render();return;
     }
+    if([...b1RouteSelect.options].some(option=>option.value===String(id)&&!option.disabled))
+      b1RouteSelect.value=String(id);
     routeId=String(id);routePhase='walking';
     const arrive=()=>{
       routePhase='arrived';
       setGuideAvailability();render();
-      announce(id==='home'?'Đã về sảnh B1.':'Đã đến điểm dừng trong nhà của lối '+id+'.');
+      announce(isExit(id)?'Đã đến điểm dừng trong nhà của '+targetName+'.':'Đã đến '+targetName+' tại B1.');
     };
     if(reducesMotion()||Math.hypot(from.x-to.x,from.z-to.z)<.08){
       pose={...CAMERA_DEFAULT,...to};arrive();return;
@@ -432,11 +596,69 @@
       duration:Math.min(17500,1150+total*252),to:points.at(-1),blocking:true,done:arrive};
     bearingText='';
     setGuideAvailability();render();
-    announce(id==='home'?'Đang đi bộ về sảnh B1.':'Đang đi bộ tới nhánh mô phỏng lối '+id+'.');
+    announce('Đang đi bộ tới '+targetName+' trong sảnh B1.');
     schedule();
   }
+  function crossFare(){
+    if(!inB1()||guideBusy())return;
+    if(has3d&&!atFareCrossing()){walkB1Route(b1Fare==='paid'?'gate-out':'gates');return;}
+    const zone=activeZone(),enter=b1Fare==='public',fare=zone.fare,p=enter?fare?.firstPaid:fare?.publicGate;
+    if(has3d&&(!p||segmentBlocked(pose,p,zone.obstacles)||!walkSegment(pose,p,zone.walkRegions))){
+      announce('Hãy đứng ở điểm dừng trước cổng để đi qua.');return;
+    }
+    stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();tellB1Overview(false);
+    const done=()=>{
+      b1Fare=enter?'paid':'public';
+      st=enter?2:1;routePhase='idle';routeId='';bearingText='';
+      if(b1RouteSelect)b1RouteSelect.value=enter?'lotus':'gates';
+      paintUI();render();
+      announce(enter?'Đã qua cổng mô phỏng. Giếng trời và đồng hồ gốm ở phía sảnh trong.':
+        'Đã ra sảnh ngoài qua cổng mô phỏng. Có thể chọn nhánh lối ra.');
+    };
+    if(!has3d){done();return;}
+    const heading=enter?0:Math.PI;
+    // Turn at the aligned gate first, then walk in the same scene. No
+    // segment across the fare boundary is generated by ordinary movement.
+    const end={...CAMERA_DEFAULT,...p,yaw:heading};
+    animateTo({...pose,yaw:heading,pitch:.01},200,()=>{
+      animateTo(end,1070,done,true);
+      render();
+    },true);
+    render();
+  }
+  b1FareTransition?.addEventListener('click',crossFare);
+  textFareOut?.addEventListener('click',()=>{crossFare();guide.focus({preventScroll:true});});
   b1RouteGo?.addEventListener('click',()=>{if(!stopB1Route())walkB1Route(b1RouteSelect?.value);else render();});
+  b1Inward?.addEventListener('click',()=>{
+    if(!inB1()||guideBusy()||b1OverviewOpen||b1Fare!=='public')return;
+    const zone=activeZone(),branch=zone.branchAt?.(pose);
+    const stop=zone.exitStops?.[branch];
+    if(!stop)return;
+    stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();
+    pose={...pose,yaw:normalizeAngle(stop.yaw+Math.PI),pitch:.025};
+    render();
+    announce('Đã quay mặt về phía sảnh ngoài. Có thể tự đi hoặc chọn Về sảnh.');
+  });
+  b1ExitWalks?.addEventListener('click',event=>{
+    const id=event.target.closest('button')?.dataset.b1ExitWalk;
+    if(isExit(id)&&b1Fare==='public')walkB1Route(id);
+  });
+  exitWalkTo?.addEventListener('click',()=>{
+    const id=exitWalkTo.dataset.b1ExitWalk,dialog=$('exit-dialog');
+    if(!dialog?.open||!has3d||!inB1()||guideBusy()||!isExit(id))return;
+    dialog.close('walk-to-exit');
+    if(b1Fare==='paid'){
+      focusWalkScene();
+      announce('Hãy quay qua cổng soát vé để ra sảnh ngoài trước khi chọn lối '+id+'.');
+      return;
+    }
+    walkB1Route(id);
+    focusWalkScene();
+  });
   b1RouteHome?.addEventListener('click',()=>walkB1Route('home'));
+  b1RouteSelect?.addEventListener('change',render);
+  $('b1-map')?.addEventListener('toggle',render);
+  app.addEventListener('metro-station:leave-walk',()=>{stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;render();});
   $('ground-open')?.addEventListener('click',()=>{if(stopB1Route(false))render();});
 
   function descend() {
@@ -475,24 +697,18 @@
     keys.clear();pointer=null;
     descend();
   });
-  app.addEventListener('metro-station:view-approach',()=>{
-    if(!atModeledGates())return;
-    // A deliberate staged viewpoint, not a contiguous route inferred from
-    // the photos. Simply walking through the modeled gates never triggers it.
-    keys.clear();pointer=null;animation=null;
-    openZone(1);
-  });
-
   app.addEventListener('metro-station:graphics-unavailable',event=>{
     event.preventDefault();
     if(!has3d)return;
     const focused=document.activeElement;
-    const recoverFocus=Boolean(focused?.closest('#view-canvas,.movement,#motion-toggle,.wf-stair-action,#b1-overview,#b1-branches,#b1-gallery,#b1-route-panel'));
+    const recoverFocus=Boolean(focused?.closest('#view-canvas,.movement,#motion-toggle,.wf-stair-action,.b1-view-controls,#b1-route-panel'));
     stopB1Route(false);
     tellB1Overview(false);
     if(b1Overview)b1Overview.hidden=true;
     if(b1Branches)b1Branches.hidden=true;
     if(b1Gallery)b1Gallery.hidden=true;
+    if(b1PublicView)b1PublicView.hidden=true;
+    if(b1ViewReturn)b1ViewReturn.hidden=true;
     has3d=false;
     stopForwardHold();
     keys.clear();pointer=null;
@@ -543,6 +759,7 @@
         a.routeElapsed=(a.routeElapsed||0)+Math.min(100,delta);
         sinceStart=a.routeElapsed;
       }
+      setWalkProgress(sinceStart,a.duration+(a.align?.duration||0));
       if(a.align&&sinceStart<a.align.duration){
         const q=clamp(sinceStart/a.align.duration,0,1),ease=q*q*(3-2*q);
         const {from,yawDelta,pitchDelta}=a.align;
@@ -619,11 +836,21 @@
     if (animation?.blocking) return;
     stopForwardHold();
     tellB1Overview(false);
-    if (complete) { openZone(0); return; }
+    zoom=1;
+    if (complete) { restoreB1(); return; }
     keys.clear();
     const zone = activeZone();
+    if(!has3d&&zone.id==='concourse'){
+      if(b1Fare==='public'){
+        if(st<1){st=1;paintUI();announce('Bạn đang ở trước cổng soát vé 1. Chọn qua cổng mô phỏng để tiếp tục.');}
+        else crossFare();
+      }else if(st<=2){st=3;paintUI();announce('Giếng trời hoa sen và đồng hồ gốm nằm trong sảnh đã soát vé, trên sàn B1.');}
+      else openSeparateTransit();
+      return;
+    }
     const next = activeCheckpoint();
     if (!next?.pose) {
+      if (has3d&&zone.id==='concourse'){b1RouteSelect?.focus();return;}
       if (zone.id === 'approach' && zix+1 < zones.length && window.MetroStationWorld?.descent) descend();
       else if (zix+1 < zones.length) openZone(zix+1);
       else { complete = true; paintUI(true); render(); }
@@ -634,8 +861,12 @@
     const dist = Math.hypot(to.x-pose.x,to.z-pose.z);
     const isLotus = zone.id==='concourse'&&next.id==='lotus';
     const sameFloorPhoto = zone.id==='platform'||isLotus||(zone.id==='concourse'&&next.id==='gates');
-    const detour=sameFloorPhoto&&has3d&&!reducesMotion()?guidedFloorDetour(pose,to,zone):null;
+    const detour=sameFloorPhoto&&has3d?guidedFloorDetour(pose,to,zone,{fareSide:zone.id==='concourse'?b1Fare:null}):null;
     if(detour&&!detour.length){
+      if(zone.id==='concourse'){
+        announce('Chưa tìm được đường trong mô phỏng. Lùi về sảnh chính hoặc tự đi để chọn góc khác.');
+        render();return;
+      }
       // If no safe local animation exists, show the promised viewing point
       // explicitly, not a camera that walks through a concrete obstacle.
       const intro=zone.id==='platform'?'Đã đổi góc nhìn trên ke B2. ':'Đã đổi góc nhìn ở sảnh B1. ';
@@ -644,26 +875,42 @@
       detour?{points:detour,maxDuration:isLotus?3200:4800}:null);
   });
 
-  function inspectB1View(mode){
-    if(!has3d||animation?.blocking||activeZone().id!=='concourse')return;
-    if(mode==='gallery'?!activeZone().b1Gallery:!atModeledGates(false)&&!['layout','branches'].includes(b1OverviewOpen))return;
+  function returnB1View(){
+    if(!b1OverviewOpen)return;
+    const trigger=inspectionOpener;
+    tellB1Overview(false);render();
+    announce('Đã trở về góc đi bộ. '+currentLocationStatus());
+    const target=trigger?.isConnected&&!trigger.disabled&&trigger.getClientRects().length?trigger:canvas;
+    target.focus({preventScroll:true});
+  }
+  function inspectB1View(mode,trigger){
+    if(!has3d||animation?.blocking||!inspectionPose(zones[0],mode))return;
+    if(b1OverviewOpen===mode){returnB1View();return;}
     stopForwardHold({cancelled:true});
     endCanvasCapture();keys.clear();animation=null;
-    tellB1Overview(b1OverviewOpen===mode?false:mode);
+    if(!b1OverviewOpen)inspectionOpener=trigger;
+    tellB1Overview(mode);
     render();
+    const publicCopy=publicViewCopy.get(mode);
+    if(publicCopy){announce(publicCopy.title+'. '+publicCopy.note);return;}
     announce(b1OverviewOpen==='layout'
-      ?'Góc nhìn bố cục B1: hai cụm cổng vé, sảnh công cộng và quầy dịch vụ.'
+      ?'Bố cục B1, góc tham chiếu từ sảnh đã soát vé. Chỉ đổi góc nhìn, không di chuyển qua cổng.'
       :b1OverviewOpen==='branches'
         ?'Góc nhìn các nhánh ở sảnh B1. Vị trí chỉ minh họa, không phải chỉ đường.'
         :b1OverviewOpen==='gallery'
           ?'Góc nhìn riêng từ B1 xuống ke Metro 1 ở B2. Lan can kính thẳng ở B1; kính cong nằm trên cửa chắn ke B2. Không mô phỏng đường nối từ sảnh.'
-          :'Đã trở về góc nhìn trước ở sảnh B1.');
+          :'Đã trở về góc nhìn trước. '+currentLocationStatus());
   }
-  b1Overview?.addEventListener('click',()=>inspectB1View('layout'));
-  b1Branches?.addEventListener('click',()=>inspectB1View('branches'));
-  b1Gallery?.addEventListener('click',()=>inspectB1View('gallery'));
+  b1Overview?.addEventListener('click',()=>inspectB1View('layout',b1Overview));
+  b1Branches?.addEventListener('click',()=>inspectB1View('branches',b1Branches));
+  b1Gallery?.addEventListener('click',()=>inspectB1View('gallery',b1Gallery));
+  b1PublicView?.addEventListener('change',()=>{
+    if(b1PublicView.value)inspectB1View(b1PublicView.value,b1PublicView);
+    else returnB1View();
+  });
+  b1ViewReturn?.addEventListener('click',returnB1View);
   $('reset-button').addEventListener('click', () => {
-    animation = null; keys.clear(); pointer = null;
+    transitResume=null;animation = null; keys.clear();endCanvasCapture();
     openZone(0);
   });
   motion.addEventListener('click', () => {
@@ -680,7 +927,7 @@
     else if(reduce&&animation)endAnimation();
     paintUI();
     const setting=reduce?'Đã giảm chuyển động. Các bước chuyển cảnh sẽ đổi ngay.':'Đã bật chuyển động khi đổi cảnh.';
-    if(!finishesVisit){announce(setting);return;}
+    if(!finishesVisit){paintB1Route();announce(setting);return;}
     if(!has3d){announce(textFallbackStatus()+' '+setting);return;}
     const zone=activeZone(), reached=visitDescription(currentLocationStatus());
     const floor=reached.includes(zone.level)||zone.id==='approach'?'':'Tầng '+zone.level+'. ';
@@ -699,7 +946,7 @@
     keys.clear();
     tellB1Overview(false);
     if (rotation) animateTo({...pose,yaw:normalizeAngle(pose.yaw+by),pitch:0},200);
-    else animateTo(shift(pose,by,0,true),210);
+    else animateTo(shift(pose,by,0),210);
   }
   $('look-left').addEventListener('click', () => nudge(-.48,true));
   $('look-right').addEventListener('click', () => nudge(.48,true));
@@ -752,13 +999,29 @@
     nudge(.75,false);
   });
 
+  function setZoom(value){
+    const next=clamp(value,1,1.7);
+    if(Math.abs(next-currentZoom())<.001)return false;
+    if(b1OverviewOpen)inspectionZoom=next;else zoom=next;
+    render();return true;
+  }
+  canvas.addEventListener('wheel',event=>{
+    // Scrolling the page or browser-pinch must work as normal until the
+    // visitor explicitly focuses the scene and deliberately wheel-zooms.
+    if(!has3d||guideBusy()||document.activeElement!==canvas||event.ctrlKey||event.metaKey||
+       Math.abs(event.deltaX)>Math.abs(event.deltaY)||!event.deltaY)return;
+    const scale=event.deltaMode===1?18:event.deltaMode===2?canvas.clientHeight:1;
+    if(setZoom(currentZoom()*Math.exp(-clamp(event.deltaY*scale,-130,130)*.0027)))event.preventDefault();
+  },{passive:false});
   const recognized = new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
   window.addEventListener('keydown', event => {
     const k = event.key.toLowerCase();
     if(k==='escape'&&stopB1Route()){event.preventDefault();render();return;}
-    if(k==='escape'&&!document.querySelector('dialog[open]')&&b1OverviewOpen==='gallery'){
-      event.preventDefault();tellB1Overview(false);render();
-      announce('Đã trở về góc nhìn trước ở sảnh B1.');b1Gallery?.focus({preventScroll:true});return;
+    if(k==='escape'&&!document.querySelector('dialog[open]')&&b1OverviewOpen&&!event.target.closest?.('select')){
+      event.preventDefault();returnB1View();return;
+    }
+    if(has3d&&!guideBusy()&&document.activeElement===canvas&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&['+','=','-','0'].includes(k)){
+      event.preventDefault();setZoom(k==='0'?1:currentZoom()*(k==='-'?1/1.14:1.14));return;
     }
     if (!has3d || document.activeElement!==canvas || !recognized.has(k) || event.altKey || event.ctrlKey || event.metaKey ||
         event.target.closest?.('input,textarea,select,summary,[contenteditable]')) return;
@@ -770,8 +1033,8 @@
       if (event.repeat || keys.has(k)) return;
       keys.add(k);
       if (k === 'arrowleft' || k === 'arrowright') pose.yaw = normalizeAngle(pose.yaw+(k==='arrowleft' ? -.28 : .28));
-      else if (k === 'a' || k==='d') pose = shift(pose,0,k==='a' ? -.45 : .45,true);
-      else pose = shift(pose,k==='w'||k==='arrowup' ? .55 : -.55,0,true);
+      else if (k === 'a' || k==='d') pose = shift(pose,0,k==='a' ? -.45 : .45);
+      else pose = shift(pose,k==='w'||k==='arrowup' ? .55 : -.55,0);
       render();
       return;
     }
@@ -846,7 +1109,7 @@
     pointer.x = event.clientX;
     pointer.y = event.clientY;
     pose.yaw = normalizeAngle(pose.yaw-dx*.007);
-    if(!pointer.reservesVerticalPan)pose.pitch = clamp(pose.pitch+dy*.006,-.43,.69);
+    if(!pointer.reservesVerticalPan)pose.pitch = clamp(pose.pitch+dy*.006,-.62,.83);
     render();
   });
   for (const name of ['pointerup','pointercancel','lostpointercapture']) {

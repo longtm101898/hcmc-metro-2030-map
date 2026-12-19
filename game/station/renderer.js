@@ -153,7 +153,9 @@
       // labels default to camera-facing for readability.
       let squeeze = 1;
       if (Number.isFinite(sign.yaw)) {
-        squeeze = Math.abs(Math.cos(sign.yaw) * view.cy + Math.sin(sign.yaw) * view.sy);
+        const x=Math.cos(sign.yaw), z=-Math.sin(sign.yaw);
+        if(sign.frontOnly&&x*(sign.z-view.z)-z*(sign.x-view.x)<0)return;
+        squeeze = Math.abs(x*view.cy-z*view.sy);
         if (squeeze < .15) return;
       }
       const lineWidths = [];

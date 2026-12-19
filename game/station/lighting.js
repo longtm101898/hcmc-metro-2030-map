@@ -173,6 +173,14 @@
       if(room>1.5 && room<2.5){
         ambience-=max(0.0,-p.y)*.017;
         ambience+=material>1.5&&material<2.5?.072:.044;
+        // A cool diffuse top spill at the public opening keeps the B1
+        // daylight distinct from the warmer electric platform lights.
+        // It does not imply a direct sightline up to the lotus.
+        float fromOpening=p.z-25.5;
+        float opening=exp(-.021*fromOpening*fromOpening)*(1.0-smoothstep(1.0,7.1,abs(p.x)));
+        float high=smoothstep(1.1,6.8,p.y);
+        ambience+=opening*mix(.024,.112,high);
+        base=mix(base,base*vec3(.964,1.013,1.058),opening*mix(.22,.63,high));
         if(material>.5&&material<1.5&&p.y<.12&&n.y>.8){
           // Restrained warmer reflected light along the public platform.
           float spill=(1.0-smoothstep(.05,.82,local))*(.048 + .016*abs(p.x));

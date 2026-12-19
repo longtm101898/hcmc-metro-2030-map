@@ -1,0 +1,123 @@
+const assert = require('node:assert/strict');
+const { once } = require('node:events');
+const { readFile } = require('node:fs/promises');
+const { createServer } = require('node:http');
+const { extname, resolve, sep } = require('node:path');
+const { test, before, after } = require('node:test');
+const { chromium } = require('playwright');
+
+let server, browser, url;
+const base = resolve(__dirname, '..');
+before(async () => {
+  server = createServer(async (request, response) => {
+    try {
+      const path = new URL(request.url, 'http://localhost').pathname;
+      const file = resolve(base, '.' + (path === '/game/station' ? path + '.html' : path));
+      assert(file.startsWith(base + sep));
+      const body = await readFile(file);
+      response.writeHead(200, { 'Content-Type': {'.html':'text/html','.css':'text/css','.js':'text/javascript'}[extname(file)] || 'application/octet-stream' });
+      response.end(body);
+    } catch {
+      response.writeHead(404).end();
+    }
+  }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  url = `http://127.0.0.1:${server.address().port}/game/station`;
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_BIN || undefined,
+    args: ['--disable-webgl']
+  });
+});
+after(async () => {
+  await browser?.close();
+  if (server?.listening) await new Promise(resolve => server.close(resolve));
+});
+
+async function open(t, mobile = false) {
+  const ctx = await browser.newContext({
+    viewport: mobile ? {width:390,height:844} : {width:1440,height:900},
+    isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce'
+  });
+  t.after(() => ctx.close());
+  const page = await ctx.newPage(), errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('response', response => { if(response.status() >= 400) errors.push(response.url()); });
+  await page.goto(url);
+  assert.equal(await page.locator('#station-app').getAttribute('data-scene'), '3d');
+  await page.locator('#b1-map summary').click();
+  return {page, errors};
+}
+const pose = page => page.locator('.b1-map-position').getAttribute('transform');
+const selected = page => page.locator('#b1-exit-route').inputValue();
+const branch = page => page.locator('#station-app').getAttribute('data-b1-branch');
+
+for (const mobile of [false, true]) test(`public B1 ↔ all four exits on ${mobile?'mobile':'desktop'}`,{timeout:60000},async t => {
+  const {page, errors} = await open(t,mobile);
+  const home = await pose(page);
+  for (const id of ['1','2','3','6']) {
+    const button = page.locator(`#b1-map-routes [data-b1-exit-walk="${id}"]`);
+    assert((await button.boundingBox()).height >= 44);
+    await button.click();
+    assert.equal(await branch(page), id);
+    assert.equal(await selected(page), id);
+    assert.match(await page.locator('#b1-route-readout').textContent(), /điểm dừng trong nhà/);
+    const view = await pose(page);
+    await page.locator('#b1-route-inward').click();
+    const inward = await pose(page);
+    assert.equal(view.split(' rotate')[0], inward.split(' rotate')[0]);
+    assert.notEqual(view, inward);
+    for(let i=0;i<4;i++)await page.locator('#walk-forward').click();
+    assert.notEqual(await pose(page), inward);
+    assert.doesNotMatch(await page.locator('#b1-route-readout').textContent(), /điểm dừng trong nhà/);
+    await page.locator('#b1-route-home').click();
+    assert.equal(await selected(page), 'home');
+    assert.equal(await pose(page), home);
+  }
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.deepEqual(errors, []);
+});
+
+test('reference switches to a walk, and gate approaches never auto-cross', {timeout:60000}, async t => {
+  const {page, errors} = await open(t);
+  const from = await pose(page);
+  await page.locator('#exit-open').click();
+  await page.locator('#exit-dialog [data-variant="6"]').click();
+  assert.equal(await pose(page), from);
+  await page.locator('#exit-walk-to').click();
+  assert.equal(await page.locator('#exit-dialog').isVisible(), false);
+  assert.equal(await selected(page), '6');
+  assert.equal(await branch(page), '6');
+  const action = page.locator('#b1-fare-transition');
+  await action.click();
+  assert.equal(await selected(page), 'gates');
+  assert.equal(await action.textContent(), 'Qua cổng (mô phỏng)');
+  assert.equal(await page.locator('#station-app').getAttribute('data-b1-fare'), 'public');
+  await action.click();
+  assert.equal(await page.locator('#station-app').getAttribute('data-b1-fare'), 'paid');
+  assert.equal(await page.locator('#b1-map-routes').isVisible(), false);
+  await page.locator('#b1-route-go').click(); // lotus
+  await action.click();
+  assert.equal(await selected(page), 'gate-out');
+  assert.equal(await action.textContent(), 'Ra sảnh ngoài (mô phỏng)');
+  assert.deepEqual(errors, []);
+});
+
+test('Exit 1 to Gate 1 walks through B1 instead of jumping in full motion', {timeout:45000}, async t => {
+  const {page, errors} = await open(t);
+  await page.locator('#b1-map-routes [data-b1-exit-walk="1"]').click();
+  const start = await pose(page);
+  await page.locator('#motion-toggle').click();
+  await page.locator('#b1-fare-transition').click();
+  await page.waitForFunction(() => document.querySelector('#station-app').dataset.b1RouteStop === 'walking');
+  assert(await page.locator('.b1-map-path').getAttribute('points'));
+  await page.waitForFunction(from => {
+    const transform = document.querySelector('.b1-map-position').getAttribute('transform');
+    return transform.split(' rotate')[0] !== from.split(' rotate')[0] &&
+      document.querySelector('#station-app').dataset.b1RouteStop === 'walking';
+  },start);
+  await page.waitForFunction(() => document.querySelector('#station-app').dataset.b1RouteStop === 'arrived');
+  assert.equal(await selected(page), 'gates');
+  assert.equal(await page.locator('#b1-fare-transition').textContent(), 'Qua cổng (mô phỏng)');
+  assert.equal(await page.locator('#station-app').getAttribute('data-b1-fare'), 'public');
+  assert.deepEqual(errors, []);
+});

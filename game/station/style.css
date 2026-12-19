@@ -76,7 +76,7 @@ h1{font-size:clamp(1.06rem,2.3vw,2.05rem);line-height:1.17;margin:2px 0 0;letter
 .b1-route-pick{min-width:0;display:grid;gap:3px;color:#b9e5d9;font-size:.75rem;font-weight:700;line-height:1.12}
 .b1-route-panel button,.b1-route-panel select{font:inherit;font-size:.83rem;font-weight:700;min-height:44px;min-width:44px;border-radius:9px;border:1px solid #6c998e;background:#203c40;color:#f2f9f3;padding:5px 9px}
 .b1-route-panel select{width:100%;min-width:0;text-overflow:ellipsis}
-.b1-route-panel button[aria-pressed=true]{background:#ffe3a3;color:#282713;border-color:#ffe3a3}
+.b1-route-panel button.is-walking,.b1-route-panel button.is-ready{background:#ffe3a3;color:#282713;border-color:#ffe3a3}
 .b1-route-panel select:focus-visible{outline:3px solid #9fe9d4;outline-offset:2px}
 .b1-route-panel p{grid-column:1/-1;margin:0;min-height:2em;line-height:1.24;font-size:.72rem;color:#d6e8e1}
 @media(max-width:680px){
@@ -97,6 +97,9 @@ h1{font-size:clamp(1.06rem,2.3vw,2.05rem);line-height:1.17;margin:2px 0 0;letter
 [data-scene=fallback] .zone-overlay{position:relative;inset:auto;display:block;align-self:stretch}
 [data-scene=fallback] .b1-view-controls{display:none}
 .b1-overview{pointer-events:auto;min-height:44px;max-width:100%;padding:5px 12px;border-radius:12px;background:#112022f2;color:#fff1b3;border:1px solid #fcdf9c;font-weight:700;font-size:.8rem;line-height:1.15;box-shadow:0 3px 12px #11202277}
+#b1-public-view{font-family:inherit;min-width:44px;text-overflow:ellipsis}
+#b1-view-return{min-width:44px}
+[data-b1-view=west] .reticle,[data-b1-view=east] .reticle,[data-b1-view=exits] .reticle{display:none}
 .b1-gallery-note{max-width:100%;margin:0;padding:4px 8px;border-radius:7px;background:#142022eb;color:#f7f3df;font-size:.72rem;line-height:1.22;overflow-wrap:anywhere;pointer-events:none}
 .b1-gallery-note[hidden],.b1-overview[hidden],[data-b1-view=gallery] .reticle{display:none}.b1-overview[aria-pressed=true]{color:#142022;background:#fff0bb}
 .b1-overview:focus-visible,.b1-sources a:focus-visible{outline:2px solid #ffe289;outline-offset:3px}
@@ -120,3 +123,64 @@ h1{font-size:clamp(1.06rem,2.3vw,2.05rem);line-height:1.17;margin:2px 0 0;letter
 [data-zone=concourse][data-motion=full] #walk-forward{touch-action:none;-webkit-touch-callout:none;user-select:none}
 
 .guide[aria-disabled=true]{cursor:progress;opacity:.76}
+
+/* Progress paint does not occupy another row or interrupt keyboard activation. */
+.guide{position:relative;overflow:hidden}
+.guide[aria-disabled=true]::after{content:"";position:absolute;left:0;bottom:0;width:var(--walk-progress,0%);height:4px;background:#487b69;pointer-events:none}
+[data-b1-view]:not([data-b1-view=walk]) .wf-trail,
+[data-b1-view]:not([data-b1-view=walk]) .reticle{display:none}
+.b1-overview[aria-disabled=true]{cursor:progress;opacity:.72}
+@media(min-width:1001px) and (min-height:621px){
+  .viewport{height:clamp(390px,70vh,740px)}
+  .console{margin-top:8px;gap:8px}
+  .mission{padding-block:7px}
+  .movement{padding-block:5px}
+}
+@media(forced-colors:active){.guide[aria-disabled=true]::after{background:Highlight;forced-color-adjust:none}}
+
+/* Put motion directly under the scene, before explanations and references. */
+.movement{margin-top:8px;justify-content:center}
+[data-zone=concourse][data-scene="3d"] .console{margin-top:8px}
+.b1-map{grid-column:1/-1;color:#cde9df;border-top:1px solid #486963}
+.b1-map summary{display:list-item;min-height:44px;align-content:center;cursor:pointer;font-size:.8rem;font-weight:730}
+.b1-map-body{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;align-items:center;padding-bottom:5px}
+.b1-map-body p+p{margin-top:.4em}
+#b1-map-svg{display:block;width:100%;min-width:0;max-height:200px;border-radius:9px;background:#132629}
+.b1-map-edge{fill:#627f78;stroke:#779e90;stroke-width:3;stroke-linejoin:round}
+.b1-map-floor{fill:#385e58}
+.b1-map-paid{fill:#64786a;stroke:#bdc8ab;stroke-width:1;stroke-dasharray:2 3}
+.b1-map-exit{fill:#ffdd92;stroke:#152c2a;stroke-width:1.2}
+.b1-map-number,.b1-map-label{font:750 11px system-ui}
+.b1-map-number{fill:#25251d}
+.b1-map-label{fill:#fff3db;paint-order:stroke;stroke:#192f2c;stroke-width:3px;stroke-linejoin:round}
+.b1-map-landmark{fill:#b8d5cc}
+.b1-map-path,.b1-map-destination{stroke:#ffe3a4;stroke-width:2;stroke-linecap:round}
+.b1-map-path{stroke-dasharray:4 3}
+.b1-map-position{fill:#9bfce3;stroke:#102927;stroke-width:1.8;stroke-linejoin:round}
+[data-position=paused] .b1-map-position{fill:#d9e7e0}
+.b1-map-key{display:inline-block;width:.72em;height:.72em;background:#9bfce3;border-radius:50%;margin-right:.35em}
+@media(max-width:680px){
+  .b1-map-body{grid-template-columns:1fr;gap:6px}
+  .movement{margin-top:6px}
+  .b1-view-controls{margin-bottom:12px}
+}
+@media(forced-colors:active){
+  .b1-map{border-color:CanvasText}
+  #b1-map-svg{forced-color-adjust:none}
+}
+
+@media(min-width:1001px) and (min-height:621px){
+  [data-zone=concourse][data-scene="3d"] .viewport{height:clamp(335px,61vh,710px)}
+}
+
+/* Fare control stays a physical, explicitly simulated transition, not a route. */
+.b1-fare-row{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.b1-fare-row span{font-size:.75rem;font-weight:700;color:#bddefa}
+.b1-fare-row button[aria-disabled=true]{opacity:.65}
+
+/* A branch return faces the same walkable scene; only the public map offers exits. */
+#b1-route-inward{grid-column:1/-1;justify-self:start}
+#b1-route-inward[hidden],.b1-map-routes[hidden],#b1-map-fare-note[hidden],#exit-walk-to[hidden]{display:none}
+.b1-map-routes{display:flex;flex-wrap:wrap;gap:6px;padding:0 8px 8px}
+#b1-map-fare-note{padding:0 8px 8px}
+#exit-walk-to{margin:0 14px 12px;min-height:44px}
