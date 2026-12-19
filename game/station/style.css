@@ -97,6 +97,9 @@ h1{font-size:clamp(1.06rem,2.3vw,2.05rem);line-height:1.17;margin:2px 0 0;letter
 [data-scene=fallback] .zone-overlay{position:relative;inset:auto;display:block;align-self:stretch}
 [data-scene=fallback] .b1-view-controls{display:none}
 .b1-overview{pointer-events:auto;min-height:44px;max-width:100%;padding:5px 12px;border-radius:12px;background:#112022f2;color:#fff1b3;border:1px solid #fcdf9c;font-weight:700;font-size:.8rem;line-height:1.15;box-shadow:0 3px 12px #11202277}
+#b1-public-view{font-family:inherit;min-width:44px;text-overflow:ellipsis}
+#b1-view-return{min-width:44px}
+[data-b1-view=west] .reticle,[data-b1-view=east] .reticle,[data-b1-view=exits] .reticle{display:none}
 .b1-gallery-note{max-width:100%;margin:0;padding:4px 8px;border-radius:7px;background:#142022eb;color:#f7f3df;font-size:.72rem;line-height:1.22;overflow-wrap:anywhere;pointer-events:none}
 .b1-gallery-note[hidden],.b1-overview[hidden],[data-b1-view=gallery] .reticle{display:none}.b1-overview[aria-pressed=true]{color:#142022;background:#fff0bb}
 .b1-overview:focus-visible,.b1-sources a:focus-visible{outline:2px solid #ffe289;outline-offset:3px}

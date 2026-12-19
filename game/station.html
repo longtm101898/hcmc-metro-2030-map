@@ -54,12 +54,20 @@
             <span id="zone-level" class="zone-level">B1</span>
             <h2 id="zone-title" class="zone-title" tabindex="-1">Sảnh Bến Thành</h2>
           </div>
+          <p id="b1-public-view-note" class="b1-gallery-note" hidden></p>
           <p id="b1-gallery-note" class="b1-gallery-note" hidden>Góc nhìn riêng · Chưa mô phỏng đường nối từ sảnh B1</p>
         </div>
         <div class="b1-view-controls" role="group" aria-label="Góc nhìn sảnh B1">
           <button type="button" id="b1-overview" class="b1-overview" aria-label="Góc nhìn bố cục B1" aria-pressed="false" hidden>Bố cục B1</button>
           <button type="button" id="b1-branches" class="b1-overview" aria-label="Góc nhìn các nhánh lối ra B1" aria-pressed="false" hidden>Nhìn nhánh lối ra</button>
           <button type="button" id="b1-gallery" class="b1-overview" aria-pressed="false" hidden>Nhìn xuống ke</button>
+          <select id="b1-public-view" class="b1-overview" aria-label="Góc đối chiếu sảnh ngoài B1" hidden>
+            <option value="">Góc đối chiếu sảnh ngoài</option>
+            <option value="west">Cổng soát vé 1 · Sảnh ngoài</option>
+            <option value="east">Cổng soát vé 2 · Sảnh ngoài</option>
+            <option value="exits">Khu biển lối ra</option>
+          </select>
+          <button type="button" id="b1-view-return" class="b1-overview" hidden>Về góc đi bộ</button>
         </div>
       </div>
     </section>
@@ -136,7 +144,7 @@
           <option value="lotus" hidden disabled>Giếng trời hoa sen</option>
           <option value="paid-view" hidden disabled>Nhìn lại từ giếng trời</option>
           <option value="gate-out" hidden disabled>Phía trong cổng soát vé 1</option>
-          <option value="1">Lối 1 · Thang cuốn</option>
+          <option value="1">Lối ra 1 · Chân thang</option>
           <option value="2">Lối 2 · Hành lang</option>
           <option value="3">Lối 3 · Góc biển</option>
           <option value="6">Lối 6 · Chân thang</option>
@@ -167,6 +175,7 @@
           <p class="kicker" id="objective-eyebrow">MỤC TIÊU</p>
           <h2 id="objective">Khám phá sảnh B1</h2>
           <p id="zone-desc">Bắt đầu ở sảnh ngoài. Giếng trời và đồng hồ gốm ở phía trong cổng soát vé.</p>
+          <p id="b1-text-reference-note" hidden>Sảnh ngoài có quầy vé, quầy thông tin và máy bán vé. Góc cổng soát vé 2 chỉ để tham chiếu, không có thao tác đi qua.</p>
         </div>
         <div class="mission-actions">
           <button type="button" id="guide-button" class="guide" disabled>

@@ -1,8 +1,7 @@
-/* Original B1 surface details. These are drawing helpers, not navigation
-   geometry. The public passage references Nov 2025 rider photos and the
-   Dec 2024 Gate 1 photos; the plinth references Jul 2026 opening photos.
-   Nothing here reproduces photograph pixels, a surveyed floor plan or
-   the artwork's original patterns. */
+/* Original B1 surface details, not navigation geometry.
+   The West approach uses the slatted-to-smooth canopy transition visible
+   at Gate 1 in Thanh Niên (December 2024) and UTH MetroVN service photos.
+   Fixture positions are illustrative, with no reproduction of source pixels. */
 (() => {
   'use strict';
 
@@ -14,19 +13,21 @@
     if (z1 - z0 > 2) {
       const ceiling = low - .067;
       const insetLeft = Math.max(left + .22, -11.1);
-      const insetRight = Math.min(right - .22, 6.8);
-      plate(g, left + .018, z0, right - .018, z1, ceiling + .012, '#d9dbd7');
-      for (let z = z0, i = 0; z < z1 - .12; z += 2.38, i++) {
-        const end = Math.min(z + 2.38, z1);
+      const insetRight = Math.min(right - .22, 9.1);
+      // Keep the slatted arrival distinct from the smooth gate-front
+      // ceiling band. The projected boundary, not fixture counts, is the cue.
+      const band = Math.min(2.85, (z1 - z0) * .26);
+      const transition = z1 - band;
+      plate(g, left + .018, z0, right - .018, z1, ceiling + .012, '#dfe2df');
+      for (let z = z0, i = 0; z < transition - .12; z += 2.38, i++) {
+        const end = Math.min(z + 2.38, transition);
         plate(g, insetLeft, z + .028, insetRight, end - .028, ceiling,
-          ['#d8dad5', '#dfe0da', '#dcdfd9'][i % 3]);
+          ['#d7dad7', '#dddfda', '#daddd8'][i % 3]);
         if (end - z < .55) continue;
-        // Fine transverse joints above the central walking band; inset
-        // linear fixtures are deliberately sparse and cooler than sunlight.
         for (let rib = z + .18; rib < end - .17; rib += .142) {
           if (rib >= end - .38 && rib <= end - .21 && i % 2 === 0) continue;
-          plate(g, insetLeft + .03, rib, insetRight - .03, rib + .012,
-            ceiling - .002, '#b9bfb9', 2);
+          plate(g, insetLeft + .03, rib, insetRight - .03, rib + .015,
+            ceiling - .002, '#aeb5b1', 2);
         }
         if (i % 2 === 0) for (const [a,b] of [[-9.8,-6.45],[-3.7,.12],[2.7,5.2]]) {
           if (a < insetLeft || b > insetRight) continue;
@@ -34,17 +35,25 @@
           plate(g, a, end - .346, b, end - .248, ceiling - .011, '#f3f7f7', 5);
         }
       }
-      // An original rhythmic band of grays. Only the B1 model owns the
-      // yellow approach cue, so two decorative lines cannot cross here.
-      const bandLeft = Math.max(left + .24, -6.4);
-      const bandRight = Math.min(right - .24, 1.72);
-      for (let z = z0, i = 0; z < z1 - .03; z += 1.12, i++) {
-        const end = Math.min(z + 1.12, z1);
-        plate(g, bandLeft, z, bandRight, end - .026, .0048,
-          ['#aaaead', '#a0a7a8', '#b8bcb8', '#adb2b0'][i % 4], 2, {layer:-.83});
+      const flat = ceiling - .052;
+      plate(g, left + .03, transition + .012, right - .03, z1, flat, '#e8e8e3');
+      plate(g, left + .03, transition + .012, right - .03, transition + .054, flat - .004, '#adafab', 2);
+      facade(g, left + .03, flat, right - .03, ceiling + .011, transition + .012, '#d5d9d4', 2);
+      // Shallow recessed round diffusers, distinct from the entry slots.
+      const disc = (x,z,r,y,tint,mat) => poly(g, Array.from({length:16}, (_,i) => {
+        const a = i * Math.PI / 8;
+        return [x + r * Math.cos(a), y, z + r * Math.sin(a)];
+      }), tint, mat);
+      for (const [i,x] of [-12.25,-8.5,-4.1,.25,4.5,8.75,12.4].entries()) {
+        if (x < left + .3 || x > right - .3) continue;
+        const z = transition + band * (i % 2 === 0 ? .49 : .61);
+        disc(x, z, .157, flat - .006, '#aab0ab', 3);
+        disc(x, z, .123, flat - .011, '#fbfbf3', 5);
       }
+      // Leave the neutral tiled gate apron intact. The strongly striped
+      // floor in UTH's wall-side photograph is a local condition, not
+      // evidence for striping across this approach or its tactile branch.
     }
-
     // The verified paid-side view has an information frontage across the
     // hall from the fare adjustment service. Use a shallow, opaque glazed
     // insert on the staged bank divider, not another doorway or room.
