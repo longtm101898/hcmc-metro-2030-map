@@ -35,7 +35,7 @@
       layers.append(route);
       const labels=[
         [zone.b1MapLandmarks.lotus,'Giếng trời',0,15],
-        [zone.b1MapLandmarks.gates,'Cổng vé',0,13],
+        [zone.b1MapLandmarks.gates,'Cổng soát vé 1',0,13],
         ...Object.entries(zone.exitStops).map(([key,p])=>[p,key,0,0]),
       ];
       for(const [p,label,dx,dy] of labels){
@@ -53,7 +53,7 @@
       svg.replaceChildren(layers);
       source=zone;
     }
-    return {paint(zone,pose,{routePath,routeId,selectId,inspecting}){
+    return {paint(zone,pose,{routePath,routeId,selectId,inspecting,fareTarget}){
       if(!zone.b1MapLandmarks||!zone.walkRegions?.length)return;
       details.hidden=false;
       if(!details.open)return;
@@ -66,10 +66,10 @@
         currentPath=routePath;
         route.setAttribute('points',routePath?routePath.map(p=>project(p).map(v=>v.toFixed(2)).join(',')).join(' '):'');
       }
-      const id=routePath?routeId:selectId;
+      const target=routePath?routePath.at(-1):fareTarget;
+      const id=(routePath?routeId:selectId)+'|'+target?.x+'|'+target?.z;
       if(id!==currentTarget){
         currentTarget=id;
-        const target=id==='home'?zone.home:zone.exitStops[id]||zone.checkpoints?.find(point=>point.id===id)?.pose;
         destination.style.display=target?'':'none';
         if(target){
           const [tx,ty]=project(target);destination.setAttribute('cx',tx);destination.setAttribute('cy',ty);

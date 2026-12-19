@@ -12,6 +12,7 @@
   <script defer src="station/renderer.js"></script>
   <script defer src="station/lighting.js"></script>
   <script defer src="station/branch-mesh.js"></script>
+  <script defer src="station/b1-visual.js"></script>
   <script defer src="station/b1.js"></script>
   <script defer src="station/transit.js"></script>
   <script defer src="station/ground.js"></script>
@@ -77,7 +78,7 @@
             <g id="cutaway-faces" aria-hidden="true"></g>
             <g id="cutaway-labels" aria-hidden="true"></g>
           </svg>
-          <figcaption id="cutaway-help">Dùng nút Xoay, kéo ngang hoặc nhấn ← → trên mô hình để xoay. Giếng trời G–B1 và ô nhìn xuống B2 là hai khoảng mở khác nhau.</figcaption>
+          <figcaption id="cutaway-help">Dùng nút Xoay, kéo ngang hoặc nhấn ← → trên mô hình để xoay. Giếng trời chiếu xuống sảnh B1 đã soát vé; ô nhìn xuống B2 là khoảng mở khác. Mặt cắt không mô tả vị trí dãy cổng.</figcaption>
           <p id="cutaway-unavailable" hidden>Mô hình đồ họa không khả dụng. Xem mô tả tầng bên cạnh.</p>
         </figure>
         <div class="cutaway-controls">
@@ -98,7 +99,7 @@
           <fieldset class="cutaway-tools cutaway-layers">
             <legend>Tầng đang xem</legend>
             <label><input type="checkbox" data-cut-layer="G" checked> <strong>G</strong><span>Mặt đất · Mái giếng trời</span></label>
-            <label><input type="checkbox" data-cut-layer="B1" checked> <strong>B1</strong><span>Sảnh và cổng soát vé</span></label>
+            <label><input type="checkbox" data-cut-layer="B1" checked> <strong>B1</strong><span>Sảnh và ô nhìn xuống ke</span></label>
             <label><input type="checkbox" data-cut-layer="B2" checked> <strong>B2</strong><span>Ke đảo của Tuyến 1</span></label>
             <label><input type="checkbox" data-cut-layer="reserve" checked> <strong>B3–B4</strong><span>Khối minh họa tầng sâu</span></label>
           </fieldset>
@@ -131,8 +132,10 @@
       <label class="b1-route-pick">
         <span>Điểm đến trong B1</span>
         <select id="b1-exit-route" aria-label="Điểm đến trong mô phỏng">
-          <option value="lotus">Giếng trời hoa sen</option>
-          <option value="gates">Trước cổng vé</option>
+          <option value="gates">Trước cổng soát vé 1</option>
+          <option value="lotus" hidden disabled>Giếng trời hoa sen</option>
+          <option value="paid-view" hidden disabled>Nhìn lại từ giếng trời</option>
+          <option value="gate-out" hidden disabled>Phía trong cổng soát vé 1</option>
           <option value="1">Lối 1 · Thang cuốn</option>
           <option value="2">Lối 2 · Hành lang</option>
           <option value="3">Lối 3 · Góc biển</option>
@@ -141,14 +144,18 @@
       </label>
       <button id="b1-route-go" type="button">Đi tới</button>
       <button id="b1-route-home" type="button">Về sảnh</button>
-      <p id="b1-route-readout">Đang ở sảnh chính. Tự đi hoặc chọn điểm đến.</p>
+      <div class="b1-fare-row">
+        <span id="b1-fare-label">Chưa qua cổng</span>
+        <button id="b1-fare-transition" type="button">Tới cổng soát vé 1</button>
+      </div>
+      <p id="b1-route-readout">Đang ở sảnh ngoài, chưa qua cổng soát vé.</p>
       <details id="b1-map" class="b1-map" hidden>
         <summary>Sơ đồ mô phỏng B1</summary>
         <div class="b1-map-body">
           <svg id="b1-map-svg" viewBox="0 0 360 200" aria-hidden="true"></svg>
           <div>
             <p><span class="b1-map-key" aria-hidden="true"></span><strong>Vị trí của bạn</strong> · Mũi nhọn chỉ hướng nhìn.</p>
-            <p>Hình chiếu của cảnh 3D, không phải sơ đồ ga thực. Lối 1, 2, 3 và 6 dừng trong nhà.</p>
+            <p>Vùng tô là sảnh đã soát vé trong mô phỏng. Các nhánh lối ra ở phía ngoài; hình chiếu này không phải sơ đồ ga thực.</p>
           </div>
         </div>
       </details>
@@ -159,7 +166,7 @@
         <div class="mission-text">
           <p class="kicker" id="objective-eyebrow">MỤC TIÊU</p>
           <h2 id="objective">Khám phá sảnh B1</h2>
-          <p id="zone-desc">Đi từ giếng trời qua sảnh chính đến các lối 1, 2, 3 và 6 trong cùng một cảnh.</p>
+          <p id="zone-desc">Bắt đầu ở sảnh ngoài. Giếng trời và đồng hồ gốm ở phía trong cổng soát vé.</p>
         </div>
         <div class="mission-actions">
           <button type="button" id="guide-button" class="guide" disabled>
@@ -167,6 +174,7 @@
           </button>
           <button class="ground-open" id="exit-open" type="button" aria-haspopup="dialog" hidden>Góc ảnh lối ra</button>
           <button class="ground-open" id="b1-transit-open" type="button" aria-describedby="b1-transit-scope" hidden>Xem riêng khu xuống B2</button>
+          <button class="ground-open" id="b1-text-fare-out" type="button" hidden>Ra sảnh ngoài (mô phỏng)</button>
           <button class="ground-open" id="b1-transit-return" type="button" hidden>Trở lại vị trí ở B1</button>
           <span class="sr-only" id="b1-transit-scope">Đổi sang cảnh minh họa riêng. Không có đường nối từ sảnh. Có thể quay lại đúng chỗ đang đứng.</span>
         </div>
@@ -177,7 +185,7 @@
       <button id="motion-toggle" class="motion-toggle" type="button" aria-pressed="false">Giảm chuyển động</button>
       <details class="b1-sources">
         <summary>Nguồn bố cục B1</summary>
-        <p>Hai cụm cổng vé phân khu công cộng và khu đã soát vé, tham chiếu <a href="https://img.cnt.traveloka.com/tvlk/blog/2024/12/metro-so-1-11-1024x724.jpg" target="_blank" rel="noopener noreferrer">sơ đồ hành khách tại ga, 20/12/2024</a> và <a href="https://www.nikken.co.jp/en/projects/hochiminh_ben_thanh_station.html" target="_blank" rel="noopener noreferrer">ảnh công trình của Nikken Sekkei</a>. Giếng trời lấy sáng cho B1; khoảng thông tầng nhìn xuống ke B2 được dựng ở góc riêng theo <a href="https://www.jstage.jst.go.jp/article/aijt/32/80/32_362/_pdf/-char/ja#page=5" target="_blank" rel="noopener noreferrer">ảnh và bài của nhóm thiết kế, mục 4.5</a>. Không suy ra vị trí hoặc đường nối giữa hai khu. Chất liệu sảnh theo <a href="https://drfc-ob.com/wp/archives/158129" target="_blank" rel="noopener noreferrer">ảnh hành khách DRFC</a>, dấu hiệu cổng theo <a href="https://www.jpvn.org/movies/2025/202501-HCM/IMG_0671-TH.webp" target="_blank" rel="noopener noreferrer">ảnh Cửa 2 tháng 1/2025</a>. Không dùng mô phỏng để tìm lối đi tại ga.</p>
+        <p>Giếng trời và đồng hồ gốm nằm trong sảnh đã soát vé, gần cổng soát vé 1 (khác lối ra 1), theo <a href="https://metrovn.ut.edu.vn/locations" target="_blank" rel="noopener noreferrer">MetroVN/UTH</a> và <a href="https://thanhnien.vn/sau-ngay-metro-so-1-luong-khach-dong-ky-luc-dong-nguoi-xep-hang-dai-trai-nghiem-18524122912404273.htm" target="_blank" rel="noopener noreferrer">ghi nhận hành khách sau khai trương</a>. Hai cụm cổng vé phân khu công cộng và khu đã soát vé, tham chiếu <a href="https://img.cnt.traveloka.com/tvlk/blog/2024/12/metro-so-1-11-1024x724.jpg" target="_blank" rel="noopener noreferrer">sơ đồ hành khách tại ga, 20/12/2024</a> và <a href="https://www.nikken.co.jp/en/projects/hochiminh_ben_thanh_station.html" target="_blank" rel="noopener noreferrer">ảnh công trình của Nikken Sekkei</a>. Giếng trời lấy sáng cho B1; khoảng thông tầng nhìn xuống ke B2 được dựng ở góc riêng theo <a href="https://www.jstage.jst.go.jp/article/aijt/32/80/32_362/_pdf/-char/ja#page=5" target="_blank" rel="noopener noreferrer">ảnh và bài của nhóm thiết kế, mục 4.5</a>. Không suy ra vị trí hoặc đường nối giữa hai khu. Chất liệu sảnh theo <a href="https://drfc-ob.com/wp/archives/158129" target="_blank" rel="noopener noreferrer">ảnh hành khách DRFC</a>, dấu hiệu cổng theo <a href="https://www.jpvn.org/movies/2025/202501-HCM/IMG_0671-TH.webp" target="_blank" rel="noopener noreferrer">ảnh Cửa 2 tháng 1/2025</a>. Không dùng mô phỏng để tìm lối đi tại ga.</p>
         <p>Đồng hồ gốm Đông Sơn dưới giếng trời được diễn giải từ <a href="https://ttbc-hcm.gov.vn/dua-nghe-thuat-cong-cong-den-metro-ben-thanh-1021772.html" target="_blank" rel="noopener noreferrer">lễ khánh thành tháng 7/2026</a>. Tác giả công trình: Nguyễn Thu Thủy. Hình khối và hướng đặt trong cảnh chỉ mang tính minh họa.</p>
       </details>
       <details id="control-help">

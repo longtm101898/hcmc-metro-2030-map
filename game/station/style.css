@@ -76,7 +76,7 @@ h1{font-size:clamp(1.06rem,2.3vw,2.05rem);line-height:1.17;margin:2px 0 0;letter
 .b1-route-pick{min-width:0;display:grid;gap:3px;color:#b9e5d9;font-size:.75rem;font-weight:700;line-height:1.12}
 .b1-route-panel button,.b1-route-panel select{font:inherit;font-size:.83rem;font-weight:700;min-height:44px;min-width:44px;border-radius:9px;border:1px solid #6c998e;background:#203c40;color:#f2f9f3;padding:5px 9px}
 .b1-route-panel select{width:100%;min-width:0;text-overflow:ellipsis}
-.b1-route-panel button[aria-pressed=true]{background:#ffe3a3;color:#282713;border-color:#ffe3a3}
+.b1-route-panel button.is-walking,.b1-route-panel button.is-ready{background:#ffe3a3;color:#282713;border-color:#ffe3a3}
 .b1-route-panel select:focus-visible{outline:3px solid #9fe9d4;outline-offset:2px}
 .b1-route-panel p{grid-column:1/-1;margin:0;min-height:2em;line-height:1.24;font-size:.72rem;color:#d6e8e1}
 @media(max-width:680px){
@@ -167,5 +167,10 @@ h1{font-size:clamp(1.06rem,2.3vw,2.05rem);line-height:1.17;margin:2px 0 0;letter
 }
 
 @media(min-width:1001px) and (min-height:621px){
-  [data-zone=concourse][data-scene="3d"] .viewport{height:clamp(365px,67vh,710px)}
+  [data-zone=concourse][data-scene="3d"] .viewport{height:clamp(335px,61vh,710px)}
 }
+
+/* Fare control stays a physical, explicitly simulated transition, not a route. */
+.b1-fare-row{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.b1-fare-row span{font-size:.75rem;font-weight:700;color:#bddefa}
+.b1-fare-row button[aria-disabled=true]{opacity:.65}

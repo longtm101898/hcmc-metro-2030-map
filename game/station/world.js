@@ -428,7 +428,7 @@
     zones:[
       {
         id:'concourse',level:'B1',title:'Sảnh ga Bến Thành',
-        desc:'Giếng trời lấy sáng cho sảnh B1. Chọn Nhìn xuống ke để xem khoảng thông tầng riêng, hoặc tiếp tục chuyến đi.',
+        desc:'Bắt đầu ở sảnh ngoài. Giếng trời nằm trong khu soát vé; góc nhìn xuống B2 là tham chiếu riêng.',
         b1Gallery:transit?.lookout&&{pose:transit.lookout,scene:transit.scene},
         scene:b1?.scene||makeConcourse(), bounds:{minX:-5.65,maxX:5.65,minZ:-3,maxZ:20.9}, camera:pose(0,-1.18,0,.11),
         checkpoints:[

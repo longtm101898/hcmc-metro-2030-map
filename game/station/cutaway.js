@@ -73,8 +73,8 @@
     column('B1',x,-9,B1,-2.55);
     column('B1',x,9,B1,-2.55);
   }
-  // A suggestion of the fare line; counts and location are not station data.
-  for(let z=-6;z<7;z+=2.5) slab('B1',2.1,3.3,z,z+.7,B1+2.4,2.39,['#c0c5c1','#637c78','#75948c','#627d76']);
+  // This section shows vertical relationships only. The walk-mode
+  // boundary cannot be transposed into a factual section from these sources.
   slab('B2',lo,hi,far,near,B2-1,1.5,['#6b847d','#587970','#77968a','#54746b']);
   slab('B2',lo+3,hi-3,-5,5,B2,.92,['#d3dbcc','#6f968c','#8daf9f','#628a80']);
   for(const z of [-5,4.6]){

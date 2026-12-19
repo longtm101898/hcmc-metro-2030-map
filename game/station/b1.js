@@ -50,7 +50,7 @@
 
   window.MetroStationB1 = ({scene,column,overheadSign}) => {
     const g=scene('#738eaa','#282d32');
-    const W=15.2, low=4.06, left=-W, right=W, near=-8.8, far=42.5;
+    const W=15.2, low=4.06, left=-W, right=W, near=-25.6, far=42.5;
     const cz=10.5, R=10.65;
     const circle=(r,a,y)=>[r*Math.sin(a),y,cz+r*Math.cos(a)];
     const sections=48;
@@ -76,7 +76,17 @@
     // The public floor is continuous in this staged view. The separate
     // B1/B2 lookout lives in the transit mesh, with no inferred floor-plan
     // alignment to this lotus/gate hall.
-    const paidEdgeX=6.88, boundaryZ=30.8;
+    // Schematic simulation topology, not surveyed positions or distances.
+    // The AFC 1 approach is below the low ceiling; the lotus floor is
+    // beyond it. Two side aisles wrap the paid space without entering it.
+    const paidEdgeX=11.75, boundaryZ=-7.8, bank2z=26.5;
+    const paidInterior={minX:-paidEdgeX,maxX:paidEdgeX,minZ:boundaryZ+.39,maxZ:bank2z};
+    const gateX=-.30;
+    const publicGate={x:gateX,y:1.64,z:boundaryZ-1.66,yaw:0,pitch:.02,fov:1.02,horizontalFov:1.27,centerY:.49};
+    const paidGate={...publicGate,z:boundaryZ+2.18,yaw:Math.PI};
+    const lotusStop={...publicGate,x:1.65,z:3.05,yaw:-.15,pitch:.47,fov:1.16,horizontalFov:1.26};
+    const firstPaid={...paidGate,yaw:.04,pitch:.06};
+    const lookBack={...publicGate,x:.75,z:23.35,yaw:Math.PI+.033,pitch:.005,fov:1.07,horizontalFov:1.38};
     function standingColumn(x,z,r,round=false) {
       const extent = r + .15;
       obstacles.push({minX:x-extent,maxX:x+extent,minZ:z-extent,maxZ:z+extent});
@@ -112,7 +122,7 @@
         const floor=rgbMix(slate,warmTile[(i*7+j*3)%warmTile.length],shadeToLobby*.95);
         // Work with the same floor material; barely warmer tiles identify
         // the simulated paid area without painting passenger-map legend colors onto it.
-        const stone=z>boundaryZ&&x>-8.1&&x<paidEdgeX?rgbMix(floor,'#a6a094',.16):floor;
+        const stone=z>paidInterior.minZ&&z<paidInterior.maxZ&&x>-paidEdgeX&&x<paidEdgeX?rgbMix(floor,'#a6a094',.13):floor;
         // Beyond the lotus approach, the DRFC opened-hall photograph reads
         // as pale mottled stone interrupted by narrow, low-contrast joints.
         const threshold=smooth((z-22.14)/4.44);
@@ -174,12 +184,12 @@
       {number:3,side:1,a:32.03,b:36.02,dmax:7.81,H:3.26,kind:'corner'},
       {number:6,side:1,a:38.13,b:41.96,dmax:8.28,H:3.37,kind:'steps'}
     ].map(m=>({...m,wall:m.side*W}));
-    const walkRegions=[{minX:left+.18,maxX:right-.18,minZ:-6.95,maxZ:far-.23}];
+    const walkRegions=[{minX:left+.18,maxX:right-.18,minZ:near+.23,maxZ:far-.23}];
     const exitStops={};
     const navPoints=[];
     // This simulated point minimizes exposure to lightwell columns, and
     // stays the physical reset and optical scene origin.
-    const home={x:.08,y:1.64,z:1.7,yaw:0,pitch:.11,fov:1.09,horizontalFov:1.28,centerY:.49};
+    const home={x:-4.55,y:1.64,z:-21.25,yaw:.23,pitch:.016,fov:1.055,horizontalFov:1.29,centerY:.49};
     const firstOnly=(number,u,d)=>number===1&&d>5.3&&d<7.73&&u<2.17;
     const inRect=(p,r)=>p.x>=r.minX-1e-8&&p.x<=r.maxX+1e-8&&p.z>=r.minZ-1e-8&&p.z<=r.maxZ+1e-8;
     const canWalk=p=>walkRegions.some(r=>inRect(p,r));
@@ -194,7 +204,7 @@
         for(const [z,zz] of pieces){
         g.yz(0,z,.14,zz,x,'#747b7c');last(g,3);
         const archBay=zz>cz-9.8&&z<cz+14.8;
-        const publicPanel=!archBay&&z>23.8;
+        const publicPanel=zz<boundaryZ+.02||(!archBay&&z>23.8);
         g.yz(.14,z,1.96,zz,x,publicPanel?(i%4===1?'#e1dbd1':'#dcd8cf'):shade(i%3===0?'#c7cbc6':'#c2c6c2',x,(z+zz)/2,archBay?.54:.61),
           publicPanel?'#a5a49a25':'#5963603b');last(g,2);
         g.yz(1.96,z,low,zz,x,publicPanel?'#e4e1d8':shade('#d4d6ce',x,(z+zz)/2,archBay?.49:.52),
@@ -592,8 +602,12 @@
         poly(g,[d(a1,sliver),d(b1,sliver),add(b1,sliver),add(a1,sliver)],'#dfb75b',7,{layer:-.53});
       }
     }
-    const stripes=[[7.7,.013,-2.7],[7.7,.013,17.4],[2.46,.013,25.9],[2.46,.013,36.7]];
-    for(let i=1;i<stripes.length;i++)tactile(stripes[i-1],stripes[i]);
+    const tactileRuns=[
+      [[-5.05,.013,-23.8],[-5.05,.013,-14.2],[gateX,.013,-10.10]],
+      [[gateX,.013,boundaryZ+1.52],[gateX,.013,-2.20],[3.22,.013,2.85],[3.22,.013,13.7]],
+      [[13.1,.013,-5.5],[13.1,.013,21.4],[13.1,.013,37.2],[14.5,.013,39.2]],
+    ];
+    for(const run of tactileRuns)for(let i=1;i<run.length;i++)tactile(run[i-1],run[i]);
 
     // The B1 corridor and gate footage show broad flush ceiling modules, not
     // louvers. Shallow gray joints, two recessed lines and separate round
@@ -691,28 +705,25 @@
       contact.push([x+.15,boundaryZ+.47,.34,.41]);
     });
     for(const i of [0,1,3,4])obstacles.push(shutter(gates[i],gates[i+1],boundaryZ));
-    // Two short banks guard different sides of the same schematic paid area.
-    // One remains the guided gate. The second is inset on the lateral side,
-    // not a width-wide barrier and not an inferred route to a street exit.
-    const bank2z=33.15, bank2=[0,1.01,2.03,3.10,4.15,5.18];
-    const turn=p=>[paidEdgeX+.78-p[2]+bank2z,p[1],p[0]+bank2z];
+    // The second documented bank is scenery at a deliberately schematic
+    // opposite edge; its position and access path are not modeled facts.
+    const bank2=[-3.66,-2.62,-1.57,.66,1.7,2.74];
+    const turn=p=>[-p[0],p[1],bank2z+.39-p[2]];
     function markSide(o){
       const a=turn([o.minX,0,o.maxZ]),b=turn([o.maxX,0,o.minZ]);
       return {minX:a[0],maxX:b[0],minZ:a[2],maxZ:b[2]};
     }
     for(let i=0;i<bank2.length;i++){
       const x=bank2[i], start=faces.length;
-      obstacles.push(markSide(housing(x,bank2z,i===2)));
-      if(i<bank2.length-1&&i!==2)obstacles.push(markSide(shutter(x,bank2[i+1],bank2z)));
+      obstacles.push(markSide(housing(x,0)));
+      if(i<bank2.length-1)obstacles.push(markSide(shutter(x,bank2[i+1],0)));
       for(let j=start;j<faces.length;j++)faces[j].p=faces[j].p.map(turn);
-      contact.push([paidEdgeX+.3,bank2z+x+.15,.41,.34]);
+      contact.push([-x-.15,bank2z-.08,.34,.41]);
     }
-    // Do not use route arrows for the second bank: this is a local view,
-    // intended to show the zoning relationship rather than station directions.
     // The photographed west-side bank features a shallow black split
     // passenger-information display on slim hangers. This is a static
     // illustration, not a timetable, platform assignment or live advice.
-    const displayZ=30.70;
+    const displayZ=boundaryZ-.17;
     for(const x of [-1.53,1.50])
       box(g,x,3.38,displayZ,.027,low-3.38,.034,['#646967','#484f51','#9ca19e'],3);
     box(g,-1.87,2.92,displayZ-.009,3.73,.51,.125,['#333735','#1c2427','#686e68'],3);
@@ -725,9 +736,10 @@
     // Small localized recessed grille: visible at a photographed gate
     // angle, not the default treatment of the public hall ceiling.
     for(let i=0;i<9;i++)
-      plate(g,-2.16,30.87+i*.085,2.14,30.895+i*.085,panelY-.008,i%3===0?'#888a81':'#74796f',6);
-    overheadSign(g,-2.12,2.66,30.75,'Cửa 1',.155,'Gate 1',{top:low,span:.52,bg:'#17396f',width:1.12,height:.35,maxPx:13});
-    overheadSign(g,8.87,3.15,34.8,'Cửa 2',.24,'Gate 2',{top:low,span:1.34,bg:'#123472',width:2.16,maxPx:17});
+      plate(g,-2.16,boundaryZ+.07+i*.085,2.14,boundaryZ+.095+i*.085,panelY-.008,i%3===0?'#888a81':'#74796f',6);
+    overheadSign(g,-2.13,2.76,boundaryZ-.45,'Cổng soát vé 1',.22,'Fare gate 1',{top:low,span:1.2,bg:'#17396f',width:2.22,height:.38,maxPx:18});
+    g.sign(1.58,2.83,boundaryZ+1.06,'Cổng soát vé 1',.22,{bg:'#17396f',color:'#f3f3e8',secondary:'Fare gate 1',width:2.22,height:.38,yaw:Math.PI,frontOnly:true,maxPx:18});
+    overheadSign(g,1.6,3.01,bank2z-1.15,'Cổng soát vé 2',.215,'Fare gate 2',{top:low,span:1.32,bg:'#123472',width:2.26,maxPx:17});
 
     // These low straight boundaries partition the paid area. The real-like
     // platform overlook and its own gallery railing are in transit.js.
@@ -748,10 +760,10 @@
     }
     // Slim steel boundaries at both gates frame the paid/public separation.
     for(const [ax,az,bx,bz] of [
-      [-8.12, boundaryZ, -3.83,boundaryZ],[3.19,boundaryZ,paidEdgeX,boundaryZ],
-      [paidEdgeX,boundaryZ,paidEdgeX,bank2z-.05],
-      [paidEdgeX,bank2z+5.52,paidEdgeX,41.5],
-      [-8.12,boundaryZ,-8.12,41.5]
+      [-paidEdgeX,boundaryZ+.39,-3.72,boundaryZ+.39],[3.13,boundaryZ+.39,paidEdgeX,boundaryZ+.39],
+      [-paidEdgeX,boundaryZ+.39,-paidEdgeX,bank2z],
+      [paidEdgeX,boundaryZ+.39,paidEdgeX,bank2z],
+      [-paidEdgeX,bank2z,-3.12,bank2z],[3.71,bank2z,paidEdgeX,bank2z]
     ]){
       rail(ax,az,bx,bz);
       obstacles.push({minX:Math.min(ax,bx)-.17,maxX:Math.max(ax,bx)+.17,
@@ -792,8 +804,8 @@
     function signService(x,y,z,txt,en){
       g.sign(x,y,z,txt,.225,{bg:'#183360',color:'#f1f1e8',secondary:en,width:2.18,height:.29,frontOnly:true,yaw:0,maxPx:20});
     }
-    servicePair(-11.77,28.80);
-    servicePair(8.11,38.62);
+    servicePair(-11.15,boundaryZ-2.85);
+    servicePair(7.21,34.82);
     // Self-service machine and fare-adjustment machine remain separate,
     // as in HURC's B1 list. Only the ticket machine is shown beside Bank 2.
     function machine(x,z,txt,en,towardHall=false){
@@ -813,8 +825,9 @@
     }
     // Move the TVM away from the round support at (11.65, 36.0) in
     // model units. Align it with the clear wall bay between two mouths.
-    machine(13.80,30.95,'Máy bán vé','Tickets',true);
-    machine(-2.80,39.21,'Điều chỉnh giá vé','Fare adjustment');
+    machine(5.84,boundaryZ-3.03,'Máy bán vé','Tickets');
+    machine(6.91,boundaryZ-3.03,'Máy bán vé','Tickets');
+    machine(8.48,2.42,'Điều chỉnh giá vé','Fare adjustment',true);
     // A traveler photo documents a public directory. It is not a wall
     // across the open view. Keep its original safety footprint represented
     // by a low thin rail, and a modest freestanding insert to one side.
@@ -829,26 +842,24 @@
     facade(g,bx-.648,1.06,bx+.647,1.8,boardZ-.043,'#e5e5dc',5);
     facade(g,bx-.648,1.692,bx+.647,1.8,boardZ-.049,'#a7a99d',3);
     facade(g,bx-.61,1.105,bx+.61,1.16,boardZ-.050,'#a1a99e',3);
-    overheadSign(g,-2.28,3.27,19.82,'Lối ra',.23,'Exit',{top:low,span:1.11,bg:'#edd247',color:'#192324',width:1.74,height:.46,maxPx:17});
-    overheadSign(g,-.21,3.27,19.82,'Tuyến 1',.25,'Line 1',{top:low,span:1.16,bg:'#14366e',width:1.81,height:.46,maxPx:18});
+    g.sign(-1.93,2.98,boundaryZ+1.46,'Lối ra',.235,{bg:'#edd247',color:'#192324',secondary:'Exit',width:1.70,height:.46,yaw:Math.PI,frontOnly:true,maxPx:17});
+    window.MetroStationB1Visual?.({g,poly,plate,box,facade,low,left,right,near,far,cz,R,boundaryZ});
 
     return {
       scene:g.out, floorY:0,
-      bounds:{minX:-35,maxX:32,minZ:-6.95,maxZ:far-.23},
+      bounds:{minX:-35,maxX:32,minZ:near+.23,maxZ:far-.23},
       walkRegions,canWalk,navPoints,exitStops,home,
-      b1MapLandmarks:{lotus:{x:0,z:cz},gates:{x:0,z:boundaryZ}},
-      paidInterior:{minX:-8.10,maxX:6.85,minZ:30.82,maxZ:41.41},
+      b1MapLandmarks:{lotus:{x:0,z:cz},gates:{x:gateX,z:paidInterior.minZ}},
+      paidInterior, fare:{publicGate,paidGate,firstPaid,lotusStop,lookBack},
       branchAt:p=>mouths.find(m=>m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,
-      gateObservationArea:{minX:-4.25,maxX:3.5,minZ:boundaryZ-4.3,maxZ:38.4},
-      camera:{x:.08,y:1.64,z:1.7,yaw:0,pitch:.42,fov:1.18,horizontalFov:1.23,centerY:.49},
-      // One eye-level view beside the colonnade. Compare the open public
-      // lane, staffed frontage and offset fare boundary without relocating
-      // the walker or claiming the precise position of the photographed view.
-      b1OverviewPose:{x:-12.74,y:1.63,z:21.30,yaw:.40,pitch:-.018,fov:1.09,horizontalFov:1.56,centerY:.49},
-      b1BranchesPose:{x:8.15,y:1.67,z:30.47,yaw:1.39,pitch:.06,fov:.94,horizontalFov:1.51,centerY:.49},
+      gateObservationArea:{minX:-4.25,maxX:3.5,minZ:boundaryZ-3.25,maxZ:boundaryZ+3.4},
+      camera:home,
+      // Reference poses do not move the walker, and are not recorded as directions.
+      b1OverviewPose:{x:-8.24,y:1.64,z:5.32,yaw:1.14,pitch:.15,fov:1.07,horizontalFov:1.49,centerY:.49},
+      b1BranchesPose:{x:12.95,y:1.67,z:30.47,yaw:1.39,pitch:.06,fov:.94,horizontalFov:1.51,centerY:.49},
       checkpoints:[
-        {id:'lotus',label:'Nhìn giếng trời',pose:{x:.14,y:1.64,z:4.20,yaw:.00,pitch:.60,fov:1.20,horizontalFov:1.26,centerY:.51}},
-        {id:'gates',label:'Tới cổng soát vé',pose:{x:-.03,y:1.64,z:26.86,yaw:.015,pitch:.026,fov:1.07,horizontalFov:1.22,centerY:.49}}
+        {id:'gates',label:'Tới cổng soát vé',pose:publicGate},
+        {id:'lotus',label:'Nhìn giếng trời',pose:lotusStop}
       ],
       obstacles
     };

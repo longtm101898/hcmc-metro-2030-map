@@ -21,9 +21,10 @@
   // exact dimensions, gate numbers, operating routes, or invented paths.
   const textVisits = {
     concourse: [
-      'Bạn ở sảnh B1. Giếng trời chiếu sáng xuống sảnh, không mở thẳng xuống B2. Một khoảng thông tầng riêng cho phép nhìn xuống ke Tuyến 1 ở B2.',
-      'Giếng trời hình hoa sen đưa ánh sáng vào sảnh. Những thanh mái trắng đan chéo quanh các ô kính.',
-      'Dãy cổng soát vé có cánh chắn xanh. Cảnh B1 có các nhánh có thể đi bộ và nút Ảnh tham chiếu lối ra mở riêng bốn góc nhìn. Cảnh xuống ke không mô phỏng đường qua cổng.',
+      'Bạn bắt đầu ở sảnh ngoài B1, bên này cổng soát vé. Cổng soát vé 1 khác với lối ra số 1.',
+      'Bạn đang ở phía ngoài cổng soát vé 1. Chọn qua cổng mô phỏng để vào sảnh trong.',
+      'Bạn đã qua cổng mô phỏng. Giếng trời và đồng hồ gốm ở sảnh trong, trên sàn B1.',
+      'Giếng trời lấy sáng cho B1. Khu nhìn xuống ke B2 là khoảng thông tầng khác và chỉ được xem ở cảnh riêng.',
     ],
     approach: [
       'Ở góc nhìn lối xuống, giữa hai dãy lan can kính là một cụm thang bộ và hai thang cuốn.',
@@ -36,7 +37,7 @@
     ],
   };
   const textActions = {
-    concourse: ['Đọc về giếng trời', 'Đọc về cổng soát vé', 'Đọc về lối xuống ke'],
+    concourse: ['Tới cổng soát vé 1','Qua cổng (mô phỏng)','Đọc về giếng trời','Xem riêng khu xuống B2'],
     approach: ['Đọc về đầu thang bộ', 'Tiếp tục tới ke B2'],
     platform: ['Đọc về cụm thang từ dưới ke', 'Đọc về cửa chắn ke ga', 'Về sảnh B1'],
   };
@@ -176,7 +177,9 @@
     else if (complete) copy = 'Bạn có thể nhìn quanh ke B2 hoặc quay về sảnh.';
     else if (aligning) copy = 'Đang xoay tại chỗ về phía thang bộ, rồi mới đi xuống.';
     else if (descending) copy = 'Bạn đang đi xuống bằng thang bộ. Cảnh vẫn tiếp nối tới ke B2.';
-    else if (zone === 'concourse') copy = 'Giếng trời, sảnh chính, cổng vé và các nhánh 1, 2, 3, 6 nằm trong cùng một cảnh. Khu xuống B2 được xem riêng.';
+    else if (zone === 'concourse') copy = app.dataset.b1Fare==='paid'
+      ?'Giếng trời và đồng hồ gốm ở trong sảnh đã qua cổng. Muốn tới các nhánh lối ra, hãy qua cổng mô phỏng để về sảnh ngoài.'
+      :'Bắt đầu ở sảnh ngoài. Tới cổng soát vé 1, rồi chọn qua cổng mô phỏng để xem giếng trời. Đây không phải lối ra số 1.';
     else if (mode === 'stairs') copy = 'Chọn “Xuống B2” khi sẵn sàng.';
     else if (zone === 'approach' && step < 1) copy = `Chọn ${guideAction} hoặc tự tới đầu thang.`;
     else if (zone === 'approach') copy = `Chọn ${guideAction} để đi tiếp, hoặc nhìn quanh trước.`;
@@ -184,9 +187,9 @@
     else copy = 'Nhìn cửa chắn kính và dải nổi màu vàng dọc mép ke.';
 
     if (desc.textContent !== copy) desc.textContent = copy;
-    const walkB1=zone==='concourse'&&!modelOnly;
-    trail.hidden=walkB1;
-    const goalLabel = walkB1 ? 'Khám phá sảnh B1' : complete ? 'Bạn đã đến ke ga Metro số 1' :
+    const isB1=zone==='concourse',walkB1=isB1&&!modelOnly;
+    trail.hidden=isB1;
+    const goalLabel = isB1 ? 'Khám phá sảnh B1' : complete ? 'Bạn đã đến ke ga Metro số 1' :
       zone === 'platform' ? 'Quan sát ke ga Metro số 1' : 'Tìm ke ga Metro số 1';
     if (goal && goal.textContent !== goalLabel) goal.textContent = goalLabel;
     const routeLabel = walkB1 ? 'ĐI BỘ TRONG B1' : modelOnly ? 'THAM QUAN BẰNG CHỮ' : complete ? 'ĐÃ ĐẾN NƠI' : 'CẢNH RIÊNG · B2';
@@ -197,7 +200,7 @@
   const observer = new MutationObserver(update);
   observer.observe(app, {
     attributes: true,
-    attributeFilter: ['data-zone', 'data-checkpoint', 'data-complete', 'data-scene', 'data-engine', 'data-at-stairs', 'data-at-gates', 'data-motion'],
+    attributeFilter: ['data-b1-fare', 'data-zone', 'data-checkpoint', 'data-complete', 'data-scene', 'data-engine', 'data-at-stairs', 'data-at-gates', 'data-motion'],
   });
   observer.observe(guideLabel, {childList: true, characterData: true, subtree: true});
   observer.observe(guide, {attributes: true, attributeFilter: ['disabled', 'aria-disabled']});
