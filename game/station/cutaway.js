@@ -205,11 +205,14 @@
     schedule();
   }
   function move(degrees){opts.yaw=Math.max(.17,Math.min(1.40,opts.yaw+degrees));schedule();}
+  for(const button of panel.querySelectorAll("[data-cut-orbit]")){
+    button.addEventListener("click",()=>move(button.dataset.cutOrbit==="left"?-.11:.11));
+  }
   function show(isCut) {
     panel.hidden=!isCut;
     app.dataset.stationMode=isCut?'cut':'walk';
     cut.setAttribute('aria-pressed',String(isCut));walk.setAttribute('aria-pressed',String(!isCut));
-    if(isCut)schedule();
+    if(isCut){app.dispatchEvent(new Event('metro-station:leave-walk'));schedule();}
   }
   const walkGuide=el('guide-button');
   const tourMoving=()=>walkGuide?.getAttribute('aria-disabled')==='true'||app.dataset.b1RouteStop==='walking';

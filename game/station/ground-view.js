@@ -126,6 +126,12 @@
     }
     open.addEventListener('click',()=>{
       if(dialog.open||open.hidden||open.disabled)return;
+      if(contextual){
+        const branch=app.dataset.b1Branch;
+        const selected=document.getElementById('b1-exit-route')?.value;
+        const initial=selectors.find(button=>button.dataset.variant===(branch||selected));
+        if(initial)initial.click();
+      }
       dialog.showModal();
       resetView();
       motionStarted=performance.now();

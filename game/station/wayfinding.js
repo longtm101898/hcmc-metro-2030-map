@@ -110,10 +110,7 @@
   localDescent.addEventListener('click', () => {
     if(localDescent.hidden||guideBlocked())return;
     const zone=app.dataset.zone;
-    if(zone==='concourse'&&app.dataset.atGates==='true'){
-      manualTransfer='approach';
-      app.dispatchEvent(new Event('metro-station:view-approach'));
-    }else if(zone==='approach'&&app.dataset.atStairs==='true'){
+    if(zone==='approach'&&app.dataset.atStairs==='true'){
       manualTransfer='platform';
       app.dispatchEvent(new Event('metro-station:descend'));
     }
@@ -150,18 +147,11 @@
     const aligning = zone === 'approach' && guideBlocked() && /^Đang xoay/.test(guideLabel.textContent);
     const descending = zone === 'approach' && guideBlocked() && /Đang xuống/.test(guideLabel.textContent);
     const stairsAvailable=zone==='approach'&&app.dataset.atStairs==='true';
-    const mode=!complete&&!modelOnly&&!guideBlocked()?(nearGates?'gates':stairsAvailable?'stairs':''):'';
+    const mode=!complete&&!modelOnly&&!guideBlocked()&&stairsAvailable?'stairs':'';
     if(localDescent.dataset.mode!==mode){
       localDescent.dataset.mode=mode;
       localDescent.hidden=!mode;
-      if(mode){
-        const atGates=mode==='gates';
-        localLabel.data=atGates?'Xem lối xuống ke ga':'Xuống B2';
-        stairIcon.textContent=atGates?'↗':'↓';
-        localDescent.setAttribute('aria-label',atGates?'Xem lối xuống ke ga (chuyển góc nhìn)':'Xuống B2 bằng thang bộ');
-        localStatus.textContent=atGates?'Đã tới khu cổng vé. Có thể chọn Xem lối xuống ke ga để đổi góc nhìn.':
-          'Đã tới đầu thang bộ. Nút Xuống B2 đã xuất hiện.';
-      }else localStatus.textContent='';
+      localStatus.textContent=mode?'Đã tới đầu thang bộ. Nút Xuống B2 đã xuất hiện.':'';
     }
     if(manualTransfer===zone){
       manualTransfer=null;
@@ -186,11 +176,7 @@
     else if (complete) copy = 'Bạn có thể nhìn quanh ke B2 hoặc quay về sảnh.';
     else if (aligning) copy = 'Đang xoay tại chỗ về phía thang bộ, rồi mới đi xuống.';
     else if (descending) copy = 'Bạn đang đi xuống bằng thang bộ. Cảnh vẫn tiếp nối tới ke B2.';
-    else if (mode === 'gates') copy = 'Có thể tự đi trong B1 hoặc chọn lối ra. Nút xem lối xuống chỉ đổi góc nhìn.';
-    else if (zone === 'concourse' && step < 2 && touch.matches && app.dataset.motion === 'full') copy = `Chọn ${guideAction} hoặc giữ ↑ để tự đi.`;
-    else if (zone === 'concourse' && step < 1) copy = `Chọn ${guideAction} để bắt đầu, hoặc tự đi quanh sảnh.`;
-    else if (zone === 'concourse' && step < 2) copy = 'Nhìn biển Tuyến 1 phía trên dãy cổng soát vé.';
-    else if (zone === 'concourse') copy = 'Có thể tự đi trong B1 hoặc chọn lối ra. Nút xem lối xuống chỉ đổi góc nhìn.';
+    else if (zone === 'concourse') copy = 'Giếng trời, sảnh chính, cổng vé và các nhánh 1, 2, 3, 6 nằm trong cùng một cảnh. Khu xuống B2 được xem riêng.';
     else if (mode === 'stairs') copy = 'Chọn “Xuống B2” khi sẵn sàng.';
     else if (zone === 'approach' && step < 1) copy = `Chọn ${guideAction} hoặc tự tới đầu thang.`;
     else if (zone === 'approach') copy = `Chọn ${guideAction} để đi tiếp, hoặc nhìn quanh trước.`;
@@ -198,10 +184,12 @@
     else copy = 'Nhìn cửa chắn kính và dải nổi màu vàng dọc mép ke.';
 
     if (desc.textContent !== copy) desc.textContent = copy;
-    const goalLabel = complete ? 'Bạn đã đến ke ga Metro số 1' :
+    const walkB1=zone==='concourse'&&!modelOnly;
+    trail.hidden=walkB1;
+    const goalLabel = walkB1 ? 'Khám phá sảnh B1' : complete ? 'Bạn đã đến ke ga Metro số 1' :
       zone === 'platform' ? 'Quan sát ke ga Metro số 1' : 'Tìm ke ga Metro số 1';
     if (goal && goal.textContent !== goalLabel) goal.textContent = goalLabel;
-    const routeLabel = complete ? 'ĐÃ ĐẾN NƠI' : 'LỘ TRÌNH B1 → B2';
+    const routeLabel = walkB1 ? 'ĐI BỘ TRONG B1' : modelOnly ? 'THAM QUAN BẰNG CHỮ' : complete ? 'ĐÃ ĐẾN NƠI' : 'CẢNH RIÊNG · B2';
     if (eyebrow && eyebrow.textContent !== routeLabel) eyebrow.textContent = routeLabel;
     if (complete || modelOnly) callout.hidden = true;
   }

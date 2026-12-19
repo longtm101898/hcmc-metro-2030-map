@@ -2,7 +2,7 @@
 .station-view-mode button,.cutaway-tools button{min-height:44px;min-width:44px;padding:5px 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:#e8f0ec;font-size:.8rem;font-weight:730;line-height:1.2;text-align:center;overflow-wrap:anywhere}
 .station-view-mode button[aria-disabled=true]{cursor:wait;opacity:.63}
 .station-view-mode button[aria-pressed=true],.cutaway-tools button[aria-pressed=true]{background:#cdece2;color:#133638;border-color:#b2ded3}
-[data-station-mode=cut] :is(#station-walkthrough,#b1-route-panel,.console,#ground-open,#reset-button){display:none!important}
+[data-station-mode=cut] :is(#station-walkthrough,#b1-route-panel,.movement,.console,#ground-open,#reset-button){display:none!important}
 .station-cutaway{min-width:0;border:1px solid #547169;border-radius:20px;padding:clamp(10px,2.2vw,22px);background:#13292b;box-shadow:0 16px 40px #060e1175}
 .cutaway-header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin-bottom:10px}
 .cutaway-header h2{margin:3px 0 0;font-size:clamp(1.1rem,2.2vw,1.65rem);line-height:1.15;letter-spacing:-.02em;overflow-wrap:anywhere}

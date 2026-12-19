@@ -125,6 +125,45 @@
         plate(g,x,z,xx,Math.min(z+seam,zz),.0017,joint,lobby?2:6,{layer:-.98});
       }
     }
+    // A small original sculpture, not a texture/replica of Nguyễn Thu
+    // Thủy's July 2026 work. Published overall form and silhouette are
+    // blue-white folded lotus ceramic on a dark plinth, centered under
+    // the Toplight. This placement/orientation uses simulation coordinates.
+    const clockZ=cz, clockY=2.11;
+    box(g,-.49,.006,clockZ-.32,.98,.854,.64,
+      ['#3d4145','#2e3235','#565e61'],6);
+    box(g,-.12,.84,clockZ-.12,.24,.54,.24,
+      ['#414b57','#293840','#737f83'],3);
+    const dial=(rr,t,z)=>[rr*Math.sin(t),clockY+rr*Math.cos(t),clockZ+z];
+    for(const side of [-1,1]){
+      const front=.128*side;
+      for(let i=0;i<12;i++){
+        const a=i*TAU/12, half=TAU/24;
+        const inner=dial(.36,a-half,front),outer=dial(1.25,a,.055*side);
+        const left=dial(.82,a-half,front),right=dial(.82,a+half,front);
+        const middle=dial(.69,a,.195*side),next=dial(.36,a+half,front);
+        poly(g,[inner,left,outer,middle],'#f2ead9',2);
+        poly(g,[middle,outer,right,next],'#356695',2);
+        poly(g,[inner,middle,next],i%2?'#6295b3':'#3a739a',2);
+      }
+      const disc=(r,z,fill,mat)=>poly(g,Array.from({length:28},(_,i)=>dial(r,i*TAU/28,z*side)),fill,mat);
+      disc(.394,.167,'#1e4b78',2);
+      disc(.355,.173,'#efe9dd',2);
+      for(let i=0;i<12;i++){
+        const a=i*TAU/12;
+        poly(g,[dial(.298,a-.028,.181*side),dial(.330,a-.025,.181*side),
+          dial(.330,a+.025,.181*side),dial(.298,a+.028,.181*side)],'#21436c',2);
+      }
+      // Illustrative hands are static; no clock/network or departure feed.
+      for(const [a,len,w] of [[-TAU/6,.228,.028],[TAU/6,.178,.044]])
+        poly(g,[dial(.042,a-2.1,.187*side),dial(len,a-w,.187*side),
+          dial(len,a+w,.187*side),dial(.042,a+2.1,.187*side)],'#17375a',2);
+      disc(.028,.191,'#1e4b78',2);
+    }
+    // Constrain movement throughout the thin starburst envelope. The
+    // collision-aware planner can choose either public side around it.
+    obstacles.push({minX:-1.4,maxX:1.4,minZ:cz-.48,maxZ:cz+.48});
+
     // Public branch relationships are inferred from the dated passenger
     // diagram; sizes and freely walkable connections are original staging.
     // 1 is at the other end on the park side, separated from AFC by
@@ -797,6 +836,7 @@
       scene:g.out, floorY:0,
       bounds:{minX:-35,maxX:32,minZ:-6.95,maxZ:far-.23},
       walkRegions,canWalk,navPoints,exitStops,home,
+      b1MapLandmarks:{lotus:{x:0,z:cz},gates:{x:0,z:boundaryZ}},
       paidInterior:{minX:-8.10,maxX:6.85,minZ:30.82,maxZ:41.41},
       branchAt:p=>mouths.find(m=>m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,
       gateObservationArea:{minX:-4.25,maxX:3.5,minZ:boundaryZ-4.3,maxZ:38.4},

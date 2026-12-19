@@ -114,25 +114,6 @@
       // Small bounced highlight spills onto the landing, not the treads.
       flat(brightL,brightR,D+.04,faceDepth,y+.008,'#b8c8bc',2);
     }
-    function liftReference(){
-      // HURC confirms a lift at Exit 1. This is a shallow illustrated
-      // amenity reference against the side cladding, not a lift shaft,
-      // accessible route model, or statement of its true door location.
-      const t=-w+.044,d=start+.94,D=d+1.12;
-      along(t,d,D,.032,2.292,'#9eaeac',3);
-      along(t+.008,d+.060,D-.06,.039,2.19,'#536466',3);
-      for(const [lo,hi] of [[d+.09,d+.55],[d+.567,D-.09]]){
-        along(t+.013,lo,hi,.050,2.155,'#acbab9',3);
-        along(t+.018,lo+.073,Math.min(lo+.122,hi),.06,2.13,'#c6d0cc',3);
-      }
-      along(t+.018,d+.503,d+.620,2.193,2.252,'#263535',6);
-      along(t+.021,d-.18,d-.105,1.01,1.18,'#738788',3);
-      along(t+.028,d-.162,d-.125,1.088,1.117,'#e6e0af',5);
-      along(t-.004,d-.215,D+.145,2.36,2.70,'#123458',3);
-      const [x,Y,z]=P([t+.015,2.53,(d+D)/2-.028]);
-      g.sign(x,Y,z,'Thang máy',.15,{width:1.30,height:.26,color:'#f8f4e9',
-        yaw:Math.PI,frontOnly:true,secondary:'Elevator · Minh họa',maxPx:15,minPx:2});
-    }
     function stairs(l,r,d,D,n,rise,escalator=false){
       const run=(D-d)/n, h=rise/n, base=.02;
       for(let i=0;i<n;i++){
@@ -210,7 +191,6 @@
       stairs(stairL,stairR,d,D,8,rise);
       stairs(escL,escR,d+.027,D,10,rise,true);
       upperCut(stairL,escR,D,rise);
-      liftReference();
       // Broad granite fixed flight, one visibly slimmer escalator with
       // polished body and dark handrails; only the local mouth is modeled.
       pier(-2.02,start+.26,.26,H-.004);

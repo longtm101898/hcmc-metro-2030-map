@@ -12,6 +12,13 @@
   const b1Gallery = $('b1-gallery'), b1GalleryNote = $('b1-gallery-note');
   const b1RoutePanel=$('b1-route-panel'),b1RouteSelect=$('b1-exit-route'),b1RouteGo=$('b1-route-go'),
     b1RouteHome=$('b1-route-home'),b1RouteReadout=$('b1-route-readout');
+  const transitOpen=$('b1-transit-open'),transitReturn=$('b1-transit-return');
+  const b1Map=window.MetroStationB1Map?.($('b1-map'),$('b1-map-svg'));
+  const liftNote=$('b1-lift-note');
+  let transitResume=null;
+  const b1Names={home:'sảnh chính',lotus:'giếng trời hoa sen',gates:'khu trước cổng vé',
+    1:'lối 1',2:'lối 2',3:'lối 3',6:'lối 6'};
+  const isExit=id=>/^[1236]$/.test(id);
   const fallback = [
     {id:'concourse', level:'B1', title:'Sảnh Bến Thành', desc:'Từ sảnh B1, đi theo biển Tuyến 1 đến lối xuống ke ga.', advanceLabel:'Xem lối xuống ke ga', holdAfterCheckpoints:true},
     {id:'approach', level:'B1 → B2', title:'Lối xuống ke ga', desc:'Bạn đã đến lối xuống tầng B2, nơi tàu Metro số 1 đón khách.', advanceLabel:'Xuống tầng B2', holdAfterCheckpoints:true},
@@ -103,12 +110,15 @@
       button.setAttribute('aria-pressed',String(active));
       if(button.hasAttribute('aria-label'))button.setAttribute('aria-label',active?'Về góc trước':label);
     }
-    if(b1GalleryNote)b1GalleryNote.hidden=open!=='gallery';
+    paintSeparateScope();
     const title=$('zone-title');
     const nextTitle=inspectionTitle(open)||activeZone().title;
     if(title.textContent!==nextTitle)title.textContent=nextTitle;
     $('zone-level').textContent=open?'B1':activeZone().level;
     // Separate inspection never rewrites the tour location or camera pose.
+  }
+  function paintSeparateScope(){
+    if(b1GalleryNote)b1GalleryNote.hidden=b1OverviewOpen!=='gallery'&&zix===0;
   }
   function paintB1Route(){
     if(!b1RoutePanel)return;
@@ -116,14 +126,18 @@
     b1RoutePanel.hidden=!ready;
     if(!ready)return;
     const walking=routePhase==='walking',branch=zone.branchAt?.(pose)||'';
-    const text=walking?(routeId==='home'?'Đang đi về sảnh B1. Có thể dừng bất cứ lúc nào.':
-      'Đang đi tới lối '+routeId+'. Có thể dừng để tự đi.'):
-      routePhase==='arrived'&&routeId!=='home'&&String(branch)===routeId
-        ? 'Đã đến điểm dừng trong nhà của lối '+routeId+'. Không đi tiếp lên mặt đất.'
-        : branch?'Đang ở nhánh lối '+branch+' trong mô phỏng.':
-        reducesMotion()?'Giảm chuyển động: xem điểm dừng ngay, hoặc tự đi từng bước.':
-        'Tự đi bằng mũi tên hoặc chọn một nhánh trong mô phỏng.';
+    const lotus=zone.b1MapLandmarks?.lotus;
+    const nearGates=atModeledGates(false),nearLotus=lotus&&Math.hypot(pose.x-lotus.x,pose.z-lotus.z)<7;
+    const place=branch?'nhánh lối '+branch:nearGates?'khu cổng vé':nearLotus?'sảnh chính · giếng trời':'sảnh chính';
+    const targetName=b1Names[routeId]||'điểm đến';
+    const text=walking?'Đang đi tới '+targetName+' trong B1. Có thể dừng để tự đi.':
+      routePhase==='arrived'&&isExit(routeId)&&String(branch)===routeId
+        ? 'Đã đến điểm dừng trong nhà của '+targetName+'. Không đi tiếp lên mặt đất.'
+        : 'Vị trí: '+place+(reducesMotion()?' · Có thể tự đi từng bước.':'.');
     if(b1RouteReadout.textContent!==text)b1RouteReadout.textContent=text;
+    if(liftNote)liftNote.hidden=String(branch)!=='1';
+    b1Map?.paint(zone,pose,{routePath:animation?.b1Route?animation.path:null,routeId,
+      selectId:b1RouteSelect?.value,inspecting:Boolean(b1OverviewOpen)});
     for(const [key,value] of Object.entries({b1Route:routeId,b1RouteStop:routePhase,b1Branch:String(branch)}))
       if(app.dataset[key]!==value)app.dataset[key]=value;
     const goText=walking?'Dừng':reducesMotion()?'Xem điểm dừng':'Đi tới';
@@ -142,9 +156,11 @@
     paintLocalAffordance();
     paintB1Route();
     const inspectionZone=zones[0], busy=String(guideBusy());
+    if(transitOpen)transitOpen.disabled=guideBusy();
+    if(transitReturn)transitReturn.disabled=guideBusy();
     for(const [button,view] of [[b1Overview,inspectionZone.b1OverviewPose],[b1Branches,inspectionZone.b1BranchesPose],[b1Gallery,inspectionZone.b1Gallery]]){
       if(!button)continue;
-      button.hidden=!has3d||!view;
+      button.hidden=!has3d||!view||zix!==0;
       if(button.getAttribute('aria-disabled')!==busy)button.setAttribute('aria-disabled',busy);
     }
     if (!has3d) return;
@@ -161,7 +177,7 @@
     if(app.dataset.engine!==activeEngine)app.dataset.engine=activeEngine;
     // One mesh and one set of GPU buffers per physical space. The overlay
     // uses projection of the real waypoint, not a duplicate full-room mesh.
-    const target = complete||b1OverviewOpen||routePhase==='walking'||manualBranch ? null : activeCheckpoint();
+    const target = complete||b1OverviewOpen||zone.id==='concourse' ? null : activeCheckpoint();
     if (target?.pose && !animation?.blocking) {
       window.MetroStationWayfinding?.mark(renderer.project?.([target.pose.x,(zone.floorY??0)+.035,target.pose.z]),target.id,frame);
     } else window.MetroStationWayfinding?.mark(null);
@@ -196,15 +212,21 @@
     $('zone-title').textContent = inspectionTitle(b1OverviewOpen)||zone.title;
     $('zone-level').textContent = b1OverviewOpen?'B1':zone.level;
     $('fallback-label').textContent = zone.level;
-    $('objective-eyebrow').textContent = complete ? 'ĐÃ ĐẾN NƠI' : `CHẶNG ${zix+1}/${zones.length}`;
-    $('objective').textContent = complete ? 'Bạn đã đến ke ga Metro số 1' : 'Tìm ke ga Metro số 1';
-    $('zone-desc').textContent = complete ? 'Bạn có thể nhìn quanh ke ga B2 hoặc bắt đầu lại từ sảnh B1.' : zone.desc;
+    const walkB1=has3d&&zone.id==='concourse';
+    $('objective-eyebrow').textContent = walkB1 ? 'MÔ PHỎNG · B1' : complete ? 'ĐÃ ĐẾN NƠI' : 'CẢNH MINH HỌA · B2';
+    $('objective').textContent = walkB1 ? 'Khám phá sảnh B1' : complete ? 'Bạn đã đến ke ga Metro số 1' : 'Tìm ke ga Metro số 1';
+    $('zone-desc').textContent = complete ? 'Bạn có thể nhìn quanh ke ga B2 hoặc trở lại sảnh B1.' : zone.desc;
+    paintSeparateScope();
+    guide.hidden=walkB1; // One destination picker owns the visual B1 visit.
+    if(transitOpen)transitOpen.hidden=!walkB1;
+    if(transitReturn)transitReturn.hidden=!transitResume||zone.id==='concourse';
     const textAction = !has3d && window.MetroStationWayfinding?.labelTextAction?.(zone.id,st,complete);
     guideLabel.textContent = bearingText || textAction || (complete ? 'Về sảnh B1' :
-      (atStairHead() ? 'Tiếp tục theo hướng dẫn' : (activeCheckpoint()?.label || zone.advanceLabel)));
+      (atStairHead() ? 'Tiếp tục theo hướng dẫn' : (activeCheckpoint()?.label || (walkB1?'Chọn điểm đến trong B1':zone.advanceLabel))));
     setGuideAvailability();
     motion.setAttribute('aria-pressed', String(reducesMotion()));
     const dots = $('scene-steps');
+    dots.hidden=walkB1;
     dots.replaceChildren(...zones.map((_,i) => {
       const span = document.createElement('span');
       span.className = 'step-dot';
@@ -288,6 +310,40 @@
       !walkSegment(from,to,zone.walkRegions)))return {...from};
     return to;
   }
+
+  function focusWalkScene(){
+    const target=has3d?canvas:$('zone-title');
+    if(!target)return;
+    target.focus({preventScroll:true});
+    const viewport=$('station-walkthrough');
+    const bounds=viewport.getBoundingClientRect();
+    if(bounds.top<0||bounds.bottom>window.innerHeight)
+      viewport.scrollIntoView({block:'start'});
+  }
+
+  function openSeparateTransit(){
+    if(!has3d||zix!==0||guideBusy())return;
+    stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;
+    transitResume={pose:{...pose},zoom:b1OverviewOpen?1:zoom,st,routeId,routePhase};
+    openZone(1,false);
+    announce('Đang xem riêng khu xuống B2. Chưa mô phỏng đường nối từ sảnh B1.');
+    focusWalkScene();
+  }
+
+  function restoreB1(){
+    if(!transitResume){openZone(0);return;}
+    const saved=transitResume;transitResume=null;
+    stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;
+    zix=0;complete=false;st=saved.st;bearingText='';pose=saved.pose;
+    routeId=saved.routeId;routePhase=saved.routePhase;tellB1Overview(false);
+    zoom=saved.zoom;
+    paintUI();render();
+    focusWalkScene();
+    announce('Đã trở lại đúng vị trí trước khi xem khu xuống B2.');
+  }
+
+  transitOpen?.addEventListener('click',openSeparateTransit);
+  transitReturn?.addEventListener('click',restoreB1);
 
   function openZone(index, speak = true) {
     stopForwardHold();
@@ -409,8 +465,9 @@
     const zone=activeZone();
     if(!has3d||zone.id!=='concourse'||(guideBusy()&&!animation?.b1Route))return;
     if(animation?.b1Route)stopB1Route(false);
-    const to=String(id)==='home'?zone.home:zone.exitStops?.[id];
+    const to=String(id)==='home'?zone.home:zone.exitStops?.[id]||zone.checkpoints?.find(point=>point.id===id)?.pose;
     if(!to)return;
+    const targetName=b1Names[id]||'điểm đến';
     stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;tellB1Overview(false);
     const from={...pose},detour=guidedFloorDetour(from,to,zone,{publicOnly:true});
     if(detour&&!detour.length){
@@ -420,7 +477,7 @@
     const arrive=()=>{
       routePhase='arrived';
       setGuideAvailability();render();
-      announce(id==='home'?'Đã về sảnh B1.':'Đã đến điểm dừng trong nhà của lối '+id+'.');
+      announce(isExit(id)?'Đã đến điểm dừng trong nhà của '+targetName+'.':'Đã đến '+targetName+' tại B1.');
     };
     if(reducesMotion()||Math.hypot(from.x-to.x,from.z-to.z)<.08){
       pose={...CAMERA_DEFAULT,...to};arrive();return;
@@ -444,11 +501,14 @@
       duration:Math.min(17500,1150+total*252),to:points.at(-1),blocking:true,done:arrive};
     bearingText='';
     setGuideAvailability();render();
-    announce(id==='home'?'Đang đi bộ về sảnh B1.':'Đang đi bộ tới nhánh mô phỏng lối '+id+'.');
+    announce('Đang đi bộ tới '+targetName+' trong sảnh B1.');
     schedule();
   }
   b1RouteGo?.addEventListener('click',()=>{if(!stopB1Route())walkB1Route(b1RouteSelect?.value);else render();});
   b1RouteHome?.addEventListener('click',()=>walkB1Route('home'));
+  b1RouteSelect?.addEventListener('change',render);
+  $('b1-map')?.addEventListener('toggle',render);
+  app.addEventListener('metro-station:leave-walk',()=>{stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;render();});
   $('ground-open')?.addEventListener('click',()=>{if(stopB1Route(false))render();});
 
   function descend() {
@@ -487,14 +547,6 @@
     keys.clear();pointer=null;
     descend();
   });
-  app.addEventListener('metro-station:view-approach',()=>{
-    if(!atModeledGates())return;
-    // A deliberate staged viewpoint, not a contiguous route inferred from
-    // the photos. Simply walking through the modeled gates never triggers it.
-    keys.clear();pointer=null;animation=null;
-    openZone(1);
-  });
-
   app.addEventListener('metro-station:graphics-unavailable',event=>{
     event.preventDefault();
     if(!has3d)return;
@@ -633,11 +685,12 @@
     stopForwardHold();
     tellB1Overview(false);
     zoom=1;
-    if (complete) { openZone(0); return; }
+    if (complete) { restoreB1(); return; }
     keys.clear();
     const zone = activeZone();
     const next = activeCheckpoint();
     if (!next?.pose) {
+      if (has3d&&zone.id==='concourse'){b1RouteSelect?.focus();return;}
       if (zone.id === 'approach' && zix+1 < zones.length && window.MetroStationWorld?.descent) descend();
       else if (zix+1 < zones.length) openZone(zix+1);
       else { complete = true; paintUI(true); render(); }
@@ -648,8 +701,12 @@
     const dist = Math.hypot(to.x-pose.x,to.z-pose.z);
     const isLotus = zone.id==='concourse'&&next.id==='lotus';
     const sameFloorPhoto = zone.id==='platform'||isLotus||(zone.id==='concourse'&&next.id==='gates');
-    const detour=sameFloorPhoto&&has3d&&!reducesMotion()?guidedFloorDetour(pose,to,zone):null;
+    const detour=sameFloorPhoto&&has3d?guidedFloorDetour(pose,to,zone,{publicOnly:zone.id==='concourse'}):null;
     if(detour&&!detour.length){
+      if(zone.id==='concourse'){
+        announce('Chưa tìm được đường trong mô phỏng. Lùi về sảnh chính hoặc tự đi để chọn góc khác.');
+        render();return;
+      }
       // If no safe local animation exists, show the promised viewing point
       // explicitly, not a camera that walks through a concrete obstacle.
       const intro=zone.id==='platform'?'Đã đổi góc nhìn trên ke B2. ':'Đã đổi góc nhìn ở sảnh B1. ';
@@ -678,7 +735,7 @@
   b1Branches?.addEventListener('click',()=>inspectB1View('branches'));
   b1Gallery?.addEventListener('click',()=>inspectB1View('gallery'));
   $('reset-button').addEventListener('click', () => {
-    animation = null; keys.clear(); pointer = null;
+    transitResume=null;animation = null; keys.clear();endCanvasCapture();
     openZone(0);
   });
   motion.addEventListener('click', () => {
