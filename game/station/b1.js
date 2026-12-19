@@ -313,6 +313,13 @@
       }
       quad(0,0,span,H,dmax,number===3?'#aebbb0':'#708a83');
       window.MetroStationBranchMesh?.(g,branch);
+      // Double-sided junction: a local, illustrative return marker is
+      // readable on the inland walk. It labels existing floor, not a new exit.
+      const backDepth=number===1?4.20:1.52;
+      g.sign(wall+side*backDepth,2.82,a+span*.69,'Sảnh ngoài B1',.22,{
+        bg:'#24434b',color:'#f5f3dc',yaw:-side*Math.PI/2,frontOnly:true,
+        width:1.86,height:.36,maxPx:19,minPx:5
+      });
       // Street operation is not represented. Small in-scene names use no
       // directional arrows and occur at the modeled junction only.
       const signDepth=number===1?1.55:-.085;

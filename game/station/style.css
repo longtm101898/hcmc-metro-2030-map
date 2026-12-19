@@ -177,3 +177,10 @@ h1{font-size:clamp(1.06rem,2.3vw,2.05rem);line-height:1.17;margin:2px 0 0;letter
 .b1-fare-row{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .b1-fare-row span{font-size:.75rem;font-weight:700;color:#bddefa}
 .b1-fare-row button[aria-disabled=true]{opacity:.65}
+
+/* A branch return faces the same walkable scene; only the public map offers exits. */
+#b1-route-inward{grid-column:1/-1;justify-self:start}
+#b1-route-inward[hidden],.b1-map-routes[hidden],#b1-map-fare-note[hidden],#exit-walk-to[hidden]{display:none}
+.b1-map-routes{display:flex;flex-wrap:wrap;gap:6px;padding:0 8px 8px}
+#b1-map-fare-note{padding:0 8px 8px}
+#exit-walk-to{margin:0 14px 12px;min-height:44px}

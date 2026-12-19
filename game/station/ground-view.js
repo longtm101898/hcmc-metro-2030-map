@@ -33,6 +33,15 @@
     const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
     const boards=new Map();
     const label=dialog.querySelector('#exit-caption');
+    const walkTo=dialog.querySelector('#exit-walk-to');
+    const syncWalk=()=>{
+      if(!walkTo)return;
+      const paid=app.dataset.b1Fare==='paid';
+      const text=paid?'Quay lại cảnh B1':('Đi bộ đến lối '+variant);
+      walkTo.dataset.b1ExitWalk=variant;
+      walkTo.hidden=app.dataset.scene!=='3d';
+      if(walkTo.textContent!==text)walkTo.textContent=text;
+    };
     const selectors=Array.from(dialog.querySelectorAll('button[data-variant]'));
     const captions={
       '1':'Lối 1: thang cuốn tối màu có mép bậc vàng, cạnh thang bộ lát đá. Góc này không thể hiện đường đi hoặc khoảng cách từ cổng soát vé.',
@@ -110,6 +119,7 @@
       if(pulse){cancelAnimationFrame(pulse);pulse=0;}
       for(const item of selectors)item.setAttribute('aria-pressed',String(item===button));
       if(label)label.textContent=captions[variant];
+      syncWalk();
       schedule();
     });
     const update=()=>{
@@ -132,6 +142,8 @@
         const initial=selectors.find(button=>button.dataset.variant===(branch||selected));
         if(initial)initial.click();
       }
+      syncWalk();
+      dialog.returnValue='';
       dialog.showModal();
       resetView();
       motionStarted=performance.now();
@@ -151,7 +163,7 @@
       drag=null;
       if(frame){cancelAnimationFrame(frame);frame=0;}
       if(pulse){cancelAnimationFrame(pulse);pulse=0;}
-      if(open.isConnected&&!open.hidden&&!open.disabled)open.focus({preventScroll:true});
+      if(dialog.returnValue!=='walk-to-exit'&&open.isConnected&&!open.hidden&&!open.disabled)open.focus({preventScroll:true});
     });
     if('ResizeObserver' in window)new ResizeObserver(schedule).observe(viewport);
     window.addEventListener('resize',schedule,{passive:true});

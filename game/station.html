@@ -138,8 +138,9 @@
     </div>
     <section id="b1-route-panel" class="b1-route-panel" aria-label="Đi bộ trong sảnh B1" hidden>
       <label class="b1-route-pick">
-        <span>Điểm đến trong B1</span>
+        <span>Đường đi trong B1</span>
         <select id="b1-exit-route" aria-label="Điểm đến trong mô phỏng">
+          <option value="home">Sảnh ngoài B1</option>
           <option value="gates">Trước cổng soát vé 1</option>
           <option value="lotus" hidden disabled>Giếng trời hoa sen</option>
           <option value="paid-view" hidden disabled>Nhìn lại từ giếng trời</option>
@@ -156,6 +157,8 @@
         <span id="b1-fare-label">Chưa qua cổng</span>
         <button id="b1-fare-transition" type="button">Tới cổng soát vé 1</button>
       </div>
+      <p id="b1-route-scope">Sảnh ngoài nối liền lối 1, 2, 3 và 6 trong mô phỏng B1. Các đoạn đi bộ dừng trong ga.</p>
+      <button id="b1-route-inward" type="button" hidden>Quay vào sảnh</button>
       <p id="b1-route-readout">Đang ở sảnh ngoài, chưa qua cổng soát vé.</p>
       <details id="b1-map" class="b1-map" hidden>
         <summary>Sơ đồ mô phỏng B1</summary>
@@ -163,9 +166,16 @@
           <svg id="b1-map-svg" viewBox="0 0 360 200" aria-hidden="true"></svg>
           <div>
             <p><span class="b1-map-key" aria-hidden="true"></span><strong>Vị trí của bạn</strong> · Mũi nhọn chỉ hướng nhìn.</p>
-            <p>Vùng tô là sảnh đã soát vé trong mô phỏng. Các nhánh lối ra ở phía ngoài; hình chiếu này không phải sơ đồ ga thực.</p>
+            <p>Vùng tô là sảnh đã soát vé. Các nhánh nối với sảnh ngoài; chọn một lối để đi ngay từ vị trí của bạn.</p>
           </div>
         </div>
+        <div id="b1-map-routes" class="b1-map-routes" role="group" aria-label="Đi bộ đến các lối ra từ vị trí hiện tại" hidden>
+          <button type="button" data-b1-exit-walk="1">Lối 1</button>
+          <button type="button" data-b1-exit-walk="2">Lối 2</button>
+          <button type="button" data-b1-exit-walk="3">Lối 3</button>
+          <button type="button" data-b1-exit-walk="6">Lối 6</button>
+        </div>
+        <p id="b1-map-fare-note" hidden>Ra sảnh ngoài qua cổng mô phỏng để đi tới các lối ra.</p>
       </details>
       <p id="b1-lift-note" hidden>HURC ghi nhận có thang máy tại lối 1. Chưa xác minh vị trí nên không đặt cửa thang máy trong cảnh.</p>
     </section>
@@ -202,7 +212,7 @@
         <p>Chọn điểm đến để tự động đi tới trong B1. Dùng nút mũi tên để di chuyển hoặc kéo cảnh để nhìn quanh. Khu xuống B2 là cảnh minh họa có nút trở lại vị trí ở B1. Trên máy tính, chọn hoặc nhấn Tab đến khung cảnh; dùng W A S D để đi và ← → để xoay nhìn.</p>
       </details>
     </footer>
-    <button class="ground-open" id="ground-open" type="button" aria-haspopup="dialog" hidden>Xem mặt đất và lối ra</button>
+    <button class="ground-open" id="ground-open" type="button" aria-haspopup="dialog" hidden>Xem góc mặt đất</button>
     <p id="key-description" class="sr-only">Khi chọn khung cảnh, dùng W A S D để đi, phím trái phải để xoay. Cuộn chuột hoặc nhấn cộng, trừ để thu phóng, phím 0 để trở về mặc định. Nhấn Tab để sang nút điều khiển.</p>
     <p id="guide-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
     <noscript><p class="nojs">Bật JavaScript để đi quanh ga. Trong bản mô phỏng này, bạn bắt đầu ở sảnh B1. Khu xuống ke ga B2 được xem riêng. Mái kính hoa sen lấy sáng cho sảnh B1; ô nhìn xuống ke đảo B2 là khoảng mở riêng.</p></noscript>
@@ -248,7 +258,7 @@
         <button type="submit" class="ground-close" aria-label="Quay lại chuyến tham quan" autofocus>Đóng</button>
       </form>
     </header>
-    <p id="exit-scope" class="exit-intro">Các góc nhìn dựng theo ảnh, không nối thành đường đi. Cảnh đi bộ B1 và các góc ảnh không nối ra mặt đất.</p>
+    <p id="exit-scope" class="exit-intro">Đây là các góc đối chiếu ảnh. Chọn “Đi bộ đến lối” để quay lại cảnh B1 và đi từ vị trí hiện tại. Không mô phỏng đoạn lên mặt đất.</p>
     <figure class="ground-figure">
       <h3 class="exit-scene-title">Chọn một góc nhìn</h3>
       <div class="exit-scenes" role="group" aria-label="Chọn góc nhìn theo ảnh">
@@ -266,6 +276,7 @@
       </div>
       <figcaption id="exit-caption" aria-live="polite">Lối 1: góc riêng tại chân thang cuốn, cạnh thang bộ. Cảnh này không thể hiện đường đi hay khoảng cách từ cổng soát vé.</figcaption>
     </figure>
+    <button id="exit-walk-to" class="ground-open" type="button" hidden>Đi bộ đến lối 1</button>
     <details class="ground-exits exit-details">
       <summary>Mốc ngoài ga và nguồn ảnh</summary>
       <ul>
