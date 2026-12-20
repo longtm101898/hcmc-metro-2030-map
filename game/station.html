@@ -23,6 +23,7 @@
   <script defer src="station/wayfinding.js"></script>
   <script defer src="station/ground-view.js"></script>
   <link rel="stylesheet" href="station/cutaway.css">
+  <link rel="stylesheet" href="station/controls.css">
   <script defer src="station/cutaway.js"></script>
 </head>
 <body>
@@ -127,16 +128,14 @@
         </ul>
       </details>
     </section>
-    <div class="movement" aria-label="Di chuyển và nhìn quanh">
+    <div class="movement" role="toolbar" aria-label="Di chuyển và nhìn quanh">
       <div class="control-set" role="group" aria-label="Nhìn quanh">
-        <button id="look-left" type="button" aria-label="Nhìn sang trái" title="Nhìn sang trái"><span aria-hidden="true">↶</span></button>
-        <span class="control-caption">Nhìn quanh</span>
-        <button id="look-right" type="button" aria-label="Nhìn sang phải" title="Nhìn sang phải"><span aria-hidden="true">↷</span></button>
+        <button id="look-left" type="button" aria-label="Nhìn trái" title="Nhìn trái"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v4"/></svg><span class="control-label" aria-hidden="true">Nhìn trái</span></button>
+        <button id="look-right" type="button" aria-label="Nhìn phải" title="Nhìn phải"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0-6 6v4"/></svg><span class="control-label" aria-hidden="true">Nhìn phải</span></button>
       </div>
       <div class="control-set" role="group" aria-label="Đi bộ">
-        <button id="walk-back" type="button" aria-label="Lùi một bước" title="Lùi một bước"><span aria-hidden="true">↓</span></button>
-        <span class="control-caption">Đi bộ</span>
-        <button id="walk-forward" type="button" aria-label="Tiến một bước" title="Tiến một bước"><span aria-hidden="true">↑</span></button>
+        <button id="walk-back" type="button" aria-label="Lùi" title="Lùi"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span class="control-label" aria-hidden="true">Lùi</span></button>
+        <button id="walk-forward" type="button" class="control-primary" aria-label="Tiến" title="Tiến"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span class="control-label" aria-hidden="true">Tiến</span></button>
       </div>
     </div>
     <section id="b1-route-panel" class="b1-route-panel" aria-label="Đi bộ trong sảnh B1" hidden>
@@ -155,7 +154,7 @@
           <option value="6">Lối ra 6 · Lê Lai – Hàm Nghi</option>
         </select>
       </label>
-      <button id="b1-route-go" type="button">Đi tới</button>
+      <button id="b1-route-go" class="control-primary" type="button">Đi tới</button>
       <button id="b1-route-home" type="button">Về sảnh</button>
       <div class="b1-fare-row">
         <span id="b1-fare-label">Chưa qua cổng</span>
@@ -181,7 +180,7 @@
         </div>
         <p id="b1-map-fare-note" hidden>Ra sảnh ngoài qua cổng mô phỏng để đi tới các lối ra.</p>
       </details>
-      <p id="b1-lift-note" hidden>HURC ghi nhận có thang máy tại lối 1. Chưa xác minh vị trí nên không đặt cửa thang máy trong cảnh.</p>
+      <p id="b1-lift-note" hidden>Thang máy EV1 đứng ngay cạnh chân thang lối 1, phía cổng soát vé 1, theo sơ đồ B1 của HURC. Vị trí minh họa, không theo số đo khảo sát.</p>
     </section>
     <section class="console" aria-label="Đường đi và điều khiển">
       <div class="mission">
@@ -284,7 +283,7 @@
     <details class="ground-exits exit-details">
       <summary>Mốc ngoài ga và nguồn ảnh</summary>
       <ul>
-        <li><strong>Lối 1</strong><span>Có thang cuốn và thang máy theo HURC. Ảnh chỉ đủ để dựng thang cuốn cạnh thang bộ; không dựng vị trí thang máy.</span></li>
+        <li><strong>Lối 1</strong><span>Có thang cuốn và thang máy theo HURC. Thang cuốn cạnh thang bộ; cửa thang máy EV1 đặt sát miệng lối 1 theo sơ đồ B1, kích thước minh họa.</span></li>
         <li><strong>Lối 1–2</strong><span>Khu vực Công viên 23/9. Biển lối 1 ghi Phạm Ngũ Lão và Lê Lai; biển lối 2 ghi Lê Lai và Trương Định.</span></li>
         <li><strong>Lối 3</strong><span>Cạnh Chợ Bến Thành, phía đường Phan Chu Trinh.</span></li>
         <li><strong>Lối 6</strong><span>Khu vực Hàm Nghi, gần tòa nhà Hỏa xa.</span></li>
