@@ -214,6 +214,9 @@
     if(!b1RouteSelect.selectedOptions[0]||b1RouteSelect.selectedOptions[0].disabled)b1RouteSelect.value=paid?'lotus':'gates';
     const atGate=atFareCrossing();
     b1FareLabel.textContent=paid?'Đã qua cổng (mô phỏng)':'Chưa qua cổng';
+    const scope=$('b1-route-scope');
+    if(scope)scope.textContent=paid?'Trong khu soát vé có giếng trời và lối xuống ke B2. Muốn tới lối 1, 2, 3 hoặc 6, hãy ra lại cổng soát vé 1.':
+      'Sảnh ngoài nối liền lối 1, 2, 3 và 6 trong mô phỏng B1. Các đoạn đi bộ dừng trong ga.';
     b1FareTransition.textContent=atGate?(paid?'Ra sảnh ngoài (mô phỏng)':'Qua cổng (mô phỏng)'):'Tới cổng soát vé 1';
     b1FareTransition.setAttribute('aria-disabled',String(guideBusy()));
     b1FareTransition.title=atGate?'Đổi phía cổng trong mô phỏng; không cần vé thật.':
