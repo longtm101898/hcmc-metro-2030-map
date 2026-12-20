@@ -975,15 +975,28 @@
     facade(g,bx-.648,1.692,bx+.647,1.8,boardZ-.049,'#a7a99d',3);
     facade(g,bx-.61,1.105,bx+.61,1.16,boardZ-.050,'#a1a99e',3);
     g.sign(-1.93,2.98,boundaryZ+1.46,'Lối ra',.235,{bg:'#edd247',color:'#192324',secondary:'Exit',width:1.70,height:.46,yaw:Math.PI,frontOnly:true,maxPx:17});
-    // Modeled EV1 lift frontage beside Exit 1 (per HURC B1 diagram, EV1 connects G–B1 next to Exit 1).
+    // Modeled EV1 lift frontage beside Exit 1 matching real Bến Thành lift design (metro_9.jpg):
+    // brushed stainless doors with dual vertical vision slits flanked by glass shaft piers + tactile pad.
     {
-      const ex0=-13.8, ex1=-11.2, ez=near+.06;
+      const ex0=-13.8, ex1=-11.2, ez=near+.06, emx=(ex0+ex1)*.5;
       box(g,ex0,0,ez,ex1-ex0,low,.24,['#9aa6a4','#7f8c8a','#c6cfcc'],3);
-      facade(g,ex0+.36,.04,ex1-.36,2.28,ez+.25,'#5e7173',4);
-      facade(g,(ex0+ex1)*.5-.02,.04,(ex0+ex1)*.5+.02,2.28,ez+.26,'#364447',3);
-      facade(g,ex0+.32,2.34,ex1-.32,2.82,ez+.26,'#1b457d',2);
-      g.sign((ex0+ex1)*.5,2.58,ez+.29,'Thang máy · EV1',.19,{bg:'#1b457d',color:'#f4f6f0',secondary:'Elevator · Lối ra 1',width:1.95,height:.42,yaw:Math.PI,frontOnly:true,maxPx:16});
+      // Left & right glass shaft piers flanking the stainless doors.
+      facade(g,ex0+.08,.04,ex0+.46,2.85,ez+.26,'#8ab0b655',4);
+      facade(g,ex1-.46,.04,ex1-.08,2.85,ez+.26,'#8ab0b655',4);
+      // Brushed stainless twin doors + vertical dark vision windows.
+      facade(g,ex0+.48,.04,ex1-.48,2.28,ez+.25,'#a6aeac',3);
+      facade(g,emx-.018,.04,emx+.018,2.28,ez+.265,'#384447',3);
+      facade(g,emx-.34,.68,emx-.14,1.94,ez+.265,'#2f3b3e',4);
+      facade(g,emx+.14,.68,emx+.34,1.94,ez+.265,'#2f3b3e',4);
+      // Yellow tactile warning pad on the floor in front of EV1.
+      plate(g,emx-.55,ez+.36,emx+.55,ez+.86,.013,'#d9b347',7);
+      facade(g,ex0+.32,2.34,ex1-.32,2.82,ez+.26,'#164488',2);
+      g.sign(emx,2.58,ez+.29,'Thang máy · EV1',.19,{bg:'#164488',color:'#f4f6f0',secondary:'Elevator · Lối ra 1',width:1.95,height:.42,yaw:Math.PI,frontOnly:true,maxPx:16});
     }
+    // Yellow tactile guidance branch linking Exit 1 mouth into the west public concourse & toward the TVMs (per metro_10.jpg).
+    plate(g,left+.04,-16.34,-4.2,-16.06,.011,'#d4ae45',7);
+    plate(g,-4.34,-16.34,-4.06,-11.2,.011,'#d4ae45',7);
+    plate(g,1.2,-13.6,8.4,-13.32,.011,'#d4ae45',7);
     // Modeled Restroom (WC) frontage near Fare Gate 2 on the east public concourse (per HURC B1 diagram).
     {
       const wz0=27.8, wz1=32.4, wx=right-.06;
@@ -992,9 +1005,11 @@
       g.yz(.04,wz1-1.95,2.26,wz1-.45,wx-.06,'#7e8b8a');last(g,3);
       g.sign(wx-.09,2.74,(wz0+wz1)*.5,'Nhà vệ sinh · WC',.21,{bg:'#1b457d',color:'#f4f6f0',secondary:'Restroom · Khu đông',width:2.35,height:.44,yaw:Math.PI/2,frontOnly:true,maxPx:17});
     }
-    // Overhead wayfinding cue along the west public concourse from Fare Gate 1 toward Exit 1.
+    // Paired yellow + blue HURC overhead corridor sign along the west public concourse (per baodautu-corridor.jpg).
     overheadSign(g,-9.2,2.78,-14.6,'← Lối ra 1 · Công viên 23/9',.20,'Exit 1 · Quách Thị Trang',{top:low,span:1.4,
       bg:'#edd247',color:'#1b2220',width:2.85,height:.46,maxPx:18,yaw:-Math.PI*.35});
+    overheadSign(g,-6.85,2.78,-13.45,'L1 Tuyến 1 →',.20,'Line 1 · Cổng soát vé 1',{top:low,span:.95,
+      bg:'#14438e',color:'#f6f8f4',width:1.95,height:.46,maxPx:18,yaw:-Math.PI*.35});
     // Overhead wayfinding cue in the east public gallery pointing toward Exits 2, 3 and 6.
     overheadSign(g,-4.5,2.82,31.2,'← Lối ra 2, 3 · Chợ Bến Thành',.20,'Exit 2, 3 · Lối ra 6 → Hàm Nghi',{top:low,span:1.5,
       bg:'#edd247',color:'#1b2220',width:3.25,height:.48,maxPx:18,yaw:-Math.PI*.22});
@@ -1034,10 +1049,47 @@
           box(g,px-.026,.02,pz-.026,.052,1.06,.052,['#9ea7a5','#737f7e','#cfd4d0'],3);
         }
       }
-      overheadSign(g,scx,2.68,sz0+.2,'↓ Ke ga B2 · Tuyến 1',.21,'To B2 Platform · Line 1',{top:low,span:1.5,
-        bg:'#163d7a',width:2.55,height:.46,maxPx:19,yaw:0,frontOnly:true});
+      overheadSign(g,scx,2.68,sz0+.2,'↓ Ke ga B2 · Tuyến 1',.21,'1 · đi Bến Xe Suối Tiên · 2',{top:low,span:1.5,
+        bg:'#163d7a',width:2.75,height:.46,maxPx:19,yaw:0,frontOnly:true});
       obstacles.push({minX:sx0-.16,maxX:sx1+.16,minZ:sz0-.12,maxZ:sz1+.16});
+
+      // Modeled glass elevator shaft EV2 beside the B1→B2 stair pit (per metro_8.jpg & metro_9.jpg):
+      // brushed stainless twin doors with dual vision windows flanked by glass shaft piers + blue sign.
+      const vx0=2.3, vx1=4.5, vz0=20.2, vz1=22.2, vmx=(vx0+vx1)*.5;
+      for(const [ax,az,bx,bz] of [[vx0,vz0,vx0,vz1],[vx1,vz0,vx1,vz1],[vx0,vz1,vx1,vz1]])
+        poly(g,[[ax,.04,az],[bx,.04,bz],[bx,low-.04,bz],[ax,low-.04,az]],'#8ab4bc50',4);
+      for(const px of [vx0,vx1]) for(const pz of [vz0,vz1])
+        box(g,px-.06,0,pz-.06,.12,low,.12,['#cfd5d1','#9ea7a3','#e4e8e4'],3);
+      // Front face (facing -z toward the lotus concourse): stainless doors + glass side piers.
+      facade(g,vx0+.06,.04,vx0+.46,low-.04,vz0,'#8ab4bc55',4);
+      facade(g,vx1-.46,.04,vx1-.06,low-.04,vz0,'#8ab4bc55',4);
+      facade(g,vx0+.48,.04,vx1-.48,2.28,vz0,'#a6aeac',3);
+      facade(g,vmx-.018,.04,vmx+.018,2.28,vz0-.015,'#384447',3);
+      facade(g,vmx-.32,.68,vmx-.14,1.94,vz0-.015,'#2f3b3e',4);
+      facade(g,vmx+.14,.68,vmx+.32,1.94,vz0-.015,'#2f3b3e',4);
+      plate(g,vmx-.55,vz0-.72,vmx+.55,vz0-.18,.013,'#d9b347',7);
+      overheadSign(g,vmx,2.68,vz0-.15,'Thang máy · EV2',.19,'Elevator · Xuống ke B2',{top:low,span:1.05,
+        bg:'#14438e',color:'#f6f8f4',width:2.05,height:.44,maxPx:17,yaw:0,frontOnly:true});
+      obstacles.push({minX:vx0-.12,maxX:vx1+.12,minZ:vz0-.12,maxZ:vz1+.12});
     }
+    // Real-world lotus skylight drum details (per metro.jpg & metro_1.jpg):
+    // clusters of white-rimmed circular HVAC jet nozzles around the lower drum wall + amber LED PIDS board.
+    for(const deg of [-152,-142,-132,-122,-58,-48,-38,-28,28,38,48,58,122,132,142,152]){
+      const a=deg*Math.PI/180, nr=R-.075, nx=Math.sin(a)*nr, nz=cz+Math.cos(a)*nr, ny=low+.56;
+      const tx=Math.cos(a), tz=-Math.sin(a), rOut=.17, rIn=.085;
+      const ring=(rad,col,off)=>{
+        const pts=[];
+        for(let k=0;k<8;k++){
+          const th=k*TAU/8, cu=Math.cos(th)*rad, cv=Math.sin(th)*rad;
+          pts.push([nx-Math.sin(a)*off+tx*cu, ny+cv, nz-Math.cos(a)*off+tz*cu]);
+        }
+        poly(g,pts,col,2);
+      };
+      ring(rOut,'#d9ded9',0);
+      ring(rIn,'#2a3235',.012);
+    }
+    overheadSign(g,-3.8,2.92,cz+R-1.15,'1  Bến Xe Suối Tiên  ·  2  Bến Xe Suối Tiên',.165,'Tuyến Metro số 1 · Giờ tàu mô phỏng',{top:low,span:1.5,
+      bg:'#15181a',color:'#f4a938',width:3.25,height:.44,maxPx:15,yaw:0,frontOnly:true});
 
     window.MetroStationB1Visual?.({g,poly,plate,box,facade,low,left,right,near,far,cz,R,boundaryZ});
 
