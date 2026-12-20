@@ -217,7 +217,7 @@
       // An oblique gate-and-ticket-machine view can stay close without
       // compressing the separate staffed frontage into the same phone frame.
       west:{...home,x:.40,z:-18.65,yaw:.295,pitch:.023,fov:.97,horizontalFov:1.37},
-      east:{...home,x:-3.2,z:37.9,yaw:Math.PI+.11,pitch:.018,fov:.94,horizontalFov:1.37},
+      east:{...home,x:3.2,z:37.9,yaw:Math.PI-.11,pitch:.018,fov:.94,horizontalFov:1.37},
       exits:{...home,x:-12.39,z:-6.83,yaw:-.46,pitch:.022,fov:.96,horizontalFov:1.34},
       aisle:{...home,x:-13.65,z:-3.30,yaw:.048,pitch:.035,fov:.97,horizontalFov:1.28}
     };
@@ -921,10 +921,11 @@
       ['ticket',2.67,4.72],['info',4.85,6.71]
     ]});
     publicFrontage({x:4.51,z:boundaryZ-2.75,depth:2.65,width:6.27,parts:[['tvm',.39,5.71,4]]});
-    // Gate 2's information and ticket frontage is on the north (Exit 2/3) side
-    // of the gate line in both the HURC B1F diagram and the Thanh Niên photo.
-    publicFrontage({x:-4.26,z:29.39,depth:2.79,width:7.89,back:-1,parts:[
-      ['info',.26,2.20],['ticket',2.34,4.31],['tvm',4.45,7.61,3]
+    // Gate 2's information and ticket frontage is on the south (Exit 5/6) side
+    // of the gate line: the MetroVN/UTH B1F zoning plan draws the station office
+    // there, and its verified photos show the counters left of the gates from outside.
+    publicFrontage({x:12.15,z:29.39,depth:2.79,width:7.89,back:-1,parts:[
+      ['tvm',.28,3.44,3],['ticket',3.58,5.55],['info',5.69,7.63]
     ]});
     // Paid-side fare-adjustment machine. Press photos show it set into the wall
     // immediately beside the Gate 1 line, facing the paid concourse.
@@ -1015,8 +1016,8 @@
     overheadSign(g,-6.85,2.78,-13.45,'L1 Tuyến 1 →',.20,'Line 1 · Cổng soát vé 1',{top:low,span:.95,
       bg:'#14438e',color:'#f6f8f4',width:1.95,height:.46,maxPx:18,yaw:-Math.PI*.35});
     // Overhead wayfinding cue in the east public gallery pointing toward Exits 2, 3 and 6.
-    overheadSign(g,8.2,2.82,30.6,'← Lối ra 2, 3 · Chợ Bến Thành',.20,'Exit 2, 3 · Lối ra 6 → Hàm Nghi',{top:low,span:1.5,
-      bg:'#edd247',color:'#1b2220',width:3.25,height:.48,maxPx:18,yaw:-Math.PI*.22});
+    overheadSign(g,-1.5,2.82,31.5,'← Lối ra 2, 3 · Chợ Bến Thành',.20,'Exit 2, 3 · Lối ra 6 → Hàm Nghi',{top:low,span:1.5,
+      bg:'#edd247',color:'#1b2220',width:3.25,height:.48,maxPx:18,yaw:-Math.PI*.22,frontOnly:true});
 
     // Modeled B1→B2 descent entrance inside the paid concourse so visitors can
     // walk continuously from Fare Gate 1 past the lotus skylight down to B2.
@@ -1110,7 +1111,7 @@
       camera:home,
       // Reference poses do not move the walker, and are not recorded as directions.
       b1OverviewPose:{x:-8.24,y:1.64,z:5.32,yaw:1.14,pitch:.15,fov:1.07,horizontalFov:1.49,centerY:.49},
-      b1BranchesPose:{x:10.6,y:1.67,z:29.4,yaw:-.98,pitch:.05,fov:.98,horizontalFov:1.50,centerY:.49},
+      b1BranchesPose:{x:4.0,y:1.67,z:30.8,yaw:-1.5,pitch:.05,fov:.98,horizontalFov:1.50,centerY:.49},
       checkpoints:[
         {id:'gates',label:'Tới cổng soát vé',pose:publicGate},
         {id:'lotus',label:'Nhìn giếng trời',pose:lotusStop}
