@@ -774,7 +774,7 @@
     g.sign(1.58,2.83,boundaryZ+1.06,'Cửa 1',.24,{bg:'#0f6fc4',color:'#f6f8f4',secondary:'Gate 1',width:2.22,height:.38,yaw:Math.PI,frontOnly:true,maxPx:19});
     // Photographed on the paid side one bay before Gate 2: a wide yellow
     // direction board. Exits 4 and 5 are signed but closed, so no branch is modeled.
-    overheadSign(g,.3,3.02,bank2z-5.2,'↑ Lối ra 4, 5 đi Nhà hát Thành Phố   ·   Lối ra 1, 2, 3 đi Chợ Bến Thành ↶',.2,
+    overheadSign(g,-1.2,3.02,bank2z-5.2,'↑ Lối ra 4, 5 đi Nhà hát Thành Phố   ·   Lối ra 1, 2, 3 đi Chợ Bến Thành ↶',.2,
       'Exit 4, 5 for Opera House   ·   Exit 1, 2, 3 for Ben Thanh Market',{top:low,span:3.4,
       bg:'#edd247',color:'#192324',width:6.4,height:.5,maxPx:17,yaw:0,frontOnly:true});
     overheadSign(g,1.6,3.01,bank2z-1.15,'Cửa 2',.24,'Gate 2',{top:low,span:1.32,bg:'#0f6fc4',color:'#f6f8f4',width:2.26,maxPx:19});
@@ -1092,7 +1092,7 @@
       ring(rOut,'#d9ded9',0);
       ring(rIn,'#2a3235',.012);
     }
-    overheadSign(g,-3.8,2.92,cz+R-1.15,'1  Bến Xe Suối Tiên  ·  2  Bến Xe Suối Tiên',.165,'Tuyến Metro số 1 · Giờ tàu mô phỏng',{top:low,span:1.5,
+    overheadSign(g,-6.1,2.92,cz+R-1.15,'1  Bến Xe Suối Tiên  ·  2  Bến Xe Suối Tiên',.165,'Tuyến Metro số 1 · Giờ tàu mô phỏng',{top:low,span:1.5,
       bg:'#15181a',color:'#f4a938',width:3.25,height:.44,maxPx:15,yaw:0,frontOnly:true});
 
     window.MetroStationB1Visual?.({g,poly,plate,box,facade,low,left,right,near,far,cz,R,boundaryZ});
