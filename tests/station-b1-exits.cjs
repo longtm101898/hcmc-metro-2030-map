@@ -243,3 +243,21 @@ for (const mobile of [false, true]) test(`movement controls are labelled 44px ta
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(errors, []);
 });
+
+for (const mobile of [false, true]) test(`B1 map destination ring clears the gate label and citation links do not steal each other's taps on ${mobile?'mobile':'desktop'}`, {timeout:45000}, async t => {
+  const {page, errors} = await open(t, mobile);
+  await page.evaluate(() => document.querySelectorAll('#b1-map, .b1-sources').forEach(d => d.open = true));
+  await page.waitForSelector('#b1-map-svg .b1-map-destination');
+  const clear = await page.evaluate(() => {
+    const ring = document.querySelector('#b1-map-svg .b1-map-destination').getBoundingClientRect();
+    const label = [...document.querySelectorAll('#b1-map-svg .b1-map-label')].find(el => el.textContent === 'Cổng vé 1').getBoundingClientRect();
+    return ring.width > 0 && (label.left >= ring.right || label.right <= ring.left || label.top >= ring.bottom || label.bottom <= ring.top);
+  });
+  assert.equal(clear, true, 'destination ring does not cross the gate label');
+  const hits = await page.evaluate(() => [...document.querySelectorAll('.b1-sources a')].map(a => {
+    a.scrollIntoView({block:'center'});
+    return [...a.getClientRects()].every(r => [r.top + 1, (r.top + r.bottom) / 2, r.bottom - 1].every(y => document.elementFromPoint(r.left + 3, y) === a));
+  }));
+  assert.ok(hits.length > 3 && hits.every(Boolean), 'each citation link owns its whole padded box: ' + hits);
+  assert.deepEqual(errors, []);
+});
