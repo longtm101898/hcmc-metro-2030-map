@@ -197,11 +197,12 @@
     // lift EV1 standing at its gate-side jamb (HURC B1F guide diagram).
     // Exit 1 at the west/Công viên 23/9 public concourse before Fare Gate 1;
     // Exits 2 & 3 on the north-east gallery past the lotus; Exit 6 at the far east/Hàm Nghi end.
+    // Place names follow the yellow exit plaques photographed by Tuổi Trẻ (11/2026).
     const mouths=[
-      {number:1,side:-1,a:-19.50,b:-14.90,dmax:10.40,H:3.42,kind:'escalator',place:'Công viên 23/9 · Quách Thị Trang'},
-      {number:2,side:-1,a:20.50,b:24.30,dmax:10.84,H:3.23,kind:'corridor',place:'Công viên 23/9 · Quách Thị Trang'},
+      {number:1,side:-1,a:-19.50,b:-14.90,dmax:10.40,H:3.42,kind:'escalator',place:'Công viên 23/9 · Phạm Ngũ Lão'},
+      {number:2,side:-1,a:20.50,b:24.30,dmax:10.84,H:3.23,kind:'corridor',place:'Lê Lai · Trương Định'},
       {number:3,side:-1,a:33.00,b:37.00,dmax:7.81,H:3.26,kind:'corner',place:'Chợ Bến Thành · Phan Chu Trinh'},
-      {number:6,side:1,a:35.80,b:39.80,dmax:8.28,H:3.37,kind:'steps',place:'Lê Lai – Hàm Nghi · BV Sài Gòn'}
+      {number:6,side:1,a:35.80,b:39.80,dmax:8.28,H:3.37,kind:'steps',place:'Lê Lai · Lê Lợi · Huỳnh Thúc Kháng'}
     ].map(m=>({...m,wall:m.side*W}));
     const exit1Z=mouths[0].a+(mouths[0].b-mouths[0].a)*.51;
     const walkRegions=[{minX:left+.18,maxX:right-.18,minZ:near+.23,maxZ:far-.23}];
@@ -1009,7 +1010,7 @@
       obstacles.push({minX:wx-.12,maxX:wx+.62,minZ:wz0-.12,maxZ:wz1+.12});
     }
     // Paired yellow + blue HURC overhead corridor sign along the west public concourse (per baodautu-corridor.jpg).
-    overheadSign(g,-9.2,2.78,-14.6,'← Lối ra 1 · Công viên 23/9',.20,'Exit 1 · Quách Thị Trang',{top:low,span:1.4,
+    overheadSign(g,-9.2,2.78,-14.6,'← Lối ra 1 · Công viên 23/9',.20,'Exit 1 · 23/9 Park',{top:low,span:1.4,
       bg:'#edd247',color:'#1b2220',width:2.85,height:.46,maxPx:18,yaw:-Math.PI*.35});
     overheadSign(g,-6.85,2.78,-13.45,'L1 Tuyến 1 →',.20,'Line 1 · Cổng soát vé 1',{top:low,span:.95,
       bg:'#14438e',color:'#f6f8f4',width:1.95,height:.46,maxPx:18,yaw:-Math.PI*.35});
