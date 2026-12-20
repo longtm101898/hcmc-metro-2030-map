@@ -180,7 +180,7 @@
   function paintInwardCue(zone,ready){
     if(!b1InwardCue)return;
     const t=zone.exit1Inward;
-    if(ready&&inwardExit1&&t&&pose.z<t.clearZ)inwardExit1=false;
+    if(ready&&inwardExit1&&t&&(t.clearX!=null?pose.x>t.clearX:pose.z<t.clearZ))inwardExit1=false;
     const show=ready&&inwardExit1&&t&&b1Fare==='public'&&!b1OverviewOpen&&!guideBusy();
     b1InwardCue.hidden=!show;
     if(!show)return;

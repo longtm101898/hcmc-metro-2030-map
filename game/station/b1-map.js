@@ -70,6 +70,14 @@
         const text=shape('text',{x:e.bx.toFixed(2),y:e.by.toFixed(2),class:'b1-map-number','text-anchor':'middle','dominant-baseline':'central'});
         text.textContent=e.key;layers.append(text);
       }
+      for(const [label,x,y,anchor] of [
+        ['↑ Hướng Hàm Nghi (Đông)',180,12,'middle'],
+        ['↓ Công viên 23/9 (Tây)',180,196,'middle'],
+        ['← Chợ Bến Thành',8,98,'start'],
+      ]){
+        const cue=shape('text',{x,y,class:'b1-map-label','text-anchor':anchor,opacity:'.72'});
+        cue.textContent=label;layers.append(cue);
+      }
       destination=shape('circle',{r:10.5,class:'b1-map-destination',fill:'none'});
       position=shape('g',{class:'b1-map-position'});
       position.append(shape('circle',{r:6.2}),shape('path',{d:'M -3 -3 L 0 -10 L 3 -3 Z'}));

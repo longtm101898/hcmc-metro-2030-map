@@ -192,15 +192,14 @@
     // collision-aware planner can choose either public side around it.
     obstacles.push({minX:-1.4,maxX:1.4,minZ:cz-.48,maxZ:cz+.48});
 
-    // Public branch relationships are inferred from the dated passenger
-    // diagram; sizes and freely walkable connections are original staging.
-    // 1 is at the other end on the park side, separated from AFC by
-    // a long public corridor. 2/3 share the other gallery; 6 is farther.
+    // Relative exit placement mirrors real Bến Thành B1 circulation:
+    // Exit 1 at the west/Công viên 23/9 public concourse before Fare Gate 1;
+    // Exits 2 & 3 along the north/Chợ Bến Thành gallery; Exit 6 at the far east/Hàm Nghi end.
     const mouths=[
-      {number:1,side:-1,a:-3.45,b:3.19,dmax:16.50,H:3.42,kind:'escalator'},
-      {number:2,side:1,a:26.42,b:30.02,dmax:10.84,H:3.23,kind:'corridor'},
-      {number:3,side:1,a:32.03,b:36.02,dmax:7.81,H:3.26,kind:'corner'},
-      {number:6,side:1,a:38.13,b:41.96,dmax:8.28,H:3.37,kind:'steps'}
+      {number:1,side:-1,a:-19.50,b:-12.86,dmax:16.50,H:3.42,kind:'escalator',place:'Công viên 23/9 · Lê Lai'},
+      {number:2,side:-1,a:7.20,b:11.00,dmax:10.84,H:3.23,kind:'corridor',place:'Chợ Bến Thành · Phan Chu Trinh'},
+      {number:3,side:-1,a:33.00,b:37.00,dmax:7.81,H:3.26,kind:'corner',place:'Đường Phan Bội Châu'},
+      {number:6,side:1,a:35.80,b:39.80,dmax:8.28,H:3.37,kind:'steps',place:'Đường Hàm Nghi · Trạm xe buýt'}
     ].map(m=>({...m,wall:m.side*W}));
     const walkRegions=[{minX:left+.18,maxX:right-.18,minZ:near+.23,maxZ:far-.23}];
     const exitStops={};
@@ -342,9 +341,9 @@
       // Street operation is not represented. Small in-scene names use no
       // directional arrows and occur at the modeled junction only.
       const signDepth=number===1?1.55:-.085;
-      g.sign(wall+side*signDepth,2.93,(a+b)/2,'Lối ra '+number,.32,{
+      g.sign(wall+side*signDepth,2.93,(a+b)/2,'Lối ra '+number,.30,{
         bg:'#ecce43',color:'#25261c',yaw:side*Math.PI/2,frontOnly:true,
-        width:2.14,height:.47,maxPx:22,minPx:5
+        secondary:branch.place,width:2.65,height:.52,maxPx:21,minPx:5
       });
     }
     facade(g,left,0,right,low,near,'#a1aaa8');
@@ -1016,7 +1015,7 @@
       bounds:{minX:-35,maxX:32,minZ:near+.23,maxZ:far-.23},
       walkRegions,canWalk,navPoints,exitStops,home,publicViews,
       // Used only as a simulated wayfinding cue; actual geometry stays untouched.
-      exit1Inward:{mouthX:left+.34,turn:{x:left+1.48,z:-6.65},clearZ:boundaryZ-.24},
+      exit1Inward:{mouthX:left+.34,turn:{x:-8.5,z:-10.5},clearX:left+4.2},
       b1MapLandmarks:{lotus:{x:0,z:cz},gates:{x:gateX,z:paidInterior.minZ},b2Stairs:{x:7.5,z:19.0}},
       paidInterior, fare:{publicGate,paidGate,firstPaid,lotusStop,lookBack,b2Entry},
       branchAt:p=>mouths.find(m=>m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,
@@ -1024,7 +1023,7 @@
       camera:home,
       // Reference poses do not move the walker, and are not recorded as directions.
       b1OverviewPose:{x:-8.24,y:1.64,z:5.32,yaw:1.14,pitch:.15,fov:1.07,horizontalFov:1.49,centerY:.49},
-      b1BranchesPose:{x:12.95,y:1.67,z:30.47,yaw:1.39,pitch:.06,fov:.94,horizontalFov:1.51,centerY:.49},
+      b1BranchesPose:{x:2.8,y:1.67,z:34.2,yaw:-1.18,pitch:.05,fov:.96,horizontalFov:1.50,centerY:.49},
       checkpoints:[
         {id:'gates',label:'Tới cổng soát vé',pose:publicGate},
         {id:'lotus',label:'Nhìn giếng trời',pose:lotusStop}

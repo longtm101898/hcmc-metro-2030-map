@@ -135,11 +135,11 @@ test('inward turn hands off the keyboard and shows a simulated cue before the ra
   assert.match(await cue.textContent(), /Mô phỏng.*miệng hành lang/);
   await page.keyboard.press('w');
   assert.notEqual(await pose(page),turned);
-  for(let i=0; i<24 && !(await cue.textContent()).includes('Rẽ phải'); i++) await page.keyboard.press('w');
-  assert.match(await cue.textContent(), /Rẽ phải theo sảnh ngoài/);
-  for(let i=0;i<5;i++) await page.keyboard.press('ArrowRight');
+  for(let i=0; i<24 && !(await cue.textContent()).includes('Rẽ trái'); i++) await page.keyboard.press('w');
+  assert.match(await cue.textContent(), /Rẽ trái theo sảnh ngoài/);
+  for(let i=0;i<3;i++) await page.keyboard.press('ArrowLeft');
   assert.match(await cue.textContent(), /Đi tiếp theo sảnh ngoài/);
-  for(let i=0; i<20 && await cue.isVisible(); i++) await page.keyboard.press('w');
+  for(let i=0; i<24 && await cue.isVisible(); i++) await page.keyboard.press('w');
   assert.equal(await cue.isVisible(),false);
   assert.equal(await branch(page),'');
   assert.equal(await app.getAttribute('data-b1-fare'),'public');
