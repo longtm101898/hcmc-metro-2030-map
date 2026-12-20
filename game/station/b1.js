@@ -765,12 +765,13 @@
     // angle, not the default treatment of the public hall ceiling.
     for(let i=0;i<9;i++)
       plate(g,-2.16,boundaryZ+.07+i*.085,2.14,boundaryZ+.095+i*.085,panelY-.008,i%3===0?'#888a81':'#74796f',6);
-    // Label Fare Gate 1 explicitly on both sides so it is not confused
-    // with street Exit 1.
-    overheadSign(g,-.54,2.69,boundaryZ+.75,'Cổng soát vé 1',.225,'Fare gate 1',{top:low,span:.97,
-      bg:'#145493',width:2.22,height:.49,maxPx:20,yaw:0,frontOnly:true});
-    g.sign(1.58,2.83,boundaryZ+1.06,'Cổng soát vé 1',.22,{bg:'#17396f',color:'#f3f3e8',secondary:'Fare gate 1',width:2.22,height:.38,yaw:Math.PI,frontOnly:true,maxPx:18});
-    overheadSign(g,1.6,3.01,bank2z-1.15,'Cổng soát vé 2',.215,'Fare gate 2',{top:low,span:1.32,bg:'#123472',width:2.26,maxPx:17});
+    // Overhead gate signs use the wording photographed at the station
+    // ("Cửa 1 / Gate 1", white on blue); the page UI keeps "Cổng soát vé 1"
+    // so the fare gate is not confused with street Exit 1.
+    overheadSign(g,-.54,2.69,boundaryZ+.75,'Cửa 1',.26,'Gate 1',{top:low,span:.97,
+      bg:'#0f6fc4',color:'#f6f8f4',width:2.22,height:.49,maxPx:22,yaw:0,frontOnly:true});
+    g.sign(1.58,2.83,boundaryZ+1.06,'Cửa 1',.24,{bg:'#0f6fc4',color:'#f6f8f4',secondary:'Gate 1',width:2.22,height:.38,yaw:Math.PI,frontOnly:true,maxPx:19});
+    overheadSign(g,1.6,3.01,bank2z-1.15,'Cửa 2',.24,'Gate 2',{top:low,span:1.32,bg:'#0f6fc4',color:'#f6f8f4',width:2.26,maxPx:19});
 
     // These low straight boundaries partition the paid area. The real-like
     // platform overlook and its own gallery railing are in transit.js.
@@ -791,7 +792,7 @@
     }
     // Slim steel boundaries at both gates frame the paid/public separation.
     for(const [ax,az,bx,bz] of [
-      [-paidEdgeX,boundaryZ+.39,-3.72,boundaryZ+.39],[3.13,boundaryZ+.39,paidEdgeX,boundaryZ+.39],
+      [-paidEdgeX,boundaryZ+.39,-3.72,boundaryZ+.39],[3.13,boundaryZ+.39,5.24,boundaryZ+.39],[6.14,boundaryZ+.39,paidEdgeX,boundaryZ+.39],
       [-paidEdgeX,boundaryZ+.39,-paidEdgeX,bank2z],
       [paidEdgeX,boundaryZ+.39,paidEdgeX,bank2z],
       [-paidEdgeX,bank2z,-3.12,bank2z],[3.71,bank2z,paidEdgeX,bank2z]
@@ -917,23 +918,22 @@
     publicFrontage({x:12.15,z:29.39,width:7.89,back:-1,parts:[
       ['tvm',.28,3.44,3],['ticket',3.58,5.55],['info',5.69,7.63]
     ]});
-    // Only the separate paid fare-adjustment fixture keeps its existing form.
-    function machine(x,z,txt,en,towardHall=false){
+    // Paid-side fare-adjustment machine. Press photos show it set into the wall
+    // immediately beside the Gate 1 line, facing the paid concourse.
+    function machine(x,z,txt,en){
       const w=.78,h=1.94,d=.62,start=faces.length;
-      const place=([X,Y,Z])=>[x+Z-z,Y,z+w-(X-x)];
+      const place=([X,Y,Z])=>[2*x+w-X,Y,2*z+d-Z];
       box(g,x,.01,z,w,h,d,['#888f8e','#64767a','#c5cbc6'],3);
       facade(g,x+.037,.24,x+w-.037,h-.06,z-.005,'#7d939c',3);
       facade(g,x+.087,.99,x+w-.087,1.52,z-.009,'#1f3647',6);
       facade(g,x+.123,1.026,x+w-.123,1.475,z-.014,'#bddae1',5);
       facade(g,x+.19,.68,x+w-.19,.77,z-.016,'#3d4e55',7);
-      if(towardHall)for(let i=start;i<faces.length;i++)faces[i].p=faces[i].p.map(place);
-      const pos=[x+w*.5,1.77,z-.025];
-      g.sign(...(towardHall?place(pos):pos),txt,.16,{bg:'#183360',color:'#f1f1e8',
-        secondary:en,width:.75,height:.22,frontOnly:true,yaw:towardHall?Math.PI/2:0,maxPx:15,minPx:3});
-      obstacles.push({minX:x-.17,maxX:x+(towardHall?d:w)+.17,
-        minZ:z-.17,maxZ:z+(towardHall?w:d)+.17});
+      for(let i=start;i<faces.length;i++)faces[i].p=faces[i].p.map(place);
+      g.sign(...place([x+w*.5,1.77,z-.025]),txt,.16,{bg:'#183360',color:'#f1f1e8',
+        secondary:en,width:.75,height:.22,frontOnly:true,yaw:Math.PI,maxPx:15,minPx:3});
+      obstacles.push({minX:x-.17,maxX:x+w+.17,minZ:z-.17,maxZ:z+d+.17});
     }
-    machine(8.48,2.42,'Điều chỉnh giá vé','Fare adjustment',true);
+    machine(5.3,boundaryZ+.08,'Điều chỉnh giá vé','Fare adjustment');
     // Local public decision cue, mounted beside the existing branch,
     // separate from fares and not an arrow or surveyed directory.
     const decisionX=left+.044, decisionZ=-4.01;
