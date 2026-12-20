@@ -922,7 +922,7 @@
     publicFrontage({x:4.51,z:boundaryZ-2.75,depth:2.65,width:6.27,parts:[['tvm',.39,5.71,4]]});
     // Gate 2's information and ticket frontage is on the north (Exit 2/3) side
     // of the gate line in both the HURC B1F diagram and the Thanh Niên photo.
-    publicFrontage({x:-4.26,z:29.39,width:7.89,back:-1,parts:[
+    publicFrontage({x:-4.26,z:29.39,depth:2.79,width:7.89,back:-1,parts:[
       ['info',.26,2.20],['ticket',2.34,4.31],['tvm',4.45,7.61,3]
     ]});
     // Paid-side fare-adjustment machine. Press photos show it set into the wall
