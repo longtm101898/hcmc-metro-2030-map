@@ -192,14 +192,14 @@
     // collision-aware planner can choose either public side around it.
     obstacles.push({minX:-1.4,maxX:1.4,minZ:cz-.48,maxZ:cz+.48});
 
-    // Relative exit placement mirrors real Bến Thành B1 circulation:
+    // Relative exit placement and official HURC landmark names from the station map:
     // Exit 1 at the west/Công viên 23/9 public concourse before Fare Gate 1;
-    // Exits 2 & 3 along the north/Chợ Bến Thành gallery; Exit 6 at the far east/Hàm Nghi end.
+    // Exits 2 & 3 on the north-east gallery past the lotus; Exit 6 at the far east/Hàm Nghi end.
     const mouths=[
-      {number:1,side:-1,a:-19.50,b:-12.86,dmax:16.50,H:3.42,kind:'escalator',place:'Công viên 23/9 · Lê Lai'},
-      {number:2,side:-1,a:7.20,b:11.00,dmax:10.84,H:3.23,kind:'corridor',place:'Chợ Bến Thành · Phan Chu Trinh'},
-      {number:3,side:-1,a:33.00,b:37.00,dmax:7.81,H:3.26,kind:'corner',place:'Đường Phan Bội Châu'},
-      {number:6,side:1,a:35.80,b:39.80,dmax:8.28,H:3.37,kind:'steps',place:'Đường Hàm Nghi · Trạm xe buýt'}
+      {number:1,side:-1,a:-19.50,b:-12.86,dmax:16.50,H:3.42,kind:'escalator',place:'Công viên 23/9 · Quách Thị Trang'},
+      {number:2,side:-1,a:20.50,b:24.30,dmax:10.84,H:3.23,kind:'corridor',place:'Công viên 23/9 · Quách Thị Trang'},
+      {number:3,side:-1,a:33.00,b:37.00,dmax:7.81,H:3.26,kind:'corner',place:'Chợ Bến Thành · Phan Chu Trinh'},
+      {number:6,side:1,a:35.80,b:39.80,dmax:8.28,H:3.37,kind:'steps',place:'Lê Lai – Hàm Nghi · BV Sài Gòn'}
     ].map(m=>({...m,wall:m.side*W}));
     const walkRegions=[{minX:left+.18,maxX:right-.18,minZ:near+.23,maxZ:far-.23}];
     const exitStops={};
@@ -967,6 +967,9 @@
     facade(g,bx-.648,1.692,bx+.647,1.8,boardZ-.049,'#a7a99d',3);
     facade(g,bx-.61,1.105,bx+.61,1.16,boardZ-.050,'#a1a99e',3);
     g.sign(-1.93,2.98,boundaryZ+1.46,'Lối ra',.235,{bg:'#edd247',color:'#192324',secondary:'Exit',width:1.70,height:.46,yaw:Math.PI,frontOnly:true,maxPx:17});
+    // Overhead wayfinding cue along the west public concourse from Fare Gate 1 toward Exit 1.
+    overheadSign(g,-9.2,2.78,-14.6,'← Lối ra 1 · Công viên 23/9',.20,'Exit 1 · Quách Thị Trang',{top:low,span:1.4,
+      bg:'#edd247',color:'#1b2220',width:2.85,height:.46,maxPx:18,yaw:-Math.PI*.35});
 
     // Modeled B1→B2 descent entrance inside the paid concourse so visitors can
     // walk continuously from Fare Gate 1 past the lotus skylight down to B2.
