@@ -82,14 +82,15 @@ select.b1-overview{padding-right:30px}
   #b1-route-home{grid-column:2/-1}
 }
 
-/* Inline citation links keep their text flow; the pseudo-element extends the hit area to 44px. */
-.b1-sources a{position:relative;text-underline-offset:3px}
-.b1-sources a::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+/* Inline citation links: looser lines, and each link's hit area fills its own line without reaching the next. */
+.b1-sources p{line-height:1.8}
+.b1-sources a{padding-block:3px;text-underline-offset:3px}
 
 /* Type floor: 13px (HIG footnote) for reading text, 11–12px for captions only. */
 .shell .kicker{font-size:.6875rem}
 .shell .zone-level{font-size:.75rem}
 .b1-route-pick,.b1-fare-row span{font-size:.8125rem}
 .b1-route-panel p,.mission p:not(.kicker),.b1-map p{font-size:.8125rem;line-height:1.35}
-.foot,.foot p,.foot summary,.motion-toggle,.b1-sources a{font-size:.8125rem;line-height:1.45}
+.foot,.foot p,.foot summary,.motion-toggle,.b1-sources a{font-size:.8125rem}
+.foot,.foot>p,.foot summary,#control-help p{line-height:1.45}
 .b1-gallery-note,.fallback-note{font-size:.75rem}
