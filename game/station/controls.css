@@ -23,7 +23,7 @@
   .control-set+.control-set{margin-left:0;padding-left:6px}
   .control-set button{flex:1;min-width:0;padding-inline:4px}
 }
-@media(max-width:340px){.control-label{font-size:.68rem}}
+@media(max-width:340px){.control-label{font-size:.6875rem}}
 
 /* Route panel: readable type, one prominent action. */
 .b1-route-panel{gap:8px;padding:12px}
@@ -41,7 +41,7 @@
   .b1-route-panel{padding:10px;gap:8px}
   .b1-route-panel button,.b1-route-panel select{font-size:.88rem;padding-inline:10px}
 }
-@media(max-width:350px){.b1-route-panel button,.b1-route-panel select{font-size:.8rem;padding-inline:7px}}
+@media(max-width:350px){.b1-route-panel button,.b1-route-panel select{font-size:.8125rem;padding-inline:7px}}
 
 /* Scene view chips: translucent material, filled when selected. */
 .b1-view-controls{gap:8px}
