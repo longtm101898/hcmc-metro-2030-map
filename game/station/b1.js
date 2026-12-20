@@ -1018,6 +1018,8 @@
     // Overhead wayfinding cue in the east public gallery pointing toward Exits 2, 3 and 6.
     overheadSign(g,-1.5,2.82,31.5,'← Lối ra 2, 3 · Chợ Bến Thành',.20,'Exit 2, 3 · Lối ra 6 → Hàm Nghi',{top:low,span:1.5,
       bg:'#edd247',color:'#1b2220',width:3.25,height:.48,maxPx:18,minPx:3.5,yaw:-Math.PI*.22,frontOnly:true});
+    // Blank back, so the Gate 2 view does not show bare hangers or a reversed arrow.
+    g.sign(-1.5,2.82,31.5,'\u00a0',.20,{bg:'#8d9396',width:3.25,height:.48,yaw:Math.PI*.78,frontOnly:true,minPx:0});
 
     // Modeled B1→B2 descent entrance inside the paid concourse so visitors can
     // walk continuously from Fare Gate 1 past the lotus skylight down to B2.
