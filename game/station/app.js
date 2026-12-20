@@ -28,7 +28,7 @@
   let inwardExit1=false;
   const b1FareLabel=$('b1-fare-label'),b1FareTransition=$('b1-fare-transition'),textFareOut=$('b1-text-fare-out');
   let transitResume=null,b1Fare='public';
-  const b1Names={home:'sảnh ngoài',lotus:'giếng trời hoa sen',gates:'cổng soát vé 1','gate-out':'mặt trong cổng soát vé 1','paid-view':'góc nhìn từ giếng trời',
+  const b1Names={home:'sảnh ngoài',lotus:'giếng trời hoa sen',gates:'cổng soát vé 1','gate-out':'mặt trong cổng soát vé 1','paid-view':'góc nhìn từ giếng trời','b2-stairs':'lối xuống ke B2',
     1:'lối 1',2:'lối 2',3:'lối 3',6:'lối 6'};
   const isExit=id=>/^[1236]$/.test(id);
   const fallback = [
@@ -105,9 +105,14 @@
     return Boolean(has3d && zone.id==='concourse' && (!beforeGuidedStop||st<2) && !animation?.blocking && area &&
       pose.x>=area.minX && pose.x<=area.maxX && pose.z>=area.minZ && pose.z<=area.maxZ);
   }
+  function atB2Portal(){
+    const p=activeZone().fare?.b2Entry;
+    return Boolean(has3d && inB1() && b1Fare==='paid' && !b1OverviewOpen && !animation?.blocking && p && Math.hypot(pose.x-p.x,pose.z-p.z)<=2.6);
+  }
   function paintLocalAffordance(){
-    const stairs=String(atStairHead()), gates=String(atModeledGates());
+    const stairs=String(atStairHead()), gates=String(atModeledGates()), b2Portal=String(atB2Portal());
     if(app.dataset.atGates!==gates)app.dataset.atGates=gates;
+    if(app.dataset.atB2Portal!==b2Portal)app.dataset.atB2Portal=b2Portal;
     if(app.dataset.atStairs!==stairs){
       app.dataset.atStairs=stairs;
       if(activeZone().id==='approach'&&st===0&&!bearingText)
@@ -162,6 +167,7 @@
     if(id==='gate-out')return paid?gatePose():null;
     if(id==='lotus')return paid?zone.fare?.lotusStop:null;
     if(id==='paid-view')return paid?zone.fare?.lookBack:null;
+    if(id==='b2-stairs')return paid?zone.fare?.b2Entry:null;
     if(id==='home')return paid?gatePose():zone.home;
     return paid?null:zone.exitStops?.[id];
   }
@@ -197,11 +203,11 @@
     const lotus=zone.b1MapLandmarks?.lotus;
     const nearGates=atModeledGates(false),nearLotus=lotus&&Math.hypot(pose.x-lotus.x,pose.z-lotus.z)<8.3;
     const paid=b1Fare==='paid';
-    const place=paid?(nearGates?'phía trong cổng soát vé 1':nearLotus?'góc ngắm giếng trời · trong khu soát vé':'sảnh trong khu soát vé'):
+    const place=paid?(atB2Portal()?'đầu lối xuống ke B2 · trong khu soát vé':nearGates?'phía trong cổng soát vé 1':nearLotus?'góc ngắm giếng trời · trong khu soát vé':'sảnh trong khu soát vé'):
       branch?'nhánh lối ra '+branch:nearGates?'trước cổng soát vé 1':'sảnh ngoài · chưa qua cổng';
     app.dataset.b1Fare=b1Fare;
     for(const choice of b1RouteSelect.options){
-      const paidOnly=['lotus','paid-view','gate-out'].includes(choice.value);
+      const paidOnly=['lotus','paid-view','b2-stairs','gate-out'].includes(choice.value);
       choice.disabled=choice.hidden=paidOnly!==paid;
     }
     if(!b1RouteSelect.selectedOptions[0]||b1RouteSelect.selectedOptions[0].disabled)b1RouteSelect.value=paid?'lotus':'gates';
@@ -734,7 +740,18 @@
     schedule();
   }
 
+  function descendFromB1(){
+    if(!atB2Portal()||guideBusy())return;
+    stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;
+    transitResume={pose:{...pose},zoom,st,routeId,routePhase,fare:b1Fare};
+    zix=1;zoom=1;routePhase='idle';routeId='';bearingText='';st=0;complete=false;tellB1Overview(false);
+    pose={...CAMERA_DEFAULT,...(activeZone().photoPose||activeZone().camera)};
+    paintUI(false);render();
+    descend();
+  }
+
   app.addEventListener('metro-station:descend',()=>{
+    if(atB2Portal()){descendFromB1();return;}
     if(!atStairHead())return;
     keys.clear();pointer=null;
     descend();

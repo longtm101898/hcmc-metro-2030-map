@@ -171,6 +171,7 @@ test('the B1 diagram exposes the added voids and reversible public reference', {
 
 test('B1 map exit badges do not overlap, B2 trail does not claim fare-gate passage, and gate crossing stays active when stepping closer', {timeout:45000}, async t => {
   const {page, errors} = await open(t, true);
+  await page.locator('#b1-map-svg .b1-map-exit').first().waitFor();
   const badges = await page.evaluate(() => [...document.querySelectorAll('#b1-map-svg .b1-map-exit')].map(el => ({
     cx: Number(el.getAttribute('cx')),
     cy: Number(el.getAttribute('cy')),
@@ -203,5 +204,18 @@ test('B1 map exit badges do not overlap, B2 trail does not claim fare-gate passa
   assert.equal(await action.textContent(), 'Qua cổng (mô phỏng)');
   await action.click();
   assert.equal(await page.locator('#station-app').getAttribute('data-b1-fare'), 'paid');
+
+  // Continuous paid B1 → B2 stair entrance → B2 platform → return to paid B1.
+  await page.locator('#b1-exit-route').selectOption('b2-stairs');
+  await page.locator('#b1-route-go').click();
+  assert.equal(await page.locator('#station-app').getAttribute('data-at-b2-portal'), 'true');
+  const descendBtn = page.locator('.wf-stair-action');
+  assert.equal(await descendBtn.isVisible(), true);
+  await descendBtn.click();
+  assert.equal(await page.locator('#station-app').getAttribute('data-zone'), 'platform');
+  await page.locator('#b1-transit-return').click();
+  assert.equal(await page.locator('#station-app').getAttribute('data-zone'), 'concourse');
+  assert.equal(await page.locator('#station-app').getAttribute('data-b1-fare'), 'paid');
+  assert.equal(await page.locator('#station-app').getAttribute('data-at-b2-portal'), 'true');
   assert.deepEqual(errors, []);
 });

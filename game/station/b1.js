@@ -87,6 +87,7 @@
     const lotusStop={...publicGate,x:1.65,z:3.05,yaw:-.15,pitch:.47,fov:1.16,horizontalFov:1.26};
     const firstPaid={...paidGate,yaw:.04,pitch:.06};
     const lookBack={...publicGate,x:.75,z:23.35,yaw:Math.PI+.033,pitch:.005,fov:1.07,horizontalFov:1.38};
+    const b2Entry={...publicGate,x:7.5,z:17.5,yaw:0,pitch:-.06,fov:1.02,horizontalFov:1.32};
     function standingColumn(x,z,r,round=false) {
       const extent = r + .15;
       obstacles.push({minX:x-extent,maxX:x+extent,minZ:z-extent,maxZ:z+extent});
@@ -954,6 +955,36 @@
     facade(g,bx-.648,1.692,bx+.647,1.8,boardZ-.049,'#a7a99d',3);
     facade(g,bx-.61,1.105,bx+.61,1.16,boardZ-.050,'#a1a99e',3);
     g.sign(-1.93,2.98,boundaryZ+1.46,'Lối ra',.235,{bg:'#edd247',color:'#192324',secondary:'Exit',width:1.70,height:.46,yaw:Math.PI,frontOnly:true,maxPx:17});
+
+    // Modeled B1→B2 descent entrance inside the paid concourse so visitors can
+    // walk continuously from Fare Gate 1 past the lotus skylight down to B2.
+    {
+      const sx0=5.4, sx1=9.6, sz0=18.9, sz1=24.3, scx=(sx0+sx1)*.5;
+      // Yellow tactile strip before the stair head.
+      plate(g,sx0+.25,sz0-.52,sx1-.25,sz0-.12,.014,'#d9b347',7);
+      // Recessed stair-well pit and descending step treads.
+      plate(g,sx0+.12,sz0,sx1-.12,sz1-.12,-.018,'#2c393c',2);
+      for(let i=0;i<6;i++){
+        const zA=sz0+.15+i*.82, zB=zA+.74, yStep=-.04-i*.16;
+        plate(g,sx0+.22,zA,sx1-.22,zB,yStep,i%2?'#8c928b':'#7e847e',1);
+      }
+      // Three-sided glass balustrade around the stair-well opening.
+      const glassEdges=[[sx0,sz0,sx0,sz1],[sx1,sz0,sx1,sz1],[sx0,sz1,sx1,sz1]];
+      for(const [ax,az,bx,bz] of glassEdges){
+        poly(g,[[ax,.10,az],[bx,.10,bz],[bx,1.06,bz],[ax,1.06,az]],'#8fb4be55',4);
+        rod(g,[ax,1.08,az],[bx,1.08,bz],.045,.036,['#b4bdb9','#83908f','#dbe0dc'],3);
+        rod(g,[ax,.10,az],[bx,.10,bz],.038,.028,['#9ca5a2','#737f7e','#c4c9c5'],3);
+        const len=Math.hypot(bx-ax,bz-az), posts=Math.max(2,Math.round(len/1.35));
+        for(let i=0;i<=posts;i++){
+          const t=i/posts, px=lerp(ax,bx,t), pz=lerp(az,bz,t);
+          box(g,px-.026,.02,pz-.026,.052,1.06,.052,['#9ea7a5','#737f7e','#cfd4d0'],3);
+        }
+      }
+      overheadSign(g,scx,2.86,sz0,'↓ Ke ga B2 · Tuyến 1',.21,'To B2 Platform · Line 1',{top:low,span:1.5,
+        bg:'#163d7a',width:2.55,height:.46,maxPx:19,yaw:0,frontOnly:true});
+      obstacles.push({minX:sx0-.16,maxX:sx1+.16,minZ:sz0-.12,maxZ:sz1+.16});
+    }
+
     window.MetroStationB1Visual?.({g,poly,plate,box,facade,low,left,right,near,far,cz,R,boundaryZ});
 
     return {
@@ -962,8 +993,8 @@
       walkRegions,canWalk,navPoints,exitStops,home,publicViews,
       // Used only as a simulated wayfinding cue; actual geometry stays untouched.
       exit1Inward:{mouthX:left+.34,turn:{x:left+1.48,z:-6.65},clearZ:boundaryZ-.24},
-      b1MapLandmarks:{lotus:{x:0,z:cz},gates:{x:gateX,z:paidInterior.minZ}},
-      paidInterior, fare:{publicGate,paidGate,firstPaid,lotusStop,lookBack},
+      b1MapLandmarks:{lotus:{x:0,z:cz},gates:{x:gateX,z:paidInterior.minZ},b2Stairs:{x:7.5,z:19.0}},
+      paidInterior, fare:{publicGate,paidGate,firstPaid,lotusStop,lookBack,b2Entry},
       branchAt:p=>mouths.find(m=>m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,
       gateObservationArea:{minX:-4.25,maxX:3.5,minZ:boundaryZ-3.25,maxZ:boundaryZ+3.4},
       camera:home,

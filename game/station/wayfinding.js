@@ -109,7 +109,7 @@
   localDescent.addEventListener('click', () => {
     if(localDescent.hidden||guideBlocked())return;
     const zone=app.dataset.zone;
-    if(zone==='approach'&&app.dataset.atStairs==='true'){
+    if((zone==='approach'&&app.dataset.atStairs==='true')||(zone==='concourse'&&app.dataset.b1Fare==='paid'&&app.dataset.atB2Portal==='true')){
       manualTransfer='platform';
       app.dispatchEvent(new Event('metro-station:descend'));
     }
@@ -142,7 +142,7 @@
     holdHint.hidden = modelOnly || !touch.matches;
     const aligning = zone === 'approach' && guideBlocked() && /^Đang xoay/.test(guideLabel.textContent);
     const descending = zone === 'approach' && guideBlocked() && /Đang xuống/.test(guideLabel.textContent);
-    const stairsAvailable=zone==='approach'&&app.dataset.atStairs==='true';
+    const stairsAvailable=(zone==='approach'&&app.dataset.atStairs==='true')||(zone==='concourse'&&app.dataset.b1Fare==='paid'&&app.dataset.atB2Portal==='true');
     const mode=!complete&&!modelOnly&&!guideBlocked()&&stairsAvailable?'stairs':'';
     if(localDescent.dataset.mode!==mode){
       localDescent.dataset.mode=mode;
@@ -197,7 +197,7 @@
   const observer = new MutationObserver(update);
   observer.observe(app, {
     attributes: true,
-    attributeFilter: ['data-b1-fare', 'data-zone', 'data-checkpoint', 'data-complete', 'data-scene', 'data-engine', 'data-at-stairs', 'data-at-gates', 'data-motion'],
+    attributeFilter: ['data-b1-fare', 'data-zone', 'data-checkpoint', 'data-complete', 'data-scene', 'data-engine', 'data-at-stairs', 'data-at-b2-portal', 'data-at-gates', 'data-motion'],
   });
   observer.observe(guideLabel, {childList: true, characterData: true, subtree: true});
   observer.observe(guide, {attributes: true, attributeFilter: ['disabled', 'aria-disabled']});
