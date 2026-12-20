@@ -90,6 +90,8 @@ select.b1-overview{padding-right:30px}
 .shell .kicker{font-size:.6875rem}
 .shell .zone-level{font-size:.75rem}
 .b1-route-pick,.b1-fare-row span{font-size:.8125rem}
+.b1-fare-row button{white-space:nowrap;flex:none}
+@media(max-width:350px){.b1-fare-row{flex-wrap:wrap}.b1-fare-row span{flex:1 1 100%}.b1-fare-row button{flex:1 1 100%}}
 .b1-route-panel p,.mission p:not(.kicker),.b1-map p{font-size:.8125rem;line-height:1.35}
 .foot,.foot p,.foot summary,.motion-toggle,.b1-sources a{font-size:.8125rem}
 .foot,.foot>p,.foot summary,#control-help p{line-height:1.45}
