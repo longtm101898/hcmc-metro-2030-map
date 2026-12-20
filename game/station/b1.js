@@ -991,13 +991,15 @@
     plate(g,-4.34,-13.6,8.4,-13.32,.011,'#d4ae45',7);
     plate(g,gateX-.14,-13.32,gateX+.14,boundaryZ-1.05,.011,'#d4ae45',7);
     plate(g,gateX-.60,boundaryZ-1.05,gateX+.60,boundaryZ-.62,.013,'#d9b347',7);
-    // Modeled Restroom (WC) frontage near Fare Gate 2 on the east public concourse (per HURC B1 diagram).
+    // Restroom (WC) frontage inside the paid concourse beside Fare Gate 2: the HURC B1F
+    // diagram draws the accessible and men's/women's rooms on the paid side, not in the public hall.
     {
-      const wz0=27.8, wz1=32.4, wx=right-.06;
-      g.yz(.04,wz0,2.36,wz1,wx-.04,'#c2c7c0');last(g,2);
-      g.yz(.04,wz0+.45,2.26,wz0+1.95,wx-.06,'#7e8b8a');last(g,3);
-      g.yz(.04,wz1-1.95,2.26,wz1-.45,wx-.06,'#7e8b8a');last(g,3);
-      g.sign(wx-.09,2.74,(wz0+wz1)*.5,'Nhà vệ sinh · WC',.21,{bg:'#1b457d',color:'#f4f6f0',secondary:'Restroom · Khu đông',width:2.35,height:.44,yaw:Math.PI/2,frontOnly:true,maxPx:17});
+      const wz0=21.2, wz1=25.8, wx=paidEdgeX-.14;
+      box(g,wx,0,wz0,.5,2.5,wz1-wz0,['#c2c7c0','#aab0aa','#d3d7d0'],2);
+      g.yz(.04,wz0+.45,2.26,wz0+1.95,wx-.02,'#7e8b8a');last(g,3);
+      g.yz(.04,wz1-1.95,2.26,wz1-.45,wx-.02,'#7e8b8a');last(g,3);
+      g.sign(wx-.05,2.74,(wz0+wz1)*.5,'Nhà vệ sinh · WC',.21,{bg:'#1b457d',color:'#f4f6f0',secondary:'Restroom · Trong khu soát vé',width:2.35,height:.44,yaw:Math.PI/2,frontOnly:true,maxPx:17});
+      obstacles.push({minX:wx-.12,maxX:wx+.62,minZ:wz0-.12,maxZ:wz1+.12});
     }
     // Paired yellow + blue HURC overhead corridor sign along the west public concourse (per baodautu-corridor.jpg).
     overheadSign(g,-9.2,2.78,-14.6,'← Lối ra 1 · Công viên 23/9',.20,'Exit 1 · Quách Thị Trang',{top:low,span:1.4,
