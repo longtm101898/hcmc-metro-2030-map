@@ -71,7 +71,8 @@
 
   function overheadSign(g,x,y,z,label,size,sub,options={}) {
     const w=options.span || .68, top=options.top || y+.44;
-    for(const p of [x-w/2,x+w/2]) g.box(p,y+.11,z,.023,Math.max(.06,top-y-.11),.023,['#535b60','#747c7e','#949b99']);
+    const yaw=Number.isFinite(options.yaw)?options.yaw:0;
+    for(const d of [-w/2,w/2]) g.box(x+d*Math.cos(yaw),y+.11,z-d*Math.sin(yaw),.023,Math.max(.06,top-y-.11),.023,['#535b60','#747c7e','#949b99']);
     g.sign(x,y,z-.012,label,size,{bg:'#172749',secondary:sub,maxPx:21,...options});
   }
 
