@@ -57,9 +57,10 @@
     const collar=t=>{const u=8/Math.max(Math.abs(Math.cos(t)),Math.abs(Math.sin(t)));return [lotus.x+u*Math.cos(t),G,lotus.z+u*Math.sin(t)];};
     face('G',[round(a),collar(a),collar(b),round(b)],'#bdd1b7');
   }
-  // Cylindrical glazed drum with a wide, gently sloped lotus roof,
+  // Cylindrical glazed drum with a wide, gently sloped lotus roof and closed crown,
   // matching the ground-level pavilion proportions instead of a sharp cone.
   const rim = (i,r,y) => [lotus.x+Math.cos(i*Math.PI/8)*r,y,lotus.z+Math.sin(i*Math.PI/8)*r];
+  const crownPeak = [lotus.x,4.32,lotus.z];
   for(let i=0;i<16;i++){
     const a=rim(i,8.2,.12), b=rim(i+1,8.2,.12);
     const eaveA=rim(i,8.45,3.2), eaveB=rim(i+1,8.45,3.2);
@@ -68,6 +69,7 @@
     const roofStyle={stroke:'#648b89',bias:.04};
     face('G',[a,b,eaveB,eaveA],i%2 ? '#9ec8d2' : '#b2d5dc',glassStyle);
     face('G',[eaveA,eaveB,crownB,crownA],i%2 ? '#d8f0e9' : '#f4f5d9',roofStyle);
+    face('G',[crownA,crownB,crownPeak],i%2 ? '#e3f4ee' : '#f6f7de',{stroke:'#7ca19e',opacity:.88,bias:.04});
     face('daylight',[a,b,rim(i+1,5.7,B1+.08),rim(i,5.7,B1+.08)],'#f9e7a2',{opacity:.12,bias:.06});
   }
   const b1skin=['#aac3b7','#739a90','#83a99e','#658982'];
@@ -113,10 +115,14 @@
     const x=14+i*1.58, y=B1-(i+1)*(B1-B2)/13;
     slab('atrium',x,x+1.58,-2.15,2.15,y,1.54,['#e4cf9f','#a39071','#c5b78c','#a49370']);
   }
+  for(const zSide of [-3.3,3.3])
+    face('atrium',[[14,B1,zSide],[34.5,B2,zSide],[34.5,B2+1.6,zSide],[14,B1+1.6,zSide]],'#7e9599',{stroke:'#4f686d',opacity:.85});
   for(let i=0;i<8;i++) {
     const x=referenceVoid.x-referenceVoid.rx+.4+i*1.4, y=B1-(i+1)*(B1-B2)/8;
     slab('atrium',x,x+1.4,referenceVoid.z-1.6,referenceVoid.z+1.6,y,1.54,['#d8c79e','#9a8b6f','#bcaf8a','#998b6d']);
   }
+  for(const zSide of [referenceVoid.z-2.5,referenceVoid.z+2.5])
+    face('atrium',[[referenceVoid.x-referenceVoid.rx+.4,B1,zSide],[referenceVoid.x-referenceVoid.rx+11.6,B2,zSide],[referenceVoid.x-referenceVoid.rx+11.6,B2+1.5,zSide],[referenceVoid.x-referenceVoid.rx+.4,B1+1.5,zSide]],'#7e9599',{stroke:'#4f686d',opacity:.85});
   for(const top of [B3,B4]){
     const bot=top-2, attrs={stroke:'#9cb4ad',opacity:.5,dashed:true};
     face('reserve',points(lo,hi,far,near,top),'#58736f',attrs);

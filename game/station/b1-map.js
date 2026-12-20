@@ -35,8 +35,8 @@
       layers.append(route);
       const landmarks=[
         [zone.b1MapLandmarks.lotus,'Giếng trời',0,15],
-        [zone.b1MapLandmarks.gates,'Cổng soát vé 1',0,13],
-        ...(zone.b1MapLandmarks.b2Stairs?[[zone.b1MapLandmarks.b2Stairs,'Xuống B2',0,13]]:[]),
+        [zone.b1MapLandmarks.gates,'Cổng vé 1',0,13],
+        ...(zone.b1MapLandmarks.b2Stairs?[[zone.b1MapLandmarks.b2Stairs,'Xuống B2',15,-6]]:[]),
       ];
       for(const [p,label,dx,dy] of landmarks){
         const [x,y]=project(p);

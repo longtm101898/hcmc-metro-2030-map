@@ -189,7 +189,8 @@
     const goalLabel = isB1 ? 'Khám phá sảnh B1' : complete ? 'Bạn đã đến ke ga Metro số 1' :
       zone === 'platform' ? 'Quan sát ke ga Metro số 1' : 'Tìm ke ga Metro số 1';
     if (goal && goal.textContent !== goalLabel) goal.textContent = goalLabel;
-    const routeLabel = walkB1 ? 'ĐI BỘ TRONG B1' : modelOnly ? 'THAM QUAN BẰNG CHỮ' : complete ? 'ĐÃ ĐẾN NƠI' : 'CẢNH RIÊNG · B2';
+    const routeLabel = walkB1 ? 'ĐI BỘ TRONG B1' : modelOnly ? 'THAM QUAN BẰNG CHỮ' : complete ? 'ĐÃ ĐẾN NƠI' :
+      app.dataset.b2Source === 'continuous' ? 'TỪ SẢNH B1 · KE B2' : 'CẢNH RIÊNG · B2';
     if (eyebrow && eyebrow.textContent !== routeLabel) eyebrow.textContent = routeLabel;
     if (complete || modelOnly) callout.hidden = true;
   }
@@ -197,7 +198,7 @@
   const observer = new MutationObserver(update);
   observer.observe(app, {
     attributes: true,
-    attributeFilter: ['data-b1-fare', 'data-zone', 'data-checkpoint', 'data-complete', 'data-scene', 'data-engine', 'data-at-stairs', 'data-at-b2-portal', 'data-at-gates', 'data-motion'],
+    attributeFilter: ['data-b1-fare', 'data-b2-source', 'data-zone', 'data-checkpoint', 'data-complete', 'data-scene', 'data-engine', 'data-at-stairs', 'data-at-b2-portal', 'data-at-gates', 'data-motion'],
   });
   observer.observe(guideLabel, {childList: true, characterData: true, subtree: true});
   observer.observe(guide, {attributes: true, attributeFilter: ['disabled', 'aria-disabled']});

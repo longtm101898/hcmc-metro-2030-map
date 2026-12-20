@@ -206,6 +206,7 @@ test('B1 map exit badges do not overlap, B2 trail does not claim fare-gate passa
   assert.equal(await page.locator('#station-app').getAttribute('data-b1-fare'), 'paid');
 
   // Continuous paid B1 → B2 stair entrance → B2 platform → return to paid B1.
+  assert.equal(await page.locator('#b1-route-home').textContent(), 'Về giếng trời');
   await page.locator('#b1-exit-route').selectOption('b2-stairs');
   await page.locator('#b1-route-go').click();
   assert.equal(await page.locator('#station-app').getAttribute('data-at-b2-portal'), 'true');
@@ -213,6 +214,8 @@ test('B1 map exit badges do not overlap, B2 trail does not claim fare-gate passa
   assert.equal(await descendBtn.isVisible(), true);
   await descendBtn.click();
   assert.equal(await page.locator('#station-app').getAttribute('data-zone'), 'platform');
+  assert.equal(await page.locator('#station-app').getAttribute('data-b2-source'), 'continuous');
+  assert.equal(await page.locator('#b1-gallery-note').isHidden(), true);
   await page.locator('#b1-transit-return').click();
   assert.equal(await page.locator('#station-app').getAttribute('data-zone'), 'concourse');
   assert.equal(await page.locator('#station-app').getAttribute('data-b1-fare'), 'paid');

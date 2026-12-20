@@ -27,7 +27,7 @@
     b1InwardCue=$('b1-inward-cue');
   let inwardExit1=false;
   const b1FareLabel=$('b1-fare-label'),b1FareTransition=$('b1-fare-transition'),textFareOut=$('b1-text-fare-out');
-  let transitResume=null,b1Fare='public';
+  let transitResume=null,b1Fare='public',b2Source='separate';
   const b1Names={home:'sảnh ngoài',lotus:'giếng trời hoa sen',gates:'cổng soát vé 1','gate-out':'mặt trong cổng soát vé 1','paid-view':'góc nhìn từ giếng trời','b2-stairs':'lối xuống ke B2',
     1:'lối 1',2:'lối 2',3:'lối 3',6:'lối 6'};
   const isExit=id=>/^[1236]$/.test(id);
@@ -107,7 +107,8 @@
   }
   function atB2Portal(){
     const p=activeZone().fare?.b2Entry;
-    return Boolean(has3d && inB1() && b1Fare==='paid' && !b1OverviewOpen && !animation?.blocking && p && Math.hypot(pose.x-p.x,pose.z-p.z)<=2.6);
+    return Boolean(has3d && inB1() && b1Fare==='paid' && !b1OverviewOpen && !animation?.blocking && p &&
+      pose.x>=4.4 && pose.x<=10.6 && pose.z>=14.6 && pose.z<=18.8);
   }
   function paintLocalAffordance(){
     const stairs=String(atStairHead()), gates=String(atModeledGates()), b2Portal=String(atB2Portal());
@@ -144,7 +145,7 @@
     // Separate inspection never rewrites the tour location or camera pose.
   }
   function paintSeparateScope(){
-    if(b1GalleryNote)b1GalleryNote.hidden=b1OverviewOpen!=='gallery'&&zix===0;
+    if(b1GalleryNote)b1GalleryNote.hidden=b1OverviewOpen!=='gallery'&&(zix===0||b2Source==='continuous');
   }
   const inB1=()=>activeZone().id==='concourse';
   const currentZoneTitle=()=>!inB1()?activeZone().title:b1Fare==='paid'?'Sảnh trong khu soát vé':'Sảnh ngoài ga Bến Thành';
@@ -218,7 +219,7 @@
     b1FareTransition.title=atGate?'Đổi phía cổng trong mô phỏng; không cần vé thật.':
       'Tới điểm dừng cạnh cổng, không tự đi xuyên qua cổng.';
     b1FareTransition.classList.toggle('is-ready',atGate);
-    b1RouteHome.textContent=paid?'Tới cổng soát vé 1':'Về sảnh';
+    b1RouteHome.textContent=paid?'Về giếng trời':'Về sảnh';
     const targetName=b1Names[routeId]||'điểm đến';
     const arrived=routePhase==='arrived'&&isExit(routeId)&&branch===Number(routeId)&&
       Math.hypot(pose.x-zone.exitStops[routeId].x,pose.z-zone.exitStops[routeId].z)<.55;
@@ -244,7 +245,7 @@
     const goText=walking?'Dừng':reducesMotion()?'Xem điểm dừng':'Đi tới';
     if(b1RouteGo.textContent!==goText)b1RouteGo.textContent=goText;
     b1RouteGo.title=reducesMotion()?'Giảm chuyển động: đổi ngay góc nhìn tới điểm dừng mô phỏng.':'Đi bộ trong cảnh 3D tới điểm dừng.';
-    b1RouteHome.title=paid?'Tới mặt trong cổng soát vé 1; chọn thao tác riêng để ra sảnh ngoài.':
+    b1RouteHome.title=paid?'Đi về góc ngắm giếng trời hoa sen trong khu soát vé.':
       reducesMotion()?'Giảm chuyển động: đổi ngay góc nhìn về sảnh ngoài.':'Đi bộ về sảnh ngoài trong cảnh 3D.';
     b1RouteGo.classList.toggle('is-walking',walking);
     b1RouteGo.disabled=b1RouteHome.disabled=guideBusy()&&!animation?.b1Route;
@@ -449,6 +450,7 @@
   function openSeparateTransit(){
     if(zix!==0||guideBusy())return;
     stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;
+    b2Source='separate';app.dataset.b2Source='separate';
     transitResume={pose:{...pose},zoom,st,routeId,routePhase,fare:b1Fare};
     openZone(1,false);
     announce('Đang xem riêng khu xuống B2. Chưa mô phỏng đường nối từ sảnh B1.');
@@ -458,13 +460,14 @@
   function restoreB1(){
     if(!transitResume){openZone(0);return;}
     const saved=transitResume;transitResume=null;
+    b2Source='separate';delete app.dataset.b2Source;
     stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;
     zix=0;complete=false;st=saved.st;bearingText='';pose=saved.pose;
     routeId=saved.routeId;routePhase=saved.routePhase;b1Fare=saved.fare;tellB1Overview(false);
     zoom=saved.zoom;
     paintUI();render();
     focusWalkScene();
-    announce('Đã trở lại đúng vị trí trước khi xem khu xuống B2.');
+    announce('Đã trở lại đúng vị trí ở sảnh B1.');
   }
 
   transitOpen?.addEventListener('click',openSeparateTransit);
@@ -703,7 +706,7 @@
     walkB1Route(id);
     focusWalkScene();
   });
-  b1RouteHome?.addEventListener('click',()=>walkB1Route('home'));
+  b1RouteHome?.addEventListener('click',()=>walkB1Route(b1Fare==='paid'?'lotus':'home'));
   b1RouteSelect?.addEventListener('change',render);
   $('b1-map')?.addEventListener('toggle',render);
   app.addEventListener('metro-station:leave-walk',()=>{stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;render();});
@@ -743,6 +746,7 @@
   function descendFromB1(){
     if(!atB2Portal()||guideBusy())return;
     stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;
+    b2Source='continuous';app.dataset.b2Source='continuous';
     transitResume={pose:{...pose},zoom,st,routeId,routePhase,fare:b1Fare};
     zix=1;zoom=1;routePhase='idle';routeId='';bearingText='';st=0;complete=false;tellB1Overview(false);
     pose={...CAMERA_DEFAULT,...(activeZone().photoPose||activeZone().camera)};

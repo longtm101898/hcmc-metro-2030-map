@@ -87,7 +87,8 @@
     const lotusStop={...publicGate,x:1.65,z:3.05,yaw:-.15,pitch:.47,fov:1.16,horizontalFov:1.26};
     const firstPaid={...paidGate,yaw:.04,pitch:.06};
     const lookBack={...publicGate,x:.75,z:23.35,yaw:Math.PI+.033,pitch:.005,fov:1.07,horizontalFov:1.38};
-    const b2Entry={...publicGate,x:7.5,z:17.5,yaw:0,pitch:-.06,fov:1.02,horizontalFov:1.32};
+    const b2Entry={...publicGate,x:7.5,z:15.6,yaw:0,pitch:.04,fov:1.02,horizontalFov:1.32};
+    const stairPit={minX:5.4,maxX:9.6,minZ:18.9,maxZ:24.3};
     function standingColumn(x,z,r,round=false) {
       const extent = r + .15;
       obstacles.push({minX:x-extent,maxX:x+extent,minZ:z-extent,maxZ:z+extent});
@@ -135,9 +136,21 @@
           ['#c6c9c8','#c6c8c7','#cbcdcb'][(i*3+j)%3],publicWest*.86);
         const joint=rgbMix(rgbMix(stone,'#484e49',.31),rgbMix(finish,'#827d75',.16),threshold);
         const seam=lobby?.005:.008;
-        plate(g,x,z,xx,zz,0,finish,lobby?13:1,{layer:-1});
-        plate(g,x,z,Math.min(x+seam,xx),zz,.0017,joint,lobby?2:6,{layer:-.98});
-        plate(g,x,z,xx,Math.min(z+seam,zz),.0017,joint,lobby?2:6,{layer:-.98});
+        const cutPit=xx>stairPit.minX&&x<stairPit.maxX&&zz>stairPit.minZ&&z<stairPit.maxZ;
+        if(!cutPit){
+          plate(g,x,z,xx,zz,0,finish,lobby?13:1,{layer:-1});
+          plate(g,x,z,Math.min(x+seam,xx),zz,.0017,joint,lobby?2:6,{layer:-.98});
+          plate(g,x,z,xx,Math.min(z+seam,zz),.0017,joint,lobby?2:6,{layer:-.98});
+        }else{
+          // Keep the B1→B2 stair opening cut cleanly through the y=0 slab.
+          const xs=[x,Math.max(x,stairPit.minX),Math.min(xx,stairPit.maxX),xx];
+          const zs=[z,Math.max(z,stairPit.minZ),Math.min(zz,stairPit.maxZ),zz];
+          for(let rz=0;rz<3;rz++)for(let rx=0;rx<3;rx++){
+            if(rx===1&&rz===1)continue;
+            const ax=xs[rx],bx=xs[rx+1],az=zs[rz],bz=zs[rz+1];
+            if(bx-ax>.004&&bz-az>.004)plate(g,ax,az,bx,bz,0,finish,lobby?13:1,{layer:-1});
+          }
+        }
       }
     }
     // A small original sculpture, not a texture/replica of Nguyễn Thu
@@ -959,14 +972,25 @@
     // Modeled B1→B2 descent entrance inside the paid concourse so visitors can
     // walk continuously from Fare Gate 1 past the lotus skylight down to B2.
     {
-      const sx0=5.4, sx1=9.6, sz0=18.9, sz1=24.3, scx=(sx0+sx1)*.5;
+      const {minX:sx0,maxX:sx1,minZ:sz0,maxZ:sz1}=stairPit, scx=(sx0+sx1)*.5, pitDepth=-2.2;
       // Yellow tactile strip before the stair head.
-      plate(g,sx0+.25,sz0-.52,sx1-.25,sz0-.12,.014,'#d9b347',7);
-      // Recessed stair-well pit and descending step treads.
-      plate(g,sx0+.12,sz0,sx1-.12,sz1-.12,-.018,'#2c393c',2);
-      for(let i=0;i<6;i++){
-        const zA=sz0+.15+i*.82, zB=zA+.74, yStep=-.04-i*.16;
-        plate(g,sx0+.22,zA,sx1-.22,zB,yStep,i%2?'#8c928b':'#7e847e',1);
+      plate(g,sx0+.25,sz0-.56,sx1-.25,sz0-.14,.014,'#d9b347',7);
+      // Deep recessed stairwell shaft walls and B2-tinted lower opening floor.
+      plate(g,sx0,sz0,sx1,sz1,pitDepth,'#31484f',2);
+      poly(g,[[sx0,pitDepth,sz0],[sx0,pitDepth,sz1],[sx0,0,sz1],[sx0,0,sz0]],'#4a5b5f',2);
+      poly(g,[[sx1,pitDepth,sz1],[sx1,pitDepth,sz0],[sx1,0,sz0],[sx1,0,sz1]],'#4a5b5f',2);
+      poly(g,[[sx0,pitDepth,sz1],[sx1,pitDepth,sz1],[sx1,0,sz1],[sx0,0,sz1]],'#3d4d52',2);
+      // Central granite stair treads + risers flanked by two escalator runs.
+      const stX0=sx0+.98, stX1=sx1-.98;
+      for(let i=0;i<10;i++){
+        const zA=sz0+.12+i*.50, zB=zA+.50, yTop=-.16-i*.18, yBot=yTop-.18;
+        plate(g,stX0,zA,stX1,zB,yTop,i%2?'#999f98':'#8a9089',1);
+        poly(g,[[stX0,yBot,zA],[stX1,yBot,zA],[stX1,yTop,zA],[stX0,yTop,zA]],'#666d6a',2);
+      }
+      for(const [ex0,ex1] of [[sx0+.08,stX0-.08],[stX1+.08,sx1-.08]]){
+        poly(g,[[ex0,-.04,sz0+.08],[ex1,-.04,sz0+.08],[ex1,pitDepth+.25,sz1-.18],[ex0,pitDepth+.25,sz1-.18]],'#566163',3);
+        rod(g,[ex0+.06,.88,sz0+.08],[ex0+.06,pitDepth+1.15,sz1-.18],.06,.05,['#2c3336','#1d2326','#434b4e'],3);
+        rod(g,[ex1-.06,.88,sz0+.08],[ex1-.06,pitDepth+1.15,sz1-.18],.06,.05,['#2c3336','#1d2326','#434b4e'],3);
       }
       // Three-sided glass balustrade around the stair-well opening.
       const glassEdges=[[sx0,sz0,sx0,sz1],[sx1,sz0,sx1,sz1],[sx0,sz1,sx1,sz1]];
@@ -980,7 +1004,7 @@
           box(g,px-.026,.02,pz-.026,.052,1.06,.052,['#9ea7a5','#737f7e','#cfd4d0'],3);
         }
       }
-      overheadSign(g,scx,2.86,sz0,'↓ Ke ga B2 · Tuyến 1',.21,'To B2 Platform · Line 1',{top:low,span:1.5,
+      overheadSign(g,scx,2.68,sz0+.2,'↓ Ke ga B2 · Tuyến 1',.21,'To B2 Platform · Line 1',{top:low,span:1.5,
         bg:'#163d7a',width:2.55,height:.46,maxPx:19,yaw:0,frontOnly:true});
       obstacles.push({minX:sx0-.16,maxX:sx1+.16,minZ:sz0-.12,maxZ:sz1+.16});
     }

@@ -86,6 +86,7 @@ h1{font-size:clamp(1.06rem,2.3vw,2.05rem);line-height:1.17;margin:2px 0 0;letter
 }
 @media(max-width:350px){.b1-route-panel button,.b1-route-panel select{font-size:.70rem}}
 .b1-view-controls{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px;pointer-events:none;flex:0 0 auto;margin-block:auto 54px}
+[data-at-b2-portal=true] .b1-view-controls{margin-bottom:68px}
 /* In an exit branch the gallery pill sits clear of floor details and can
    wrap below the title at larger text sizes. In the gallery the return
    stays separate from the title and from the scope notice above it. */
