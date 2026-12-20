@@ -232,7 +232,7 @@ for (const mobile of [false, true]) test(`movement controls are labelled 44px ta
   assert.deepEqual(await page.locator('.movement .control-label').allTextContents(), ['Nhìn trái','Nhìn phải','Lùi','Tiến']);
   const lift = await page.evaluate(() => {
     const labels = [...document.querySelectorAll('#b1-map-svg .b1-map-label')];
-    const text = labels.find(el => el.textContent === 'Thang máy EV1');
+    const text = labels.find(el => el.textContent === 'Thang máy');
     const dot = text?.previousElementSibling, exit = document.querySelector('[data-exit-badge="1"]');
     return dot && exit ? {lx:+dot.getAttribute('cx'), ly:+dot.getAttribute('cy')} : null;
   });
