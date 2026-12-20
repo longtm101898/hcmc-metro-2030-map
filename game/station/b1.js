@@ -321,8 +321,8 @@
       window.MetroStationBranchMesh?.(g,branch);
       // Double-sided junction: a local, illustrative return marker is
       // readable on the inland walk. It labels existing floor, not a new exit.
-      const backDepth=number===1?2.60:1.52;
-      g.sign(wall+side*backDepth,2.82,a+span*.69,'Sảnh ngoài B1',.22,{
+      const backDepth=number===6?.12:1.52;
+      g.sign(wall+side*backDepth,number===1?2.50:2.82,a+span*.69,'Sảnh ngoài B1',.22,{
         bg:'#24434b',color:'#f5f3dc',yaw:-side*Math.PI/2,frontOnly:true,
         width:1.86,height:.36,maxPx:19,minPx:5
       });
