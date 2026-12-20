@@ -219,7 +219,7 @@
       west:{...home,x:.40,z:-18.65,yaw:.295,pitch:.023,fov:.97,horizontalFov:1.37},
       east:{...home,x:-3.2,z:37.9,yaw:Math.PI+.11,pitch:.018,fov:.94,horizontalFov:1.37},
       exits:{...home,x:-12.39,z:-6.83,yaw:-.46,pitch:.022,fov:.96,horizontalFov:1.34},
-      aisle:{...home,x:-13.65,z:-6.70,yaw:.048,pitch:.035,fov:.97,horizontalFov:1.28}
+      aisle:{...home,x:-13.65,z:-3.30,yaw:.048,pitch:.035,fov:.97,horizontalFov:1.28}
     };
     const inRect=(p,r)=>p.x>=r.minX-1e-8&&p.x<=r.maxX+1e-8&&p.z>=r.minZ-1e-8&&p.z<=r.maxZ+1e-8;
     const canWalk=p=>walkRegions.some(r=>inRect(p,r));
@@ -952,8 +952,8 @@
       const h=1.99-i*.158;
       g.yz(h,decisionZ-.27,h+.018,decisionZ-.27+width,decisionX+.025,'#a6a99d');last(g,3);
     }
-    g.sign(decisionX+.027,2.561,decisionZ,'Lối ra',.25,{bg:'#ecd355',color:'#202727',
-      secondary:'Exits',width:.77,height:.36,yaw:-Math.PI/2,frontOnly:true,maxPx:22});
+    g.sign(decisionX+.027,2.535,decisionZ,'Lối ra',.25,{bg:'#ecd355',color:'#202727',
+      secondary:'Exits',width:.77,height:.47,yaw:-Math.PI/2,frontOnly:true,maxPx:22});
     // A traveler photo documents a public directory. It is not a wall
     // across the open view. Keep its original safety footprint represented
     // by a low thin rail, and a modest freestanding insert to one side.
