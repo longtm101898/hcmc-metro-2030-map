@@ -35,7 +35,7 @@
       layers.append(route);
       const landmarks=[
         [zone.b1MapLandmarks.lotus,'Giếng trời',0,15],
-        [zone.b1MapLandmarks.gates,'Cổng vé 1',46,4],
+        [zone.b1MapLandmarks.gates,'Cổng vé 1',38,-7],
         ...(zone.b1MapLandmarks.lift?[[zone.b1MapLandmarks.lift,'Thang máy',-42,-8]]:[]),
         ...(zone.b1MapLandmarks.b2Stairs?[[zone.b1MapLandmarks.b2Stairs,'Xuống B2',15,-6]]:[]),
       ];
