@@ -11,7 +11,11 @@
   const diagram = [], solids = [];
   const W = 124, D = 36, lo = -W/2, hi = W/2, far = -D/2, near = D/2;
   const G = 0, B1 = -19, B2 = -39, B3 = -54, B4 = -69;
-  const lotus = {x:-28, z:-4, rx:8, rz:8}, atrium = {x:24, z:0, rx:11, rz:6};
+  const lotus = {x:-28, z:-4, rx:8, rz:8};
+  // A photographed passenger diagram shows two rectangular voids, but
+  // provides no measured position. Only the larger has a walk-mode view.
+  const atrium = {x:24,z:0,rx:11,rz:6}, referenceVoid={x:-10,z:-1,rx:6,rz:4.3};
+  const b1Voids=[referenceVoid,atrium];
   const floorEdge = '#273d3d', softEdge = '#466760';
   const points = (a,b,c,d,y) => [[a,y,c],[b,y,c],[b,y,d],[a,y,d]];
   function face(layer, polygon, fill, {stroke='none', opacity=1, dashed=false, bias=0}={}) {
@@ -63,11 +67,22 @@
     face('daylight',[a,b,rim(i+1,5.7,B1+.08),rim(i,5.7,B1+.08)],'#f9e7a2',{opacity:.12,bias:.06});
   }
   const b1skin=['#aac3b7','#739a90','#83a99e','#658982'];
-  plateWithOpening('B1',B1,1.4,atrium,b1skin);
-  // Railings at the B1/B2 opening, not at the distinct G/B1 skylight.
-  for(const z of [-6,6]){
-    face('B1',[[13,B1,z],[35,B1,z],[35,B1+2.5,z],[13,B1+2.5,z]],'#b3d8d2',{opacity:.37,stroke:'#bbdfd6'});
-    for(let x=13;x<=35;x+=4.4) slab('B1',x-.07,x+.07,z-.07,z+.07,B1+2.55,2.54,['#b8e2d9','#6d9290','#9ac7be','#6d9290']);
+  // Along B1 the diagram's two voids are disjoint in X. Build each
+  // side as a true hole; the opaque slab remains under the lotus.
+  let cursor=lo;
+  for(const {x,z,rx,rz} of b1Voids){
+    slab('B1',cursor,x-rx,far,near,B1,1.4,b1skin);
+    slab('B1',x-rx,x+rx,far,z-rz,B1,1.4,b1skin);
+    slab('B1',x-rx,x+rx,z+rz,near,B1,1.4,b1skin);
+    cursor=x+rx;
+  }
+  slab('B1',cursor,hi,far,near,B1,1.4,b1skin);
+  // Straight B1 guards, not fare rails nor the curved lower canopy.
+  for(const {x,z,rx,rz} of b1Voids)for(const line of [z-rz,z+rz]){
+    face('B1',[[x-rx,B1,line],[x+rx,B1,line],[x+rx,B1+2.5,line],[x-rx,B1+2.5,line]],
+      '#b3d8d2',{opacity:.37,stroke:'#bbdfd6'});
+    for(let u=x-rx;u<=x+rx;u+=4.4)
+      slab('B1',u-.07,u+.07,line-.07,line+.07,B1+2.55,2.54,['#b8e2d9','#6d9290','#9ac7be','#6d9290']);
   }
   for(const x of [-53,-14,5,43,55]){
     column('B1',x,-9,B1,-2.55);

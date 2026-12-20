@@ -15,14 +15,17 @@
   const publicViewCopy = new Map([
     ['west',{title:'Sảnh ngoài · Cổng soát vé 1',note:'Dãy máy bán vé trong hốc tường. Chỉ đổi góc nhìn.'}],
     ['east',{title:'Sảnh ngoài · Cổng soát vé 2',note:'Sảnh đợi và máy bán vé. Chỉ quan sát, không qua cổng 2.'}],
-    ['exits',{title:'Khu biển lối ra',note:'Biển chỉ lối ra phố, không phải cổng soát vé. Không dùng để tìm đường tại ga.'}]
+    ['exits',{title:'Khu biển lối ra',note:'Biển chỉ lối ra phố, không phải cổng soát vé. Không dùng để tìm đường tại ga.'}],
+    ['aisle',{title:'Hành lang sảnh ngoài',note:'Đối chiếu sàn đá, trần ô vuông và dãy cột. Góc nhìn minh họa, không đổi vị trí đang đi.'}]
   ]);
   const b1RoutePanel=$('b1-route-panel'),b1RouteSelect=$('b1-exit-route'),b1RouteGo=$('b1-route-go'),
     b1RouteHome=$('b1-route-home'),b1RouteReadout=$('b1-route-readout');
   const transitOpen=$('b1-transit-open'),transitReturn=$('b1-transit-return');
   const b1Map=window.MetroStationB1Map?.($('b1-map'),$('b1-map-svg'));
   const liftNote=$('b1-lift-note'),b1Inward=$('b1-route-inward'),
-    b1ExitWalks=$('b1-map-routes'),b1MapFareNote=$('b1-map-fare-note'),exitWalkTo=$('exit-walk-to');
+    b1ExitWalks=$('b1-map-routes'),b1MapFareNote=$('b1-map-fare-note'),exitWalkTo=$('exit-walk-to'),
+    b1InwardCue=$('b1-inward-cue');
+  let inwardExit1=false;
   const b1FareLabel=$('b1-fare-label'),b1FareTransition=$('b1-fare-transition'),textFareOut=$('b1-text-fare-out');
   let transitResume=null,b1Fare='public';
   const b1Names={home:'sảnh ngoài',lotus:'giếng trời hoa sen',gates:'cổng soát vé 1','gate-out':'mặt trong cổng soát vé 1','paid-view':'góc nhìn từ giếng trời',
@@ -162,10 +165,28 @@
     if(!rect)return true;
     return b1Fare==='paid'?walkSegment(a,b,[rect]):!segmentBlocked(a,b,[rect]);
   }
+  function paintInwardCue(zone,ready){
+    if(!b1InwardCue)return;
+    const t=zone.exit1Inward;
+    if(ready&&inwardExit1&&t&&pose.z<t.clearZ)inwardExit1=false;
+    const show=ready&&inwardExit1&&t&&b1Fare==='public'&&!b1OverviewOpen&&!guideBusy();
+    b1InwardCue.hidden=!show;
+    if(!show)return;
+    let copy='Mô phỏng · Đi tiếp tới miệng hành lang';
+    if(pose.x>=t.mouthX-.94){
+      // Relative to the walker's view, not a compass bearing or an as-built arrow.
+      const angle=normalizeAngle(Math.atan2(t.turn.x-pose.x,t.turn.z-pose.z)-pose.yaw);
+      copy=Math.abs(angle)<.40?'Mô phỏng · Đi tiếp theo sảnh ngoài':
+        Math.abs(angle)>2.46?'Mô phỏng · Quay về lối đi bên ngoài lan can':
+        'Mô phỏng · Rẽ '+(angle>0?'phải':'trái')+' theo sảnh ngoài';
+    }
+    if(b1InwardCue.textContent!==copy)b1InwardCue.textContent=copy;
+  }
   function paintB1Route(){
     if(!b1RoutePanel)return;
     const zone=activeZone(),ready=has3d&&zone.id==='concourse'&&Boolean(zone.exitStops);
     b1RoutePanel.hidden=!ready;
+    paintInwardCue(zone,ready);
     if(!ready)return;
     const walking=routePhase==='walking',branch=zone.branchAt?.(pose)||'';
     const lotus=zone.b1MapLandmarks?.lotus;
@@ -443,7 +464,7 @@
     zix = index;
     if(index===0){b1Fare='public';if(b1RouteSelect)b1RouteSelect.value='gates';}
     zoom = 1;
-    routePhase='idle';routeId='';manualBranch='';
+    routePhase='idle';routeId='';manualBranch='';inwardExit1=false;
     app.dataset.b1Route='';app.dataset.b1RouteStop='idle';app.dataset.b1Branch='';
     tellB1Overview(false);
     bearingText = '';
@@ -566,6 +587,7 @@
     if(detour&&!detour.length){
       announce('Chưa tìm được lối đi trong mô phỏng từ vị trí này. Hãy thử lùi ra sảnh.');render();return;
     }
+    inwardExit1=false;
     if([...b1RouteSelect.options].some(option=>option.value===String(id)&&!option.disabled))
       b1RouteSelect.value=String(id);
     routeId=String(id);routePhase='walking';
@@ -636,8 +658,13 @@
     if(!stop)return;
     stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();
     pose={...pose,yaw:normalizeAngle(stop.yaw+Math.PI),pitch:.025};
+    routePhase='idle';routeId='';
+    inwardExit1=branch===1;
+    if(inwardExit1&&b1RouteSelect.value==='1')b1RouteSelect.value='gates';
     render();
-    announce('Đã quay mặt về phía sảnh ngoài. Có thể tự đi hoặc chọn Về sảnh.');
+    focusWalkScene();
+    announce(inwardExit1?'Đã quay vào sảnh. Dùng W hoặc nút Tiến, rồi theo hướng sảnh ngoài trong mô phỏng.':
+      'Đã quay mặt về phía sảnh ngoài. Có thể tự đi hoặc chọn Về sảnh.');
   });
   b1ExitWalks?.addEventListener('click',event=>{
     const id=event.target.closest('button')?.dataset.b1ExitWalk;

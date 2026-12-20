@@ -54,6 +54,7 @@
             <span id="zone-level" class="zone-level">B1</span>
             <h2 id="zone-title" class="zone-title" tabindex="-1">Sảnh Bến Thành</h2>
           </div>
+          <p id="b1-inward-cue" class="b1-inward-cue" hidden></p>
           <p id="b1-public-view-note" class="b1-gallery-note" hidden></p>
           <p id="b1-gallery-note" class="b1-gallery-note" hidden>Góc nhìn riêng · Chưa mô phỏng đường nối từ sảnh B1</p>
         </div>
@@ -66,6 +67,7 @@
             <option value="west">Cổng soát vé 1 · Sảnh ngoài</option>
             <option value="east">Cổng soát vé 2 · Sảnh ngoài</option>
             <option value="exits">Khu biển lối ra</option>
+            <option value="aisle">Hành lang sảnh ngoài</option>
           </select>
           <button type="button" id="b1-view-return" class="b1-overview" hidden>Về góc đi bộ</button>
         </div>
@@ -86,7 +88,7 @@
             <g id="cutaway-faces" aria-hidden="true"></g>
             <g id="cutaway-labels" aria-hidden="true"></g>
           </svg>
-          <figcaption id="cutaway-help">Dùng nút Xoay, kéo ngang hoặc nhấn ← → trên mô hình để xoay. Giếng trời chiếu xuống sảnh B1 đã soát vé; ô nhìn xuống B2 là khoảng mở khác. Mặt cắt không mô tả vị trí dãy cổng.</figcaption>
+          <figcaption id="cutaway-help">Dùng nút Xoay, kéo ngang hoặc nhấn ← → trên mô hình để xoay. Giếng trời chiếu xuống sảnh B1 đã soát vé; hai ô thông tầng B1–B2 trên sơ đồ nhà ga khác với giếng trời. Mặt cắt không theo tỷ lệ và không dùng để tìm đường.</figcaption>
           <p id="cutaway-unavailable" hidden>Mô hình đồ họa không khả dụng. Xem mô tả tầng bên cạnh.</p>
         </figure>
         <div class="cutaway-controls">
@@ -107,7 +109,7 @@
           <fieldset class="cutaway-tools cutaway-layers">
             <legend>Tầng đang xem</legend>
             <label><input type="checkbox" data-cut-layer="G" checked> <strong>G</strong><span>Mặt đất · Mái giếng trời</span></label>
-            <label><input type="checkbox" data-cut-layer="B1" checked> <strong>B1</strong><span>Sảnh và ô nhìn xuống ke</span></label>
+            <label><input type="checkbox" data-cut-layer="B1" checked> <strong>B1</strong><span>Sảnh và hai ô thông tầng</span></label>
             <label><input type="checkbox" data-cut-layer="B2" checked> <strong>B2</strong><span>Ke đảo của Tuyến 1</span></label>
             <label><input type="checkbox" data-cut-layer="reserve" checked> <strong>B3–B4</strong><span>Khối minh họa tầng sâu</span></label>
           </fieldset>
@@ -116,9 +118,10 @@
       <p id="cutaway-status" class="sr-only" role="status"></p>
       <details class="cutaway-evidence">
         <summary>Cách đọc và nguồn tham chiếu</summary>
-        <p>Mái kính hoa sen lấy sáng từ mặt đất xuống sảnh B1. Từ sảnh, một ô thông tầng riêng cho phép nhìn xuống ke đảo B2. Mô hình chỉ diễn giải mối quan hệ này, không đặt các khoảng mở hay lối đi theo tọa độ thực.</p>
+        <p>Mái kính hoa sen lấy sáng từ mặt đất xuống sảnh B1. Sơ đồ chụp tại ga đánh dấu hai ô thông tầng từ B1 xuống B2, khác với giếng trời. Mặt cắt minh họa cả hai; chuyến đi bộ chỉ có một góc nhìn xuống ke, không nối sang ô còn lại. Không dùng hình này để suy ra vị trí hay khoảng cách thực.</p>
         <p>Giếng trời được công bố Ø21,6 m × 6 m. Kích thước toàn ga được báo cáo khác nhau: 235 × 45 × khoảng 30 m hoặc 236 × 60 × khoảng 32 m. Không dùng các số này để suy ra cao độ từng tầng. B3–B4 chỉ là lớp minh họa, không thể hiện bố trí bên trong.</p>
         <ul>
+          <li><a href="https://baodautu.vn/nguoi-dan-tphcm-hao-huc-kham-pha-khong-gian-ngam-hien-dai-cua-tuyen-metro-so-1-d232552.html" target="_blank" rel="noopener noreferrer">Sơ đồ chụp tại ga và ảnh sảnh · Báo Đầu Tư</a></li>
           <li><a href="https://www.jstage.jst.go.jp/article/aijt/32/80/32_362/_pdf/-char/ja#page=5" target="_blank" rel="noopener noreferrer">Nhóm thiết kế · Mục 4.5, Hình 6–7</a> và <a href="https://www.nikken.co.jp/en/projects/hochiminh_ben_thanh_station.html" target="_blank" rel="noopener noreferrer">ảnh ga hoàn thành · Nikken Sekkei</a></li>
           <li><a href="https://tphcm.chinhphu.vn/can-canh-ga-ngam-lon-nhat-tuyen-metro-so-1-101230829121007782.htm" target="_blank" rel="noopener noreferrer">Thông số công bố · Báo Chính phủ</a> · <a href="https://ttbc-hcm.gov.vn/tong-hop-thong-tin-bao-chi-lien-quan-den-tp-ho-chi-minh-ngay-26-4-2023-1004645.html" target="_blank" rel="noopener noreferrer">Trung tâm Báo chí TP.HCM</a> · <a href="https://hurc.metrohcm.ttgt.vn/" target="_blank" rel="noopener noreferrer">thông tin hành khách · HURC</a></li>
         </ul>

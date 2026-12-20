@@ -184,3 +184,8 @@ h1{font-size:clamp(1.06rem,2.3vw,2.05rem);line-height:1.17;margin:2px 0 0;letter
 .b1-map-routes{display:flex;flex-wrap:wrap;gap:6px;padding:0 8px 8px}
 #b1-map-fare-note{padding:0 8px 8px}
 #exit-walk-to{margin:0 14px 12px;min-height:44px}
+
+.b1-inward-cue{max-width:100%;margin:0;padding:6px 9px;border-radius:8px;border:1px solid #b0e3d5;background:#173536f5;color:#f1fff9;font-size:.79rem;font-weight:750;line-height:1.2;pointer-events:none}
+.b1-inward-cue[hidden]{display:none}
+[data-b1-view=aisle] .reticle{display:none}
+@media(forced-colors:active){.b1-inward-cue{border-color:CanvasText}}

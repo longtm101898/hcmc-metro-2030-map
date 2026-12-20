@@ -121,3 +121,50 @@ test('Exit 1 to Gate 1 walks through B1 instead of jumping in full motion', {tim
   assert.equal(await page.locator('#station-app').getAttribute('data-b1-fare'), 'public');
   assert.deepEqual(errors, []);
 });
+
+test('inward turn hands off the keyboard and shows a simulated cue before the rail', {timeout:45000}, async t => {
+  const {page, errors} = await open(t);
+  const app = page.locator('#station-app'), cue = page.locator('#b1-inward-cue');
+  await page.locator('#b1-map-routes [data-b1-exit-walk="1"]').click();
+  const from = await pose(page);
+  await page.locator('#b1-route-inward').press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'view-canvas');
+  const turned = await pose(page);
+  assert.equal(turned.split(' rotate')[0],from.split(' rotate')[0]);
+  assert.equal(await selected(page),'gates');
+  assert.match(await cue.textContent(), /Mô phỏng.*miệng hành lang/);
+  await page.keyboard.press('w');
+  assert.notEqual(await pose(page),turned);
+  for(let i=0; i<24 && !(await cue.textContent()).includes('Rẽ phải'); i++) await page.keyboard.press('w');
+  assert.match(await cue.textContent(), /Rẽ phải theo sảnh ngoài/);
+  for(let i=0;i<5;i++) await page.keyboard.press('ArrowRight');
+  assert.match(await cue.textContent(), /Đi tiếp theo sảnh ngoài/);
+  for(let i=0; i<20 && await cue.isVisible(); i++) await page.keyboard.press('w');
+  assert.equal(await cue.isVisible(),false);
+  assert.equal(await branch(page),'');
+  assert.equal(await app.getAttribute('data-b1-fare'),'public');
+  await page.keyboard.press('Tab');
+  assert.notEqual(await page.evaluate(() => document.activeElement.id),'view-canvas');
+  assert.deepEqual(errors,[]);
+});
+
+test('the B1 diagram exposes the added voids and reversible public reference', {timeout:45000}, async t => {
+  const {page, errors} = await open(t,true);
+  const before = await pose(page);
+  const views = page.locator('#b1-public-view');
+  await views.selectOption('aisle');
+  assert.match(await page.locator('#b1-public-view-note').textContent(),/sàn đá/);
+  assert.equal(await pose(page),before);
+  await page.locator('#b1-view-return').click();
+  assert.equal(await pose(page),before);
+  await page.locator('#station-mode-cut').click();
+  assert.match(await page.locator('#cutaway-help').textContent(),/hai ô thông tầng/);
+  const model=page.locator('#cutaway-model');
+  await page.waitForFunction(()=>Number(document.querySelector('#cutaway-model').dataset.faces)>100);
+  const count = Number(await model.getAttribute('data-faces'));
+  await page.locator('[data-cut-layer="B1"]').uncheck();
+  await page.waitForFunction(old=>Number(document.querySelector('#cutaway-model').dataset.faces)<old,count);
+  await page.locator('#station-mode-walk').click();
+  assert.equal(await pose(page),before);
+  assert.deepEqual(errors,[]);
+});

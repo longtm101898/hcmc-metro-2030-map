@@ -127,7 +127,11 @@
         // as pale mottled stone interrupted by narrow, low-contrast joints.
         const threshold=smooth((z-22.14)/4.44);
         const lobby=threshold>.13;
-        const finish=rgbMix(stone,hallStone[(11*i+j*7+i*j)%hallStone.length],threshold);
+        // Matte pale gray circulation stone photographed along the public
+        // outside aisle. Keep this distinct from the striped TVM apron.
+        const publicWest=smooth((-12.65-x)/1.3)*smooth((9.2-z)/2.2)*smooth((z+12.4)/2.8);
+        const finish=rgbMix(rgbMix(stone,hallStone[(11*i+j*7+i*j)%hallStone.length],threshold),
+          ['#c6c9c8','#c6c8c7','#cbcdcb'][(i*3+j)%3],publicWest*.86);
         const joint=rgbMix(rgbMix(stone,'#484e49',.31),rgbMix(finish,'#827d75',.16),threshold);
         const seam=lobby?.005:.008;
         plate(g,x,z,xx,zz,0,finish,lobby?13:1,{layer:-1});
@@ -197,7 +201,8 @@
       // compressing the separate staffed frontage into the same phone frame.
       west:{...home,x:.40,z:-18.65,yaw:.295,pitch:.023,fov:.97,horizontalFov:1.37},
       east:{...home,x:4.3,z:37.9,yaw:Math.PI-.11,pitch:.018,fov:.94,horizontalFov:1.37},
-      exits:{...home,x:-12.39,z:-6.83,yaw:-.46,pitch:.022,fov:.96,horizontalFov:1.34}
+      exits:{...home,x:-12.39,z:-6.83,yaw:-.46,pitch:.022,fov:.96,horizontalFov:1.34},
+      aisle:{...home,x:-13.65,z:-6.70,yaw:.048,pitch:.035,fov:.97,horizontalFov:1.28}
     };
     const firstOnly=(number,u,d)=>number===1&&d>5.3&&d<7.73&&u<2.17;
     const inRect=(p,r)=>p.x>=r.minX-1e-8&&p.x<=r.maxX+1e-8&&p.z>=r.minZ-1e-8&&p.z<=r.maxZ+1e-8;
@@ -426,19 +431,15 @@
       }
     }
 
-    // Vertical, dark, ribbed band below the daylight dome + clear balustrade.
-    // Designed as a twelve-sided-looking public atrium from inside a 48-part ring.
+    // The smooth blue-gray collar and round vents sit below the daylight dome.
+    // Báo Đầu Tư photo 1 shows the angular lattice above, not on this fascia.
     for(let i=0;i<sections;i++) {
       const a=i*TAU/sections,b=(i+1)*TAU/sections;
       const at=(r,u,y)=>circle(r,lerp(a,b,u),y);
       const wallR=R-.075;
-      const grey=i%4===0?'#57636a':i%3===0?'#5d676f':'#5e6870';
+      const grey=i%4===0?'#929da2':i%3===0?'#949ea2':'#909ba1';
       poly(g,[at(wallR,0,low-.16),at(wallR,1,low-.16),at(wallR,1,7.45),at(wallR,0,7.45)],grey);
       poly(g,[at(wallR-.04,0,low-.21),at(wallR-.04,1,low-.21),at(wallR-.04,1,low+.02),at(wallR-.04,0,low+.02)],'#98998d');
-      for(let j=1;j<6;j++){
-        const u=j/6;
-        poly(g,[at(wallR-.015,u,low+.08),at(wallR-.015,u+.015,low+.08),at(wallR-.015,u+.015,7.35),at(wallR-.015,u,7.35)],j%2?'#65727a':'#3f4752');
-      }
       if(i%2===0){
         const a0=lerp(a,b,.46),p=circle(wallR-.033,a0,low+.43);
         const tx=Math.cos(a0),tz=-Math.sin(a0), rr=.099;
@@ -484,16 +485,16 @@
         poly(g,spool,'#e9dcba',5,{alpha:.040,layer:-.63});
       }
       poly(g,[at(wallR,0,8.61),at(wallR,1,8.61),at(R-.25,1,8.79),at(R-.25,0,8.79)],'#d8d6ca');
-      // Daylight is limited to several contiguous sectors, not identical
-      // flags spaced around the entire ring. Angles and times are illustrative.
-      if((i>=2&&i<=10)||(i>=38&&i<=44)||(i>=22&&i<=25)){
+      // AIJ Fig. 6 shows directional sunlight here; the photo essay shows
+      // diffuse light. Use a few soft reflected sectors, not white panels.
+      if((i>=2&&i<=6)||(i>=39&&i<=43)){
         const pattern=i%6;
         const left= -.16+(pattern%3)*.155, right= .48+(pattern%4)*.102;
         const root=at(wallR-.04,left,7.415-(pattern===4?.17:0));
         const out=at(wallR-.042,right,7.415);
-        const tipA=at(wallR-.06,.09+(pattern%5)*.182,4.61+(pattern%3)*.223);
-        const tipB=at(wallR-.06,.18+(pattern%5)*.182,4.60+(pattern%3)*.223);
-        poly(g,[root,out,tipB,tipA],'#f4efe2',5,{alpha:pattern%3===0?.38:.56,depthBias:-.042});
+        const tipA=at(wallR-.06,.09+(pattern%5)*.182,5.30+(pattern%3)*.223);
+        const tipB=at(wallR-.06,.18+(pattern%5)*.182,5.29+(pattern%3)*.223);
+        poly(g,[root,out,tipB,tipA],'#f4efe2',5,{alpha:pattern%3===0?.09:.15,depthBias:-.042});
       }
     }
 
@@ -847,6 +848,21 @@
             face(c-.104,.573,c+.104,.615,.132,'#717d7d',3);
           }
           label((l+r)/2,2.67,.015,'Máy bán vé','Ticket machines',2.12,.425);
+          // Báo Đầu Tư photo 10: a bright map panel above flush machines.
+          // This is an abstract graphic, not a copy or a current route map.
+          const m=(l+r)/2, half=Math.min(1.45,(r-l)*.32);
+          face(m-half,3.13,m+half,3.78,-.012,'#485760',3);
+          face(m-half+.044,3.18,m+half-.044,3.73,-.018,'#e1e9ea',5);
+          for(let j=0;j<5;j++){
+            const y=3.25+j*.079, x=m-half+.15+j*.094;
+            face(x,y,m+half-.23-(j%2)*.14,y+.016,-.023,['#4484a2','#849392','#a47d62'][j%3],2);
+          }
+          // Geometric face positions are original. Bands are local to the
+          // bank shown in the photograph; no tactile continuity is inferred.
+          for(let j=0;j<7;j++){
+            const a=-.20-(j+1)*.48,b=a+.47;
+            plate(g,l-.09,a,r+.09,b,.009,j%2?'#a0a5a5':'#d4d6d2',13,{layer:-.94});
+          }
         }else{
           const info=kind==='info', y=info?.266:1.04;
           const u=l+.094,v=r-.094;
@@ -944,6 +960,8 @@
       scene:g.out, floorY:0,
       bounds:{minX:-35,maxX:32,minZ:near+.23,maxZ:far-.23},
       walkRegions,canWalk,navPoints,exitStops,home,publicViews,
+      // Used only as a simulated wayfinding cue; actual geometry stays untouched.
+      exit1Inward:{mouthX:left+.34,turn:{x:left+1.48,z:-6.65},clearZ:boundaryZ-.24},
       b1MapLandmarks:{lotus:{x:0,z:cz},gates:{x:gateX,z:paidInterior.minZ}},
       paidInterior, fare:{publicGate,paidGate,firstPaid,lotusStop,lookBack},
       branchAt:p=>mouths.find(m=>m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,

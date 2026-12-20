@@ -54,6 +54,24 @@
       // floor in UTH's wall-side photograph is a local condition, not
       // evidence for striping across this approach or its tactile branch.
     }
+    // The public-hall photograph (#12) shows a continuous low modular
+    // ceiling and repeated square diffusers. Stage these over the existing
+    // outer aisle only, leaving the lotus aperture and equipment untouched.
+    const aisleA=left+.035,aisleB=Math.min(left+2.66,-12.52),soffit=low-.061;
+    for(let z=-7.78,i=0;z<8.96;z+=1.12,i++){
+      const end=Math.min(z+1.12,8.96);
+      for(let x=aisleA,j=0;x<aisleB;x+=.85,j++){
+        const rightEdge=Math.min(x+.85,aisleB);
+        plate(g,x+.009,z+.012,rightEdge-.009,end-.011,soffit,
+          ['#dfe1df','#e2e5e3','#d6dbd9'][(i+j*5)%3],2,{layer:.32});
+      }
+      if(i%3===1){
+        const x=aisleA+1.07, mid=(z+end)*.5;
+        plate(g,x-.29,mid-.31,x+.29,mid+.31,soffit-.014,'#bfc6c4',3,{layer:.34});
+        plate(g,x-.255,mid-.27,x+.255,mid+.27,soffit-.019,'#f8fcfb',5,{layer:.35});
+      }
+    }
+
     // The verified paid-side view has an information frontage across the
     // hall from the fare adjustment service. Use a shallow, opaque glazed
     // insert on the staged bank divider, not another doorway or room.
