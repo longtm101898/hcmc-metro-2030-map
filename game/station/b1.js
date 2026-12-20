@@ -340,13 +340,21 @@
       });
       // Street operation is not represented. Small in-scene names use no
       // directional arrows and occur at the modeled junction only.
-      const signDepth=number===1?1.55:-.085;
+      const signDepth=number===1?.65:-.085;
       g.sign(wall+side*signDepth,2.93,(a+b)/2,'Lối ra '+number,.30,{
         bg:'#ecce43',color:'#25261c',yaw:side*Math.PI/2,frontOnly:true,
-        secondary:branch.place,width:2.65,height:.52,maxPx:21,minPx:5
+        secondary:branch.place,width:3.30,height:.54,maxPx:19,minPx:5
       });
     }
     facade(g,left,0,right,low,near,'#a1aaa8');
+    // Subtle flush cladding panels on the west near wall matching the real B1 public concourse.
+    for(let x=left,i=0;x<right;x+=2.16,i++){
+      const xx=Math.min(right,x+2.16);
+      if(xx>-13.9&&x<-11.1)continue;
+      facade(g,x+.010,.16,xx-.010,2.02,near+.012,i%3?'#c7cbc6':'#bfc4bf');
+      facade(g,x+.010,2.033,xx-.010,low-.032,near+.012,i%4?'#d0d3cd':'#c8ccc6');
+      facade(g,x,.025,xx,.113,near+.017,'#8e9591',3);
+    }
     // Pale cladding and recessed joints, not invented doors or corridors.
     facade(g,left,0,right,low,far,'#b8b8ae');
     for(let x=left,i=0;x<right;x+=2.16,i++){
@@ -967,9 +975,29 @@
     facade(g,bx-.648,1.692,bx+.647,1.8,boardZ-.049,'#a7a99d',3);
     facade(g,bx-.61,1.105,bx+.61,1.16,boardZ-.050,'#a1a99e',3);
     g.sign(-1.93,2.98,boundaryZ+1.46,'Lối ra',.235,{bg:'#edd247',color:'#192324',secondary:'Exit',width:1.70,height:.46,yaw:Math.PI,frontOnly:true,maxPx:17});
+    // Modeled EV1 lift frontage beside Exit 1 (per HURC B1 diagram, EV1 connects G–B1 next to Exit 1).
+    {
+      const ex0=-13.8, ex1=-11.2, ez=near+.06;
+      box(g,ex0,0,ez,ex1-ex0,low,.24,['#9aa6a4','#7f8c8a','#c6cfcc'],3);
+      facade(g,ex0+.36,.04,ex1-.36,2.28,ez+.25,'#5e7173',4);
+      facade(g,(ex0+ex1)*.5-.02,.04,(ex0+ex1)*.5+.02,2.28,ez+.26,'#364447',3);
+      facade(g,ex0+.32,2.34,ex1-.32,2.82,ez+.26,'#1b457d',2);
+      g.sign((ex0+ex1)*.5,2.58,ez+.29,'Thang máy · EV1',.19,{bg:'#1b457d',color:'#f4f6f0',secondary:'Elevator · Lối ra 1',width:1.95,height:.42,yaw:Math.PI,frontOnly:true,maxPx:16});
+    }
+    // Modeled Restroom (WC) frontage near Fare Gate 2 on the east public concourse (per HURC B1 diagram).
+    {
+      const wz0=27.8, wz1=32.4, wx=right-.06;
+      g.yz(.04,wz0,2.36,wz1,wx-.04,'#c2c7c0');last(g,2);
+      g.yz(.04,wz0+.45,2.26,wz0+1.95,wx-.06,'#7e8b8a');last(g,3);
+      g.yz(.04,wz1-1.95,2.26,wz1-.45,wx-.06,'#7e8b8a');last(g,3);
+      g.sign(wx-.09,2.74,(wz0+wz1)*.5,'Nhà vệ sinh · WC',.21,{bg:'#1b457d',color:'#f4f6f0',secondary:'Restroom · Khu đông',width:2.35,height:.44,yaw:Math.PI/2,frontOnly:true,maxPx:17});
+    }
     // Overhead wayfinding cue along the west public concourse from Fare Gate 1 toward Exit 1.
     overheadSign(g,-9.2,2.78,-14.6,'← Lối ra 1 · Công viên 23/9',.20,'Exit 1 · Quách Thị Trang',{top:low,span:1.4,
       bg:'#edd247',color:'#1b2220',width:2.85,height:.46,maxPx:18,yaw:-Math.PI*.35});
+    // Overhead wayfinding cue in the east public gallery pointing toward Exits 2, 3 and 6.
+    overheadSign(g,-4.5,2.82,31.2,'← Lối ra 2, 3 · Chợ Bến Thành',.20,'Exit 2, 3 · Lối ra 6 → Hàm Nghi',{top:low,span:1.5,
+      bg:'#edd247',color:'#1b2220',width:3.25,height:.48,maxPx:18,yaw:-Math.PI*.22});
 
     // Modeled B1→B2 descent entrance inside the paid concourse so visitors can
     // walk continuously from Fare Gate 1 past the lotus skylight down to B2.
@@ -1026,7 +1054,7 @@
       camera:home,
       // Reference poses do not move the walker, and are not recorded as directions.
       b1OverviewPose:{x:-8.24,y:1.64,z:5.32,yaw:1.14,pitch:.15,fov:1.07,horizontalFov:1.49,centerY:.49},
-      b1BranchesPose:{x:2.8,y:1.67,z:34.2,yaw:-1.18,pitch:.05,fov:.96,horizontalFov:1.50,centerY:.49},
+      b1BranchesPose:{x:3.6,y:1.67,z:29.8,yaw:-.82,pitch:.05,fov:.98,horizontalFov:1.50,centerY:.49},
       checkpoints:[
         {id:'gates',label:'Tới cổng soát vé',pose:publicGate},
         {id:'lotus',label:'Nhìn giếng trời',pose:lotusStop}

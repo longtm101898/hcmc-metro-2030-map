@@ -123,6 +123,13 @@
   }
   for(const zSide of [referenceVoid.z-2.5,referenceVoid.z+2.5])
     face('atrium',[[referenceVoid.x-referenceVoid.rx+.4,B1,zSide],[referenceVoid.x-referenceVoid.rx+11.6,B2,zSide],[referenceVoid.x-referenceVoid.rx+11.6,B2+1.5,zSide],[referenceVoid.x-referenceVoid.rx+.4,B1+1.5,zSide]],'#7e9599',{stroke:'#4f686d',opacity:.85});
+  // Central glass elevator shaft (EV2) linking B1 and the B2 island platform between the two voids.
+  {
+    const ex0=4.2, ex1=6.8, ez0=-1.3, ez1=1.3, eTop=B1+2.6, eBot=B2+.15;
+    for(const [a,b] of [[[ex0,ez0],[ex1,ez0]],[[ex1,ez0],[ex1,ez1]],[[ex1,ez1],[ex0,ez1]],[[ex0,ez1],[ex0,ez0]]])
+      face('atrium',[[a[0],eBot,a[1]],[b[0],eBot,b[1]],[b[0],eTop,b[1]],[a[0],eTop,a[1]]],'#a9d8de',{opacity:.42,stroke:'#5b8c94'});
+    face('atrium',points(ex0,ex1,ez0,ez1,eTop),'#9eb8b4',{stroke:'#5b8c94',opacity:.78});
+  }
   for(const top of [B3,B4]){
     const bot=top-2, attrs={stroke:'#9cb4ad',opacity:.5,dashed:true};
     face('reserve',points(lo,hi,far,near,top),'#58736f',attrs);
