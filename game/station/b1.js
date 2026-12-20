@@ -216,7 +216,7 @@
       // An oblique gate-and-ticket-machine view can stay close without
       // compressing the separate staffed frontage into the same phone frame.
       west:{...home,x:.40,z:-18.65,yaw:.295,pitch:.023,fov:.97,horizontalFov:1.37},
-      east:{...home,x:4.3,z:37.9,yaw:Math.PI-.11,pitch:.018,fov:.94,horizontalFov:1.37},
+      east:{...home,x:-3.2,z:37.9,yaw:Math.PI+.11,pitch:.018,fov:.94,horizontalFov:1.37},
       exits:{...home,x:-12.39,z:-6.83,yaw:-.46,pitch:.022,fov:.96,horizontalFov:1.34},
       aisle:{...home,x:-13.65,z:-6.70,yaw:.048,pitch:.035,fov:.97,horizontalFov:1.28}
     };
@@ -771,6 +771,11 @@
     overheadSign(g,-.54,2.69,boundaryZ+.75,'Cửa 1',.26,'Gate 1',{top:low,span:.97,
       bg:'#0f6fc4',color:'#f6f8f4',width:2.22,height:.49,maxPx:22,yaw:0,frontOnly:true});
     g.sign(1.58,2.83,boundaryZ+1.06,'Cửa 1',.24,{bg:'#0f6fc4',color:'#f6f8f4',secondary:'Gate 1',width:2.22,height:.38,yaw:Math.PI,frontOnly:true,maxPx:19});
+    // Photographed on the paid side one bay before Gate 2: a wide yellow
+    // direction board. Exits 4 and 5 are signed but closed, so no branch is modeled.
+    overheadSign(g,.3,3.02,bank2z-5.2,'↑ Lối ra 4, 5 đi Nhà hát Thành Phố   ·   Lối ra 1, 2, 3 đi Chợ Bến Thành ↶',.2,
+      'Exit 4, 5 for Opera House   ·   Exit 1, 2, 3 for Ben Thanh Market',{top:low,span:3.4,
+      bg:'#edd247',color:'#192324',width:6.4,height:.5,maxPx:17,yaw:0,frontOnly:true});
     overheadSign(g,1.6,3.01,bank2z-1.15,'Cửa 2',.24,'Gate 2',{top:low,span:1.32,bg:'#0f6fc4',color:'#f6f8f4',width:2.26,maxPx:19});
 
     // These low straight boundaries partition the paid area. The real-like
@@ -915,8 +920,10 @@
       ['ticket',2.67,4.72],['info',4.85,6.71]
     ]});
     publicFrontage({x:4.51,z:boundaryZ-2.75,depth:2.65,width:6.27,parts:[['tvm',.39,5.71,4]]});
-    publicFrontage({x:12.15,z:29.39,width:7.89,back:-1,parts:[
-      ['tvm',.28,3.44,3],['ticket',3.58,5.55],['info',5.69,7.63]
+    // Gate 2's information and ticket frontage is on the north (Exit 2/3) side
+    // of the gate line in both the HURC B1F diagram and the Thanh Niên photo.
+    publicFrontage({x:-4.26,z:29.39,width:7.89,back:-1,parts:[
+      ['info',.26,2.20],['ticket',2.34,4.31],['tvm',4.45,7.61,3]
     ]});
     // Paid-side fare-adjustment machine. Press photos show it set into the wall
     // immediately beside the Gate 1 line, facing the paid concourse.
@@ -960,7 +967,7 @@
     facade(g,bx-.648,1.06,bx+.647,1.8,boardZ-.043,'#e5e5dc',5);
     facade(g,bx-.648,1.692,bx+.647,1.8,boardZ-.049,'#a7a99d',3);
     facade(g,bx-.61,1.105,bx+.61,1.16,boardZ-.050,'#a1a99e',3);
-    g.sign(-1.93,2.98,boundaryZ+1.46,'Lối ra',.235,{bg:'#edd247',color:'#192324',secondary:'Exit',width:1.70,height:.46,yaw:Math.PI,frontOnly:true,maxPx:17});
+    g.sign(-1.93,2.98,boundaryZ+1.46,'Lối ra 1, 2, 3',.215,{bg:'#edd247',color:'#192324',secondary:'Ground Floor Exit 1, 2, 3',width:1.86,height:.46,yaw:Math.PI,frontOnly:true,maxPx:17});
     // EV1 lift beside Exit 1. The HURC B1F guide diagram draws the shaft at the
     // hall edge on the gate-side jamb of the Exit 1 stair/escalator opening, so the
     // frontage sits in the north wall right after the mouth, doors to the hall.
@@ -1007,7 +1014,7 @@
     overheadSign(g,-6.85,2.78,-13.45,'L1 Tuyến 1 →',.20,'Line 1 · Cổng soát vé 1',{top:low,span:.95,
       bg:'#14438e',color:'#f6f8f4',width:1.95,height:.46,maxPx:18,yaw:-Math.PI*.35});
     // Overhead wayfinding cue in the east public gallery pointing toward Exits 2, 3 and 6.
-    overheadSign(g,-4.5,2.82,31.2,'← Lối ra 2, 3 · Chợ Bến Thành',.20,'Exit 2, 3 · Lối ra 6 → Hàm Nghi',{top:low,span:1.5,
+    overheadSign(g,3.4,2.82,32.4,'← Lối ra 2, 3 · Chợ Bến Thành',.20,'Exit 2, 3 · Lối ra 6 → Hàm Nghi',{top:low,span:1.5,
       bg:'#edd247',color:'#1b2220',width:3.25,height:.48,maxPx:18,yaw:-Math.PI*.22});
 
     // Modeled B1→B2 descent entrance inside the paid concourse so visitors can
