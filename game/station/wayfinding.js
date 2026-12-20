@@ -12,18 +12,17 @@
   if (!app || !viewport || !canvas || !guide || !guideLabel || !desc) return;
 
   const stops = [
-    { key: 'concourse', label: 'Sảnh B1' },
-    { key: 'gates', label: 'Cổng vé' },
-    { key: 'approach', label: 'Lối xuống' },
+    { key: 'approach', label: 'Đầu thang' },
     { key: 'platform', label: 'Ke B2' },
   ];
   // Descriptions retain the publicly documented landmarks while avoiding
   // exact dimensions, gate numbers, operating routes, or invented paths.
   const textVisits = {
     concourse: [
-      'Bạn ở sảnh B1. Giếng trời chiếu sáng xuống sảnh, không mở thẳng xuống B2. Một khoảng thông tầng riêng cho phép nhìn xuống ke Tuyến 1 ở B2.',
-      'Giếng trời hình hoa sen đưa ánh sáng vào sảnh. Những thanh mái trắng đan chéo quanh các ô kính.',
-      'Dãy cổng soát vé có cánh chắn xanh. Cảnh B1 có các nhánh có thể đi bộ và nút Ảnh tham chiếu lối ra mở riêng bốn góc nhìn. Cảnh xuống ke không mô phỏng đường qua cổng.',
+      'Bạn bắt đầu ở sảnh ngoài B1, bên này cổng soát vé. Cổng soát vé 1 khác với lối ra số 1.',
+      'Bạn đang ở phía ngoài cổng soát vé 1. Chọn qua cổng mô phỏng để vào sảnh trong.',
+      'Bạn đã qua cổng mô phỏng. Giếng trời và đồng hồ gốm ở sảnh trong, trên sàn B1.',
+      'Giếng trời lấy sáng cho B1. Khu nhìn xuống ke B2 là khoảng thông tầng khác và chỉ được xem ở cảnh riêng.',
     ],
     approach: [
       'Ở góc nhìn lối xuống, giữa hai dãy lan can kính là một cụm thang bộ và hai thang cuốn.',
@@ -36,7 +35,7 @@
     ],
   };
   const textActions = {
-    concourse: ['Đọc về giếng trời', 'Đọc về cổng soát vé', 'Đọc về lối xuống ke'],
+    concourse: ['Tới cổng soát vé 1','Qua cổng (mô phỏng)','Đọc về giếng trời','Xem riêng khu xuống B2'],
     approach: ['Đọc về đầu thang bộ', 'Tiếp tục tới ke B2'],
     platform: ['Đọc về cụm thang từ dưới ke', 'Đọc về cửa chắn ke ga', 'Về sảnh B1'],
   };
@@ -110,10 +109,7 @@
   localDescent.addEventListener('click', () => {
     if(localDescent.hidden||guideBlocked())return;
     const zone=app.dataset.zone;
-    if(zone==='concourse'&&app.dataset.atGates==='true'){
-      manualTransfer='approach';
-      app.dispatchEvent(new Event('metro-station:view-approach'));
-    }else if(zone==='approach'&&app.dataset.atStairs==='true'){
+    if((zone==='approach'&&app.dataset.atStairs==='true')||(zone==='concourse'&&app.dataset.b1Fare==='paid'&&app.dataset.atB2Portal==='true')){
       manualTransfer='platform';
       app.dispatchEvent(new Event('metro-station:descend'));
     }
@@ -135,10 +131,7 @@
   function update() {
     const zone = app.dataset.zone;
     const step = Number(app.dataset.checkpoint || 0);
-    const nearGates=zone==='concourse'&&app.dataset.atGates==='true';
-    const milestone = zone === 'concourse' && (step >= 2 || nearGates) ? 'gates' : zone;
-    const index = stops.findIndex(stop => stop.key === milestone);
-    if (index < 0) return;
+    const index = stops.findIndex(stop => stop.key === zone);
     const complete = app.dataset.complete === 'true';
     const modelOnly = app.dataset.scene !== '3d';
     if (shownHelp && shownHelp.textContent !== (modelOnly ? textHelp : visualHelp)) {
@@ -149,19 +142,12 @@
     holdHint.hidden = modelOnly || !touch.matches;
     const aligning = zone === 'approach' && guideBlocked() && /^Đang xoay/.test(guideLabel.textContent);
     const descending = zone === 'approach' && guideBlocked() && /Đang xuống/.test(guideLabel.textContent);
-    const stairsAvailable=zone==='approach'&&app.dataset.atStairs==='true';
-    const mode=!complete&&!modelOnly&&!guideBlocked()?(nearGates?'gates':stairsAvailable?'stairs':''):'';
+    const stairsAvailable=(zone==='approach'&&app.dataset.atStairs==='true')||(zone==='concourse'&&app.dataset.b1Fare==='paid'&&app.dataset.atB2Portal==='true');
+    const mode=!complete&&!modelOnly&&!guideBlocked()&&stairsAvailable?'stairs':'';
     if(localDescent.dataset.mode!==mode){
       localDescent.dataset.mode=mode;
       localDescent.hidden=!mode;
-      if(mode){
-        const atGates=mode==='gates';
-        localLabel.data=atGates?'Xem lối xuống ke ga':'Xuống B2';
-        stairIcon.textContent=atGates?'↗':'↓';
-        localDescent.setAttribute('aria-label',atGates?'Xem lối xuống ke ga (chuyển góc nhìn)':'Xuống B2 bằng thang bộ');
-        localStatus.textContent=atGates?'Đã tới khu cổng vé. Có thể chọn Xem lối xuống ke ga để đổi góc nhìn.':
-          'Đã tới đầu thang bộ. Nút Xuống B2 đã xuất hiện.';
-      }else localStatus.textContent='';
+      localStatus.textContent=mode?'Đã tới đầu thang bộ. Nút Xuống B2 đã xuất hiện.':'';
     }
     if(manualTransfer===zone){
       manualTransfer=null;
@@ -173,11 +159,13 @@
       }
     }else if(manualTransfer&&zone==='concourse')manualTransfer=null;
 
-    steps.forEach((item, n) => {
-      if (n === index) item.setAttribute('aria-current', 'step');
-      else item.removeAttribute('aria-current');
-      item.dataset.passed = String(n < index);
-    });
+    if (index >= 0) {
+      steps.forEach((item, n) => {
+        if (n === index) item.setAttribute('aria-current', 'step');
+        else item.removeAttribute('aria-current');
+        item.dataset.passed = String(n < index);
+      });
+    }
 
     const guideName = guideLabel.textContent.trim();
     const guideAction = guideName ? `“${guideName}”` : 'nút hướng dẫn';
@@ -186,11 +174,9 @@
     else if (complete) copy = 'Bạn có thể nhìn quanh ke B2 hoặc quay về sảnh.';
     else if (aligning) copy = 'Đang xoay tại chỗ về phía thang bộ, rồi mới đi xuống.';
     else if (descending) copy = 'Bạn đang đi xuống bằng thang bộ. Cảnh vẫn tiếp nối tới ke B2.';
-    else if (mode === 'gates') copy = 'Có thể tự đi trong B1 hoặc chọn lối ra. Nút xem lối xuống chỉ đổi góc nhìn.';
-    else if (zone === 'concourse' && step < 2 && touch.matches && app.dataset.motion === 'full') copy = `Chọn ${guideAction} hoặc giữ ↑ để tự đi.`;
-    else if (zone === 'concourse' && step < 1) copy = `Chọn ${guideAction} để bắt đầu, hoặc tự đi quanh sảnh.`;
-    else if (zone === 'concourse' && step < 2) copy = 'Nhìn biển Tuyến 1 phía trên dãy cổng soát vé.';
-    else if (zone === 'concourse') copy = 'Có thể tự đi trong B1 hoặc chọn lối ra. Nút xem lối xuống chỉ đổi góc nhìn.';
+    else if (zone === 'concourse') copy = app.dataset.b1Fare==='paid'
+      ?'Giếng trời và đồng hồ gốm ở trong sảnh đã qua cổng. Muốn tới các nhánh lối ra, hãy qua cổng mô phỏng để về sảnh ngoài.'
+      :'Bắt đầu ở sảnh ngoài. Tới cổng soát vé 1, rồi chọn qua cổng mô phỏng để xem giếng trời. Đây không phải lối ra số 1.';
     else if (mode === 'stairs') copy = 'Chọn “Xuống B2” khi sẵn sàng.';
     else if (zone === 'approach' && step < 1) copy = `Chọn ${guideAction} hoặc tự tới đầu thang.`;
     else if (zone === 'approach') copy = `Chọn ${guideAction} để đi tiếp, hoặc nhìn quanh trước.`;
@@ -198,10 +184,13 @@
     else copy = 'Nhìn cửa chắn kính và dải nổi màu vàng dọc mép ke.';
 
     if (desc.textContent !== copy) desc.textContent = copy;
-    const goalLabel = complete ? 'Bạn đã đến ke ga Metro số 1' :
+    const isB1=zone==='concourse',walkB1=isB1&&!modelOnly;
+    trail.hidden=isB1;
+    const goalLabel = isB1 ? 'Khám phá sảnh B1' : complete ? 'Bạn đã đến ke ga Metro số 1' :
       zone === 'platform' ? 'Quan sát ke ga Metro số 1' : 'Tìm ke ga Metro số 1';
     if (goal && goal.textContent !== goalLabel) goal.textContent = goalLabel;
-    const routeLabel = complete ? 'ĐÃ ĐẾN NƠI' : 'LỘ TRÌNH B1 → B2';
+    const routeLabel = walkB1 ? 'ĐI BỘ TRONG B1' : modelOnly ? 'THAM QUAN BẰNG CHỮ' : complete ? 'ĐÃ ĐẾN NƠI' :
+      app.dataset.b2Source === 'continuous' ? 'TỪ SẢNH B1 · KE B2' : 'CẢNH RIÊNG · B2';
     if (eyebrow && eyebrow.textContent !== routeLabel) eyebrow.textContent = routeLabel;
     if (complete || modelOnly) callout.hidden = true;
   }
@@ -209,7 +198,7 @@
   const observer = new MutationObserver(update);
   observer.observe(app, {
     attributes: true,
-    attributeFilter: ['data-zone', 'data-checkpoint', 'data-complete', 'data-scene', 'data-engine', 'data-at-stairs', 'data-at-gates', 'data-motion'],
+    attributeFilter: ['data-b1-fare', 'data-b2-source', 'data-zone', 'data-checkpoint', 'data-complete', 'data-scene', 'data-engine', 'data-at-stairs', 'data-at-b2-portal', 'data-at-gates', 'data-motion'],
   });
   observer.observe(guideLabel, {childList: true, characterData: true, subtree: true});
   observer.observe(guide, {attributes: true, attributeFilter: ['disabled', 'aria-disabled']});

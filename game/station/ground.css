@@ -57,3 +57,11 @@
 .exit-scenes button{min-height:44px;min-width:0;overflow-wrap:anywhere;border:1px solid #567972;background:#213b3f;color:#eaf5ef;border-radius:9px;padding:8px 12px;font-weight:700}
 .exit-scenes button[aria-pressed=true]{background:#ffe1a1;color:#24241d;border-color:#ffe1a1}
 @media(forced-colors:active){.exit-scenes button{background:ButtonFace;color:ButtonText}.exit-scenes button[aria-pressed=true]{border:2px solid Highlight;text-decoration:underline}}
+
+/* The view drag is optional; buttons have the same bounded angle control. */
+.ground-scene canvas{cursor:grab;touch-action:pan-y pinch-zoom}
+.ground-scene canvas:active{cursor:grabbing}
+.ground-orbit{display:flex;gap:5px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-top:5px}
+.ground-orbit button{color:var(--paper);background:#203a3c;border:1px solid #567972;border-radius:9px;min-width:44px;min-height:44px;line-height:1;padding:4px 9px;font-size:.79rem}
+.ground-orbit-hint{margin-right:auto;color:var(--muted);font-size:.72rem}
+@media(forced-colors:active){.ground-orbit button{border-color:ButtonText}}
