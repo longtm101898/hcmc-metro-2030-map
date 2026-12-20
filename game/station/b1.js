@@ -312,9 +312,9 @@
       // The distant Exit 1 approach marking is only scenery. Near the
       // photographed mouths, branch-mesh owns the appropriate gờ/dots.
       // In particular, don't substitute dots down the centre of Exit 2.
-      if(number===1)for(let d0=.16;d0<endWalk-2.48;d0+=.42){
+      if(number===1)for(let d0=.16,d1=dmax-2.74;d0<d1;d0+=.42){
         const u=span*.51;
-        slab(u-.135,d0,u+.135,Math.min(endWalk-2.48,d0+.411),.011,'#c7ac58',8);
+        slab(u-.135,d0,u+.135,Math.min(d1,d0+.411),.011,'#c7ac58',8);
       }
       quad(0,0,span,H,dmax,number===3?'#aebbb0':'#708a83');
       window.MetroStationBranchMesh?.(g,branch);
