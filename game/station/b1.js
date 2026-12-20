@@ -910,10 +910,10 @@
       obstacles.push({minX:Math.min(a[0],b[0]),maxX:Math.max(a[0],b[0]),
         minZ:Math.min(a[2],b[2]),maxZ:Math.max(a[2],b[2])});
     }
-    publicFrontage({x:-12.55,z:boundaryZ-3.16,width:7.23,parts:[
+    publicFrontage({x:-12.55,z:boundaryZ-3.16,depth:3.06,width:7.23,parts:[
       ['ticket',2.67,4.72],['info',4.85,6.71]
     ]});
-    publicFrontage({x:4.51,z:boundaryZ-2.75,width:6.27,parts:[['tvm',.39,5.71,4]]});
+    publicFrontage({x:4.51,z:boundaryZ-2.75,depth:2.65,width:6.27,parts:[['tvm',.39,5.71,4]]});
     publicFrontage({x:12.15,z:29.39,width:7.89,back:-1,parts:[
       ['tvm',.28,3.44,3],['ticket',3.58,5.55],['info',5.69,7.63]
     ]});
