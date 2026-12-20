@@ -168,3 +168,40 @@ test('the B1 diagram exposes the added voids and reversible public reference', {
   assert.equal(await pose(page),before);
   assert.deepEqual(errors,[]);
 });
+
+test('B1 map exit badges do not overlap, B2 trail does not claim fare-gate passage, and gate crossing stays active when stepping closer', {timeout:45000}, async t => {
+  const {page, errors} = await open(t, true);
+  const badges = await page.evaluate(() => [...document.querySelectorAll('#b1-map-svg .b1-map-exit')].map(el => ({
+    cx: Number(el.getAttribute('cx')),
+    cy: Number(el.getAttribute('cy')),
+    r: Number(el.getAttribute('r')),
+  })));
+  assert.equal(badges.length, 4);
+  for (let i = 0; i < badges.length; i++) {
+    for (let j = i + 1; j < badges.length; j++) {
+      const dist = Math.hypot(badges[i].cx - badges[j].cx, badges[i].cy - badges[j].cy);
+      assert(dist >= badges[i].r + badges[j].r, `exit badges ${i} and ${j} overlap: dist=${dist}`);
+    }
+  }
+
+  // Opening separate B2 reference from unpaid B1 must not mark a fare-gate step as passed.
+  await page.locator('#b1-transit-open').click();
+  assert.equal(await page.locator('#station-app').getAttribute('data-zone'), 'approach');
+  const trailSteps = await page.locator('.wf-trail li').allTextContents();
+  assert.equal(trailSteps.length, 2);
+  assert(trailSteps.every(text => !/Cổng vé/i.test(text)));
+  assert.equal(await page.locator('.wf-trail li[data-passed="true"]').count(), 0);
+  await page.locator('#b1-transit-return').click();
+  assert.equal(await page.locator('#station-app').getAttribute('data-zone'), 'concourse');
+  assert.equal(await page.locator('#station-app').getAttribute('data-b1-fare'), 'public');
+
+  // Stepping closer to Fare Gate 1 keeps the crossing button ready for one-click crossing.
+  const action = page.locator('#b1-fare-transition');
+  await action.click();
+  assert.equal(await action.textContent(), 'Qua cổng (mô phỏng)');
+  await page.locator('#walk-forward').click();
+  assert.equal(await action.textContent(), 'Qua cổng (mô phỏng)');
+  await action.click();
+  assert.equal(await page.locator('#station-app').getAttribute('data-b1-fare'), 'paid');
+  assert.deepEqual(errors, []);
+});

@@ -758,10 +758,10 @@
     // angle, not the default treatment of the public hall ceiling.
     for(let i=0;i<9;i++)
       plate(g,-2.16,boundaryZ+.07+i*.085,2.14,boundaryZ+.095+i*.085,panelY-.008,i%3===0?'#888a81':'#74796f',6);
-    // The blue public sign uses the photographed short gate label. The
-    // interaction names it explicitly, distinct from the yellow street Exit 1.
-    overheadSign(g,-.54,2.69,boundaryZ+.75,'Cửa 1',.265,'Gate 1',{top:low,span:.97,
-      bg:'#145493',width:1.56,height:.49,maxPx:22,yaw:0,frontOnly:true});
+    // Label Fare Gate 1 explicitly on both sides so it is not confused
+    // with street Exit 1.
+    overheadSign(g,-.54,2.69,boundaryZ+.75,'Cổng soát vé 1',.225,'Fare gate 1',{top:low,span:.97,
+      bg:'#145493',width:2.22,height:.49,maxPx:20,yaw:0,frontOnly:true});
     g.sign(1.58,2.83,boundaryZ+1.06,'Cổng soát vé 1',.22,{bg:'#17396f',color:'#f3f3e8',secondary:'Fare gate 1',width:2.22,height:.38,yaw:Math.PI,frontOnly:true,maxPx:18});
     overheadSign(g,1.6,3.01,bank2z-1.15,'Cổng soát vé 2',.215,'Fare gate 2',{top:low,span:1.32,bg:'#123472',width:2.26,maxPx:17});
 

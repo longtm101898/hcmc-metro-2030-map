@@ -57,13 +57,17 @@
     const collar=t=>{const u=8/Math.max(Math.abs(Math.cos(t)),Math.abs(Math.sin(t)));return [lotus.x+u*Math.cos(t),G,lotus.z+u*Math.sin(t)];};
     face('G',[round(a),collar(a),collar(b),round(b)],'#bdd1b7');
   }
-  // Angular pale folds are an original diagram of the published lotus motif.
+  // Cylindrical glazed drum with a wide, gently sloped lotus roof,
+  // matching the ground-level pavilion proportions instead of a sharp cone.
   const rim = (i,r,y) => [lotus.x+Math.cos(i*Math.PI/8)*r,y,lotus.z+Math.sin(i*Math.PI/8)*r];
   for(let i=0;i<16;i++){
-    const a=rim(i,8.35,.12), b=rim(i+1,8.35,.12), c=rim(i+.55,2.4,4.9);
-    const cutStyle={stroke:'#648b89',bias:.04};
-    face('G',[a,b,c],i%2 ? '#d8f0e9' : '#f4f5d9',cutStyle);
-    face('G',[b,rim(i+1,2.4,5.1),c],i%2 ? '#a8c9c4' : '#bbd6d0',cutStyle);
+    const a=rim(i,8.2,.12), b=rim(i+1,8.2,.12);
+    const eaveA=rim(i,8.45,3.2), eaveB=rim(i+1,8.45,3.2);
+    const crownA=rim(i,3.4,4.0), crownB=rim(i+1,3.4,4.0);
+    const glassStyle={stroke:'#5d8789',opacity:.62,bias:.04};
+    const roofStyle={stroke:'#648b89',bias:.04};
+    face('G',[a,b,eaveB,eaveA],i%2 ? '#9ec8d2' : '#b2d5dc',glassStyle);
+    face('G',[eaveA,eaveB,crownB,crownA],i%2 ? '#d8f0e9' : '#f4f5d9',roofStyle);
     face('daylight',[a,b,rim(i+1,5.7,B1+.08),rim(i,5.7,B1+.08)],'#f9e7a2',{opacity:.12,bias:.06});
   }
   const b1skin=['#aac3b7','#739a90','#83a99e','#658982'];
@@ -108,6 +112,10 @@
   for(let i=0;i<13;i++) {
     const x=14+i*1.58, y=B1-(i+1)*(B1-B2)/13;
     slab('atrium',x,x+1.58,-2.15,2.15,y,1.54,['#e4cf9f','#a39071','#c5b78c','#a49370']);
+  }
+  for(let i=0;i<8;i++) {
+    const x=referenceVoid.x-referenceVoid.rx+.4+i*1.4, y=B1-(i+1)*(B1-B2)/8;
+    slab('atrium',x,x+1.4,referenceVoid.z-1.6,referenceVoid.z+1.6,y,1.54,['#d8c79e','#9a8b6f','#bcaf8a','#998b6d']);
   }
   for(const top of [B3,B4]){
     const bot=top-2, attrs={stroke:'#9cb4ad',opacity:.5,dashed:true};

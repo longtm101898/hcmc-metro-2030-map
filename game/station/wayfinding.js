@@ -12,9 +12,7 @@
   if (!app || !viewport || !canvas || !guide || !guideLabel || !desc) return;
 
   const stops = [
-    { key: 'concourse', label: 'Sảnh B1' },
-    { key: 'gates', label: 'Cổng vé' },
-    { key: 'approach', label: 'Lối xuống' },
+    { key: 'approach', label: 'Đầu thang' },
     { key: 'platform', label: 'Ke B2' },
   ];
   // Descriptions retain the publicly documented landmarks while avoiding
@@ -133,10 +131,7 @@
   function update() {
     const zone = app.dataset.zone;
     const step = Number(app.dataset.checkpoint || 0);
-    const nearGates=zone==='concourse'&&app.dataset.atGates==='true';
-    const milestone = zone === 'concourse' && (step >= 2 || nearGates) ? 'gates' : zone;
-    const index = stops.findIndex(stop => stop.key === milestone);
-    if (index < 0) return;
+    const index = stops.findIndex(stop => stop.key === zone);
     const complete = app.dataset.complete === 'true';
     const modelOnly = app.dataset.scene !== '3d';
     if (shownHelp && shownHelp.textContent !== (modelOnly ? textHelp : visualHelp)) {
@@ -164,11 +159,13 @@
       }
     }else if(manualTransfer&&zone==='concourse')manualTransfer=null;
 
-    steps.forEach((item, n) => {
-      if (n === index) item.setAttribute('aria-current', 'step');
-      else item.removeAttribute('aria-current');
-      item.dataset.passed = String(n < index);
-    });
+    if (index >= 0) {
+      steps.forEach((item, n) => {
+        if (n === index) item.setAttribute('aria-current', 'step');
+        else item.removeAttribute('aria-current');
+        item.dataset.passed = String(n < index);
+      });
+    }
 
     const guideName = guideLabel.textContent.trim();
     const guideAction = guideName ? `“${guideName}”` : 'nút hướng dẫn';

@@ -33,18 +33,41 @@
       if(zone.paidInterior)layers.append(rect(zone.paidInterior,'b1-map-paid'));
       route=shape('polyline',{class:'b1-map-path',fill:'none'});
       layers.append(route);
-      const labels=[
+      const landmarks=[
         [zone.b1MapLandmarks.lotus,'Giếng trời',0,15],
         [zone.b1MapLandmarks.gates,'Cổng soát vé 1',0,13],
-        ...Object.entries(zone.exitStops).map(([key,p])=>[p,key,0,0]),
       ];
-      for(const [p,label,dx,dy] of labels){
+      for(const [p,label,dx,dy] of landmarks){
         const [x,y]=project(p);
-        const number=/^[1236]$/.test(label);
-        layers.append(shape('circle',{cx:x,cy:y,r:number?8.2:3,class:number?'b1-map-exit':'b1-map-landmark'}));
-        const text=shape('text',{x:x+dx,y:y+dy,class:number?'b1-map-number':'b1-map-label',
-          'text-anchor':'middle',...(number?{'dominant-baseline':'central'}:{})});
+        layers.append(shape('circle',{cx:x,cy:y,r:3,class:'b1-map-landmark'}));
+        const text=shape('text',{x:x+dx,y:y+dy,class:'b1-map-label','text-anchor':'middle'});
         text.textContent=label;layers.append(text);
+      }
+      const exitRadius=7.8, minGap=exitRadius*2+3.4;
+      const exits=Object.entries(zone.exitStops).map(([key,p])=>{
+        const [ax,ay]=project(p);
+        return {key,ax,ay,bx:ax,by:ay,side:ax>=180?1:-1};
+      });
+      // Fan clustered exit badges outward with short leader lines while
+      // keeping anchor dots at the true projected branch stops.
+      for(const side of [-1,1]){
+        const group=exits.filter(e=>e.side===side).sort((a,b)=>a.ay-b.ay);
+        const crowded=group.some((e,i)=>i>0&&Math.hypot(e.ax-group[i-1].ax,e.ay-group[i-1].ay)<minGap);
+        if(!crowded)continue;
+        const midY=group.reduce((s,e)=>s+e.ay,0)/group.length;
+        const span=(group.length-1)*minGap;
+        const topY=Math.max(exitRadius+5,Math.min(200-exitRadius-5-span,midY-span/2));
+        const baseX=side>0?Math.min(360-exitRadius-5,Math.max(...group.map(e=>e.ax))+20):Math.max(exitRadius+5,Math.min(...group.map(e=>e.ax))-20);
+        group.forEach((e,i)=>{e.bx=baseX;e.by=topY+i*minGap;});
+      }
+      for(const e of exits){
+        if(Math.hypot(e.bx-e.ax,e.by-e.ay)>2){
+          layers.append(shape('line',{x1:e.ax.toFixed(2),y1:e.ay.toFixed(2),x2:e.bx.toFixed(2),y2:e.by.toFixed(2),class:'b1-map-leader'}));
+          layers.append(shape('circle',{cx:e.ax.toFixed(2),cy:e.ay.toFixed(2),r:2.6,class:'b1-map-exit-anchor'}));
+        }
+        layers.append(shape('circle',{cx:e.bx.toFixed(2),cy:e.by.toFixed(2),r:exitRadius,class:'b1-map-exit','data-exit-badge':e.key}));
+        const text=shape('text',{x:e.bx.toFixed(2),y:e.by.toFixed(2),class:'b1-map-number','text-anchor':'middle','dominant-baseline':'central'});
+        text.textContent=e.key;layers.append(text);
       }
       destination=shape('circle',{r:10.5,class:'b1-map-destination',fill:'none'});
       position=shape('g',{class:'b1-map-position'});
