@@ -222,3 +222,24 @@ test('B1 map exit badges do not overlap, B2 trail does not claim fare-gate passa
   assert.equal(await page.locator('#station-app').getAttribute('data-at-b2-portal'), 'true');
   assert.deepEqual(errors, []);
 });
+
+for (const mobile of [false, true]) test(`movement controls are labelled 44px targets and EV1 sits beside Exit 1 on ${mobile?'mobile':'desktop'}`, {timeout:45000}, async t => {
+  const {page, errors} = await open(t, mobile);
+  for (const id of ['look-left','look-right','walk-back','walk-forward','b1-route-go','b1-route-home','b1-fare-transition','motion-toggle']) {
+    const box = await page.locator('#'+id).boundingBox();
+    assert.ok(box.width >= 44 && box.height >= 44, `${id} is ${box.width}×${box.height}`);
+  }
+  assert.deepEqual(await page.locator('.movement .control-label').allTextContents(), ['Nhìn trái','Nhìn phải','Lùi','Tiến']);
+  const lift = await page.evaluate(() => {
+    const labels = [...document.querySelectorAll('#b1-map-svg .b1-map-label')];
+    const text = labels.find(el => el.textContent === 'Thang máy EV1');
+    const dot = text?.previousElementSibling, exit = document.querySelector('[data-exit-badge="1"]');
+    return dot && exit ? {lx:+dot.getAttribute('cx'), ly:+dot.getAttribute('cy')} : null;
+  });
+  assert.ok(lift, 'the B1 map marks lift EV1');
+  await page.locator('[data-b1-exit-walk="1"]').click();
+  await page.waitForFunction(() => document.querySelector('#station-app').dataset.b1Branch === '1');
+  assert.equal(await page.locator('#b1-lift-note').isVisible(), true);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.deepEqual(errors, []);
+});

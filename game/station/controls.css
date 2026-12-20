@@ -1,0 +1,83 @@
+/* Control refinements following Apple's Human Interface Guidelines:
+   44pt minimum targets, legible labels beside icons, one filled primary
+   action per group, clear pressed/selected/disabled states. Loaded last. */
+:root{--tint:#ffe0a0;--tint-ink:#2a2110;--fill:#22393d;--fill-pressed:#2d4a4e;--hairline:#4f6f6a}
+
+.shell :is(button,select,summary){-webkit-tap-highlight-color:transparent}
+.shell button{transition:transform .12s ease,background-color .12s ease,opacity .12s ease}
+.shell button:active:not(:disabled,[aria-disabled=true]){transform:scale(.97);filter:brightness(1.12)}
+.shell button:disabled,.shell button[aria-disabled=true]{opacity:.45}
+.shell :is(button,select,summary,a):focus-visible{outline:3px solid #9fe9d4;outline-offset:2px}
+
+/* Movement pad: icon plus text label, grouped, forward emphasized. */
+.movement{gap:10px;padding:8px 10px}
+.control-set{gap:8px}
+.control-set+.control-set{padding-left:10px;border-left:1px solid var(--hairline)}
+.control-set button{grid-auto-flow:row;gap:2px;width:auto;min-width:72px;height:auto;min-height:52px;padding:6px 10px;border-radius:12px;background:var(--fill);border-color:var(--hairline);font-size:.75rem;font-weight:650;line-height:1.1}
+.control-set button svg{display:block;margin:0 auto}
+.control-label{white-space:nowrap}
+.control-set button.control-primary{background:var(--tint);border-color:var(--tint);color:var(--tint-ink)}
+@media(max-width:680px){
+  .movement{gap:6px;padding:6px}
+  .control-set{gap:6px}
+  .control-set+.control-set{margin-left:0;padding-left:6px}
+  .control-set button{flex:1;min-width:0;padding-inline:4px}
+}
+@media(max-width:340px){.control-label{font-size:.68rem}}
+
+/* Route panel: readable type, one prominent action. */
+.b1-route-panel{gap:8px;padding:12px}
+.b1-route-pick{gap:6px;font-size:.8rem}
+.b1-route-panel button,.b1-route-panel select{font-size:.94rem;font-weight:600;border-radius:12px;padding:8px 14px;background:var(--fill);border-color:var(--hairline)}
+.b1-route-panel select{padding-right:32px}
+.b1-route-panel button.control-primary{background:var(--tint);border-color:var(--tint);color:var(--tint-ink)}
+.b1-route-panel button.control-primary.is-walking{background:var(--fill);color:#f2f9f3;border-color:var(--tint)}
+.b1-route-panel p{font-size:.8rem;line-height:1.35}
+.b1-fare-row span{font-size:.8rem}
+.b1-map summary{font-size:.94rem;font-weight:600}
+.b1-map-routes{gap:8px}
+.b1-map-routes button{min-width:72px}
+@media(max-width:680px){
+  .b1-route-panel{padding:10px;gap:8px}
+  .b1-route-panel button,.b1-route-panel select{font-size:.88rem;padding-inline:10px}
+}
+@media(max-width:350px){.b1-route-panel button,.b1-route-panel select{font-size:.8rem;padding-inline:7px}}
+
+/* Scene view chips: translucent material, filled when selected. */
+.b1-view-controls{gap:8px}
+.b1-overview{padding:8px 14px;border-radius:22px;border-color:#ffffff38;background:#0f1d20c7;color:#f3f7f2;font-size:.88rem;font-weight:600;-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)}
+.b1-overview[aria-pressed=true]{background:var(--tint);border-color:var(--tint);color:var(--tint-ink)}
+select.b1-overview{padding-right:30px}
+@media(max-width:680px){
+  .b1-view-controls{scroll-snap-type:x proximity;pointer-events:auto;padding-right:28px;
+    -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
+  .b1-view-controls .b1-overview{scroll-snap-align:start}
+}
+
+/* Mode switch reads as a segmented control. */
+.station-view-mode{gap:2px;padding:2px;border-radius:12px}
+.station-view-mode button{border-radius:10px;font-size:.94rem;font-weight:600;padding-inline:18px}
+
+/* Secondary actions share one size and weight; the guide stays primary. */
+.ground-open,.ground-close{border-radius:12px;font-size:.94rem;font-weight:600;background:var(--fill);border-color:var(--hairline)}
+.guide{border-radius:12px;font-size:.94rem}
+.reset{border-radius:12px}
+
+/* Reduced-motion is a setting, so it looks like a switch, not a link. */
+.motion-toggle{display:inline-flex;align-items:center;gap:10px;padding:6px 4px;text-decoration:none;font-size:.82rem}
+.motion-toggle::after{content:"";flex:none;width:44px;height:26px;border-radius:13px;background:radial-gradient(circle at 13px 50%,#f4f7f5 0 10px,transparent 10.5px) #46605e;transition:background-position .15s ease,background-color .15s ease}
+.motion-toggle[aria-pressed=true]{color:#d3e9dd;font-weight:inherit}
+.motion-toggle[aria-pressed=true]::after{background:radial-gradient(circle at 31px 50%,#f4f7f5 0 10px,transparent 10.5px) #4fb98f}
+.foot summary{font-size:.82rem}
+@media(max-width:680px){.motion-toggle,.foot summary{font-size:.78rem}}
+
+@media(forced-colors:active){
+  .control-primary,.b1-overview[aria-pressed=true]{forced-color-adjust:none;background:Highlight!important;color:HighlightText!important}
+  .motion-toggle::after{border:1px solid ButtonText}
+}
+/* On phones the destination picker gets its own row so its value is not truncated. */
+@media(max-width:680px){
+  .b1-route-pick{grid-column:1/-1}
+  #b1-route-go{grid-column:1}
+  #b1-route-home{grid-column:2/-1}
+}

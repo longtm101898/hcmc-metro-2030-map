@@ -193,14 +193,17 @@
     obstacles.push({minX:-1.4,maxX:1.4,minZ:cz-.48,maxZ:cz+.48});
 
     // Relative exit placement and official HURC landmark names from the station map:
+    // the Exit 1 stair/escalator opens straight off the north-west public hall, with
+    // lift EV1 standing at its gate-side jamb (HURC B1F guide diagram).
     // Exit 1 at the west/Công viên 23/9 public concourse before Fare Gate 1;
     // Exits 2 & 3 on the north-east gallery past the lotus; Exit 6 at the far east/Hàm Nghi end.
     const mouths=[
-      {number:1,side:-1,a:-19.50,b:-12.86,dmax:16.50,H:3.42,kind:'escalator',place:'Công viên 23/9 · Quách Thị Trang'},
+      {number:1,side:-1,a:-19.50,b:-14.90,dmax:10.40,H:3.42,kind:'escalator',place:'Công viên 23/9 · Quách Thị Trang'},
       {number:2,side:-1,a:20.50,b:24.30,dmax:10.84,H:3.23,kind:'corridor',place:'Công viên 23/9 · Quách Thị Trang'},
       {number:3,side:-1,a:33.00,b:37.00,dmax:7.81,H:3.26,kind:'corner',place:'Chợ Bến Thành · Phan Chu Trinh'},
       {number:6,side:1,a:35.80,b:39.80,dmax:8.28,H:3.37,kind:'steps',place:'Lê Lai – Hàm Nghi · BV Sài Gòn'}
     ].map(m=>({...m,wall:m.side*W}));
+    const exit1Z=mouths[0].a+(mouths[0].b-mouths[0].a)*.51;
     const walkRegions=[{minX:left+.18,maxX:right-.18,minZ:near+.23,maxZ:far-.23}];
     const exitStops={};
     const navPoints=[];
@@ -217,7 +220,6 @@
       exits:{...home,x:-12.39,z:-6.83,yaw:-.46,pitch:.022,fov:.96,horizontalFov:1.34},
       aisle:{...home,x:-13.65,z:-6.70,yaw:.048,pitch:.035,fov:.97,horizontalFov:1.28}
     };
-    const firstOnly=(number,u,d)=>number===1&&d>5.3&&d<7.73&&u<2.17;
     const inRect=(p,r)=>p.x>=r.minX-1e-8&&p.x<=r.maxX+1e-8&&p.z>=r.minZ-1e-8&&p.z<=r.maxZ+1e-8;
     const canWalk=p=>walkRegions.some(r=>inRect(p,r));
     for (const x of [left,right]) {
@@ -278,13 +280,6 @@
       const node=(d,u=span/2)=>({x:wall+side*d,z:a+u});
       walkRegions.push(rect(-.33,endWalk,.24,span-.24));
       navPoints.push(node(-.63),node(.17),node(endWalk-.40));
-      if(number===1){
-        // Build one occluding return along the promenade, rather than a
-        // near-gate door. These rectangles mark it solid; either direction
-        // uses the same visible side opening.
-        for(const d of [4.91,6.54,8.1])navPoints.push(node(d,span*.68));
-        obstacles.push(rect(5.29,7.72,.045,2.30));
-      }
       // Picture-taking stop on the original continuous branch floor.
       // Backing off the steps improves 390px framing; the physical end,
       // path topology and collision boundaries are unaffected.
@@ -318,22 +313,14 @@
       // photographed mouths, branch-mesh owns the appropriate gờ/dots.
       // In particular, don't substitute dots down the centre of Exit 2.
       if(number===1)for(let d0=.16;d0<endWalk-2.48;d0+=.42){
-        const u=d0>4.62&&d0<8.11?span*.60:span*.51;
+        const u=span*.51;
         slab(u-.135,d0,u+.135,Math.min(endWalk-2.48,d0+.411),.011,'#c7ac58',8);
-      }
-      if(number===1){
-        // The public concourse turns around an offset wall return before
-        // the final foot of the escalator comes into view.
-        quad(0,.04,2.17,H,5.42,'#aebbb4');quad(0,.04,2.17,H,7.64,'#aebbb4');
-        for(let y=.06;y<H;y+=.56)for(let d0=5.42;d0<7.64;d0+=.736)
-          skirt(2.17,y,d0,Math.min(H,y+.554),Math.min(7.64,d0+.727),'#aebdb5');
-        slab(0,5.42,2.17,7.64,H+.003,'#a9b5ac');
       }
       quad(0,0,span,H,dmax,number===3?'#aebbb0':'#708a83');
       window.MetroStationBranchMesh?.(g,branch);
       // Double-sided junction: a local, illustrative return marker is
       // readable on the inland walk. It labels existing floor, not a new exit.
-      const backDepth=number===1?4.20:1.52;
+      const backDepth=number===1?2.60:1.52;
       g.sign(wall+side*backDepth,2.82,a+span*.69,'Sảnh ngoài B1',.22,{
         bg:'#24434b',color:'#f5f3dc',yaw:-side*Math.PI/2,frontOnly:true,
         width:1.86,height:.36,maxPx:19,minPx:5
@@ -350,7 +337,6 @@
     // Subtle flush cladding panels on the west near wall matching the real B1 public concourse.
     for(let x=left,i=0;x<right;x+=2.16,i++){
       const xx=Math.min(right,x+2.16);
-      if(xx>-13.9&&x<-11.1)continue;
       facade(g,x+.010,.16,xx-.010,2.02,near+.012,i%3?'#c7cbc6':'#bfc4bf');
       facade(g,x+.010,2.033,xx-.010,low-.032,near+.012,i%4?'#d0d3cd':'#c8ccc6');
       facade(g,x,.025,xx,.113,near+.017,'#8e9591',3);
@@ -975,28 +961,36 @@
     facade(g,bx-.648,1.692,bx+.647,1.8,boardZ-.049,'#a7a99d',3);
     facade(g,bx-.61,1.105,bx+.61,1.16,boardZ-.050,'#a1a99e',3);
     g.sign(-1.93,2.98,boundaryZ+1.46,'Lối ra',.235,{bg:'#edd247',color:'#192324',secondary:'Exit',width:1.70,height:.46,yaw:Math.PI,frontOnly:true,maxPx:17});
-    // Modeled EV1 lift frontage beside Exit 1 matching real Bến Thành lift design (metro_9.jpg):
-    // brushed stainless doors with dual vertical vision slits flanked by glass shaft piers + tactile pad.
+    // EV1 lift beside Exit 1. The HURC B1F guide diagram draws the shaft at the
+    // hall edge on the gate-side jamb of the Exit 1 stair/escalator opening, so the
+    // frontage sits in the north wall right after the mouth, doors to the hall.
+    // Form follows the station's glass-and-stainless lifts; dimensions are illustrative.
     {
-      const ex0=-13.8, ex1=-11.2, ez=near+.06, emx=(ex0+ex1)*.5;
-      box(g,ex0,0,ez,ex1-ex0,low,.24,['#9aa6a4','#7f8c8a','#c6cfcc'],3);
-      // Left & right glass shaft piers flanking the stainless doors.
-      facade(g,ex0+.08,.04,ex0+.46,2.85,ez+.26,'#8ab0b655',4);
-      facade(g,ex1-.46,.04,ex1-.08,2.85,ez+.26,'#8ab0b655',4);
-      // Brushed stainless twin doors + vertical dark vision windows.
-      facade(g,ex0+.48,.04,ex1-.48,2.28,ez+.25,'#a6aeac',3);
-      facade(g,emx-.018,.04,emx+.018,2.28,ez+.265,'#384447',3);
-      facade(g,emx-.34,.68,emx-.14,1.94,ez+.265,'#2f3b3e',4);
-      facade(g,emx+.14,.68,emx+.34,1.94,ez+.265,'#2f3b3e',4);
-      // Yellow tactile warning pad on the floor in front of EV1.
-      plate(g,emx-.55,ez+.36,emx+.55,ez+.86,.013,'#d9b347',7);
-      facade(g,ex0+.32,2.34,ex1-.32,2.82,ez+.26,'#164488',2);
-      g.sign(emx,2.58,ez+.29,'Thang máy · EV1',.19,{bg:'#164488',color:'#f4f6f0',secondary:'Elevator · Lối ra 1',width:1.95,height:.42,yaw:Math.PI,frontOnly:true,maxPx:16});
+      const m1=mouths[0], z0=m1.b+.34, z1=z0+2.30, zm=(z0+z1)*.5, x=left+.05;
+      const wallFace=(y,a,Y,b,d,tone,mat=3)=>{g.yz(y,a,Y,b,x+d,tone);last(g,mat);};
+      wallFace(0,z0-.12,low,z1+.12,0,'#aab3b1');
+      wallFace(.04,z0,2.86,z0+.50,.012,'#8ab0b655',4);
+      wallFace(.04,z1-.50,2.86,z1,.012,'#8ab0b655',4);
+      for(const z of [z0,z0+.50,z1-.50,z1])wallFace(.04,z-.03,2.86,z+.03,.02,'#c9d0cd');
+      wallFace(.04,z0+.53,2.24,z1-.53,.016,'#a6aeac');
+      wallFace(.04,zm-.016,2.24,zm+.016,.024,'#384447');
+      wallFace(.70,zm-.36,1.92,zm-.15,.024,'#2f3b3e',4);
+      wallFace(.70,zm+.15,1.92,zm+.36,.024,'#2f3b3e',4);
+      wallFace(.98,z1-.40,1.30,z1-.27,.03,'#39464a',6);
+      wallFace(2.30,z0,2.86,z1,.018,'#164488',2);
+      g.sign(x+.035,2.58,zm,'Thang máy · EV1',.19,{bg:'#164488',color:'#f4f6f0',secondary:'Elevator · Lối ra 1',
+        width:1.95,height:.42,yaw:-Math.PI/2,frontOnly:true,maxPx:16});
+      // Warning pad at the doors and a tactile spur back to the Exit 1 line.
+      plate(g,left+.40,zm-.55,left+.95,zm+.55,.013,'#d9b347',7);
+      plate(g,left+.95,zm-.14,left+2.04,zm+.14,.011,'#d4ae45',7);
+      plate(g,left+1.76,exit1Z,left+2.04,zm-.14,.011,'#d4ae45',7);
     }
-    // Yellow tactile guidance branch linking Exit 1 mouth into the west public concourse & toward the TVMs (per metro_10.jpg).
-    plate(g,left+.04,-16.34,-4.2,-16.06,.011,'#d4ae45',7);
-    plate(g,-4.34,-16.34,-4.06,-11.2,.011,'#d4ae45',7);
-    plate(g,1.2,-13.6,8.4,-13.32,.011,'#d4ae45',7);
+    // Yellow tactile guidance from the Exit 1 mouth across the west public concourse to Fare Gate 1.
+    plate(g,left+.04,exit1Z-.14,-4.06,exit1Z+.14,.011,'#d4ae45',7);
+    plate(g,-4.34,exit1Z+.14,-4.06,-13.32,.011,'#d4ae45',7);
+    plate(g,-4.34,-13.6,8.4,-13.32,.011,'#d4ae45',7);
+    plate(g,gateX-.14,-13.32,gateX+.14,boundaryZ-1.05,.011,'#d4ae45',7);
+    plate(g,gateX-.60,boundaryZ-1.05,gateX+.60,boundaryZ-.62,.013,'#d9b347',7);
     // Modeled Restroom (WC) frontage near Fare Gate 2 on the east public concourse (per HURC B1 diagram).
     {
       const wz0=27.8, wz1=32.4, wx=right-.06;
@@ -1099,7 +1093,7 @@
       walkRegions,canWalk,navPoints,exitStops,home,publicViews,
       // Used only as a simulated wayfinding cue; actual geometry stays untouched.
       exit1Inward:{mouthX:left+.34,turn:{x:-8.5,z:-10.5},clearX:left+4.2},
-      b1MapLandmarks:{lotus:{x:0,z:cz},gates:{x:gateX,z:paidInterior.minZ},b2Stairs:{x:7.5,z:19.0}},
+      b1MapLandmarks:{lift:{x:left+.4,z:mouths[0].b+1.49},lotus:{x:0,z:cz},gates:{x:gateX,z:paidInterior.minZ},b2Stairs:{x:7.5,z:19.0}},
       paidInterior, fare:{publicGate,paidGate,firstPaid,lotusStop,lookBack,b2Entry},
       branchAt:p=>mouths.find(m=>m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,
       gateObservationArea:{minX:-4.25,maxX:3.5,minZ:boundaryZ-3.25,maxZ:boundaryZ+3.4},
