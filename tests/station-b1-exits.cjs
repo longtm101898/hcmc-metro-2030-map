@@ -177,14 +177,16 @@ test('a diagonal step at the north wall beside Exit 1 slides along it', {timeout
   // The same diagonal keeps sliding along the wall to the stair foot.
   for(let i=0; i<40 && await branch(page)!=='1'; i++) await page.keyboard.press('w');
   assert.equal(await branch(page),'1');
-  // At the foot, a step blocked by the skewed side of the flight slides along the flight instead of sticking.
+  // The flight's bay side is open floor, so the skewed edge left to slide on is its foot:
+  // sidestep out past the bay side, turn back and walk diagonally into the foot line.
   await page.locator('#b1-map-routes [data-b1-exit-walk="1"]').click();
   await page.locator('#view-canvas').focus();
-  for(const key of ['a','a','a','ArrowLeft','ArrowLeft']) await page.keyboard.press(key);
+  for(const key of [...Array(7).fill('a'),'ArrowRight','ArrowRight']) await page.keyboard.press(key);
+  assert.equal(await branch(page),'','the open floor beside the flight is outside the Exit 1 foot');
   const inside = [];
-  for(let i=0;i<5;i++){ await page.keyboard.press('w'); inside.push(await pose(page)); }
+  for(let i=0;i<7;i++){ await page.keyboard.press('w'); inside.push(await pose(page)); }
   assert.equal(new Set(inside).size, inside.length);
-  assert.notEqual(inside[1].match(/translate\((\S+) /)[1], inside[4].match(/translate\((\S+) /)[1], 'the walker is carried along the skewed flight');
+  assert.notEqual(inside[4].match(/translate\((\S+) /)[1], inside[6].match(/translate\((\S+) /)[1], 'the walker is carried along the skewed flight');
   assert.equal(await branch(page),'1');
   assert.deepEqual(errors, []);
 });
