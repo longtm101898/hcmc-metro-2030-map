@@ -1097,11 +1097,20 @@
     {
       const x=westBlock.x, z1=near+3.2, z0=z1-2.30, zm=(z0+z1)*.5;
       const wallFace=(y,a,Y,b,d,tone,mat=3)=>{g.yz(y,a,Y,b,x-d,tone);last(g,mat);};
-      wallFace(0,near,low,westBlock.z,0,'#cfc9bd',2);
-      wallFace(0,near,.125,westBlock.z,.006,'#737f7b');
+      // Wall bays stop either side of the lift surround, so the painter-ordered
+      // fallback renderer never draws a wall bay over the doors or the cabinet.
+      for(const [a,b] of [[near,z0-.74],[z1+.12,westBlock.z]])for(let z=a;z<b-.01;z+=2.25){
+        const zz=Math.min(b,z+2.25);
+        wallFace(.125,z,low,zz,0,'#cfc9bd',2);
+        wallFace(0,z,.125,zz,0,'#737f7b');
+      }
       facade(g,x,0,right,low,westBlock.z,'#cfc9bd',2);
       facade(g,x,0,right,.125,westBlock.z+.006,'#737f7b',3);
-      wallFace(0,z0-.12,low,z1+.12,.008,'#aab3b1');
+      // The surround is cut to the footprint of each fixture drawn on it, for the same reason.
+      for(const [a,b] of [[z0-.74,z0-.12],[z0-.12,z0+.515],[z0+.515,z1-.515],[z1-.515,z1+.12]]){
+        wallFace(0,a,2.30,b,0,'#aab3b1');
+        wallFace(2.30,a,low,b,0,'#aab3b1');
+      }
       wallFace(.04,z0,2.86,z0+.50,.012,'#8ab0b655',4);
       wallFace(.04,z1-.50,2.86,z1,.012,'#8ab0b655',4);
       for(const z of [z0,z0+.50,z1-.50,z1])wallFace(.04,z-.03,2.86,z+.03,.02,'#c9d0cd');
@@ -1110,7 +1119,7 @@
       wallFace(.70,zm-.36,1.92,zm-.15,.024,'#2f3b3e',4);
       wallFace(.70,zm+.15,1.92,zm+.36,.024,'#2f3b3e',4);
       wallFace(.98,z0+.27,1.30,z0+.40,.03,'#39464a',6);
-      wallFace(2.30,z0,2.86,z1,.018,'#164488',2);
+      for(const [a,b] of [[z0,z0+.515],[z0+.515,z1-.515],[z1-.515,z1]])wallFace(2.30,a,2.86,b,.018,'#164488',2);
       // Red fire cabinet on the far side of the doors (photos 99, 245).
       wallFace(.30,z0-.62,1.85,z0-.20,.03,'#b5352c',2);
       g.sign(x-.035,2.58,zm,'Thang máy · EV1',.19,{bg:'#164488',color:'#f4f6f0',secondary:'Elevator · Lối ra 1',
