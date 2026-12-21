@@ -169,6 +169,16 @@ test('a diagonal step at the west end wall beside Exit 1 slides along it', {time
   assert.equal(new Set(seen).size, seen.length, 'each step keeps moving along the wall');
   assert.equal(new Set(seen.slice(-4).map(p => p.match(/translate\(\S+ (\S+)\)/)[1])).size, 1, 'the wall still stops the walker');
   assert.equal(await branch(page),'');
+
+  // A shallow diagonal past the mouth jamb slides to the opening and then enters the branch.
+  await page.locator('#b1-map-routes [data-b1-exit-walk="1"]').click();
+  await page.waitForFunction(() => document.querySelector('#station-app').dataset.b1Branch === '1');
+  await page.locator('#b1-route-inward').click();
+  await page.locator('#view-canvas').focus();
+  for(const key of [...Array(9).fill('w'),...Array(5).fill('a'),...Array(11).fill('ArrowRight')]) await page.keyboard.press(key);
+  assert.equal(await branch(page),'');
+  for(let i=0; i<12 && await branch(page)!=='1'; i++) await page.keyboard.press('w');
+  assert.equal(await branch(page),'1');
   assert.deepEqual(errors, []);
 });
 
