@@ -266,7 +266,7 @@
     const exit1X=exit1End.minX+.49*exit1Span/skC;
     const exit1Z=mouths[0].a+exit1End.maxX-exit1X;
     // Service block in the south-west corner; the hall is the L around it.
-    const westBlock={x:-8.4,z:near+8.6};
+    const westBlock={x:-8.4,z:near+7.2};
     const walkRegions=[
       {minX:left+.18,maxX:westBlock.x-.23,minZ:near+.23,maxZ:far-.23},
       {minX:left+.18,maxX:right-.18,minZ:westBlock.z+.23,maxZ:far-.23}
@@ -275,7 +275,7 @@
     const navPoints=[];
     // This simulated point minimizes exposure to lightwell columns, and
     // stays the physical reset and optical scene origin.
-    const home={x:-4.55,y:1.64,z:-14.6,yaw:.145,pitch:.012,fov:1.03,horizontalFov:1.42,centerY:.49};
+    const home={x:-4.55,y:1.64,z:-17.6,yaw:.145,pitch:.012,fov:1.03,horizontalFov:1.42,centerY:.49};
     // Same mesh, separate eye-level photographs to compare. These poses do
     // not name a route, move the walker or change the simulated fare side.
     const publicViews={
@@ -291,6 +291,7 @@
     for (const x of [left,right]) {
       for(let z=near,i=0;z<far;z+=2.25,i++) {
         const zz=Math.min(far,z+2.25);
+        if(x>westBlock.x&&zz<=westBlock.z)continue;
         let pieces=[[z,zz]];
         for(const m of mouths){
           if(!m.end&&m.side===Math.sign(x))pieces=pieces.flatMap(([a,b])=>m.b<=a||m.a>=b?[[a,b]]:
@@ -437,7 +438,8 @@
     // the exit sign (photos 95, 245, 216). Extent is illustrative.
     plate(g,exit1End.minX+.15,near+.12,exit1End.maxX-.6,near+2.1,low-.062,'#f0cf2e',5,{cpuLayer:.2});
     // The west end wall is left open at the Exit 1 mouth.
-    for(const [x0,x1] of [[left,exit1End.minX],[exit1End.maxX,right]]){
+    // It stops at the service block, which hides the rest.
+    for(const [x0,x1] of [[left,exit1End.minX],[exit1End.maxX,westBlock.x]]){
       facade(g,x0,0,x1,low,near,'#a1aaa8');
       // Subtle flush cladding panels on the west near wall matching the real B1 public concourse.
       for(let x=x0,i=0;x<x1;x+=2.16,i++){
@@ -461,6 +463,7 @@
     }
     for(const z of [near+4.3,near+10.6,cz+9.5,cz+16.7,cz+25.5]) {
       for(const x of [-11.65,11.65]) {
+        if(x>westBlock.x&&z<westBlock.z)continue;
         const n=faces.length;standingColumn(x,z,.51,z<25.5||z>26.2);
         for(let j=n;j<faces.length;j++){
           faces[j].mat=3;
@@ -1096,7 +1099,7 @@
     // Form follows the station's glass-and-stainless lifts; dimensions are illustrative.
     {
       const x=westBlock.x, z1=near+3.2, z0=z1-2.30, zm=(z0+z1)*.5;
-      const wallFace=(y,a,Y,b,d,tone,mat=3)=>{g.yz(y,a,Y,b,x-d,tone);last(g,mat);};
+      const wallFace=(y,a,Y,b,d,tone,mat=3)=>{g.yz(y,a,Y,b,x-d,tone);last(g,mat,d?{depthBias:-.05-d*3}:undefined);};
       // Wall bays stop either side of the lift surround, so the painter-ordered
       // fallback renderer never draws a wall bay over the doors or the cabinet.
       for(const [a,b] of [[near,z0-.74],[z1+.12,westBlock.z]])for(let z=a;z<b-.01;z+=2.25){
@@ -1104,26 +1107,29 @@
         wallFace(.125,z,low,zz,0,'#cfc9bd',2);
         wallFace(0,z,.125,zz,0,'#737f7b');
       }
-      facade(g,x,0,right,low,westBlock.z,'#cfc9bd',2);
-      facade(g,x,0,right,.125,westBlock.z+.006,'#737f7b',3);
-      // The surround is cut to the footprint of each fixture drawn on it, for the same reason.
-      for(const [a,b] of [[z0-.74,z0-.12],[z0-.12,z0+.515],[z0+.515,z1-.515],[z1-.515,z1+.12]]){
-        wallFace(0,a,2.30,b,0,'#aab3b1');
-        wallFace(2.30,a,low,b,0,'#aab3b1');
+      for(let u=x;u<right-.01;u+=2.25){
+        const uu=Math.min(right,u+2.25);
+        facade(g,u,.125,uu,low,westBlock.z,'#cfc9bd',2);
+        facade(g,u,0,uu,.125,westBlock.z,'#737f7b',3);
       }
-      wallFace(.04,z0,2.86,z0+.50,.012,'#8ab0b655',4);
-      wallFace(.04,z1-.50,2.86,z1,.012,'#8ab0b655',4);
-      for(const z of [z0,z0+.50,z1-.50,z1])wallFace(.04,z-.03,2.86,z+.03,.02,'#c9d0cd');
-      wallFace(.04,z0+.53,2.24,z1-.53,.016,'#a6aeac');
-      wallFace(.04,zm-.016,2.24,zm+.016,.024,'#384447');
-      wallFace(.70,zm-.36,1.92,zm-.15,.024,'#2f3b3e',4);
-      wallFace(.70,zm+.15,1.92,zm+.36,.024,'#2f3b3e',4);
-      wallFace(.98,z0+.27,1.30,z0+.40,.03,'#39464a',6);
-      for(const [a,b] of [[z0,z0+.515],[z0+.515,z1-.515],[z1-.515,z1]])wallFace(2.30,a,2.86,b,.018,'#164488',2);
-      // Red fire cabinet on the far side of the doors (photos 99, 245).
-      wallFace(.30,z0-.62,1.85,z0-.20,.03,'#b5352c',2);
+      // The surround and everything on it share one grid of cells, so each fixture
+      // cell sits exactly over the cell behind it and a small bias orders them
+      // from any angle.
+      const parts=[[0,z0-.74,low,z1+.12,0,'#aab3b1',3],
+        [.04,z0,2.86,z0+.50,.012,'#8ab0b655',4],[.04,z1-.50,2.86,z1,.012,'#8ab0b655',4],
+        ...[z0,z0+.50,z1-.50,z1].map(z=>[.04,z-.03,2.86,z+.03,.02,'#c9d0cd',3]),
+        [.04,z0+.53,2.24,z1-.53,.016,'#a6aeac',3],[.04,zm-.016,2.24,zm+.016,.024,'#384447',3],
+        [.70,zm-.36,1.92,zm-.15,.024,'#2f3b3e',4],[.70,zm+.15,1.92,zm+.36,.024,'#2f3b3e',4],
+        [.98,z0+.27,1.30,z0+.40,.03,'#39464a',6],[2.30,z0,2.86,z1,.018,'#164488',2],
+        // Red fire cabinet on the far side of the doors (photos 99, 245).
+        [.30,z0-.62,1.85,z0-.20,.03,'#b5352c',2]];
+      const cuts=k=>[...new Set(parts.flatMap(q=>[q[k],q[k+2]]).map(v=>+v.toFixed(3)))].sort((a,b)=>a-b);
+      const ys=cuts(0), zs=cuts(1);
+      for(const [y,a,Y,b,d,tone,mat] of parts)for(let i=1;i<ys.length;i++)for(let j=1;j<zs.length;j++){
+        if(ys[i-1]>=y-.001&&ys[i]<=Y+.001&&zs[j-1]>=a-.001&&zs[j]<=b+.001)wallFace(ys[i-1],zs[j-1],ys[i],zs[j],d,tone,mat);
+      }
       g.sign(x-.035,2.58,zm,'Thang máy · EV1',.19,{bg:'#164488',color:'#f4f6f0',secondary:'Elevator · Lối ra 1',
-        width:1.95,height:.42,yaw:Math.PI/2,frontOnly:true,maxPx:16});
+        width:1.95,height:.42,yaw:Math.PI/2,frontOnly:true,maxPx:16,minPx:4,depthBias:-.3});
       // Yellow hanging board seen on the walk in from Gate 1 (photos 245, 216).
       overheadSign(g,x-2.4,2.78,z1+1.5,'← Thang máy',.20,'Elevator',{top:low,span:.9,bg:'#ecce43',color:'#25261c',
         width:1.80,height:.42,yaw:Math.PI,frontOnly:true,maxPx:16,minPx:4});
@@ -1226,9 +1232,9 @@
       obstacles.push({minX:wx-.12,maxX:wx+.62,minZ:wz0-.12,maxZ:wz1+.12});
     }
     // Paired yellow + blue HURC overhead corridor sign along the west public concourse (per baodautu-corridor.jpg).
-    overheadSign(g,-9.2,2.78,-14.6,'← Lối ra 1 · Công viên 23/9',.20,'Exit 1 · 23/9 Park',{top:low,span:1.4,
+    overheadSign(g,-7.6,2.78,-11.0,'← Lối ra 1 · Công viên 23/9',.20,'Exit 1 · 23/9 Park',{top:low,span:1.4,
       bg:'#edd247',color:'#1b2220',width:2.85,height:.46,maxPx:18,yaw:-Math.PI*.35});
-    overheadSign(g,-6.85,2.78,-13.45,'↑ L1 Tuyến 1',.20,'Line 1 · Cổng soát vé 1',{top:low,span:.95,
+    overheadSign(g,-5.3,2.78,-10.0,'↑ L1 Tuyến 1',.20,'Line 1 · Cổng soát vé 1',{top:low,span:.95,
       bg:'#14438e',color:'#f6f8f4',width:1.95,height:.46,maxPx:18,yaw:-Math.PI*.35});
     // Overhead wayfinding cue in the east public gallery pointing toward Exits 2, 3 and 6.
     overheadSign(g,-1.5,2.82,31.5,'← Lối ra 2, 3 · Chợ Bến Thành',.20,'Exit 2, 3 · Lối ra 6 → Hàm Nghi',{top:low,span:1.5,
