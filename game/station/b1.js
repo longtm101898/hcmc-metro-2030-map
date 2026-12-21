@@ -53,7 +53,7 @@
     // The north public corridor is about one column bay wide between its wall and
     // the Fare Gate 1 line, close to the width of the gate bank itself (MetroVN/UTH
     // B1F plan; photos 411 and 246). northBay widens that side only; illustrative.
-    const W=15.2, northBay=2.5, low=4.06, left=-W-northBay, right=W, near=-29.4, far=42.5;
+    const W=15.2, northBay=2.5, low=4.06, left=-W-northBay, right=W, near=-31.2, far=42.5;
     const cz=10.5, R=10.65;
     const circle=(r,a,y)=>[r*Math.sin(a),y,cz+r*Math.cos(a)];
     const sections=48;
@@ -241,7 +241,7 @@
     // the west end of the north public corridor, in the north-west corner, so its
     // foot faces a walker coming from Fare Gate 1 with no turn into a side wall
     // (MetroVN/UTH B1F plan, grid 6; photo 411 sees it straight down the corridor
-    // from Gate 1, photo 216 from close by). The flight is skewed about 30° north
+    // from Gate 1, photo 245 from close by). The flight is skewed about 30° north
     // of the corridor axis, as on that plan; the angle is illustrative. Lift EV1 faces it from the
     // south wall of the west hall, on the left as approached (B1F plan, photos 245 and 99).
     // Exits 2 & 3 on the north-east gallery past the lotus; Exit 6 at the far east/Hàm Nghi end.
@@ -257,7 +257,10 @@
     // branch is also swung about its north jamb, which widens its opening in
     // the end wall and leaves a wedge of hall floor in front of the foot.
     const exit1Skew=Math.PI/6, skC=Math.cos(exit1Skew), skS=Math.sin(exit1Skew), exit1Span=mouths[0].b-mouths[0].a;
-    const exit1End={minX:left+.20,maxX:left+.20+exit1Span/skC};
+    // The escalator does not stand against the north wall: a recess about as wide as the
+    // escalator lies between them (B1F plan, grid 6; Tuổi Trẻ photograph, photo 245).
+    const exit1Recess=1.5;
+    const exit1End={minX:left+.20+exit1Recess,maxX:left+.20+exit1Recess+exit1Span/skC};
     mouths[0].end=exit1End;
     const skew=([x,y,z],k=1)=>{const u=x-exit1End.minX,d=z-near;return [exit1End.minX+u*skC+k*d*skS,y,near-k*u*skS+d*skC];};
     const stairEnd=([x,y,z])=>skew([exit1End.minX+exit1Span-(z-mouths[0].a),y,near+x-mouths[0].wall]);
@@ -265,9 +268,12 @@
     const stairLocal=p=>{const [x,,z]=skew([p.x,0,p.z],-1);return {x,z};};
     const exit1X=exit1End.minX+.49*exit1Span/skC;
     const exit1Z=mouths[0].a+exit1End.maxX-exit1X;
-    const tactileX=-10.4;
+    const tactileX=-8.9;
+    // The directory column is the next one of the hall's row, one bay west of its neighbour,
+    // so it stands well clear of the stair foot (B1F plan, grid 6; photo 245).
+    const directoryZ=-27.6;
     // Depth of hall floor in front of the stair foot that counts as standing at Exit 1.
-    // It reaches the north wall, so the corner beside the escalator counts too.
+    // It spans the foot only: the recess corner beside the escalator is not Exit 1.
     const exit1Apron=3.0;
     // Hall floor just in front of the middle of the fixed flight.
     const exit1Stair=(([x,,z])=>({x,z}))(stairEnd([left-.46,0,mouths[0].a+exit1Span/2-.77]));
@@ -276,14 +282,17 @@
     // south of the flight that ends in a wall with a double door (B1F plan, grid 5-6;
     // photos 245, 99). The strip from the stair foot to the block's east end is
     // longer than it is wide, as on that plan; depths are illustrative.
-    const westBlock={x:-8.4,z:-18.4};
+    const westBlock={x:-6.9,z:-18.4};
     const westBay={x:exit1End.maxX,z:near-6};
-    // Bay-side edge of the Exit 1 flight at a depth behind the foot line; R is its foot corner
-    // and E the point where that edge meets the bay's end wall.
+    // Bay-side edge of the Exit 1 flight at a depth behind the foot line; foot1 is its foot corner.
     const side1=depth=>skew([exit1End.minX+exit1Span,0,near-depth]);
     const foot1=side1(0);
-    westBay.zDepth=(foot1[2]-westBay.z)/skC;
-    const bayEnd1=side1(westBay.zDepth);
+    // A wedge-shaped plant room fills the angle between the flight and the bay. Its stone east
+    // face stands a little behind the foot line and its south face is the bay's north wall
+    // (B1F plan, grid 5-6; photos 95, 245). A short railing on a stone kerb closes the gap
+    // between the foot corner and that face (photo 95, Tuổi Trẻ photograph).
+    const room1=side1(.95/skC);
+    const rail1=[westBay.x-.06,0,foot1[2]-(westBay.x-.06-foot1[0])*skS/skC];
     const walkRegions=[
       {minX:left+.18,maxX:westBlock.x-.23,minZ:near+.23,maxZ:far-.23},
       {minX:westBay.x+.23,maxX:westBlock.x-.23,minZ:westBay.z+.23,maxZ:near+1},
@@ -366,35 +375,40 @@
       }
       for(let i=n0;i<navPoints.length;i++)navPoints[i]=turn(navPoints[i]);
       exitStops[branch.number]={...turn(exitStops[branch.number]),yaw:Math.PI+exit1Skew};
-      // Wedge between the end-wall line and the skewed foot, and the floor that runs on
-      // beside the fixed flight into the west bay. Nothing stands between the foot and
-      // the bay but the flight's low stone cheek and handrail (photos 216, 245, 95).
-      // How far the floor runs back beside the flight is illustrative.
+      // Wedge of hall floor between the end-wall line and the skewed foot, carried on to the
+      // plant room's east face. The foot itself has no wall on the bay side, so the floor and
+      // the tactile line run along it to the lift (photos 245, 95).
       const A=[exit1End.minX,near],B=[exit1End.maxX,near];
       const tri=y=>[[A[0],y,A[1]],[B[0],y,B[1]],[foot1[0],y,foot1[2]]];
-      const open=y=>[B,[foot1[0],foot1[2]],[bayEnd1[0],bayEnd1[2]],[B[0],westBay.z]].map(([x,z])=>[x,y,z]);
+      const gap=y=>[B,[foot1[0],foot1[2]],[room1[0],room1[2]],[B[0],room1[2]]].map(([x,z])=>[x,y,z]);
       poly(g,tri(0),'#aca9a0',1,{layer:-1});
       poly(g,tri(low),'#d6d5cc',12);
-      poly(g,open(0),'#aca9a0',1,{layer:-1});
-      poly(g,open(low),'#c6c7c0',2,{cpuLayer:-.6});
+      poly(g,gap(0),'#aca9a0',1,{layer:-1});
+      poly(g,gap(low),'#c6c7c0',2,{cpuLayer:-.6});
       const T=side1(branch.dmax);
-      poly(g,[[foot1[0],branch.H,foot1[2]],[T[0],branch.H,T[2]],[T[0],low,T[2]],[foot1[0],low,foot1[2]]],'#a4aba4');
-      poly(g,[[T[0],.125,T[2]],[bayEnd1[0],.125,bayEnd1[2]],[bayEnd1[0],low,bayEnd1[2]],[T[0],low,T[2]]],'#d1d0c8',2);
-      poly(g,[[T[0],0,T[2]],[bayEnd1[0],0,bayEnd1[2]],[bayEnd1[0],.125,bayEnd1[2]],[T[0],.125,T[2]]],'#737f7b',3);
-      // Walkable strip beside the cheek, in the stair's own frame so steps slide along it.
+      poly(g,[[foot1[0],branch.H,foot1[2]],[room1[0],branch.H,room1[2]],[room1[0],low,room1[2]],[foot1[0],low,foot1[2]]],'#a4aba4');
+      poly(g,[[room1[0],.125,room1[2]],[T[0],.125,T[2]],[T[0],low,T[2]],[room1[0],low,room1[2]]],'#d1d0c8',2);
+      poly(g,[[room1[0],0,room1[2]],[T[0],0,T[2]],[T[0],.125,T[2]],[room1[0],.125,room1[2]]],'#737f7b',3);
+      // East face of the plant room, with the notice posted on it (photo 95).
+      facade(g,room1[0],.125,B[0],low,room1[2],'#d3cdc1');
+      facade(g,room1[0],0,B[0],.125,room1[2],'#737f7b',3);
       {
-        const x0=exit1End.minX+exit1Span+.23,x1=x0+3.1,z0=near-(westBay.zDepth+.4),z1=near+exit1Span*skS/skC;
-        // The second rectangle joins it to the floor in front of the foot, short of the cheek.
-        for(const [a,b,c,d] of [[x0,x1,z0,z1],[x0-.6,x0+.1,near-.25,z1]])
-          walkRegions.push({minX:a,maxX:b,minZ:c,maxZ:d,local:stairLocal,axis:{x:skS,z:skC},
-            // The map outline stops at the bay's end wall, as the walker does.
-            corners:[[a,c],[b,c],[b,d],[a,d]].map(([x,z])=>{const q=skew([x,0,z]);return {x:q[0],z:q[2]};})
-              .flatMap((p,i,all)=>{
-                const q=all[(i+1)%all.length],wall=westBay.z,out=[];
-                if(p.z>=wall)out.push(p);
-                if((p.z>=wall)!==(q.z>=wall)){const t=(wall-p.z)/(q.z-p.z);out.push({x:p.x+(q.x-p.x)*t,z:wall});}
-                return out;
-              })});
+        // A front-only sign, so the painter-ordered fallback never shows it through the room from the bay.
+        g.sign((room1[0]+B[0])/2+.25,1.50,room1[2]+.014,'\u00a0',.2,{bg:'#e3c463',width:.52,height:.74,yaw:Math.PI,frontOnly:true,minPx:0});
+      }
+      // Railing on its kerb, along the foot line from the flight's corner.
+      {
+        const steel=['#a1a8a5','#7b8886','#d6d9d0'],at=(t,y)=>[foot1[0]+(rail1[0]-foot1[0])*t,y,foot1[2]+(rail1[2]-foot1[2])*t];
+        rod(g,at(0,.28),at(1,.28),.20,.28,['#a9a79e','#b9b7ae','#c6c4bb'],2);
+        for(const y of [.62,.98])rod(g,at(.03,y),at(.97,y),.045,.04,steel,3);
+        for(const t of [.03,.5,.97]){const [x,,z]=at(t);box(g,x-.025,.28,z-.025,.05,.70,.05,steel,3);}
+      }
+      // Floor in front of that railing, in the stair's own frame so steps slide along it.
+      {
+        const a=exit1End.minX+exit1Span-.37,b=exit1End.minX+exit1Span+Math.hypot(rail1[0]-foot1[0],rail1[2]-foot1[2])-.17;
+        const c=near+.23,d=near+exit1Span*skS/skC;
+        walkRegions.push({minX:a,maxX:b,minZ:c,maxZ:d,local:stairLocal,axis:{x:skS,z:skC},
+          corners:[[a,c],[b,c],[b,d],[a,d]].map(([x,z])=>{const q=skew([x,0,z]);return {x:q[0],z:q[2]};})});
       }
     }
     function buildBranch(branch){
@@ -422,7 +436,7 @@
       };
       quad(0,H,span,low,0,'#a4aba4');
       const sideTone=['#d1d0c8','#d7d6cd','#cccac1','#d9d7cd'];
-      // Exit 1 has no wall on its fixed-flight side: the foot is open to the west bay (photos 216, 245, 95).
+      // Exit 1 has no wall on its fixed-flight side: the foot is open to the west bay (photos 245, 95).
       for(const u of number===1?[span]:[0,span]){
         skirt(u,0,0,.125,dmax,'#737f7b',3);
         for(let d0=0,j=0;d0<dmax;d0+=.76,j++)for(let y=.125,i=0;y<H;y+=.59,i++)
@@ -466,7 +480,7 @@
     // the yellow Exit 1 directory band; no other column stands there (B1F plan, photos 95, 245).
     // One sign per line keeps each texture near its own proportions.
     {
-      const x=-11.65,z=near+1.8+.53;
+      const x=-11.65,z=directoryZ+.53;
       let y=1.62+.70;
       for(const [text,size,height,secondary] of [['Lối ra 1',.20,.34,'Exit'],['Công viên 23/9',.115,.20],['Đ. Phạm Ngũ Lão',.115,.20],
         ['Đ. Lê Lai',.115,.20],['Buýt 28 · 69 · 155 · 156',.10,.20],['Đ. Trần Hưng Đạo',.115,.26]]){
@@ -475,17 +489,26 @@
       }
     }
     // The lit exit board throws a yellow glow on the ceiling in front of the stair foot
-    // (photos 95, 245, 216). Extent is illustrative. It paints with the ceiling in the
+    // (photos 95, 245). Extent is illustrative. It paints with the ceiling in the
     // painter-ordered fallback, so nearer columns and boards stay in front of it.
     plate(g,exit1End.minX+.15,near+.12,exit1End.maxX-.6,near+2.1,low-.062,'#eed759',5,{cpuLayer:-.35});
-    // Three white service doors in the north wall just east of the escalator (Tuổi Trẻ photograph).
+    // Three white service doors in the north wall starting at the corner of the recess beside the escalator (Tuổi Trẻ photograph).
     for(let i=0;i<3;i++){
-      const z0=near+.95+i*1.12;
+      const z0=near+.12+i*1.12;
       g.yz(.02,z0,2.10,z0+1.0,left+.014,'#e9ebe6');last(g,2,{depthBias:-1.2});
       g.yz(.98,z0+.80,1.12,z0+.86,left+.022,'#59636a');last(g,3,{depthBias:-1.8});
     }
     // The west end wall is open at the Exit 1 stair foot and, south of it, at the bay.
-    facade(g,left,0,exit1End.minX,low,near,'#a1aaa8');
+    // Recess between the north wall and the escalator, closed by a granite-clad wall just
+    // behind the foot line (B1F plan; Tuổi Trẻ photograph). Its depth is illustrative.
+    {
+      const d=.35,x1=exit1End.minX-d*skS/skC,z=near-d;
+      poly(g,[[left,0,near],[exit1End.minX,0,near],[x1,0,z],[left,0,z]],'#aca9a0',1,{layer:-1});
+      poly(g,[[left,low,near],[exit1End.minX,low,near],[x1,low,z],[left,low,z]],'#d6d5cc',12);
+      g.yz(0,z,low,near,left,'#dcd8cf');last(g,2);
+      for(let u=left,i=0;u<x1-.01;u+=.62,i++)for(let y=0,j=0;y<low;y+=1.02,j++)
+        facade(g,u,y,Math.min(x1,u+.61),Math.min(low,y+1.01),z,['#a3a6a2','#9b9e9a','#a9aca8'][(i+j*2)%3],2);
+    }
     {
       const {x:x0,z}=westBay,x1=westBlock.x;
       for(let u=x0;u<x1-.01;u+=1.28)for(let v=z;v<near-.01;v+=1.28){
@@ -493,8 +516,14 @@
         plate(g,u,v,uu,vv,0,warmTile[Math.abs(Math.round(u/1.28)*3+Math.round(v/1.28)*7)%warmTile.length],1,{layer:-1});
         plate(g,u,v,uu,vv,low,'#c6c7c0',2,{cpuLayer:-.6});
       }
+      // North wall of the bay: the south face of the plant room beside the flight (B1F plan, photo 245).
+      for(let v=z;v<room1[2]-.01;v+=2.25){
+        const vv=Math.min(room1[2],v+2.25);
+        g.yz(.125,v,low,vv,x0,'#cfc9bd');last(g,2);
+        g.yz(0,v,.125,vv,x0,'#737f7b');last(g,3);
+      }
       // End wall in stone cladding with a white double door (photos 245, 99).
-      const door=x0+1.75,panels=[[bayEnd1[0],door-.98],[door+.98,x1]];
+      const door=x0+1.75,panels=[[x0,door-.98],[door+.98,x1]];
       for(const [a,b] of panels){
         facade(g,a,.125,b,low,z,'#d3cdc1');
         facade(g,a,0,b,.125,z,'#737f7b',3);
@@ -516,7 +545,7 @@
     for(const x of [-6.46,-3.12,3.07,6.40]){
       box(g,x,0,far-.23,.154,low,.22,['#a4a8a5','#909793','#c3c7bf'],3);
     }
-    for(const z of [near+1.8,near+8.1,near+14.4,cz+9.5,cz+16.7,cz+25.5]) {
+    for(const z of [directoryZ,-21.3,-15.0,cz+9.5,cz+16.7,cz+25.5]) {
       for(const x of [-11.65,11.65]) {
         if(x>westBlock.x&&z<westBlock.z)continue;
         const n=faces.length;standingColumn(x,z,.51,z<25.5||z>26.2);
@@ -1152,7 +1181,7 @@
     // rooms fill its south-west corner, leaving a strip in front of the Exit 1
     // stair foot and a passage south beside the paid area. Lift EV1 is set in the
     // north face of that block, across the strip from the stair foot and so on the
-    // left of a walker coming from Gate 1 (plan grid 6-7; photos 245, 99, 216).
+    // left of a walker coming from Gate 1 (plan grid 6-7; photos 245, 99).
     // Form follows the station's glass-and-stainless lifts; dimensions are illustrative.
     {
       const x=westBlock.x, z1=near-1.85, z0=z1-2.30, zm=(z0+z1)*.5;
@@ -1193,10 +1222,8 @@
         const pz=near-1.15;
         box(g,x-.35,0,pz,.70,low,.70,['#d3cdc1','#c6c0b4','#ddd8cd'],2);
         obstacles.push({minX:x-.35-.17,maxX:x,minZ:pz-.17,maxZ:pz+.70+.17});
-        // The bay's end wall also closes the strip of floor beside the Exit 1 flight.
-        obstacles.push({minX:left-2,maxX:westBay.x+.4,minZ:westBay.z-5,maxZ:westBay.z+.23});
       }
-      // Yellow hanging board seen on the walk in from Gate 1 (photos 245, 216).
+      // Yellow hanging board seen on the walk in from Gate 1 (photo 245).
       overheadSign(g,x-2.1,2.78,near+.9,'← Thang máy',.20,'Elevator',{top:low,span:.9,bg:'#ecce43',color:'#25261c',
         width:1.80,height:.42,yaw:Math.PI,frontOnly:true,maxPx:16,minPx:4});
       // Warning pad at the doors, joined to the tactile line that passes them (photo 99).
@@ -1268,7 +1295,7 @@
         obstacles.push({minX:left,maxX:x+.74+.17,minZ:z-.17,maxZ:z+1.92+.17});
         contact.push([x+.37,z+.96,.5,1.0]);
       };
-      drinks(near+8.4,true);
+      drinks(-21.0,true);
       drinks(cz+gateX+2.6);
       // Waiting seats and a litter bin against the same wall, between Exit 1 and
       // Fare Gate 1 (photos 246, 309, 402).
@@ -1282,7 +1309,7 @@
         obstacles.push({minX:left,maxX:x+d+.17,minZ:z-.17,maxZ:z+w+.70+.17});
         contact.push([x+.30,z+w*.5,.4,w*.5]);
       };
-      seats(near+14.0);
+      seats(-15.4);
       seats(cz+gateX-7.4);
       const az0=mouths[2].b+1.25, az1=az0+1.9, ad=1.5, amid=(az0+az1)*.5;
       box(g,x,0,az0,ad,.12,az1-az0,['#b9c0bd','#9aa3a0','#d2d6d1'],3);

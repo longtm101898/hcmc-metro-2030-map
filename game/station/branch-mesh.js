@@ -198,7 +198,7 @@
       // no pier or number plaque in front of it (photos 95, 245).
       // The board hangs over the escalator and the right of the flight (photos 245, 95).
       overhead(escR-1.85,Math.min(h-.26,2.68),start+.38,'↑ Lối ra 1','Exit 1',3.50);
-      // Low stone cheek on the open bay side of the flight (photos 216, 95).
+      // Low stone cheek on the open bay side of the flight (photos 245, 95).
       face([[stairL-.03,.02,d-.25],[stairL-.03,.02,end],[stairL-.03,rise+.30,end],[stairL-.03,rise+.30,D],[stairL-.03,.30,d],[stairL-.03,.30,d-.25]],'#b9b7ae',2);
       combPlate(escL+.012,escR-.012,d-.29,d+.018);
       polishedStart(escL-.025,d+.027,D,rise,-1);

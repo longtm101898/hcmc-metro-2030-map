@@ -164,9 +164,10 @@ test('a diagonal step at the north wall beside Exit 1 slides along it', {timeout
   await page.locator('#b1-map-routes [data-b1-exit-walk="1"]').click();
   await page.waitForFunction(() => document.querySelector('#station-app').dataset.b1Branch === '1');
   await page.locator('#view-canvas').focus();
-  // The stair foot stands at the hall edge, so the solid wall beside it is the north wall:
-  // back out along the skewed flight, sidestep north, then turn to face that wall diagonally.
-  for(const key of [...Array(4).fill('s'),...Array(6).fill('d'),'ArrowRight']) await page.keyboard.press(key);
+  // The stair foot stands at the hall edge, so the solid wall beside it is the north wall,
+  // a recess's width beyond the escalator: back out along the skewed flight, sidestep north
+  // past that recess, then turn to face the wall diagonally.
+  for(const key of [...Array(4).fill('s'),...Array(10).fill('d'),'ArrowRight']) await page.keyboard.press(key);
   assert.equal(await branch(page),'');
   const seen = [];
   for(let i=0;i<8;i++){ await page.keyboard.press('w'); seen.push(await pose(page)); }
@@ -174,9 +175,13 @@ test('a diagonal step at the north wall beside Exit 1 slides along it', {timeout
   assert.equal(new Set(seen.slice(-4).map(p => p.match(/translate\((\S+) \S+\)/)[1])).size, 1, 'the wall still stops the walker');
   assert.equal(await branch(page),'');
 
-  // The same diagonal keeps sliding along the wall to the stair foot.
-  for(let i=0; i<40 && await branch(page)!=='1'; i++) await page.keyboard.press('w');
-  assert.equal(await branch(page),'1');
+  // The same diagonal slides on into the corner of the recess beside the escalator, which
+  // is not the Exit 1 foot.
+  for(let i=0; i<12; i++) await page.keyboard.press('w');
+  const corner = await pose(page);
+  await page.keyboard.press('w');
+  assert.equal(await pose(page), corner, 'the recess corner stops the walker');
+  assert.equal(await branch(page),'');
   // The flight's bay side is open floor, so the skewed edge left to slide on is its foot:
   // sidestep out past the bay side, turn back and walk diagonally into the foot line.
   await page.locator('#b1-map-routes [data-b1-exit-walk="1"]').click();
