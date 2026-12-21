@@ -182,12 +182,12 @@
   function paintInwardCue(zone,ready){
     if(!b1InwardCue)return;
     const t=zone.exit1Inward;
-    if(ready&&inwardExit1&&t&&(t.clearX!=null?pose.x>t.clearX:pose.z<t.clearZ))inwardExit1=false;
+    if(ready&&inwardExit1&&t&&(t.clearX!=null?pose.x>t.clearX:pose.z>t.clearZ))inwardExit1=false;
     const show=ready&&inwardExit1&&t&&b1Fare==='public'&&!b1OverviewOpen&&!guideBusy();
     b1InwardCue.hidden=!show;
     if(!show)return;
     let copy='Mô phỏng · Đi tiếp tới miệng hành lang';
-    if(pose.x>=t.mouthX-.94){
+    if(t.mouthZ!=null?pose.z>=t.mouthZ-.94:pose.x>=t.mouthX-.94){
       // Relative to the walker's view, not a compass bearing or an as-built arrow.
       const angle=normalizeAngle(Math.atan2(t.turn.x-pose.x,t.turn.z-pose.z)-pose.yaw);
       copy=Math.abs(angle)<.40?'Mô phỏng · Đi tiếp theo sảnh ngoài':

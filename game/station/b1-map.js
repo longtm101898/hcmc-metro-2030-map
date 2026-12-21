@@ -53,9 +53,10 @@
       // Fan clustered exit badges outward with short leader lines while
       // keeping anchor dots at the true projected branch stops.
       for(const side of [-1,1]){
-        const group=exits.filter(e=>e.side===side).sort((a,b)=>a.ay-b.ay);
-        const crowded=group.some((e,i)=>i>0&&Math.hypot(e.ax-group[i-1].ax,e.ay-group[i-1].ay)<minGap);
-        if(!crowded)continue;
+        const onSide=exits.filter(e=>e.side===side);
+        // An exit standing clear of the others keeps its badge on its own stop.
+        const group=onSide.filter(e=>onSide.some(o=>o!==e&&Math.hypot(e.ax-o.ax,e.ay-o.ay)<minGap)).sort((a,b)=>a.ay-b.ay);
+        if(!group.length)continue;
         const midY=group.reduce((s,e)=>s+e.ay,0)/group.length;
         const span=(group.length-1)*minGap;
         const topY=Math.max(exitRadius+5,Math.min(200-exitRadius-5-span,midY-span/2));

@@ -122,7 +122,7 @@ test('Exit 1 to Gate 1 walks through B1 instead of jumping in full motion', {tim
   assert.deepEqual(errors, []);
 });
 
-test('inward turn hands off the keyboard and shows a simulated cue before the rail', {timeout:45000}, async t => {
+test('walking in from Exit 1 hands off the keyboard and shows a simulated cue before the rail', {timeout:45000}, async t => {
   const {page, errors} = await open(t);
   const app = page.locator('#station-app'), cue = page.locator('#b1-inward-cue');
   await page.locator('#b1-map-routes [data-b1-exit-walk="1"]').click();
@@ -135,11 +135,14 @@ test('inward turn hands off the keyboard and shows a simulated cue before the ra
   assert.match(await cue.textContent(), /Mô phỏng.*miệng hành lang/);
   await page.keyboard.press('w');
   assert.notEqual(await pose(page),turned);
-  for(let i=0; i<24 && !(await cue.textContent()).includes('Rẽ trái'); i++) await page.keyboard.press('w');
-  assert.match(await cue.textContent(), /Rẽ trái theo sảnh ngoài/);
-  for(let i=0;i<3;i++) await page.keyboard.press('ArrowLeft');
+  // Exit 1 closes the end of the north corridor: walking straight in from the
+  // stair foot never asks for a turn, and the cue clears without one.
+  for(let i=0; i<24 && !(await cue.textContent()).includes('sảnh ngoài'); i++) await page.keyboard.press('w');
   assert.match(await cue.textContent(), /Đi tiếp theo sảnh ngoài/);
-  for(let i=0; i<24 && await cue.isVisible(); i++) await page.keyboard.press('w');
+  for(let i=0; i<24 && await cue.isVisible(); i++){
+    assert.doesNotMatch(await cue.textContent(), /Rẽ|Quay/);
+    await page.keyboard.press('w');
+  }
   assert.equal(await cue.isVisible(),false);
   assert.equal(await branch(page),'');
   assert.equal(await app.getAttribute('data-b1-fare'),'public');
