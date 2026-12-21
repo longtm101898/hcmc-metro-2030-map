@@ -37,7 +37,7 @@
         [zone.b1MapLandmarks.lotus,'Giếng trời',0,15],
         [zone.b1MapLandmarks.gates,'Cổng vé 1',38,-7],
         ...(zone.b1MapLandmarks.lift?[[zone.b1MapLandmarks.lift,'Thang máy',-42,-8]]:[]),
-        ...(zone.b1MapLandmarks.b2Stairs?[[zone.b1MapLandmarks.b2Stairs,'Xuống B2',15,-6]]:[]),
+        ...(zone.b1MapLandmarks.b2Stairs?[[zone.b1MapLandmarks.b2Stairs,'Xuống B2',33,3]]:[]),
       ];
       for(const [p,label,dx,dy] of landmarks){
         const [x,y]=project(p);

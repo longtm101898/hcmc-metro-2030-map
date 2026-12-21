@@ -1122,9 +1122,11 @@
       }
       overheadSign(g,scx,2.68,sz0+.2,'↓ Ke ga B2 · Tuyến 1',.21,'2 · đi Bến Xe Suối Tiên · 1',{top:low,span:1.5,
         bg:'#163d7a',width:2.75,height:.46,maxPx:19,yaw:0,frontOnly:true,layer:.4});
+      // Blank back, so the board is not just two rods from the lotus side.
+      g.sign(scx,2.68,sz0+.2,'\u00a0',.21,{bg:'#8d9396',width:2.75,height:.46,yaw:Math.PI,frontOnly:true,minPx:0,layer:.4});
       const half=([x,y,z])=>[sx0+sx1-x,y,sz0+sz1-z];
       for(const face of g.out.faces.slice(first))face.p=face.p.map(half);
-      for(const sign of g.out.signs.slice(firstSign)){[sign.x,sign.y,sign.z]=half([sign.x,sign.y,sign.z]);sign.yaw=Math.PI;}
+      for(const sign of g.out.signs.slice(firstSign)){[sign.x,sign.y,sign.z]=half([sign.x,sign.y,sign.z]);sign.yaw+=Math.PI;}
       obstacles.push({minX:sx0-.16,maxX:sx1+.16,minZ:sz0-.16,maxZ:sz1+.12});
     }
     descent(stairPit);
