@@ -1360,6 +1360,8 @@
       let top=-1e9,base=1e9,mx=0,mz=0;
       for(const q of face.p){top=Math.max(top,q[1]);base=Math.min(base,q[1]);mx+=q[0];mz+=q[2];}
       if(base>=low-.17&&top>low+.3&&Math.hypot(mx/face.p.length,mz/face.p.length-cz)<R+1)face.cpuLayer=-.8;
+      // Modules lying on the backing stay under the lower public-hall plates.
+      else if(base>=low-.03&&top<=low+.001)face.cpuLayer=-.55;
     }
     return {
       scene:g.out, floorY:0,
