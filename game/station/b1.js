@@ -1248,7 +1248,7 @@
 
     return {
       scene:g.out, floorY:0,
-      bounds:{minX:-35,maxX:32,minZ:near+.23,maxZ:far-.23},
+      bounds:{minX:-35,maxX:32,minZ:near-mouths[0].dmax-1,maxZ:far-.23},
       walkRegions,canWalk,navPoints,exitStops,home,publicViews,
       // Used only as a simulated wayfinding cue; actual geometry stays untouched.
       exit1Inward:{mouthZ:near+.34,turn:{x:exit1X,z:boundaryZ},clearZ:near+4.2},

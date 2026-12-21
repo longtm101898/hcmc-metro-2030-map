@@ -126,6 +126,12 @@ test('walking in from Exit 1 hands off the keyboard and shows a simulated cue be
   const {page, errors} = await open(t);
   const app = page.locator('#station-app'), cue = page.locator('#b1-inward-cue');
   await page.locator('#b1-map-routes [data-b1-exit-walk="1"]').click();
+  // Manual steps inside the end-wall branch stay in it rather than snapping to the hall.
+  await page.locator('#view-canvas').focus();
+  for(const key of ['s','s','w']){
+    await page.keyboard.press(key);
+    assert.equal(await branch(page),'1');
+  }
   const from = await pose(page);
   await page.locator('#b1-route-inward').press('Enter');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'view-canvas');
