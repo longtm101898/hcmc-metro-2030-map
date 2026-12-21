@@ -1111,12 +1111,12 @@
     // and a spur turns in to the gate bank (photos 246, 309, 402).
     {
       const zj=cz+gateX;
-      plate(g,exit1X-.14,near+.04,exit1X+.14,zj+4.0,.011,'#d4ae45',7);
+      plate(g,exit1X-.14,near+.24,exit1X+.14,zj+4.0,.011,'#d4ae45',7);
       // Mitre the corridor strip onto the skewed strip coming off the stairs.
       {
-        const px=.135*skC,pz=.135*skS,bx=.08*skS,bz=.08*skC;
+        const px=.135*skC,pz=.135*skS,bx=.01*skS,bz=.01*skC;
         poly(g,[[exit1X-px-bx,.0112,near+pz-bz],[exit1X+px-bx,.0112,near-pz-bz],
-          [exit1X+.14,.0112,near+.24],[exit1X-.14,.0112,near+.24]],'#d4ae45',7);
+          [exit1X+.14,.0112,near+.25],[exit1X-.14,.0112,near+.25]],'#d4ae45',7);
       }
       plate(g,exit1X-.30,zj-.30,exit1X+.30,zj+.30,.013,'#d9b347',7);
       plate(g,exit1X+.30,zj-.14,-paidEdgeX-1.44,zj+.14,.011,'#d4ae45',7);
