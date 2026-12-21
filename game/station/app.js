@@ -667,7 +667,9 @@
     const end={...CAMERA_DEFAULT,...p,yaw:heading};
     const passGate=()=>{
       animateTo({...pose,yaw:heading,pitch:.01},200,()=>{
-        animateTo(end,1070,done,true);
+        // Leaving, finish facing along the public corridor instead of the wall opposite the gate.
+        const turn=!enter&&Number.isFinite(fare.exitYaw);
+        animateTo(end,1070,turn?()=>{animateTo({...end,yaw:fare.exitYaw},320,done,true);render();}:done,true);
         render();
       },true);
       render();

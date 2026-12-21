@@ -69,6 +69,13 @@ h1{font-size:clamp(1.06rem,2.3vw,2.05rem);line-height:1.17;margin:2px 0 0;letter
   .foot{margin-top:4px;gap:5px}.foot p{margin-top:5px;font-size:.68rem}.foot summary{font-size:.67rem;min-width:90px}
 }
 @media(max-width:360px){.control-caption{display:none}.control-set{justify-content:space-evenly}}
+/* On the narrowest screens the scene is short: keep the title chip and view note small so they leave the gate signs visible. */
+@media(max-width:360px){
+  .zone-overlay{inset:6px 7px 0;gap:4px}.zone-heading{gap:3px}
+  .zone-stack{gap:6px;padding:3px 8px 3px 3px;border-radius:9px;background:#112022c9}
+  .zone-level{min-width:24px;min-height:20px;font-size:.66rem}.zone-title{font-size:.72rem}
+  .b1-gallery-note{padding:2px 6px;font-size:.64rem;line-height:1.15;background:#142022c4}
+}
 @media(max-height:620px) and (min-width:681px){.viewport{height:clamp(210px,calc(100dvh - 190px),420px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 

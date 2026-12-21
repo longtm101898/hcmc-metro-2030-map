@@ -234,7 +234,7 @@
     // Place names follow the yellow exit plaques photographed by Tuổi Trẻ (11/2026).
     const mouths=[
       {number:1,side:-1,a:-19.50,b:-14.90,dmax:10.40,H:3.42,kind:'escalator',place:'Công viên 23/9 · Phạm Ngũ Lão'},
-      {number:2,side:-1,a:20.50,b:24.30,dmax:10.84,H:3.23,kind:'corridor',place:'Lê Lai · Trương Định'},
+      {number:2,side:-1,a:28.00,b:31.80,dmax:10.84,H:3.23,kind:'corridor',place:'Lê Lai · Trương Định'},
       {number:3,side:-1,a:33.00,b:37.00,dmax:7.81,H:3.26,kind:'corner',place:'Chợ Bến Thành · Phan Chu Trinh'},
       {number:6,side:1,a:35.80,b:39.80,dmax:8.28,H:3.37,kind:'steps',place:'Lê Lai · Lê Lợi · Huỳnh Thúc Kháng'}
     ].map(m=>({...m,wall:m.side*W}));
@@ -1081,8 +1081,15 @@
       }
       for(const [ex0,ex1] of [[sx0+.08,stX0-.08],[stX1+.08,sx1-.08]]){
         poly(g,[[ex0,-.04,sz0+.08],[ex1,-.04,sz0+.08],[ex1,pitDepth+.25,sz1-.18],[ex0,pitDepth+.25,sz1-.18]],'#566163',3);
-        rod(g,[ex0+.06,.88,sz0+.08],[ex0+.06,pitDepth+1.15,sz1-.18],.06,.05,['#2c3336','#1d2326','#434b4e'],3);
-        rod(g,[ex1-.06,.88,sz0+.08],[ex1-.06,pitDepth+1.15,sz1-.18],.06,.05,['#2c3336','#1d2326','#434b4e'],3);
+        // Each handrail is split where it passes the slab, so the canvas fallback can
+        // paint the lower run before the floor and the upper run after it.
+        const y0=.88,y1=pitDepth+1.15,za=sz0+.08,zb=sz1-.18,zs=za+(zb-za)*(y0+.07)/(y0-y1);
+        for(const rx of [ex0+.06,ex1-.06]){
+          rod(g,[rx,y0,za],[rx,-.07,zs],.06,.05,['#2c3336','#1d2326','#434b4e'],3);
+          const low=g.out.faces.length;
+          rod(g,[rx,-.07,zs],[rx,y1,zb],.06,.05,['#2c3336','#1d2326','#434b4e'],3);
+          for(const face of g.out.faces.slice(low))face.layer=-3;
+        }
       }
       // In the canvas fallback, everything below the slab is painted before the
       // floor, so the shaft only shows through its own opening.
@@ -1163,7 +1170,7 @@
       // Used only as a simulated wayfinding cue; actual geometry stays untouched.
       exit1Inward:{mouthX:left+.34,turn:{x:-8.5,z:-10.5},clearX:left+4.2},
       b1MapLandmarks:{lift:{x:left+.4,z:mouths[0].b+1.49},lotus:{x:0,z:cz},gates:{x:-paidEdgeX,z:cz},b2Stairs:{x:7.5,z:19.0}},
-      paidInterior, fare:{publicGate,paidGate,firstPaid,lotusStop,lookBack,b2Entry},
+      paidInterior, fare:{publicGate,paidGate,firstPaid,lotusStop,lookBack,b2Entry,exitYaw:Math.PI},
       branchAt:p=>mouths.find(m=>m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,
       gateObservationArea:{minX:left,maxX:-paidEdgeX+3.01,minZ:cz+gateX-3.5,maxZ:cz+gateX+4.25},
       camera:home,
