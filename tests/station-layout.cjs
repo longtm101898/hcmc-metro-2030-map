@@ -1,0 +1,84 @@
+const assert = require('node:assert/strict');
+const { once } = require('node:events');
+const { readFile } = require('node:fs/promises');
+const { createServer } = require('node:http');
+const { extname, resolve, sep } = require('node:path');
+const { test, before, after } = require('node:test');
+const { chromium } = require('playwright');
+
+let server, browser, url;
+const base = resolve(__dirname, '..');
+before(async () => {
+  server = createServer(async (request, response) => {
+    try {
+      const path = new URL(request.url, 'http://localhost').pathname;
+      const file = resolve(base, '.' + (path === '/game/station' ? path + '.html' : path));
+      assert(file.startsWith(base + sep));
+      const body = await readFile(file);
+      response.writeHead(200, { 'Content-Type': {'.html':'text/html','.css':'text/css','.js':'text/javascript'}[extname(file)] || 'application/octet-stream' });
+      response.end(body);
+    } catch {
+      response.writeHead(404).end();
+    }
+  }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  url = `http://127.0.0.1:${server.address().port}/game/station`;
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_BIN || undefined,
+    args: ['--disable-webgl']
+  });
+});
+after(async () => {
+  await browser?.close();
+  if (server?.listening) await new Promise(resolve => server.close(resolve));
+});
+
+async function open(t, width, height) {
+  const mobile = width < 681;
+  const ctx = await browser.newContext({viewport:{width,height}, isMobile:mobile, hasTouch:mobile, reducedMotion:'reduce'});
+  t.after(() => ctx.close());
+  const page = await ctx.newPage(), errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url);
+  assert.equal(await page.locator('#station-app').getAttribute('data-scene'), '3d');
+  return {page, errors};
+}
+const box = (page, selector) => page.locator(selector).boundingBox();
+
+test('desktop keeps the scene, movement pad and route picker on one screen', {timeout:45000}, async t => {
+  const {page, errors} = await open(t, 1280, 800);
+  const scene = await box(page, '#view-canvas'), pad = await box(page, '.movement'), side = await box(page, '.station-side');
+  assert(side.x >= scene.x + scene.width, 'route column sits beside the scene');
+  for (const id of ['#b1-exit-route', '#b1-route-go', '#walk-forward', '#objective']) {
+    const b = await box(page, id);
+    assert(b.y >= 0 && b.y + b.height <= 800, id + ' is on the first screen');
+  }
+  await page.locator('#b1-map summary').click();
+  await page.locator('#b1-map-routes [data-b1-exit-walk="2"]').click();
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true);
+  assert.deepEqual(await box(page, '#view-canvas'), scene);
+  assert.deepEqual(await box(page, '.movement'), pad);
+  assert.equal(await page.locator('.movement-hint').isVisible(), true);
+  assert.equal((await page.locator('#reset-button').innerText()).trim(), 'Bắt đầu lại');
+  assert.deepEqual(errors, []);
+});
+
+test('phone shows every B1 view chip without sideways scrolling', {timeout:45000}, async t => {
+  const {page, errors} = await open(t, 390, 844);
+  const scene = await box(page, '#view-canvas');
+  const chips = page.locator('.b1-view-controls .b1-overview:visible');
+  const count = await chips.count();
+  assert(count >= 4);
+  for (let i = 0; i < count; i++) {
+    const b = await chips.nth(i).boundingBox();
+    assert(b.height >= 44);
+    assert(b.x >= scene.x && b.x + b.width <= scene.x + scene.width, 'chip ' + i + ' is inside the scene');
+    assert(b.y + b.height <= scene.y + scene.height);
+  }
+  assert.equal(await page.evaluate(() => { const s = document.getElementById('b1-public-view'); return s.scrollWidth <= s.clientWidth; }), true);
+  assert.equal(await page.locator('.movement-hint').isVisible(), false);
+  assert.equal(await page.locator('.mission-actions #ground-open').count(), 1);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.deepEqual(errors, []);
+});
