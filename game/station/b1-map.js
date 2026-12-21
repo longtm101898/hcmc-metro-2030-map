@@ -35,9 +35,9 @@
       layers.append(route);
       const landmarks=[
         [zone.b1MapLandmarks.lotus,'Giếng trời',0,15],
-        [zone.b1MapLandmarks.gates,'Cổng vé 1',46,4],
+        [zone.b1MapLandmarks.gates,'Cổng vé 1',38,-7],
         ...(zone.b1MapLandmarks.lift?[[zone.b1MapLandmarks.lift,'Thang máy',-42,-8]]:[]),
-        ...(zone.b1MapLandmarks.b2Stairs?[[zone.b1MapLandmarks.b2Stairs,'Xuống B2',15,-6]]:[]),
+        ...(zone.b1MapLandmarks.b2Stairs?[[zone.b1MapLandmarks.b2Stairs,'Xuống B2',33,3]]:[]),
       ];
       for(const [p,label,dx,dy] of landmarks){
         const [x,y]=project(p);
@@ -74,7 +74,7 @@
       for(const [label,x,y,anchor] of [
         ['↑ Hướng Hàm Nghi (Đông)',180,12,'middle'],
         ['↓ Công viên 23/9 (Tây)',180,196,'middle'],
-        ['← Chợ Bến Thành',8,98,'start'],
+        ['← Chợ Bến Thành',8,54,'start'],
       ]){
         const cue=shape('text',{x,y,class:'b1-map-label','text-anchor':anchor,opacity:'.72'});
         cue.textContent=label;layers.append(cue);

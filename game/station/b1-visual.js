@@ -5,7 +5,7 @@
 (() => {
   'use strict';
 
-  window.MetroStationB1Visual = ({g, poly, plate, facade, low, left, right, near, cz, R, boundaryZ}) => {
+  window.MetroStationB1Visual = ({g, poly, plate, facade, low, left, right, near, cz, R, boundaryZ, gateFrame, faceGate, infoBack}) => {
     const z0 = near + .07;
     // Stop at the open edge and before the simulated gate boundary. None of
     // the cooler, low public soffit overlaps the lotus aperture.
@@ -73,10 +73,10 @@
     }
 
     // The verified paid-side view has an information frontage across the
-    // hall from the fare adjustment service. Use a shallow, opaque glazed
-    // insert on the staged bank divider, not another doorway or room.
-    if (facade && g.sign) {
-      const x0=-9.68, x1=-7.38, z=boundaryZ+.343;
+    // gates from the fare adjustment service. Use a shallow, opaque glazed
+    // insert on the back of the information bay, not another doorway or room.
+    if (facade && g.sign) (gateFrame || (draw => draw()))(() => {
+      const {x0=-9.68, x1=-7.38, z=boundaryZ+.343} = infoBack || {};
       facade(g,x0,.095,x1,2.66,z,'#bfc7c6',3);
       facade(g,x0+.069,.17,x1-.069,2.54,z+.006,'#8e9c9e',3);
       facade(g,x0+.105,.26,x1-.105,2.49,z+.011,'#718285',2);
@@ -87,12 +87,12 @@
         facade(g,x,.275,x+.044,2.49,z+.029,'#c4cbca',3);
       g.sign((x0+x1)/2,2.72,z+.048,'Thông tin',.16,{bg:'#173968',color:'#f4f3ed',
         secondary:'Information',width:1.38,height:.28,yaw:Math.PI,frontOnly:true,maxPx:18});
-    }
+    });
 
-    // The pre-existing clock collider (x ±1.40, z ±.48) still bounds this
-    // wider but shallow oval pedestal. Its cream/navy geometric edge is
+    // The clock collider (±1.40 by ±.48, turned with the clock) still bounds
+    // this wider but shallow oval pedestal. Its cream/navy geometric edge is
     // original artwork. Do not move or add the clock itself here.
-    const tau = Math.PI * 2;
+    const tau = Math.PI * 2, pedestal = g.out.faces.length;
     const ring = (i,x,z,y) => [x * Math.cos(i * tau / 24),y,cz + z * Math.sin(i * tau / 24)];
     const shell = (lower,upper,tones) => {
       for(let i=0;i<24;i++) {
@@ -122,5 +122,6 @@
           poly(g,[p(x,f(x),.024),p(b,f(b),.024),p(b,f(b)+w,.024),p(x,f(x)+w,.024)],'#4d779a',2);
         }
     }
+    if (faceGate) for (const face of g.out.faces.slice(pedestal)) face.p = face.p.map(faceGate);
   };
 })();
