@@ -481,8 +481,8 @@
     // Three white service doors in the north wall just east of the escalator (Tuổi Trẻ photograph).
     for(let i=0;i<3;i++){
       const z0=near+.95+i*1.12;
-      g.yz(.02,z0,2.10,z0+1.0,left+.014,'#e9ebe6');last(g,2,{depthBias:-.2});
-      g.yz(.98,z0+.80,1.12,z0+.86,left+.022,'#59636a');last(g,3,{depthBias:-.3});
+      g.yz(.02,z0,2.10,z0+1.0,left+.014,'#e9ebe6');last(g,2,{depthBias:-1.2});
+      g.yz(.98,z0+.80,1.12,z0+.86,left+.022,'#59636a');last(g,3,{depthBias:-1.8});
     }
     // The west end wall is open at the Exit 1 stair foot and, south of it, at the bay.
     facade(g,left,0,exit1End.minX,low,near,'#a1aaa8');
@@ -500,9 +500,10 @@
         facade(g,a,0,b,.125,z,'#737f7b',3);
       }
       facade(g,door-.98,2.16,door+.98,low,z,'#d3cdc1');
-      facade(g,door-.98,0,door+.98,2.16,z,'#8f9997',3);
-      for(const k of [-1,1])facade(g,door+k*.90,.02,door+k*.02,2.08,z+.012,'#e9ebe6',2,{depthBias:-.2});
-      for(const k of [-1,1])facade(g,door+k*.16,.95,door+k*.10,1.12,z+.02,'#59636a',3,{depthBias:-.3});
+      // One frame panel per leaf, so the painter-ordered fallback sorts each leaf with its own panel.
+      for(const k of [-1,0])facade(g,door+k*.98,0,door+(k+1)*.98,2.16,z,'#8f9997',3);
+      for(const k of [-1,1])facade(g,door+Math.min(k*.90,k*.02),.02,door+Math.max(k*.90,k*.02),2.08,z+.012,'#e9ebe6',2,{depthBias:-.2});
+      for(const k of [-1,1])facade(g,door+Math.min(k*.16,k*.10),.95,door+Math.max(k*.16,k*.10),1.12,z+.02,'#59636a',3,{depthBias:-.9});
     }
     // Pale cladding and recessed joints, not invented doors or corridors.
     facade(g,left,0,right,low,far,'#b8b8ae');
@@ -1221,6 +1222,8 @@
       {
         const ex=exit1Stair.x, ez=exit1Stair.z, bz=ez-(tactileX-ex)*skS/skC, n=w/skC;
         plate(g,tactileX-.30,bz-.30,tactileX+.30,bz+.30,.013,'#d9b347',7);
+        // The lift line carries on to this junction.
+        plate(g,tactileX-w,Math.min(bz,zw),tactileX+w,Math.max(bz,zw),.011,'#d4ae45',7);
         poly(g,[[tactileX-.30,.0112,bz+n+.30*skS/skC],[tactileX-.30,.0112,bz-n+.30*skS/skC],[ex,.0112,ez-n],[ex,.0112,ez+n]],'#d4ae45',7);
       }
       plate(g,exit1X-.30,zj-.30,exit1X+.30,zj+.30,.013,'#d9b347',7);
