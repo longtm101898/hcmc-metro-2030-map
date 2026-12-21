@@ -96,10 +96,13 @@
     const lookBack={...publicGate,x:.75,z:23.35,yaw:Math.PI+.033,pitch:.005,fov:1.07,horizontalFov:1.38};
     // Both B1/B2 groups run down westwards, their heads facing east: the MetroVN/UTH
     // pins put each B2 foot west of its B1 head, and its photo 375 steps off the east
-    // escalator looking straight at Gate 2.
-    const stairPit={minX:5.4,maxX:9.6,minZ:16.9,maxZ:22.3};
-    const b2Entry={...publicGate,x:7.5,z:stairPit.maxZ+2.9,yaw:Math.PI,pitch:.04,fov:1.02,horizontalFov:1.32};
-    const b2Portal={minX:4.4,maxX:10.6,minZ:stairPit.maxZ+.1,maxZ:stairPit.maxZ+3.9};
+    // escalator looking straight at Gate 2. The east group sits in the north half of
+    // the paid area, across the hall from the restrooms: the B1F plan pins ESC2/ST2
+    // there, and photo 346 walks east with the glazed void on its left and the
+    // toilet arrow pointing right.
+    const stairPit={minX:-9.6,maxX:-5.4,minZ:16.9,maxZ:22.3};
+    const b2Entry={...publicGate,x:-7.5,z:stairPit.maxZ+2.9,yaw:Math.PI,pitch:.04,fov:1.02,horizontalFov:1.32};
+    const b2Portal={minX:-10.6,maxX:-4.4,minZ:stairPit.maxZ+.1,maxZ:stairPit.maxZ+3.9};
     // Second B1/B2 descent at the west end of the paid area: the B1F plan and the
     // MetroVN/UTH station data draw a separate west escalator and stair group there.
     const westPit={minX:-10.4,maxX:-6.2,minZ:-6.7,maxZ:-1.3};
@@ -232,7 +235,7 @@
 
     // Relative exit placement and official HURC landmark names from the station map:
     // the Exit 1 stair/escalator opens straight off the north-west public hall, with
-    // lift EV1 standing at its gate-side jamb (HURC B1F guide diagram).
+    // lift EV1 on the jamb away from Fare Gate 1 (MetroVN/UTH data and photo 216).
     // Exit 1 at the west/Công viên 23/9 end of the north public corridor that leads to Fare Gate 1;
     // Exits 2 & 3 on the north-east gallery past the lotus; Exit 6 at the far east/Hàm Nghi end.
     // Place names follow the yellow exit plaques photographed by Tuổi Trẻ (11/2026).
@@ -1020,12 +1023,12 @@
     facade(g,bx-.648,1.692,bx+.647,1.8,boardZ-.049,'#a7a99d',3);
     facade(g,bx-.61,1.105,bx+.61,1.16,boardZ-.050,'#a1a99e',3);
     quarterTurn(()=>g.sign(-1.93,2.98,boundaryZ+1.46,'Lối ra 1, 2, 3',.215,{bg:'#edd247',color:'#192324',secondary:'Ground Floor Exit 1, 2, 3',width:1.86,height:.46,yaw:Math.PI,frontOnly:true,maxPx:17}));
-    // EV1 lift beside Exit 1. The HURC B1F guide diagram draws the shaft at the
-    // hall edge on the gate-side jamb of the Exit 1 stair/escalator opening, so the
-    // frontage sits in the north wall right after the mouth, doors to the hall.
+    // EV1 lift beside Exit 1, on the jamb away from Fare Gate 1: the MetroVN/UTH data
+    // describes it as tucked to the left of Exit 1, its pin lies west of the stair
+    // mouth, and photo 216 walks from Gate 1 past the stairs to reach it.
     // Form follows the station's glass-and-stainless lifts; dimensions are illustrative.
     {
-      const m1=mouths[0], z0=m1.b+.34, z1=z0+2.30, zm=(z0+z1)*.5, x=left+.05;
+      const m1=mouths[0], z1=m1.a-.34, z0=z1-2.30, zm=(z0+z1)*.5, x=left+.05;
       const wallFace=(y,a,Y,b,d,tone,mat=3)=>{g.yz(y,a,Y,b,x+d,tone);last(g,mat);};
       wallFace(0,z0-.12,low,z1+.12,0,'#aab3b1');
       wallFace(.04,z0,2.86,z0+.50,.012,'#8ab0b655',4);
@@ -1042,14 +1045,51 @@
       // Warning pad at the doors and a tactile spur back to the Exit 1 line.
       plate(g,left+.40,zm-.55,left+.95,zm+.55,.013,'#d9b347',7);
       plate(g,left+.95,zm-.14,left+2.04,zm+.14,.011,'#d4ae45',7);
-      plate(g,left+1.76,exit1Z,left+2.04,zm-.14,.011,'#d4ae45',7);
+      plate(g,left+1.76,zm+.14,left+2.04,exit1Z,.011,'#d4ae45',7);
     }
     // Yellow tactile guidance from the Exit 1 mouth east along the north corridor to Fare Gate 1.
     plate(g,left+.04,exit1Z-.14,left+2.04,exit1Z+.14,.011,'#d4ae45',7);
-    plate(g,left+1.76,mouths[0].b+1.35,left+2.04,cz+.14,.011,'#d4ae45',7);
+    plate(g,left+1.76,exit1Z+.14,left+2.04,cz+.14,.011,'#d4ae45',7);
     quarterTurn(()=>plate(g,gateX-.60,boundaryZ-1.05,gateX+.60,boundaryZ-.62,.013,'#d9b347',7));
-    // Restroom (WC) frontage inside the paid concourse beside Fare Gate 2: the HURC B1F
-    // diagram draws the accessible and men's/women's rooms on the paid side, not in the public hall.
+    // Public-hall conveniences against the north wall (MetroVN/UTH station data and
+    // photos 108, 134, 141): drink vending machines near Exit 1 and opposite Fare
+    // Gate 1, and a glazed ATM booth in the north-east hall by Exits 2 and 3.
+    {
+      const x=left+.05;
+      const front=(y,a,Y,b,d,tone,mat=3)=>{g.yz(y,a,Y,b,x+d,tone);last(g,mat);};
+      const vending=(z,tones,glass)=>{
+        const w=.92,d=.74,h=1.9;
+        box(g,x,.01,z,d,h,w,tones,3);
+        front(.62,z+.07,h-.12,z+w-.30,d+.006,glass,5);
+        front(.62,z+w-.25,1.42,z+w-.07,d+.006,'#27343a',6);
+        front(.16,z+.12,.44,z+w-.12,d+.006,'#20292c',6);
+      };
+      const drinks=z=>{
+        vending(z,['#2f6fb5','#255a94','#4a86c6'],'#cfe3ea');
+        vending(z+1.0,['#1f9a80','#187a66','#3cb39a'],'#d7ebe2');
+        g.sign(x+.80,2.16,z+.96,'Máy bán nước',.15,{bg:'#f2f1e8',color:'#1c2526',secondary:'Drinks',
+          width:1.3,height:.32,yaw:-Math.PI/2,frontOnly:true,maxPx:13,minPx:3});
+        obstacles.push({minX:left,maxX:x+.74+.17,minZ:z-.17,maxZ:z+1.92+.17});
+        contact.push([x+.37,z+.96,.5,1.0]);
+      };
+      drinks(mouths[0].b+.55);
+      drinks(cz+gateX+2.6);
+      const az0=mouths[2].b+1.25, az1=az0+1.9, ad=1.5, amid=(az0+az1)*.5;
+      box(g,x,0,az0,ad,.12,az1-az0,['#b9c0bd','#9aa3a0','#d2d6d1'],3);
+      box(g,x,2.3,az0,ad,.5,az1-az0,['#1d4f9c','#173f7d','#2c62b3'],2);
+      box(g,x+.04,.12,amid-.33,.5,1.7,.66,['#d9dedc','#b4bcba','#e8ebe7'],3);
+      front(1.02,amid-.2,1.42,amid+.2,.546,'#27414f',6);
+      for(const z of [az0,az1])
+        poly(g,[[x,.12,z],[x+ad,.12,z],[x+ad,2.3,z],[x,2.3,z]],'#8fb4be55',4);
+      front(.12,az0,2.3,az0+.55,ad,'#8fb4be55',4);
+      front(.12,az1-.55,2.3,az1,ad,'#8fb4be55',4);
+      g.sign(x+ad+.02,2.55,amid,'ATM',.2,{bg:'#1d4f9c',color:'#f4f6f0',secondary:'Rút tiền · Cash',
+        width:1.5,height:.4,yaw:-Math.PI/2,frontOnly:true,maxPx:16,minPx:3});
+      obstacles.push({minX:left,maxX:x+ad+.17,minZ:az0-.17,maxZ:az1+.17});
+      contact.push([x+ad*.5,amid,ad*.5,1.0]);
+    }
+    // Restroom (WC) frontage inside the paid concourse beside Fare Gate 2: the MetroVN/UTH
+    // data and plan put the accessible and men's/women's rooms on the paid side, not in the public hall.
     {
       const wz0=21.2, wz1=25.8, wx=paidEdgeX-.14;
       box(g,wx,0,wz0,.5,2.5,wz1-wz0,['#c2c7c0','#aab0aa','#d3d7d0'],2);
@@ -1120,7 +1160,8 @@
           box(g,px-.026,.02,pz-.026,.052,1.06,.052,['#9ea7a5','#737f7e','#cfd4d0'],3);
         }
       }
-      overheadSign(g,scx,2.68,sz0+.2,'↓ Ke ga B2 · Tuyến 1',.21,'2 · đi Bến Xe Suối Tiên · 1',{top:low,span:1.5,
+      // Wording of the installed board over both stair heads (MetroVN/UTH photos 130, 123).
+      overheadSign(g,scx,2.68,sz0+.2,'2 · đi Bến Xe Suối Tiên · 1',.21,'for Suoi Tien Terminal',{top:low,span:1.5,
         bg:'#163d7a',width:2.75,height:.46,maxPx:19,yaw:0,frontOnly:true,layer:.4});
       // Blank back, so the board is not just two rods from the lotus side.
       g.sign(scx,2.68,sz0+.2,'\u00a0',.21,{bg:'#8d9396',width:2.75,height:.46,yaw:Math.PI,frontOnly:true,minPx:0,layer:.4});
@@ -1133,9 +1174,11 @@
     // The west group is scenery only; the walkable descent stays at the east group.
     descent(westPit);
     {
-      // Modeled glass elevator shaft EV2 beside the B1→B2 stair pit (per metro_8.jpg & metro_9.jpg):
-      // brushed stainless twin doors with dual vision windows flanked by glass shaft piers + blue sign.
-      const vx0=2.3, vx1=4.5, vz0=20.2, vz1=22.2, vmx=(vx0+vx1)*.5;
+      // Glass elevator shaft EV2 at the west end of the B1→B2 opening, in line with it
+      // and on the Gate 1 side, with the stairs and escalators at the far end (Báo Đầu Tư
+      // metro_8.jpg & metro_9.jpg, MetroVN/UTH EV2 pin): brushed stainless twin doors
+      // with dual vision windows flanked by glass shaft piers + blue sign.
+      const vx0=-8.6, vx1=-6.4, vz0=14.3, vz1=16.3, vmx=(vx0+vx1)*.5;
       for(const [ax,az,bx,bz] of [[vx0,vz0,vx0,vz1],[vx1,vz0,vx1,vz1],[vx0,vz1,vx1,vz1]])
         poly(g,[[ax,.04,az],[bx,.04,bz],[bx,low-.04,bz],[ax,low-.04,az]],'#8ab4bc50',4);
       for(const px of [vx0,vx1]) for(const pz of [vz0,vz1])
@@ -1148,7 +1191,7 @@
       facade(g,vmx-.32,.68,vmx-.14,1.94,vz0-.015,'#2f3b3e',4);
       facade(g,vmx+.14,.68,vmx+.32,1.94,vz0-.015,'#2f3b3e',4);
       plate(g,vmx-.55,vz0-.72,vmx+.55,vz0-.18,.013,'#d9b347',7);
-      overheadSign(g,vmx,2.68,vz0-.15,'Thang máy · EV2',.19,'Elevator · Xuống ke B2',{top:low,span:1.05,
+      overheadSign(g,vmx,2.68,vz0-.15,'Thang máy · EV2',.19,'Elevator',{top:low,span:1.05,
         bg:'#14438e',color:'#f6f8f4',width:2.05,height:.44,maxPx:17,yaw:0,frontOnly:true});
       obstacles.push({minX:vx0-.12,maxX:vx1+.12,minZ:vz0-.12,maxZ:vz1+.12});
     }
@@ -1168,7 +1211,7 @@
       ring(rOut,'#d9ded9',0);
       ring(rIn,'#2a3235',.012);
     }
-    overheadSign(g,-6.1,2.92,cz+R-1.15,'1  Bến Xe Suối Tiên  ·  2  Bến Xe Suối Tiên',.165,'Tuyến Metro số 1 · Giờ tàu mô phỏng',{top:low,span:1.5,
+    overheadSign(g,6.1,2.92,cz+R-1.15,'1  Bến Xe Suối Tiên  ·  2  Bến Xe Suối Tiên',.165,'Tuyến Metro số 1 · Giờ tàu mô phỏng',{top:low,span:1.5,
       bg:'#15181a',color:'#f4a938',width:3.25,height:.44,maxPx:15,yaw:0,frontOnly:true});
 
     window.MetroStationB1Visual?.({g,poly,plate,box,facade,low,left,right,near,far,cz,R,boundaryZ,
@@ -1180,7 +1223,7 @@
       walkRegions,canWalk,navPoints,exitStops,home,publicViews,
       // Used only as a simulated wayfinding cue; actual geometry stays untouched.
       exit1Inward:{mouthX:left+.34,turn:{x:-8.5,z:-10.5},clearX:left+4.2},
-      b1MapLandmarks:{lift:{x:left+.4,z:mouths[0].b+1.49},lotus:{x:0,z:cz},gates:{x:-paidEdgeX,z:cz},b2Stairs:{x:7.5,z:stairPit.maxZ+.6}},
+      b1MapLandmarks:{lift:{x:left+.4,z:mouths[0].a-1.49},lotus:{x:0,z:cz},gates:{x:-paidEdgeX,z:cz},b2Stairs:{x:-7.5,z:stairPit.maxZ+.6}},
       paidInterior, fare:{publicGate,paidGate,firstPaid,lotusStop,lookBack,b2Entry,b2Portal,exitYaw:Math.PI},
       branchAt:p=>mouths.find(m=>m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,
       gateObservationArea:{minX:left,maxX:-paidEdgeX+3.01,minZ:cz+gateX-3.5,maxZ:cz+gateX+4.25},
