@@ -1096,14 +1096,16 @@
       plate(g,exit1X-.14,near+.04,exit1X+.14,zj+4.0,.011,'#d4ae45',7);
       plate(g,exit1X-.30,zj-.30,exit1X+.30,zj+.30,.013,'#d9b347',7);
       plate(g,exit1X+.30,zj-.14,-paidEdgeX-1.44,zj+.14,.011,'#d4ae45',7);
-      // Blue boards hang across the corridor either side of the gate: Line 1 towards
-      // the gate bank on both faces, and Information on the east approach
-      // (photos 246, 309). Wording and spacing are illustrative.
+      // Blue boards hang across the corridor either side of the gate, each read
+      // only on the approach to it: Line 1 from the Exit 1 side, Line 1 and
+      // Information from the east (photos 246, 309). Wording and spacing are
+      // illustrative; the backs are blank so no arrow points past the gate.
       const mid=(left-paidEdgeX)*.5, blue={top:low,span:1.3,bg:'#0f6fc4',color:'#f6f8f4',width:2.5,height:.46,frontOnly:true,maxPx:19};
+      const blank={bg:'#8d9396',width:2.5,height:.46,frontOnly:true,minPx:0};
       overheadSign(g,mid,2.78,zj-3.4,'L1 Tuyến 1 →',.20,'Line 1 · Cửa 1',{...blue,yaw:0});
-      g.sign(mid,2.78,zj-3.4+.012,'← L1 Tuyến 1',.20,{...blue,secondary:'Line 1 · Cửa 1',yaw:Math.PI});
-      overheadSign(g,mid,2.78,zj+5.2,'Thông tin',.22,'Information',{...blue,width:1.9,span:1.0,yaw:Math.PI});
-      g.sign(mid,2.78,zj+5.2-.024,'\u00a0',.20,{bg:'#8d9396',width:1.9,height:.46,yaw:0,frontOnly:true,minPx:0});
+      g.sign(mid,2.78,zj-3.4+.012,'\u00a0',.20,{...blank,yaw:Math.PI});
+      overheadSign(g,mid,2.78,zj+5.2,'← L1 Tuyến 1 · Thông tin',.20,'Line 1 · Information',{...blue,yaw:Math.PI});
+      g.sign(mid,2.78,zj+5.2-.024,'\u00a0',.20,{...blank,yaw:0});
     }
     quarterTurn(()=>plate(g,gateX-.60,boundaryZ-1.05,gateX+.60,boundaryZ-.62,.013,'#d9b347',7));
     // Public-hall conveniences against the north wall (MetroVN/UTH station data and
