@@ -45,6 +45,19 @@ async function open(t, width, height) {
 }
 const box = (page, selector) => page.locator(selector).boundingBox();
 
+test('desktop cutaway controls are not covered by the side column', {timeout:45000}, async t => {
+  const {page, errors} = await open(t, 1280, 800);
+  await page.locator('#station-mode-cut').click();
+  const cutTool = page.locator('#station-cutaway button:visible').last();
+  const hit = await cutTool.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  });
+  assert.ok(hit, 'nothing covers the cutaway controls on desktop');
+  assert.ok(await page.locator('.station-side').isHidden(), 'side column is hidden in cutaway mode');
+  assert.deepEqual(errors, []);
+});
+
 test('desktop keeps the scene, movement pad and route picker on one screen', {timeout:45000}, async t => {
   const {page, errors} = await open(t, 1280, 800);
   const scene = await box(page, '#view-canvas'), pad = await box(page, '.movement'), side = await box(page, '.station-side');
@@ -61,6 +74,8 @@ test('desktop keeps the scene, movement pad and route picker on one screen', {ti
   assert.deepEqual(await box(page, '.movement'), pad);
   assert.equal(await page.locator('.movement-hint').isVisible(), true);
   assert.equal((await page.locator('#reset-button').innerText()).trim(), 'Bắt đầu lại');
+  assert.match(await page.locator('#reset-button').getAttribute('aria-label'), /^Bắt đầu lại/,
+    'the accessible name starts with the visible label');
   assert.deepEqual(errors, []);
 });
 
