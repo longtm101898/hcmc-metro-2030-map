@@ -191,6 +191,7 @@
       // Relative to the walker's view, not a compass bearing or an as-built arrow.
       const angle=normalizeAngle(Math.atan2(t.turn.x-pose.x,t.turn.z-pose.z)-pose.yaw);
       copy=Math.abs(angle)<.40?'Mô phỏng · Đi tiếp theo sảnh ngoài':
+        Math.abs(angle)<.95?'Mô phỏng · Chếch '+(angle>0?'phải':'trái')+' theo sảnh ngoài':
         Math.abs(angle)>2.46?'Mô phỏng · Quay về lối đi bên ngoài lan can':
         'Mô phỏng · Rẽ '+(angle>0?'phải':'trái')+' theo sảnh ngoài';
     }
@@ -387,11 +388,12 @@
   // Clip one movement segment against the union of public walk
   // rectangles. Coverage must be continuous, so neither a quick tap nor
   // an automatic corridor corner can skip across a solid wall.
-  function walkSegment(a,b,regions){
+  function walkSegment(a0,b0,regions){
     if(!regions?.length)return true;
     const ranges=[];
     for(const r of regions){
       let lo=0,hi=1;
+      const [a,b]=r.local?[r.local(a0),r.local(b0)]:[a0,b0];
       for(const [k,min,max] of [['x',r.minX,r.maxX],['z',r.minZ,r.maxZ]]){
         const d=b[k]-a[k],epsilon=1e-7;
         if(Math.abs(d)<epsilon){if(a[k]<min-epsilon||a[k]>max+epsilon){lo=2;break;}}
@@ -412,6 +414,20 @@
     }
     return false;
   }
+  // Slide candidates for a blocked step: inside a skewed walk region its own
+  // axes come first, then each world axis, larger first.
+  function slides(from,to,zone) {
+    const dx = to.x-from.x, dz = to.z-from.z;
+    const alongX = [to.x,from.z], alongZ = [from.x,to.z];
+    const inside = r => {
+      const p = r.local(from);
+      return p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ;
+    };
+    return [...(zone.walkRegions||[]).filter(r => r.axis && inside(r)).flatMap(({axis}) => {
+      const along = dx*axis.x+dz*axis.z, across = dz*axis.x-dx*axis.z;
+      return [[from.x+along*axis.x,from.z+along*axis.z],[from.x-across*axis.z,from.z+across*axis.x]];
+    }), ...(Math.abs(dx) >= Math.abs(dz) ? [alongX,alongZ] : [alongZ,alongX])];
+  }
   function ruleBounds(candidate) {
     const zone = activeZone();
     if (zone.bounds) {
@@ -424,10 +440,7 @@
     )) && zone.canWalk?.({x,z}) !== false;
     if (!free(candidate.x,candidate.z)) {
       // Slide along whatever blocks a diagonal step: keep the larger axis if it is clear.
-      const dx = candidate.x-pose.x, dz = candidate.z-pose.z;
-      const alongX = [candidate.x,pose.z], alongZ = [pose.x,candidate.z];
-      [candidate.x,candidate.z] = (Math.abs(dx) >= Math.abs(dz) ? [alongX,alongZ] : [alongZ,alongX])
-        .find(([x,z]) => free(x,z)) || [pose.x,pose.z];
+      [candidate.x,candidate.z] = slides(pose,candidate,zone).find(([x,z]) => free(x,z)) || [pose.x,pose.z];
     }
     return candidate;
   }
@@ -443,9 +456,8 @@
       !walkSegment(from,to,zone.walkRegions)||!currentFareAllows(from,to,zone));
     if(clear(to))return to;
     // A diagonal step that clips a corner still slides along its larger clear axis.
-    const dx=to.x-from.x,dz=to.z-from.z,alongX={...to,z:from.z},alongZ={...to,x:from.x};
-    return (Math.abs(dx)>=Math.abs(dz)?[alongX,alongZ]:[alongZ,alongX])
-      .map(ruleBounds).find(p=>(p.x!==from.x||p.z!==from.z)&&clear(p))||{...from};
+    return slides(from,to,zone).map(([x,z])=>ruleBounds({...to,x,z}))
+      .find(p=>(p.x!==from.x||p.z!==from.z)&&clear(p))||{...from};
   }
 
   function focusWalkScene(){
