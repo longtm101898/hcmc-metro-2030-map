@@ -94,8 +94,12 @@
     const lotusStop={...publicGate,x:1.65,z:3.05,yaw:-.15,pitch:.47,fov:1.16,horizontalFov:1.26};
     const firstPaid={...paidGate,yaw:Math.PI/2+.04,pitch:.06};
     const lookBack={...publicGate,x:.75,z:23.35,yaw:Math.PI+.033,pitch:.005,fov:1.07,horizontalFov:1.38};
-    const b2Entry={...publicGate,x:7.5,z:15.6,yaw:0,pitch:.04,fov:1.02,horizontalFov:1.32};
-    const stairPit={minX:5.4,maxX:9.6,minZ:18.9,maxZ:24.3};
+    // Both B1/B2 groups run down westwards, their heads facing east: the MetroVN/UTH
+    // pins put each B2 foot west of its B1 head, and its photo 375 steps off the east
+    // escalator looking straight at Gate 2.
+    const stairPit={minX:5.4,maxX:9.6,minZ:16.9,maxZ:22.3};
+    const b2Entry={...publicGate,x:7.5,z:stairPit.maxZ+2.9,yaw:Math.PI,pitch:.04,fov:1.02,horizontalFov:1.32};
+    const b2Portal={minX:4.4,maxX:10.6,minZ:stairPit.maxZ+.1,maxZ:stairPit.maxZ+3.9};
     // Second B1/B2 descent at the west end of the paid area: the B1F plan and the
     // MetroVN/UTH station data draw a separate west escalator and stair group there.
     const westPit={minX:-10.4,maxX:-6.2,minZ:-6.7,maxZ:-1.3};
@@ -1068,7 +1072,7 @@
     // Modeled B1→B2 descent entrance inside the paid concourse so visitors can
     // walk continuously from Fare Gate 1 past the lotus skylight down to B2.
     function descent(pit){
-      const {minX:sx0,maxX:sx1,minZ:sz0,maxZ:sz1}=pit, scx=(sx0+sx1)*.5, pitDepth=-2.2, first=g.out.faces.length;
+      const {minX:sx0,maxX:sx1,minZ:sz0,maxZ:sz1}=pit, scx=(sx0+sx1)*.5, pitDepth=-2.2, first=g.out.faces.length, firstSign=g.out.signs.length;
       // Yellow tactile strip before the stair head.
       plate(g,sx0+.25,sz0-.56,sx1-.25,sz0-.14,.014,'#d9b347',7);
       // Deep recessed stairwell shaft walls and B2-tinted lower opening floor.
@@ -1076,15 +1080,17 @@
       poly(g,[[sx0,pitDepth,sz0],[sx0,pitDepth,sz1],[sx0,0,sz1],[sx0,0,sz0]],'#4a5b5f',2);
       poly(g,[[sx1,pitDepth,sz1],[sx1,pitDepth,sz0],[sx1,0,sz0],[sx1,0,sz1]],'#4a5b5f',2);
       poly(g,[[sx0,pitDepth,sz1],[sx1,pitDepth,sz1],[sx1,0,sz1],[sx0,0,sz1]],'#3d4d52',2);
-      // Central granite stair treads + risers flanked by two escalator runs.
+      // Granite stair treads + risers, with two escalator runs alongside. Built head
+      // at sz0 and turned half a turn below, the stair ends up on the south side and
+      // the escalators on the north, as the MetroVN/UTH pins and photos 388, 404 show.
       const shaftEnd=g.out.faces.length;
-      const stX0=sx0+.98, stX1=sx1-.98;
+      const stX0=sx0+.1, stX1=sx0+2.0;
       for(let i=0;i<10;i++){
         const zA=sz0+.12+i*.50, zB=zA+.50, yTop=-.16-i*.18, yBot=yTop-.18;
         plate(g,stX0,zA,stX1,zB,yTop,i%2?'#999f98':'#8a9089',1);
         poly(g,[[stX0,yBot,zA],[stX1,yBot,zA],[stX1,yTop,zA],[stX0,yTop,zA]],'#666d6a',2);
       }
-      for(const [ex0,ex1] of [[sx0+.08,stX0-.08],[stX1+.08,sx1-.08]]){
+      for(const [ex0,ex1] of [[stX1+.12,stX1+1.06],[stX1+1.16,sx1-.08]]){
         poly(g,[[ex0,-.04,sz0+.08],[ex1,-.04,sz0+.08],[ex1,pitDepth+.25,sz1-.18],[ex0,pitDepth+.25,sz1-.18]],'#566163',3);
         // Each handrail is split where it passes the slab, so the canvas fallback can
         // paint the lower run before the floor and the upper run after it.
@@ -1114,21 +1120,16 @@
           box(g,px-.026,.02,pz-.026,.052,1.06,.052,['#9ea7a5','#737f7e','#cfd4d0'],3);
         }
       }
-      overheadSign(g,scx,2.68,sz0+.2,'↓ Ke ga B2 · Tuyến 1',.21,'1 · đi Bến Xe Suối Tiên · 2',{top:low,span:1.5,
+      overheadSign(g,scx,2.68,sz0+.2,'↓ Ke ga B2 · Tuyến 1',.21,'2 · đi Bến Xe Suối Tiên · 1',{top:low,span:1.5,
         bg:'#163d7a',width:2.75,height:.46,maxPx:19,yaw:0,frontOnly:true,layer:.4});
-      obstacles.push({minX:sx0-.16,maxX:sx1+.16,minZ:sz0-.12,maxZ:sz1+.16});
+      const half=([x,y,z])=>[sx0+sx1-x,y,sz0+sz1-z];
+      for(const face of g.out.faces.slice(first))face.p=face.p.map(half);
+      for(const sign of g.out.signs.slice(firstSign)){[sign.x,sign.y,sign.z]=half([sign.x,sign.y,sign.z]);sign.yaw=Math.PI;}
+      obstacles.push({minX:sx0-.16,maxX:sx1+.16,minZ:sz0-.16,maxZ:sz1+.12});
     }
     descent(stairPit);
-    {
-      // The west group is scenery only: its head faces the lotus floor, and the
-      // walkable descent stays at the east group. Run direction is not surveyed.
-      const f0=g.out.faces.length,s0=g.out.signs.length,o=obstacles.length;
-      const half=([x,y,z])=>[westPit.minX+westPit.maxX-x,y,westPit.minZ+westPit.maxZ-z];
-      descent(westPit);
-      for(let i=f0;i<g.out.faces.length;i++)g.out.faces[i].p=g.out.faces[i].p.map(half);
-      for(const sign of g.out.signs.slice(s0)){[sign.x,sign.y,sign.z]=half([sign.x,sign.y,sign.z]);sign.yaw=Math.PI;}
-      obstacles[o]={minX:westPit.minX-.16,maxX:westPit.maxX+.16,minZ:westPit.minZ-.16,maxZ:westPit.maxZ+.12};
-    }
+    // The west group is scenery only; the walkable descent stays at the east group.
+    descent(westPit);
     {
       // Modeled glass elevator shaft EV2 beside the B1→B2 stair pit (per metro_8.jpg & metro_9.jpg):
       // brushed stainless twin doors with dual vision windows flanked by glass shaft piers + blue sign.
@@ -1178,7 +1179,7 @@
       // Used only as a simulated wayfinding cue; actual geometry stays untouched.
       exit1Inward:{mouthX:left+.34,turn:{x:-8.5,z:-10.5},clearX:left+4.2},
       b1MapLandmarks:{lift:{x:left+.4,z:mouths[0].b+1.49},lotus:{x:0,z:cz},gates:{x:-paidEdgeX,z:cz},b2Stairs:{x:7.5,z:19.0}},
-      paidInterior, fare:{publicGate,paidGate,firstPaid,lotusStop,lookBack,b2Entry,exitYaw:Math.PI},
+      paidInterior, fare:{publicGate,paidGate,firstPaid,lotusStop,lookBack,b2Entry,b2Portal,exitYaw:Math.PI},
       branchAt:p=>mouths.find(m=>m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,
       gateObservationArea:{minX:left,maxX:-paidEdgeX+3.01,minZ:cz+gateX-3.5,maxZ:cz+gateX+4.25},
       camera:home,

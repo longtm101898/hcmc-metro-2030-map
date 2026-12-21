@@ -106,9 +106,9 @@
       pose.x>=area.minX && pose.x<=area.maxX && pose.z>=area.minZ && pose.z<=area.maxZ);
   }
   function atB2Portal(){
-    const p=activeZone().fare?.b2Entry;
+    const p=activeZone().fare?.b2Portal;
     return Boolean(has3d && inB1() && b1Fare==='paid' && !b1OverviewOpen && !animation?.blocking && p &&
-      pose.x>=4.4 && pose.x<=10.6 && pose.z>=14.6 && pose.z<=18.8);
+      pose.x>=p.minX && pose.x<=p.maxX && pose.z>=p.minZ && pose.z<=p.maxZ);
   }
   function paintLocalAffordance(){
     const stairs=String(atStairHead()), gates=String(atModeledGates()), b2Portal=String(atB2Portal());

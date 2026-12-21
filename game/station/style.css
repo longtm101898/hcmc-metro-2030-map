@@ -176,6 +176,9 @@ h1{font-size:clamp(1.06rem,2.3vw,2.05rem);line-height:1.17;margin:2px 0 0;letter
   [data-at-b2-portal=true] .b1-view-controls{margin-bottom:60px}
   .b1-view-controls::-webkit-scrollbar{display:none}
   .b1-view-controls .b1-overview{flex:none;white-space:nowrap}
+  /* On a phone the row would cover the overhead exit board, so it stays at the foot of the view. */
+  [data-b1-view=walk][data-b1-branch]:not([data-b1-branch=""]) .zone-overlay{flex-direction:column;flex-wrap:nowrap;justify-content:flex-start}
+  [data-b1-view=walk][data-b1-branch]:not([data-b1-branch=""]) .b1-view-controls{margin:auto 0 8px}
 }
 @media(forced-colors:active){
   .b1-map{border-color:CanvasText}
