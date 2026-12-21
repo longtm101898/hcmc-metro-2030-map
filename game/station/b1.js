@@ -837,8 +837,9 @@
     // Slim steel boundaries at both gates frame the paid/public separation.
     for(const [ax,az,bx,bz] of [
       [-paidEdgeX,boundaryZ+.39,paidEdgeX,boundaryZ+.39],
-      // North edge: fare-adjustment machine, Gate 1 bank, then the ticket and information bays.
-      [-paidEdgeX,boundaryZ+.39,-paidEdgeX,cz+gateX-6.14],[-paidEdgeX,cz+gateX-5.24,-paidEdgeX,cz+gateX-3.13],
+      // North edge, west to east: ticket machines, fare-adjustment machine, Gate 1 bank,
+      // then the ticket and information bays; the rest of the edge is railed.
+      [-paidEdgeX,boundaryZ+.39,-paidEdgeX,cz+gateX-7.5],
       [-paidEdgeX,cz+gateX+8.74,-paidEdgeX,bank2z],
       [paidEdgeX,boundaryZ+.39,paidEdgeX,bank2z],
       [-paidEdgeX,bank2z,-3.12,bank2z],[3.71,bank2z,paidEdgeX,bank2z]
@@ -962,7 +963,10 @@
     quarterTurn(()=>publicFrontage({x:-8.6,z:boundaryZ+.39,depth:1.1,width:4.6,parts:[
       ['ticket',.3,2.35],['info',2.48,4.34]
     ]}));
-    publicFrontage({x:4.51,z:boundaryZ-2.75,depth:2.65,width:6.27,parts:[['tvm',.39,5.71,4]]});
+    // Gate 1's ticket machines stand in the same line west of the gates, facing the north
+    // corridor: the MetroVN/UTH pins put them there, and its routed photo 246 turns right
+    // off the corridor to reach them before the gates. An earlier revision set them in the west hall.
+    quarterTurn(()=>publicFrontage({x:4.3,z:boundaryZ+.39,depth:.75,width:3.2,parts:[['tvm',.2,3.0,4]]}));
     // Gate 2's information and ticket frontage is on the south (Exit 5/6) side
     // of the gate line: the MetroVN/UTH B1F zoning plan draws the station office
     // there, and its verified photos show the counters left of the gates from outside.
@@ -984,7 +988,7 @@
         secondary:en,width:.75,height:.22,frontOnly:true,yaw:Math.PI,maxPx:15,minPx:3});
       obstacles.push({minX:x-.17,maxX:x+w+.17,minZ:z-.17,maxZ:z+d+.17});
     }
-    quarterTurn(()=>machine(5.3,boundaryZ+.08,'Điều chỉnh giá vé','Fare adjustment'));
+    quarterTurn(()=>machine(3.34,boundaryZ+.08,'Điều chỉnh giá vé','Fare adjustment'));
     // Local public decision cue, mounted beside the existing branch,
     // separate from fares and not an arrow or surveyed directory.
     const decisionX=left+.044, decisionZ=-4.01;
@@ -1073,6 +1077,7 @@
       poly(g,[[sx1,pitDepth,sz1],[sx1,pitDepth,sz0],[sx1,0,sz0],[sx1,0,sz1]],'#4a5b5f',2);
       poly(g,[[sx0,pitDepth,sz1],[sx1,pitDepth,sz1],[sx1,0,sz1],[sx0,0,sz1]],'#3d4d52',2);
       // Central granite stair treads + risers flanked by two escalator runs.
+      const shaftEnd=g.out.faces.length;
       const stX0=sx0+.98, stX1=sx1-.98;
       for(let i=0;i<10;i++){
         const zA=sz0+.12+i*.50, zB=zA+.50, yTop=-.16-i*.18, yBot=yTop-.18;
@@ -1092,8 +1097,11 @@
         }
       }
       // In the canvas fallback, everything below the slab is painted before the
-      // floor, so the shaft only shows through its own opening.
-      for(const face of g.out.faces.slice(first))if(face.p.every(v=>v[1]<=.001))face.layer=-3;
+      // floor, so the shaft only shows through its own opening. The shaft shell goes
+      // first: sorted by centre depth alone, its far wall would cover the lower treads.
+      g.out.faces.slice(first).forEach((face,i)=>{
+        if(face.p.every(v=>v[1]<=.001))face.layer=first+i<shaftEnd?-3.2:-3;
+      });
       // Three-sided glass balustrade around the stair-well opening.
       const glassEdges=[[sx0,sz0,sx0,sz1],[sx1,sz0,sx1,sz1],[sx0,sz1,sx1,sz1]];
       for(const [ax,az,bx,bz] of glassEdges){
