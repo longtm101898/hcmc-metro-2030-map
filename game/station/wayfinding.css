@@ -22,10 +22,10 @@
   margin: 0;
   padding: 5px 8px;
   list-style: none;
-  border: 1px solid #b0c9c17a;
+  border: 1px solid #b0c8c97a;
   border-radius: 9px;
   color: #f2f5ef;
-  background: #112124f2;
+  background: #112324f2;
   font-size: .69rem;
   line-height: 1;
   pointer-events: none;
@@ -42,12 +42,12 @@
 
 .wf-trail li + li::before {
   content: "›" / "";
-  color: #a3b9b3;
+  color: #a3b8b9;
   margin-right: 2px;
 }
 
 .wf-trail li[aria-current="step"] {
-  color: #ffe5ad;
+  color: #90d3d5;
   font-weight: 800;
 }
 
@@ -59,17 +59,17 @@
   min-width: 1.15em;
   min-height: 1.15em;
   place-items: center;
-  border: 1px solid #9bb4ae;
+  border: 1px solid #9bb3b4;
   border-radius: 50%;
-  color: #dce7e3;
+  color: #dce7e7;
   font-size: .59rem;
   line-height: 1;
 }
 
 .wf-trail [aria-current="step"] .wf-number {
-  border-color: #ffe5ad;
-  background: #ffe5ad;
-  color: #202d29;
+  border-color: #90d3d5;
+  background: #90d3d5;
+  color: #202d2d;
 }
 
 .wf-trail [data-passed="true"] .wf-number {
@@ -82,7 +82,7 @@
   color: #ffe6ac;
   border: 1px solid #ffe6ac;
   border-radius: 7px;
-  background: #102326f7;
+  background: #102526f7;
   font-weight: 750;
   font-size: .73rem;
   line-height: 1;
@@ -139,11 +139,11 @@
   max-width: calc(100% - 12px);
   overflow-wrap: anywhere;
   padding: 6px 13px;
-  border: 1px solid #b9f1df;
+  border: 1px solid #b9eff1;
   border-radius: 11px;
-  color: #effffb;
-  background: #153a37;
-  box-shadow: 0 3px 12px #10231bb8;
+  color: #effeff;
+  background: #15393a;
+  box-shadow: 0 3px 12px #102223b8;
   font-size: .88rem;
   font-weight: 800;
   z-index: 3;
@@ -157,11 +157,11 @@
   min-width: 1.3em;
   min-height: 1.3em;
   border-radius: 6px;
-  background: #c9f1e5;
-  color: #163a37;
+  background: #c9f0f1;
+  color: #16393a;
   font-size: 1rem;
 }
-.wf-stair-action:focus-visible { outline-color: #fff4c4; }
+.wf-stair-action:focus-visible { outline-color: #a0d9db; }
 @media(forced-colors:active) {
   .wf-stair-action, .wf-stair-icon { background: ButtonFace; color: ButtonText; border: 1px solid ButtonText; }
 }

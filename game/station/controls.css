@@ -1,13 +1,13 @@
 /* Control refinements following Apple's Human Interface Guidelines:
    44pt minimum targets, legible labels beside icons, one filled primary
    action per group, clear pressed/selected/disabled states. Loaded last. */
-:root{--tint:#ffe0a0;--tint-ink:#2a2110;--fill:#22393d;--fill-pressed:#2d4a4e;--hairline:#4f6f6a}
+:root{--tint:#85ced1;--tint-ink:#10262a;--fill:#223c3d;--fill-pressed:#2d4d4e;--hairline:#4f6e6f}
 
 .shell :is(button,select,summary){-webkit-tap-highlight-color:transparent}
 .shell button{transition:transform .12s ease,background-color .12s ease,opacity .12s ease}
 .shell button:active:not(:disabled,[aria-disabled=true]){transform:scale(.97);filter:brightness(1.12)}
 .shell button:disabled,.shell button[aria-disabled=true]{opacity:.45}
-.shell :is(button,select,summary,a):focus-visible{outline:3px solid #9fe9d4;outline-offset:2px}
+.shell :is(button,select,summary,a):focus-visible{outline:3px solid #9fe7e9;outline-offset:2px}
 
 /* Movement pad: icon plus text label, grouped, forward emphasized. */
 .movement{gap:10px;padding:8px 10px}
@@ -45,7 +45,7 @@
 
 /* Scene view chips: translucent material, filled when selected. */
 .b1-view-controls{gap:8px}
-.b1-overview{padding:8px 14px;border-radius:22px;border-color:#ffffff38;background:#0f1d20c7;color:#f3f7f2;font-size:.88rem;font-weight:600;-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)}
+.b1-overview{padding:8px 14px;border-radius:22px;border-color:#ffffff38;background:#0f1f20c7;color:#f3f7f2;font-size:.88rem;font-weight:600;-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)}
 .b1-overview[aria-pressed=true]{background:var(--tint);border-color:var(--tint);color:var(--tint-ink)}
 select.b1-overview{padding-right:30px}
 @media(max-width:680px){
@@ -65,9 +65,9 @@ select.b1-overview{padding-right:30px}
 
 /* Reduced-motion is a setting, so it looks like a switch, not a link. */
 .motion-toggle{display:inline-flex;align-items:center;gap:10px;padding:6px 4px;text-decoration:none;font-size:.82rem}
-.motion-toggle::after{content:"";flex:none;width:44px;height:26px;border-radius:13px;background:radial-gradient(circle at 13px 50%,#f4f7f5 0 10px,transparent 10.5px) #46605e;transition:background-position .15s ease,background-color .15s ease}
-.motion-toggle[aria-pressed=true]{color:#d3e9dd;font-weight:inherit}
-.motion-toggle[aria-pressed=true]::after{background:radial-gradient(circle at 31px 50%,#f4f7f5 0 10px,transparent 10.5px) #4fb98f}
+.motion-toggle::after{content:"";flex:none;width:44px;height:26px;border-radius:13px;background:radial-gradient(circle at 13px 50%,#f4f7f7 0 10px,transparent 10.5px) #465f60;transition:background-position .15s ease,background-color .15s ease}
+.motion-toggle[aria-pressed=true]{color:#d3e8e9;font-weight:inherit}
+.motion-toggle[aria-pressed=true]::after{background:radial-gradient(circle at 31px 50%,#f4f7f7 0 10px,transparent 10.5px) #4fb5b9}
 .foot summary{font-size:.82rem}
 @media(max-width:680px){.motion-toggle,.foot summary{font-size:.78rem}}
 
