@@ -74,10 +74,13 @@
         const text=shape('text',{x:e.bx.toFixed(2),y:e.by.toFixed(2),class:'b1-map-number','text-anchor':'middle','dominant-baseline':'central'});
         text.textContent=e.key;layers.append(text);
       }
+      // The side cue drops below any exit badge that reaches into its line.
+      const crowding=exits.filter(e=>e.bx-exitRadius<112);
+      const cueY=crowding.some(e=>Math.abs(e.by-50)<exitRadius+10)?Math.max(...crowding.map(e=>e.by))+exitRadius+14:54;
       for(const [label,x,y,anchor] of [
         ['↑ Hướng Hàm Nghi (Đông)',180,12,'middle'],
         ['↓ Công viên 23/9 (Tây)',180,196,'middle'],
-        ['← Chợ Bến Thành',8,54,'start'],
+        ['← Chợ Bến Thành',8,cueY,'start'],
       ]){
         const cue=shape('text',{x,y,class:'b1-map-label','text-anchor':anchor,opacity:'.72'});
         cue.textContent=label;layers.append(cue);

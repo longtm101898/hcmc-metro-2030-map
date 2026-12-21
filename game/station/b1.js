@@ -424,16 +424,17 @@
         secondary:branch.place,width:3.30,height:.54,maxPx:19,minPx:5
       });
     }
-    // A round column stands in front of the stair foot on its south side and carries
-    // the yellow Exit 1 directory band (photos 95, 245). It stays clear of the
-    // tactile spur that links EV1 to the Exit 1 line.
+    // The hall column standing in front of the stair foot, on its south side, carries
+    // the yellow Exit 1 directory band; no other column stands there (B1F plan, photos 95, 245).
+    // One sign per line keeps each texture near its own proportions.
     {
-      const x=exit1End.maxX+.05,z=near+2.95,n=faces.length;
-      standingColumn(x,z,.45,true);
-      for(let j=n;j<faces.length;j++)faces[j].mat=3;
-      contact.push([x,z,.5,.45]);
-      g.sign(x,1.62,z+.47,'Lối ra 1',.26,{bg:'#ecce43',color:'#25261c',secondary:'Công viên 23/9',
-        width:.80,height:1.25,yaw:Math.PI,frontOnly:true,maxPx:17,minPx:4});
+      const x=-11.65,z=near+4.3+.53;
+      let y=1.62+.70;
+      for(const [text,size,height,secondary] of [['Lối ra 1',.20,.34,'Exit'],['Công viên 23/9',.115,.20],['Đ. Phạm Ngũ Lão',.115,.20],
+        ['Đ. Lê Lai',.115,.20],['Buýt 28 · 69 · 155 · 156',.10,.20],['Đ. Trần Hưng Đạo',.115,.26]]){
+        g.sign(x,y-height/2,z,text,size,{bg:'#ecce43',color:'#25261c',secondary,width:.92,height,yaw:Math.PI,frontOnly:true,maxPx:17,minPx:0});
+        y-=height;
+      }
     }
     // The ceiling in front of the Exit 1 stair foot is a lit yellow field around
     // the exit sign (photos 95, 245, 216). Extent is illustrative.
@@ -1119,11 +1120,12 @@
       // cell sits exactly over the cell behind it and a small bias orders them
       // from any angle.
       const parts=[[0,z0-.74,low,z1+.12,0,'#aab3b1',3],
-        [.04,z0,2.86,z0+.50,.012,'#8ab0b655',4],[.04,z1-.50,2.86,z1,.012,'#8ab0b655',4],
-        ...[z0,z0+.50,z1-.50,z1].map(z=>[.04,z-.03,2.86,z+.03,.02,'#c9d0cd',3]),
+        ...[z0,z0+.50,z1-.50,z1].map(z=>[.04,z-.012,low,z+.012,.012,'#8f9997',3]),
         [.04,z0+.53,2.24,z1-.53,.016,'#a6aeac',3],[.04,zm-.016,2.24,zm+.016,.024,'#384447',3],
         [.70,zm-.36,1.92,zm-.15,.024,'#2f3b3e',4],[.70,zm+.15,1.92,zm+.36,.024,'#2f3b3e',4],
-        [.98,z0+.27,1.30,z0+.40,.03,'#39464a',6],[2.30,z0,2.86,z1,.018,'#164488',2],
+        [.98,z0+.27,1.30,z0+.40,.03,'#39464a',6],
+        // Small yellow exit plate beside the call button; there is no board over the doors (photo 99).
+        [.95,z0-.16,1.72,z0+.20,.03,'#ecce43',5],
         // Red fire cabinet on the far side of the doors (photos 99, 245).
         [.30,z0-.62,1.85,z0-.20,.03,'#b5352c',2]];
       const cuts=k=>[...new Set(parts.flatMap(q=>[q[k],q[k+2]]).map(v=>+v.toFixed(3)))].sort((a,b)=>a-b);
@@ -1131,8 +1133,8 @@
       for(const [y,a,Y,b,d,tone,mat] of parts)for(let i=1;i<ys.length;i++)for(let j=1;j<zs.length;j++){
         if(ys[i-1]>=y-.001&&ys[i]<=Y+.001&&zs[j-1]>=a-.001&&zs[j]<=b+.001)wallFace(ys[i-1],zs[j-1],ys[i],zs[j],d,tone,mat);
       }
-      g.sign(x-.035,2.58,zm,'Thang máy · EV1',.19,{bg:'#164488',color:'#f4f6f0',secondary:'Elevator · Lối ra 1',
-        width:1.95,height:.42,yaw:Math.PI/2,frontOnly:true,maxPx:16,minPx:4,depthBias:-.3});
+      g.sign(x-.04,1.30,z0+.02,'Lối ra',.085,{color:'#25261c',secondary:'Exit',
+        width:.34,height:.30,yaw:Math.PI/2,frontOnly:true,maxPx:12,minPx:3,depthBias:-.3});
       // Yellow hanging board seen on the walk in from Gate 1 (photos 245, 216).
       overheadSign(g,x-2.4,2.78,z1+1.5,'← Thang máy',.20,'Elevator',{top:low,span:.9,bg:'#ecce43',color:'#25261c',
         width:1.80,height:.42,yaw:Math.PI,frontOnly:true,maxPx:16,minPx:4});
@@ -1177,15 +1179,17 @@
       const vending=(z,tones,glass)=>{
         const w=.92,d=.74,h=1.9;
         box(g,x,.01,z,d,h,w,tones,3);
-        front(.62,z+.07,h-.12,z+w-.30,d+.006,glass,5);
-        front(.62,z+w-.25,1.42,z+w-.07,d+.006,'#27343a',6);
-        front(.16,z+.12,.44,z+w-.12,d+.006,'#20292c',6);
+        for(const [y,a,Y,b,tone,mat] of [[.62,z+.07,h-.12,z+w-.30,glass,5],[.62,z+w-.25,1.42,z+w-.07,'#27343a',6],[.16,z+.12,.44,z+w-.12,'#20292c',6]]){
+          g.yz(y,a,Y,b,x+d+.006,tone);last(g,mat,{depthBias:-.45});
+        }
       };
       const drinks=(z,third=false)=>{
-        // Photo 108 shows a third, red machine on the Exit 1 side of that group.
+        // Photo 108: a red machine, then a round column at the wall, then the blue and green ones.
         if(third){
-          vending(z-1.0,['#c0392f','#9c2d25','#d65a50'],'#ecd9d2');
-          obstacles.push({minX:left,maxX:x+.74+.17,minZ:z-1.17,maxZ:z});
+          vending(z-1.85,['#c0392f','#9c2d25','#d65a50'],'#ecd9d2');
+          const n=faces.length;standingColumn(x+.40,z-.46,.36,true);
+          for(let j=n;j<faces.length;j++)faces[j].mat=3;
+          obstacles.push({minX:left,maxX:x+.74+.17,minZ:z-2.02,maxZ:z});
         }
         vending(z,['#2f6fb5','#255a94','#4a86c6'],'#cfe3ea');
         vending(z+1.0,['#1f9a80','#187a66','#3cb39a'],'#d7ebe2');

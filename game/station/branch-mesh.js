@@ -114,7 +114,7 @@
       // Small bounced highlight spills onto the landing, not the treads.
       flat(brightL,brightR,D+.04,faceDepth,y+.008,'#b8c8bc',2);
     }
-    function stairs(l,r,d,D,n,rise,escalator=false){
+    function stairs(l,r,d,D,n,rise,escalator=false,midRail=false){
       const run=(D-d)/n, h=rise/n, base=.02;
       for(let i=0;i<n;i++){
         const z=d+i*run,y=base+i*h;
@@ -134,7 +134,7 @@
           }
         }
       }
-      for (const t of [l,r]){
+      for (const t of midRail?[l,(l+r)/2,r]:[l,r]){
         const shoulder=escalator?.72:.84, y0=base+shoulder,y1=base+rise+shoulder;
         if(escalator){
           face([[t,base+.1,d],[t,base+rise+.052,D],[t,y1,D],[t,y0,d]],'#9eaaa952',4);
@@ -188,7 +188,8 @@
       tiledEnd();
       warningPad(stairL+.035,stairR-.038,d-.31,d-.07);
       warningPad(escL-.022,escR+.027,d-.51,d-.295);
-      stairs(stairL,stairR,d,D,8,rise);
+      // The fixed flight has a handrail down its middle (photo 95, Tuổi Trẻ 11/2026).
+      stairs(stairL,stairR,d,D,8,rise,false,true);
       stairs(escL,escR,d+.027,D,10,rise,true);
       upperCut(stairL,escR,D,rise);
       // Broad granite fixed flight, one visibly slimmer escalator with

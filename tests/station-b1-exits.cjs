@@ -299,3 +299,17 @@ for (const mobile of [false, true]) test(`B1 map destination ring clears the gat
   assert.ok(hits.length > 3 && hits.every(Boolean), 'each citation link owns its whole padded box: ' + hits);
   assert.deepEqual(errors, []);
 });
+
+for (const mobile of [false, true]) test(`B1 map direction cues stay clear of the exit badges on ${mobile?'mobile':'desktop'}`, {timeout:45000}, async t => {
+  const {page, errors} = await open(t, mobile);
+  await page.locator('#b1-map-svg .b1-map-exit').first().waitFor();
+  const crossed = await page.evaluate(() => {
+    const badges = [...document.querySelectorAll('#b1-map-svg .b1-map-exit')].map(el => el.getBoundingClientRect());
+    return [...document.querySelectorAll('#b1-map-svg .b1-map-label')].filter(el => /^[←↑↓]/.test(el.textContent)).filter(el => {
+      const r = el.getBoundingClientRect();
+      return badges.some(b => !(r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom));
+    }).map(el => el.textContent);
+  });
+  assert.deepEqual(crossed, []);
+  assert.deepEqual(errors, []);
+});
