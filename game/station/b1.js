@@ -1178,7 +1178,7 @@
       walkRegions,canWalk,navPoints,exitStops,home,publicViews,
       // Used only as a simulated wayfinding cue; actual geometry stays untouched.
       exit1Inward:{mouthX:left+.34,turn:{x:-8.5,z:-10.5},clearX:left+4.2},
-      b1MapLandmarks:{lift:{x:left+.4,z:mouths[0].b+1.49},lotus:{x:0,z:cz},gates:{x:-paidEdgeX,z:cz},b2Stairs:{x:7.5,z:19.0}},
+      b1MapLandmarks:{lift:{x:left+.4,z:mouths[0].b+1.49},lotus:{x:0,z:cz},gates:{x:-paidEdgeX,z:cz},b2Stairs:{x:7.5,z:stairPit.maxZ+.6}},
       paidInterior, fare:{publicGate,paidGate,firstPaid,lotusStop,lookBack,b2Entry,b2Portal,exitYaw:Math.PI},
       branchAt:p=>mouths.find(m=>m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,
       gateObservationArea:{minX:left,maxX:-paidEdgeX+3.01,minZ:cz+gateX-3.5,maxZ:cz+gateX+4.25},
