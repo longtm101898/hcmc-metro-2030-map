@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101c20">
+  <meta name="theme-color" content="#101f20">
   <meta name="description" content="Đi bộ quanh sảnh B1 và các nhánh lối ra của ga Bến Thành trong một cảnh 3D. Xem riêng mặt cắt và khu xuống ke Metro số 1.">
   <title>Một chuyến qua ga Bến Thành</title>
   <link rel="stylesheet" href="station/style.css">
@@ -24,6 +24,7 @@
   <script defer src="station/ground-view.js"></script>
   <link rel="stylesheet" href="station/cutaway.css">
   <link rel="stylesheet" href="station/controls.css">
+  <link rel="stylesheet" href="station/layout.css">
   <script defer src="station/cutaway.js"></script>
 </head>
 <body>
@@ -34,8 +35,8 @@
         <p class="kicker">METRO TP.HCM <span aria-hidden="true">·</span> MÔ PHỎNG</p>
         <h1>Một chuyến qua ga Bến Thành</h1>
       </div>
-      <button id="reset-button" class="reset" type="button" aria-label="Về đầu chuyến tham quan" title="Về đầu chuyến tham quan">
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none"><path d="M4 11a8 8 0 1 1 2 6M4 11V5m0 6h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <button id="reset-button" class="reset" type="button" aria-label="Bắt đầu lại chuyến tham quan" title="Bắt đầu lại chuyến tham quan">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none"><path d="M4 11a8 8 0 1 1 2 6M4 11V5m0 6h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="reset-label" aria-hidden="true">Bắt đầu lại</span>
       </button>
     </header>
     <div id="station-view-mode" class="station-view-mode" role="group" aria-label="Chế độ xem ga" hidden>
@@ -137,7 +138,9 @@
         <button id="walk-back" type="button" aria-label="Lùi" title="Lùi"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span class="control-label" aria-hidden="true">Lùi</span></button>
         <button id="walk-forward" type="button" class="control-primary" aria-label="Tiến" title="Tiến"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span class="control-label" aria-hidden="true">Tiến</span></button>
       </div>
+      <p class="movement-hint" aria-hidden="true">Bấm vào cảnh, rồi nhấn <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> để đi, <kbd>←</kbd><kbd>→</kbd> để xoay. Kéo cảnh để nhìn quanh.</p>
     </div>
+    <div class="station-side">
     <section id="b1-route-panel" class="b1-route-panel" aria-label="Đi bộ trong sảnh B1" hidden>
       <label class="b1-route-pick">
         <span>Đường đi trong B1</span>
@@ -198,10 +201,12 @@
           <button class="ground-open" id="b1-transit-open" type="button" aria-describedby="b1-transit-scope" hidden>Xem riêng khu xuống B2</button>
           <button class="ground-open" id="b1-text-fare-out" type="button" hidden>Ra sảnh ngoài (mô phỏng)</button>
           <button class="ground-open" id="b1-transit-return" type="button" hidden>Trở lại vị trí ở B1</button>
+          <button class="ground-open" id="ground-open" type="button" aria-haspopup="dialog" hidden>Xem góc mặt đất</button>
           <span class="sr-only" id="b1-transit-scope">Đổi sang cảnh minh họa riêng. Không có đường nối từ sảnh. Có thể quay lại đúng chỗ đang đứng.</span>
         </div>
       </div>
     </section>
+    </div>
     <footer class="foot">
       <p>Đi trong không gian minh họa, không dùng làm sơ đồ dẫn đường tại ga. Lối 4–5 chỉ ghi chú theo biển, không có đường đi trong mô phỏng.</p>
       <button id="motion-toggle" class="motion-toggle" type="button" aria-pressed="false">Giảm chuyển động</button>
@@ -215,7 +220,6 @@
         <p>Chọn điểm đến để tự động đi tới trong B1. Dùng nút mũi tên để di chuyển hoặc kéo cảnh để nhìn quanh. Khu xuống B2 là cảnh minh họa có nút trở lại vị trí ở B1. Trên máy tính, chọn hoặc nhấn Tab đến khung cảnh; dùng W A S D để đi và ← → để xoay nhìn.</p>
       </details>
     </footer>
-    <button class="ground-open" id="ground-open" type="button" aria-haspopup="dialog" hidden>Xem góc mặt đất</button>
     <p id="key-description" class="sr-only">Khi chọn khung cảnh, dùng W A S D để đi, phím trái phải để xoay. Cuộn chuột hoặc nhấn cộng, trừ để thu phóng, phím 0 để trở về mặc định. Nhấn Tab để sang nút điều khiển.</p>
     <p id="guide-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
     <noscript><p class="nojs">Bật JavaScript để đi quanh ga. Trong bản mô phỏng này, bạn bắt đầu ở sảnh B1. Khu xuống ke ga B2 được xem riêng. Mái kính hoa sen lấy sáng cho sảnh B1; ô nhìn xuống ke đảo B2 là khoảng mở riêng.</p></noscript>
