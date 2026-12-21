@@ -247,7 +247,7 @@
     // Exits 2 & 3 on the north-east gallery past the lotus; Exit 6 at the far east/Hàm Nghi end.
     // Place names follow the yellow exit plaques photographed by Tuổi Trẻ (11/2026).
     const mouths=[
-      {number:1,side:-1,a:-19.50,b:-14.90,dmax:10.40,H:3.42,kind:'escalator',place:'Công viên 23/9 · Phạm Ngũ Lão'},
+      {number:1,side:-1,a:-19.50,b:-14.90,dmax:5.60,H:3.42,kind:'escalator',place:'Công viên 23/9 · Phạm Ngũ Lão'},
       {number:2,side:-1,a:28.00,b:31.80,dmax:10.84,H:3.23,kind:'corridor',place:'Lê Lai · Trương Định'},
       {number:3,side:-1,a:33.00,b:37.00,dmax:7.81,H:3.26,kind:'corner',place:'Chợ Bến Thành · Phan Chu Trinh'},
       {number:6,side:1,a:35.80,b:39.80,dmax:8.28,H:3.37,kind:'steps',place:'Lê Lai · Lê Lợi · Huỳnh Thúc Kháng'}
@@ -350,7 +350,7 @@
       // Picture-taking stop on the original continuous branch floor.
       // Backing off the steps improves 390px framing; the physical end,
       // path topology and collision boundaries are unaffected.
-      const lookBack={1:2.80,2:3.66,3:.31,6:2.25}[number];
+      const lookBack={1:2.10,2:3.66,3:.31,6:2.25}[number];
       const lookSide={1:-.09,2:.22,3:0,6:.19}[number];
       exitStops[number]={
         ...node(endWalk-lookBack,span/2+lookSide),
@@ -399,6 +399,16 @@
         bg:'#ecce43',color:'#25261c',yaw:side*Math.PI/2,frontOnly:true,
         secondary:branch.place,width:3.30,height:.54,maxPx:19,minPx:5
       });
+    }
+    // A round column stands in front of the stair foot on its lift side and carries
+    // the yellow Exit 1 directory band (photos 95, 245).
+    {
+      const x=exit1End.maxX+.05,z=near+1.75,n=faces.length;
+      standingColumn(x,z,.45,true);
+      for(let j=n;j<faces.length;j++)faces[j].mat=3;
+      contact.push([x,z,.5,.45]);
+      g.sign(x,1.62,z+.47,'Lối ra 1',.26,{bg:'#ecce43',color:'#25261c',secondary:'Exit 1',
+        width:.80,height:1.25,yaw:Math.PI,frontOnly:true,maxPx:17,minPx:4});
     }
     // The west end wall is left open at the Exit 1 mouth.
     for(const [x0,x1] of [[left,exit1End.minX],[exit1End.maxX,right]]){
@@ -1103,6 +1113,20 @@
       };
       drinks(near+4.6);
       drinks(cz+gateX+2.6);
+      // Waiting seats and a litter bin against the same wall, between Exit 1 and
+      // Fare Gate 1 (photos 246, 309, 402).
+      const seats=z=>{
+        const w=2.3,d=.56;
+        box(g,x+.02,.40,z,d,.06,w,['#8d9698','#737c7e','#a5adae'],3);
+        box(g,x+.02,.46,z,.07,.44,w,['#8d9698','#737c7e','#a5adae'],3);
+        for(let i=1;i<4;i++)front(.47,z+i*w/4-.012,.88,z+i*w/4+.012,.095,'#5d6668',3);
+        for(const leg of [z+.18,z+w-.24])box(g,x+.20,.01,leg,.22,.39,.06,['#59625f','#4a5350','#6c7572'],3);
+        box(g,x+.02,.01,z+w+.30,.40,.78,.40,['#aeb5b3','#8f9795','#c6cbc9'],3);
+        obstacles.push({minX:left,maxX:x+d+.17,minZ:z-.17,maxZ:z+w+.70+.17});
+        contact.push([x+.30,z+w*.5,.4,w*.5]);
+      };
+      seats(near+10.2);
+      seats(cz+gateX-7.4);
       const az0=mouths[2].b+1.25, az1=az0+1.9, ad=1.5, amid=(az0+az1)*.5;
       box(g,x,0,az0,ad,.12,az1-az0,['#b9c0bd','#9aa3a0','#d2d6d1'],3);
       box(g,x,2.3,az0,ad,.5,az1-az0,['#1d4f9c','#173f7d','#2c62b3'],2);

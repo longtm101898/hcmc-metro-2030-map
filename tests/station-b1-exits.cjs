@@ -128,7 +128,7 @@ test('walking in from Exit 1 hands off the keyboard and shows a simulated cue be
   await page.locator('#b1-map-routes [data-b1-exit-walk="1"]').click();
   // Manual steps inside the end-wall branch stay in it rather than snapping to the hall.
   await page.locator('#view-canvas').focus();
-  for(const key of ['s','s','w']){
+  for(const key of ['w','w','s']){
     await page.keyboard.press(key);
     assert.equal(await branch(page),'1');
   }
@@ -163,7 +163,7 @@ test('a diagonal step at the west end wall beside Exit 1 slides along it', {time
   await page.waitForFunction(() => document.querySelector('#station-app').dataset.b1Branch === '1');
   await page.locator('#view-canvas').focus();
   for(let i=0; i<30 && await branch(page)==='1'; i++) await page.keyboard.press('s');
-  for(const key of ['s','s',...Array(10).fill('a'),'ArrowLeft']) await page.keyboard.press(key);
+  for(const key of [...Array(5).fill('s'),...Array(10).fill('a'),...Array(6).fill('w'),'ArrowLeft']) await page.keyboard.press(key);
   const seen = [];
   for(let i=0;i<8;i++){ await page.keyboard.press('w'); seen.push(await pose(page)); }
   assert.equal(new Set(seen).size, seen.length, 'each step keeps moving along the wall');
