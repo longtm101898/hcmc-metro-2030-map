@@ -958,8 +958,10 @@
           :'Đã trở về góc nhìn trước. '+currentLocationStatus());
   }
   b1PublicView?.addEventListener('change',()=>{
-    if(b1PublicView.value)inspectB1View(b1PublicView.value,b1PublicView);
-    else returnB1View();
+    if(!b1PublicView.value){returnB1View();return;}
+    inspectB1View(b1PublicView.value,b1PublicView);
+    // Escape is left to a focused select, so hand focus to Return once a view opens.
+    if(b1OverviewOpen&&b1ViewReturn&&!b1ViewReturn.hidden)b1ViewReturn.focus({preventScroll:true});
   });
   b1ViewReturn?.addEventListener('click',returnB1View);
   $('reset-button').addEventListener('click', () => {
