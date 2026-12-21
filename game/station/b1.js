@@ -387,7 +387,14 @@
         // The second rectangle joins it to the floor in front of the foot, short of the cheek.
         for(const [a,b,c,d] of [[x0,x1,z0,z1],[x0-.6,x0+.1,near-.25,z1]])
           walkRegions.push({minX:a,maxX:b,minZ:c,maxZ:d,local:stairLocal,axis:{x:skS,z:skC},
-            corners:[[a,c],[b,c],[b,d],[a,d]].map(([x,z])=>{const q=skew([x,0,z]);return {x:q[0],z:q[2]};})});
+            // The map outline stops at the bay's end wall, as the walker does.
+            corners:[[a,c],[b,c],[b,d],[a,d]].map(([x,z])=>{const q=skew([x,0,z]);return {x:q[0],z:q[2]};})
+              .flatMap((p,i,all)=>{
+                const q=all[(i+1)%all.length],wall=westBay.z,out=[];
+                if(p.z>=wall)out.push(p);
+                if((p.z>=wall)!==(q.z>=wall)){const t=(wall-p.z)/(q.z-p.z);out.push({x:p.x+(q.x-p.x)*t,z:wall});}
+                return out;
+              })});
       }
     }
     function buildBranch(branch){
