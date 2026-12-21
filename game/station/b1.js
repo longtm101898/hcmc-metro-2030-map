@@ -1248,6 +1248,10 @@
 
     return {
       scene:g.out, floorY:0,
+      // The west end wall stops a step, so a walker slides along it, except
+      // in line with the Exit 1 mouth where the branch continues past it.
+      stepBounds:(from,to)=>({minX:-35,maxX:32,maxZ:far-.23,
+        minZ:[from,to].some(p=>p.x>=exit1End.minX&&p.x<=exit1End.maxX)?near-mouths[0].dmax-1:near+.23}),
       bounds:{minX:-35,maxX:32,minZ:near-mouths[0].dmax-1,maxZ:far-.23},
       walkRegions,canWalk,navPoints,exitStops,home,publicViews,
       // Used only as a simulated wayfinding cue; actual geometry stays untouched.

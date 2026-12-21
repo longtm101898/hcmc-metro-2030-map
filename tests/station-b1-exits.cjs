@@ -157,6 +157,21 @@ test('walking in from Exit 1 hands off the keyboard and shows a simulated cue be
   assert.deepEqual(errors,[]);
 });
 
+test('a diagonal step at the west end wall beside Exit 1 slides along it', {timeout:45000}, async t => {
+  const {page, errors} = await open(t);
+  await page.locator('#b1-map-routes [data-b1-exit-walk="1"]').click();
+  await page.waitForFunction(() => document.querySelector('#station-app').dataset.b1Branch === '1');
+  await page.locator('#view-canvas').focus();
+  for(let i=0; i<30 && await branch(page)==='1'; i++) await page.keyboard.press('s');
+  for(const key of ['s','s',...Array(10).fill('a'),'ArrowLeft']) await page.keyboard.press(key);
+  const seen = [];
+  for(let i=0;i<8;i++){ await page.keyboard.press('w'); seen.push(await pose(page)); }
+  assert.equal(new Set(seen).size, seen.length, 'each step keeps moving along the wall');
+  assert.equal(new Set(seen.slice(-4).map(p => p.match(/translate\(\S+ (\S+)\)/)[1])).size, 1, 'the wall still stops the walker');
+  assert.equal(await branch(page),'');
+  assert.deepEqual(errors, []);
+});
+
 test('the B1 diagram exposes the added voids and reversible public reference', {timeout:45000}, async t => {
   const {page, errors} = await open(t,true);
   const before = await pose(page);

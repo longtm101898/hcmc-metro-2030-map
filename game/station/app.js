@@ -414,8 +414,9 @@
   }
   function ruleBounds(candidate) {
     const zone = activeZone();
-    if (zone.bounds) {
-      const {minX,maxX,minZ,maxZ} = zone.bounds;
+    const bounds = zone.stepBounds?.(pose,candidate) || zone.bounds;
+    if (bounds) {
+      const {minX,maxX,minZ,maxZ} = bounds;
       candidate.x = clamp(candidate.x,minX,maxX);
       candidate.z = clamp(candidate.z,minZ,maxZ);
     }
