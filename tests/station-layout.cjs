@@ -72,6 +72,12 @@ test('desktop keeps the scene, movement pad and route picker on one screen', {ti
   assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true);
   assert.deepEqual(await box(page, '#view-canvas'), scene);
   assert.deepEqual(await box(page, '.movement'), pad);
+  await page.waitForFunction(() => document.querySelector('#station-app').dataset.b1Branch);
+  for (const selector of ['.zone-heading', '.b1-view-controls']) {
+    const b = await box(page, selector);
+    assert(b.y > scene.y + scene.height / 2, selector + ' stays clear of the overhead signs in an exit branch');
+    assert(b.y + b.height <= scene.y + scene.height, selector + ' stays inside the scene');
+  }
   assert.equal(await page.locator('.movement-hint').isVisible(), true);
   assert.equal((await page.locator('#reset-button').innerText()).trim(), 'Bắt đầu lại');
   assert.match(await page.locator('#reset-button').getAttribute('aria-label'), /^Bắt đầu lại/,

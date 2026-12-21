@@ -37,6 +37,10 @@
   .shell .viewport,.shell[data-zone=concourse][data-scene="3d"] .viewport{height:var(--scene-h)}
   .station-side .b1-route-panel,.shell[data-zone] .station-side .console{margin-top:0}
   .station-side .b1-route-pick{grid-column:1/-1}
+  /* The narrower scene leaves no clear strip at the top of an exit branch:
+     keep the title and view chips off the overhead signs there. */
+  [data-b1-view=walk][data-b1-branch]:not([data-b1-branch=""]) .zone-overlay{flex-direction:column;flex-wrap:nowrap;justify-content:flex-end;align-items:stretch}
+  [data-b1-view=walk][data-b1-branch]:not([data-b1-branch=""]) .b1-view-controls{margin:0 0 54px}
   .station-side .b1-route-panel{grid-template-columns:minmax(0,1fr) auto}
   .station-side .b1-map-body{grid-template-columns:1fr;gap:6px}
   .station-side .mission{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}
@@ -65,4 +69,7 @@
   .foot details{max-width:none;margin-left:0;border-top:1px solid #2f494a}
   .foot summary{display:list-item;align-content:center;min-width:0}
   .motion-toggle{justify-content:space-between;width:100%;border-top:1px solid #2f494a;border-radius:0;margin-top:8px}
+}
+@media(min-width:1001px) and (max-width:1200px){
+  .station-side .b1-route-panel select{padding-inline:10px 26px;font-size:.875rem}
 }
