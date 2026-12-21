@@ -7,8 +7,8 @@
 @media(min-width:681px){.reset{padding-inline:12px}}
 
 /* Keyboard and drag hint sits beside the movement pad on pointer devices. */
-.movement-hint{display:none;margin:0;color:#b9d1cb;font-size:.8125rem;line-height:1.5}
-.movement-hint kbd{display:inline-block;min-width:1.6em;margin-inline:1px;padding:0 4px;border:1px solid var(--hairline);border-radius:5px;background:#132629;color:#eaf5ef;font:600 .75rem ui-monospace,SFMono-Regular,Menlo,monospace;text-align:center}
+.movement-hint{display:none;margin:0;color:#b9d0d1;font-size:.8125rem;line-height:1.5}
+.movement-hint kbd{display:inline-block;min-width:1.6em;margin-inline:1px;padding:0 4px;border:1px solid var(--hairline);border-radius:5px;background:#132829;color:#eaf5f5;font:600 .75rem ui-monospace,SFMono-Regular,Menlo,monospace;text-align:center}
 @media(min-width:1200px) and (hover:hover) and (pointer:fine){
   .movement{justify-content:flex-start}
   .movement-hint{display:block;flex:1;min-width:0;text-align:right}
@@ -62,7 +62,7 @@
   .mission-actions>:only-of-type,.mission-actions .guide{grid-column:1/-1}
   /* Footer reads as one left-aligned list of full-width rows. */
   .foot{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
-  .foot details{max-width:none;margin-left:0;border-top:1px solid #2f4a47}
+  .foot details{max-width:none;margin-left:0;border-top:1px solid #2f494a}
   .foot summary{display:list-item;align-content:center;min-width:0}
-  .motion-toggle{justify-content:space-between;width:100%;border-top:1px solid #2f4a47;border-radius:0;margin-top:8px}
+  .motion-toggle{justify-content:space-between;width:100%;border-top:1px solid #2f494a;border-radius:0;margin-top:8px}
 }
