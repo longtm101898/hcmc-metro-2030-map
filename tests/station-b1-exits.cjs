@@ -277,6 +277,7 @@ for (const mobile of [false, true]) test(`movement controls are labelled 44px ta
   await page.locator('[data-b1-exit-walk="1"]').click();
   await page.waitForFunction(() => document.querySelector('#station-app').dataset.b1Branch === '1');
   assert.equal(await page.locator('#b1-lift-note').isVisible(), true);
+  assert.match(await page.locator('#b1-lift-note').textContent(), /tường nam sảnh tây/);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(errors, []);
 });

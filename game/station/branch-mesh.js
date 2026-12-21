@@ -200,7 +200,7 @@
       along(badge+.054,signD+.017,signD+.105,.025,1.28,'#657773',3);
       flat(badge-.16,badge+.16,signD-.06,signD+.17,.034,'#8e9b95',3);
       plaque(badge,1.70,signD,1,.57);
-      overhead(-.31,Math.min(h-.26,2.68),start+.38,'Lối ra 1','Exit 1',2.14);
+      overhead(-.27,Math.min(h-.26,2.68),start+.38,'↑ Lối ra 1','Exit 1',3.10);
       combPlate(escL+.012,escR-.012,d-.29,d+.018);
       polishedStart(escL-.025,d+.027,D,rise,-1);
       polishedStart(escR+.025,d+.027,D,rise,1);
