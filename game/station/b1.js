@@ -490,13 +490,15 @@
       // prevents the original radial wedges from drawing a zigzag seam
       // where the rectangular modules meet the curved inner margin.
       const flat='#909a92';
-      poly(g,[outerA,outerB,midB,midA],flat);
-      poly(g,[midA,midB,innerB,innerA],flat);
+      // The backing is the top of the room: the painter-ordered fallback draws it
+      // first, so a large wedge cannot cover a hanging sign below it.
+      poly(g,[outerA,outerB,midB,midA],flat,2,{cpuLayer:-.6});
+      poly(g,[midA,midB,innerB,innerA],flat,2,{cpuLayer:-.6});
     }
     // Finish the narrow corner spaces not met by a radial segment.
     for(const x of [left,right]) for(const z of [near,far]) {
       const a=Math.atan2(x,z-cz),i=Math.floor((a+TAU)*sections/TAU) % sections;
-      poly(g,[outer(i*TAU/sections),[x,low,z],outer((i+1)*TAU/sections)],'#c6c7c0');
+      poly(g,[outer(i*TAU/sections),[x,low,z],outer((i+1)*TAU/sections)],'#c6c7c0',2,{cpuLayer:-.6});
     }
     // A rolled lower return makes the high drum and the low perimeter
     // ceiling two actual planes in the walking view. Keep the clear span

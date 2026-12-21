@@ -18,11 +18,13 @@
       // ceiling band. The projected boundary, not fixture counts, is the cue.
       const band = Math.min(2.85, (z1 - z0) * .26);
       const transition = z1 - band;
-      plate(g, left + .018, z0, right - .018, z1, ceiling + .012, '#dfe2df');
+      // Room-wide ceiling plates carry cpuLayer so the painter-ordered
+      // fallback draws them before any sign hanging below them.
+      plate(g, left + .018, z0, right - .018, z1, ceiling + .012, '#dfe2df', 2, {cpuLayer: -.5});
       for (let z = z0, i = 0; z < transition - .12; z += 2.38, i++) {
         const end = Math.min(z + 2.38, transition);
         plate(g, insetLeft, z + .028, insetRight, end - .028, ceiling,
-          ['#d7dad7', '#dddfda', '#daddd8'][i % 3]);
+          ['#d7dad7', '#dddfda', '#daddd8'][i % 3], 2, {cpuLayer: -.4});
         if (end - z < .55) continue;
         for (let rib = z + .18; rib < end - .17; rib += .142) {
           if (rib >= end - .38 && rib <= end - .21 && i % 2 === 0) continue;
@@ -36,7 +38,7 @@
         }
       }
       const flat = ceiling - .052;
-      plate(g, left + .03, transition + .012, right - .03, z1, flat, '#e8e8e3');
+      plate(g, left + .03, transition + .012, right - .03, z1, flat, '#e8e8e3', 2, {cpuLayer: -.4});
       plate(g, left + .03, transition + .012, right - .03, transition + .054, flat - .004, '#adafab', 2);
       facade(g, left + .03, flat, right - .03, ceiling + .011, transition + .012, '#d5d9d4', 2);
       // Shallow recessed round diffusers, distinct from the entry slots.
