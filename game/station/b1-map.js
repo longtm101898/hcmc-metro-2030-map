@@ -17,11 +17,13 @@
     function build(zone){
       const walk=zone.walkRegions;
       if(!walk?.length||!zone.b1MapLandmarks||!zone.exitStops)return;
-      const x0=Math.min(...walk.map(r=>r.minX)),x1=Math.max(...walk.map(r=>r.maxX));
-      const z0=Math.min(...walk.map(r=>r.minZ)),z1=Math.max(...walk.map(r=>r.maxZ));
+      const ends=walk.flatMap(r=>r.corners||[{x:r.minX,z:r.minZ},{x:r.maxX,z:r.maxZ}]);
+      const x0=Math.min(...ends.map(p=>p.x)),x1=Math.max(...ends.map(p=>p.x));
+      const z0=Math.min(...ends.map(p=>p.z)),z1=Math.max(...ends.map(p=>p.z));
       const scale=Math.min(312/(x1-x0),156/(z1-z0));
       project=({x,z})=>[180+(x-(x0+x1)*.5)*scale,99-(z-(z0+z1)*.5)*scale];
       const rect=(r,cls)=>{
+        if(r.corners)return shape('polygon',{points:r.corners.map(c=>project(c).map(v=>v.toFixed(2)).join(',')).join(' '),class:cls});
         const [x,y]=project({x:r.minX,z:r.maxZ});
         return shape('rect',{x,y,width:(r.maxX-r.minX)*scale,height:(r.maxZ-r.minZ)*scale,class:cls});
       };
