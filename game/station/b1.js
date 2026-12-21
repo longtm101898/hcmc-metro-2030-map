@@ -50,7 +50,10 @@
 
   window.MetroStationB1 = ({scene,column,overheadSign}) => {
     const g=scene('#738eaa','#282d32');
-    const W=15.2, low=4.06, left=-W, right=W, near=-25.6, far=42.5;
+    // The north public corridor is about one column bay wide between its wall and
+    // the Fare Gate 1 line, close to the width of the gate bank itself (MetroVN/UTH
+    // B1F plan; photos 411 and 246). northBay widens that side only; illustrative.
+    const W=15.2, northBay=2.5, low=4.06, left=-W-northBay, right=W, near=-25.6, far=42.5;
     const cz=10.5, R=10.65;
     const circle=(r,a,y)=>[r*Math.sin(a),y,cz+r*Math.cos(a)];
     const sections=48;
@@ -248,7 +251,7 @@
       {number:2,side:-1,a:28.00,b:31.80,dmax:10.84,H:3.23,kind:'corridor',place:'Lê Lai · Trương Định'},
       {number:3,side:-1,a:33.00,b:37.00,dmax:7.81,H:3.26,kind:'corner',place:'Chợ Bến Thành · Phan Chu Trinh'},
       {number:6,side:1,a:35.80,b:39.80,dmax:8.28,H:3.37,kind:'steps',place:'Lê Lai · Lê Lợi · Huỳnh Thúc Kháng'}
-    ].map(m=>({...m,wall:m.side*W}));
+    ].map(m=>({...m,wall:m.side<0?left:right}));
     const exit1Z=mouths[0].a+(mouths[0].b-mouths[0].a)*.51;
     // Exit 1 and its lift are authored like the side-wall branches (mouth a..b on
     // the north wall) and then turned a quarter onto the west end wall.
@@ -269,7 +272,7 @@
       // compressing the separate staffed frontage into the same phone frame.
       west:{...home,x:-14.9,z:.5,yaw:.62,pitch:.03,fov:.97,horizontalFov:1.37},
       east:{...home,x:3.2,z:37.9,yaw:Math.PI-.11,pitch:.018,fov:.94,horizontalFov:1.37},
-      exits:{...home,x:-12.39,z:-6.83,yaw:-.46,pitch:.1,fov:.96,horizontalFov:1.34},
+      exits:{...home,x:exit1X+1.1,z:-13.2,yaw:Math.PI+.09,pitch:.06,fov:.96,horizontalFov:1.34},
       aisle:{...home,x:-13.65,z:-3.30,yaw:.048,pitch:.035,fov:.97,horizontalFov:1.28}
     };
     const inRect=(p,r)=>p.x>=r.minX-1e-8&&p.x<=r.maxX+1e-8&&p.z>=r.minZ-1e-8&&p.z<=r.maxZ+1e-8;
@@ -435,7 +438,7 @@
     // trim runs to each room edge rather than covering the opening with a grid.
     const outer = a => {
       const vx=Math.sin(a), vz=Math.cos(a);
-      const kl=Math.abs(vx)>.00001 ? W/Math.abs(vx) : 1e6;
+      const kl=Math.abs(vx)>.00001 ? (vx<0?-left:right)/Math.abs(vx) : 1e6;
       const kz=vz>.00001?(far-cz)/vz:vz<-.00001?(near-cz)/vz:1e6;
       return circle(Math.min(kl,kz),a,low);
     };
@@ -452,7 +455,7 @@
       poly(g,[midA,midB,innerB,innerA],flat);
     }
     // Finish the narrow corner spaces not met by a radial segment.
-    for(const x of [-W,W]) for(const z of [near,far]) {
+    for(const x of [left,right]) for(const z of [near,far]) {
       const a=Math.atan2(x,z-cz),i=Math.floor((a+TAU)*sections/TAU) % sections;
       poly(g,[outer(i*TAU/sections),[x,low,z],outer((i+1)*TAU/sections)],'#c6c7c0');
     }
@@ -492,7 +495,7 @@
     }
     // Perimeter downlights + subtle ceiling panel joints; none crosses the skylight.
     for(let z=near+1.5,zi=0;z<far-1;z+=2.76,zi++){
-      for(const [xi,x] of [-12.3,-8.1,-4.1,.9,5.3,10.15].entries()){
+      for(const [xi,x] of [-16.4,-12.3,-8.1,-4.1,.9,5.3,10.15].entries()){
         const r0=Math.hypot(x+.45,z+.35-cz);
         if(r0<R+1.2)continue;
         // Direct daylight dominates the concourse. Keep isolated recessed
@@ -706,7 +709,7 @@
     // louvers. Shallow gray joints, two recessed lines and separate round
     // gate lights are illustrative; no fixture spacing is claimed.
     const ceilingStart=25.6, ceilingEnd=41.96, seam=.008;
-    const panelX=[left+.03,-13.56,-11.82,-10.08,-8.34,-6.6,-4.86,-3.12,-1.38,.36,2.10,3.84,5.58,7.32,9.06,10.80,12.54,14.28,right-.03];
+    const panelX=[left+.03,-17.04,-15.30,-13.56,-11.82,-10.08,-8.34,-6.6,-4.86,-3.12,-1.38,.36,2.10,3.84,5.58,7.32,9.06,10.80,12.54,14.28,right-.03];
     const panelY=low-.045;
     for(let z=ceilingStart,i=0;z<ceilingEnd;z+=1.62,i++){
       const endZ=Math.min(z+1.62,ceilingEnd);
