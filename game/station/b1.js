@@ -429,6 +429,9 @@
       g.sign(x,1.62,z+.47,'Lối ra 1',.26,{bg:'#ecce43',color:'#25261c',secondary:'Exit 1',
         width:.80,height:1.25,yaw:Math.PI,frontOnly:true,maxPx:17,minPx:4});
     }
+    // The ceiling in front of the Exit 1 stair foot is a lit yellow field around
+    // the exit sign (photos 95, 245, 216). Extent is illustrative.
+    plate(g,exit1End.minX+.15,near+.12,exit1End.maxX-.6,near+2.1,low-.062,'#f0cf2e',5,{cpuLayer:.2});
     // The west end wall is left open at the Exit 1 mouth.
     for(const [x0,x1] of [[left,exit1End.minX],[exit1End.maxX,right]]){
       facade(g,x0,0,x1,low,near,'#a1aaa8');
