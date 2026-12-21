@@ -36,7 +36,7 @@
   .nojs{grid-row:6}
   .shell .viewport,.shell[data-zone=concourse][data-scene="3d"] .viewport{height:var(--scene-h)}
   .station-side .b1-route-panel,.shell[data-zone] .station-side .console{margin-top:0}
-  .station-side .b1-route-pick{grid-column:1/-1}
+  .station-side :is(.b1-route-pick,.b1-route-actions){grid-column:1/-1}
   /* The narrower scene leaves no clear strip at the top of an exit branch:
      keep the title and view chips off the overhead signs there. */
   [data-b1-view=walk][data-b1-branch]:not([data-b1-branch=""]) .zone-overlay{flex-direction:column;flex-wrap:nowrap;justify-content:flex-end;align-items:stretch}
@@ -44,7 +44,7 @@
   .station-side .b1-route-panel{grid-template-columns:minmax(0,1fr) auto}
   .station-side .b1-map-body{grid-template-columns:1fr;gap:6px}
   .station-side .mission{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}
-  .station-side .mission-actions{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .station-side .mission-actions{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
   .station-side .mission-actions .guide{grid-column:1/-1}
 }
 @media(min-width:1001px) and (max-height:620px){
@@ -52,17 +52,11 @@
 }
 
 @media(max-width:680px){
-  /* All view chips are visible at once instead of hiding in a sideways scroller. */
-  @media(min-height:700px){
-    .b1-view-controls{flex-wrap:wrap;overflow:visible;gap:6px;padding-right:0;-webkit-mask-image:none;mask-image:none}
-    .b1-view-controls .b1-overview{flex:1 1 auto;min-width:0;padding-inline:8px;font-size:.8125rem;text-align:center}
-    /* The picker shares the first row with the shortest chip so its label is not cut. */
-    .b1-view-controls :is(#b1-branches,#b1-gallery,#b1-view-return){order:1}
-    .b1-view-controls select.b1-overview{flex-basis:55%;padding-right:4px;text-align:left}
-    .b1-view-controls #b1-overview{flex-grow:0;padding-inline:12px}
-  }
+  /* One view picker (plus Return while a view is open) never needs a sideways scroller. */
+  .b1-view-controls{overflow:visible;justify-content:flex-end;gap:6px;padding-right:0;-webkit-mask-image:none;mask-image:none}
+  .b1-view-controls .b1-overview{min-width:0;font-size:.8125rem}
   /* Secondary scene actions share a row; the guide keeps its own. */
-  .mission-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mission-actions{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
   .mission-actions>:only-of-type,.mission-actions .guide{grid-column:1/-1}
   /* Footer reads as one left-aligned list of full-width rows. */
   .foot{display:grid;grid-template-columns:minmax(0,1fr);gap:0}

@@ -175,8 +175,8 @@
     else if (aligning) copy = 'Đang xoay tại chỗ về phía thang bộ, rồi mới đi xuống.';
     else if (descending) copy = 'Bạn đang đi xuống bằng thang bộ. Cảnh vẫn tiếp nối tới ke B2.';
     else if (zone === 'concourse') copy = app.dataset.b1Fare==='paid'
-      ?'Giếng trời và đồng hồ gốm ở trong sảnh đã qua cổng. Muốn tới các nhánh lối ra, hãy qua cổng mô phỏng để về sảnh ngoài.'
-      :'Bắt đầu ở sảnh ngoài. Tới cổng soát vé 1, rồi chọn qua cổng mô phỏng để xem giếng trời. Đây không phải lối ra số 1.';
+      ?'Bạn đã qua cổng mô phỏng. Giếng trời và đồng hồ gốm ở sảnh này.'
+      :'Chọn điểm đến hoặc tự đi. Qua cổng soát vé 1 (khác lối ra 1) để xem giếng trời.';
     else if (mode === 'stairs') copy = 'Chọn “Xuống B2” khi sẵn sàng.';
     else if (zone === 'approach' && step < 1) copy = `Chọn ${guideAction} hoặc tự tới đầu thang.`;
     else if (zone === 'approach') copy = `Chọn ${guideAction} để đi tiếp, hoặc nhìn quanh trước.`;

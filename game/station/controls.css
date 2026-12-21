@@ -33,7 +33,6 @@
 .b1-route-panel button.control-primary{background:var(--tint);border-color:var(--tint);color:var(--tint-ink)}
 .b1-route-panel button.control-primary.is-walking{background:var(--fill);color:#f2f9f3;border-color:var(--tint)}
 .b1-route-panel p{font-size:.8rem;line-height:1.35}
-.b1-fare-row span{font-size:.8rem}
 .b1-map summary{font-size:.94rem;font-weight:600}
 .b1-map-routes{gap:8px}
 .b1-map-routes button{min-width:72px}
@@ -78,8 +77,6 @@ select.b1-overview{padding-right:30px}
 /* On phones the destination picker gets its own row so its value is not truncated. */
 @media(max-width:680px){
   .b1-route-pick{grid-column:1/-1}
-  #b1-route-go{grid-column:1}
-  #b1-route-home{grid-column:2/-1}
 }
 
 /* Inline citation links: looser lines, and each link's hit area fills its own line without reaching the next. */
@@ -89,9 +86,11 @@ select.b1-overview{padding-right:30px}
 /* Type floor: 13px (HIG footnote) for reading text, 11–12px for captions only. */
 .shell .kicker{font-size:.6875rem}
 .shell .zone-level{font-size:.75rem}
-.b1-route-pick,.b1-fare-row span{font-size:.8125rem}
-.b1-fare-row button{white-space:nowrap;flex:none}
-@media(max-width:350px){.b1-fare-row{flex-wrap:wrap}.b1-fare-row span{flex:1 1 100%}.b1-fare-row button{flex:1 1 100%}}
+.b1-route-pick{font-size:.8125rem}
+/* Go and the fare-gate step share a row, and stack only when a long label needs it. */
+.b1-route-actions{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.b1-route-actions button{flex:1 1 auto;white-space:nowrap}
+@media(max-width:1000px){.b1-route-actions{grid-column:1/-1}}
 .b1-route-panel p,.mission p:not(.kicker),.b1-map p{font-size:.8125rem;line-height:1.35}
 .foot,.foot p,.foot summary,.motion-toggle,.b1-sources a{font-size:.8125rem}
 .foot,.foot>p,.foot summary,#control-help p{line-height:1.45}
