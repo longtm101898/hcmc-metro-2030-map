@@ -525,15 +525,16 @@
     signBeam(beamZ,beamY);
     // On the upper lookout the old x=-3.50 end plaque overlapped the
     // column centred at (-3.71,16.25). Tighten the legend, not the columns.
-    function waymark(x,z,vn,en,w,yaw=0){sign(x,beamY,z,vn,.166,{width:w,height:.418,
+    function waymark(x,z,vn,en,w,yaw=0,minPx){sign(x,beamY,z,vn,.166,{width:w,height:.418,minPx,
       bg:'#ffcf37',color:'#282a26',secondary:en,secondaryColor:'#252925',yaw,frontOnly:true});}
     sign(0,beamY,frontZ,'↑  Lối ra',.24,{height:.458,width:2.62,bg:'#ffcf37',color:'#282a26',secondary:'Exit',secondaryColor:'#252925',yaw:0,frontOnly:true});
     waymark(-2.49,frontZ,'Thang cuốn →','Escalator',1.45);
     waymark(2.31,frontZ,'← Lối lên','Concourse',1.31);
     // Legend of the installed board at the stair foot: platform numbers at both
     // ends of the blue panel, one yellow lift tab at the escalator end.
-    sign(.80,beamY,backZ,'← 2     đi Bến Xe Suối Tiên     1 →',.195,{width:5.9,height:.43,bg:'#204b99',color:'#f1f4f1',secondary:'for Suoi Tien Terminal',yaw:Math.PI,frontOnly:true});
-    waymark(-2.92,backZ,'↑ Thang máy','Elevator',1.45,Math.PI);
+    sign(.80,beamY,backZ,'← 2     đi Bến Xe Suối Tiên     1 →',.195,{width:5.9,height:.43,bg:'#204b99',color:'#f1f4f1',secondary:'for Suoi Tien Terminal',yaw:Math.PI,frontOnly:true,minPx:3});
+    // Read from the stair head, about 18 units away: keep both drawn in the Canvas view.
+    waymark(-2.92,backZ,'↑ Thang máy','Elevator',1.45,Math.PI,3);
     // Passenger-information display is intentionally timeless and labelled.
     for(const x of [3.14,3.97])box(x,beamY+.011,beamZ+.020,.028,.15,.032,['#4d5559','#596265','#666b6a'],3);
     box(3.02,beamY-.39,beamZ-.028,1.12,.42,.077,['#263133','#353e42','#424e51'],3);
