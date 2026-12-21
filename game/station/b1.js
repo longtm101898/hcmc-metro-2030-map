@@ -1049,7 +1049,7 @@
     }
     // Yellow tactile guidance from the Exit 1 mouth east along the north corridor to Fare Gate 1.
     plate(g,left+.04,exit1Z-.14,left+2.04,exit1Z+.14,.011,'#d4ae45',7);
-    plate(g,left+1.76,mouths[0].b+1.35,left+2.04,cz+.14,.011,'#d4ae45',7);
+    plate(g,left+1.76,exit1Z+.14,left+2.04,cz+.14,.011,'#d4ae45',7);
     quarterTurn(()=>plate(g,gateX-.60,boundaryZ-1.05,gateX+.60,boundaryZ-.62,.013,'#d9b347',7));
     // Public-hall conveniences against the north wall (MetroVN/UTH station data and
     // photos 108, 134, 141): drink vending machines near Exit 1 and opposite Fare
