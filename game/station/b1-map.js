@@ -38,7 +38,7 @@
       const landmarks=[
         [zone.b1MapLandmarks.lotus,'Giếng trời',0,15],
         [zone.b1MapLandmarks.gates,'Cổng vé 1',38,-7],
-        ...(zone.b1MapLandmarks.lift?[[zone.b1MapLandmarks.lift,'Thang máy',-42,-8]]:[]),
+        ...(zone.b1MapLandmarks.lift?[[zone.b1MapLandmarks.lift,'Thang máy',40,4]]:[]),
         ...(zone.b1MapLandmarks.b2Stairs?[[zone.b1MapLandmarks.b2Stairs,'Xuống B2',44,6]]:[]),
       ];
       for(const [p,label,dx,dy] of landmarks){
@@ -75,8 +75,8 @@
         text.textContent=e.key;layers.append(text);
       }
       // The side cue drops below any exit badge that reaches into its line.
-      const crowding=exits.filter(e=>e.bx-exitRadius<112);
-      const cueY=crowding.some(e=>Math.abs(e.by-50)<exitRadius+10)?Math.max(...crowding.map(e=>e.by))+exitRadius+14:54;
+      const crowding=exits.filter(e=>e.bx-exitRadius<126);
+      const cueY=[54,68,82,40,26].find(y=>crowding.every(e=>Math.abs(e.by-(y-4))>exitRadius+9))??54;
       for(const [label,x,y,anchor] of [
         ['↑ Hướng Hàm Nghi (Đông)',180,12,'middle'],
         ['↓ Công viên 23/9 (Tây)',180,196,'middle'],

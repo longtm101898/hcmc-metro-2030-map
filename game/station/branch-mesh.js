@@ -193,14 +193,8 @@
       stairs(escL,escR,d+.027,D,10,rise,true);
       upperCut(stairL,escR,D,rise);
       // Broad granite fixed flight, one visibly slimmer escalator with
-      // polished body and dark handrails; only the local mouth is modeled.
-      pier(-2.02,start+.26,.26,H-.004);
-      // The badge and blade sit beside, not over, the stair mouth.
-      const badge=-Math.min(w-.46,2.77), signD=start-.018;
-      across(badge-.055,badge+.055,.025,1.28,signD+.018,'#909d97',3);
-      along(badge+.054,signD+.017,signD+.105,.025,1.28,'#657773',3);
-      flat(badge-.16,badge+.16,signD-.06,signD+.17,.034,'#8e9b95',3);
-      plaque(badge,1.70,signD,1,.57);
+      // polished body and dark handrails. The foot stands at the hall edge with
+      // no pier or number plaque in front of it (photos 95, 245).
       overhead(-.27,Math.min(h-.26,2.68),start+.38,'↑ Lối ra 1','Exit 1',3.10);
       combPlate(escL+.012,escR-.012,d-.29,d+.018);
       polishedStart(escL-.025,d+.027,D,rise,-1);

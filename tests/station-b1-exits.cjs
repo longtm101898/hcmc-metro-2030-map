@@ -159,27 +159,32 @@ test('walking in from Exit 1 hands off the keyboard and shows a simulated cue be
   assert.deepEqual(errors,[]);
 });
 
-test('a diagonal step at the west end wall beside Exit 1 slides along it', {timeout:45000}, async t => {
+test('a diagonal step at the north wall beside Exit 1 slides along it', {timeout:45000}, async t => {
   const {page, errors} = await open(t);
   await page.locator('#b1-map-routes [data-b1-exit-walk="1"]').click();
   await page.waitForFunction(() => document.querySelector('#station-app').dataset.b1Branch === '1');
   await page.locator('#view-canvas').focus();
-  // Back out along the skewed flight, then sidestep to face the solid wall south of the mouth.
-  for(const key of [...Array(9).fill('s'),...Array(10).fill('a'),'ArrowLeft']) await page.keyboard.press(key);
+  // The stair foot stands at the hall edge, so the solid wall beside it is the north wall:
+  // back out along the skewed flight, sidestep north, then turn to face that wall diagonally.
+  for(const key of [...Array(4).fill('s'),...Array(6).fill('d'),'ArrowRight']) await page.keyboard.press(key);
   assert.equal(await branch(page),'');
   const seen = [];
   for(let i=0;i<8;i++){ await page.keyboard.press('w'); seen.push(await pose(page)); }
   assert.equal(new Set(seen).size, seen.length, 'each step keeps moving along the wall');
-  assert.equal(new Set(seen.slice(-4).map(p => p.match(/translate\(\S+ (\S+)\)/)[1])).size, 1, 'the wall still stops the walker');
+  assert.equal(new Set(seen.slice(-4).map(p => p.match(/translate\((\S+) \S+\)/)[1])).size, 1, 'the wall still stops the walker');
   assert.equal(await branch(page),'');
 
-  // The same diagonal keeps sliding to the mouth jamb, then enters the skewed branch.
+  // The same diagonal keeps sliding along the wall to the stair foot.
   for(let i=0; i<40 && await branch(page)!=='1'; i++) await page.keyboard.press('w');
   assert.equal(await branch(page),'1');
-  // Inside it a blocked step slides along the flight instead of sticking on its skewed wall.
+  // At the foot, a step blocked by the skewed side of the flight slides along the flight instead of sticking.
+  await page.locator('#b1-map-routes [data-b1-exit-walk="1"]').click();
+  await page.locator('#view-canvas').focus();
+  for(const key of ['a','a','a','ArrowLeft','ArrowLeft']) await page.keyboard.press(key);
   const inside = [];
-  for(let i=0;i<4;i++){ await page.keyboard.press('w'); inside.push(await pose(page)); }
+  for(let i=0;i<5;i++){ await page.keyboard.press('w'); inside.push(await pose(page)); }
   assert.equal(new Set(inside).size, inside.length);
+  assert.notEqual(inside[1].match(/translate\((\S+) /)[1], inside[4].match(/translate\((\S+) /)[1], 'the walker is carried along the skewed flight');
   assert.equal(await branch(page),'1');
   assert.deepEqual(errors, []);
 });
