@@ -444,9 +444,16 @@
         y-=height;
       }
     }
-    // The ceiling in front of the Exit 1 stair foot is a lit yellow field around
-    // the exit sign (photos 95, 245, 216). Extent is illustrative.
-    plate(g,exit1End.minX+.15,near+.12,exit1End.maxX-.6,near+2.1,low-.062,'#f0cf2e',5,{cpuLayer:.2});
+    // The lit exit board throws a yellow glow on the ceiling in front of the stair foot
+    // (photos 95, 245, 216). Extent is illustrative. It paints with the ceiling in the
+    // painter-ordered fallback, so nearer columns and boards stay in front of it.
+    plate(g,exit1End.minX+.15,near+.12,exit1End.maxX-.6,near+2.1,low-.062,'#eed759',5,{cpuLayer:-.35});
+    // Three white service doors in the north wall just east of the escalator (Tuổi Trẻ photograph).
+    for(let i=0;i<3;i++){
+      const z0=near+.95+i*1.12;
+      g.yz(.02,z0,2.10,z0+1.0,left+.014,'#e9ebe6');last(g,2,{depthBias:-.2});
+      g.yz(.98,z0+.80,1.12,z0+.86,left+.022,'#59636a');last(g,3,{depthBias:-.3});
+    }
     // The west end wall is open at the Exit 1 stair foot and, south of it, at the bay.
     facade(g,left,0,exit1End.minX,low,near,'#a1aaa8');
     {
