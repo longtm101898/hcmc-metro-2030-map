@@ -122,10 +122,16 @@ test('Exit 1 to Gate 1 walks through B1 instead of jumping in full motion', {tim
   assert.deepEqual(errors, []);
 });
 
-test('inward turn hands off the keyboard and shows a simulated cue before the rail', {timeout:45000}, async t => {
+test('walking in from Exit 1 hands off the keyboard and shows a simulated cue before the rail', {timeout:45000}, async t => {
   const {page, errors} = await open(t);
   const app = page.locator('#station-app'), cue = page.locator('#b1-inward-cue');
   await page.locator('#b1-map-routes [data-b1-exit-walk="1"]').click();
+  // Manual steps inside the end-wall branch stay in it rather than snapping to the hall.
+  await page.locator('#view-canvas').focus();
+  for(const key of ['s','s','w']){
+    await page.keyboard.press(key);
+    assert.equal(await branch(page),'1');
+  }
   const from = await pose(page);
   await page.locator('#b1-route-inward').press('Enter');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'view-canvas');
@@ -135,17 +141,45 @@ test('inward turn hands off the keyboard and shows a simulated cue before the ra
   assert.match(await cue.textContent(), /Mô phỏng.*miệng hành lang/);
   await page.keyboard.press('w');
   assert.notEqual(await pose(page),turned);
-  for(let i=0; i<24 && !(await cue.textContent()).includes('Rẽ trái'); i++) await page.keyboard.press('w');
-  assert.match(await cue.textContent(), /Rẽ trái theo sảnh ngoài/);
-  for(let i=0;i<3;i++) await page.keyboard.press('ArrowLeft');
+  // Exit 1 closes the end of the north corridor: walking straight in from the
+  // stair foot never asks for a turn, and the cue clears without one.
+  for(let i=0; i<24 && !(await cue.textContent()).includes('sảnh ngoài'); i++) await page.keyboard.press('w');
   assert.match(await cue.textContent(), /Đi tiếp theo sảnh ngoài/);
-  for(let i=0; i<24 && await cue.isVisible(); i++) await page.keyboard.press('w');
+  for(let i=0; i<24 && await cue.isVisible(); i++){
+    assert.doesNotMatch(await cue.textContent(), /Rẽ|Quay/);
+    await page.keyboard.press('w');
+  }
   assert.equal(await cue.isVisible(),false);
   assert.equal(await branch(page),'');
   assert.equal(await app.getAttribute('data-b1-fare'),'public');
   await page.keyboard.press('Tab');
   assert.notEqual(await page.evaluate(() => document.activeElement.id),'view-canvas');
   assert.deepEqual(errors,[]);
+});
+
+test('a diagonal step at the west end wall beside Exit 1 slides along it', {timeout:45000}, async t => {
+  const {page, errors} = await open(t);
+  await page.locator('#b1-map-routes [data-b1-exit-walk="1"]').click();
+  await page.waitForFunction(() => document.querySelector('#station-app').dataset.b1Branch === '1');
+  await page.locator('#view-canvas').focus();
+  for(let i=0; i<30 && await branch(page)==='1'; i++) await page.keyboard.press('s');
+  for(const key of ['s','s',...Array(10).fill('a'),'ArrowLeft']) await page.keyboard.press(key);
+  const seen = [];
+  for(let i=0;i<8;i++){ await page.keyboard.press('w'); seen.push(await pose(page)); }
+  assert.equal(new Set(seen).size, seen.length, 'each step keeps moving along the wall');
+  assert.equal(new Set(seen.slice(-4).map(p => p.match(/translate\(\S+ (\S+)\)/)[1])).size, 1, 'the wall still stops the walker');
+  assert.equal(await branch(page),'');
+
+  // A shallow diagonal past the mouth jamb slides to the opening and then enters the branch.
+  await page.locator('#b1-map-routes [data-b1-exit-walk="1"]').click();
+  await page.waitForFunction(() => document.querySelector('#station-app').dataset.b1Branch === '1');
+  await page.locator('#b1-route-inward').click();
+  await page.locator('#view-canvas').focus();
+  for(const key of [...Array(9).fill('w'),...Array(5).fill('a'),...Array(11).fill('ArrowRight')]) await page.keyboard.press(key);
+  assert.equal(await branch(page),'');
+  for(let i=0; i<12 && await branch(page)!=='1'; i++) await page.keyboard.press('w');
+  assert.equal(await branch(page),'1');
+  assert.deepEqual(errors, []);
 });
 
 test('the B1 diagram exposes the added voids and reversible public reference', {timeout:45000}, async t => {

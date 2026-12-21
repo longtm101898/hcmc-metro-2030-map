@@ -50,7 +50,10 @@
 
   window.MetroStationB1 = ({scene,column,overheadSign}) => {
     const g=scene('#738eaa','#282d32');
-    const W=15.2, low=4.06, left=-W, right=W, near=-25.6, far=42.5;
+    // The north public corridor is about one column bay wide between its wall and
+    // the Fare Gate 1 line, close to the width of the gate bank itself (MetroVN/UTH
+    // B1F plan; photos 411 and 246). northBay widens that side only; illustrative.
+    const W=15.2, northBay=2.5, low=4.06, left=-W-northBay, right=W, near=-25.6, far=42.5;
     const cz=10.5, R=10.65;
     const circle=(r,a,y)=>[r*Math.sin(a),y,cz+r*Math.cos(a)];
     const sections=48;
@@ -107,14 +110,15 @@
     // MetroVN/UTH station data draw a separate west escalator and stair group there.
     const westPit={minX:-10.4,maxX:-6.2,minZ:-6.7,maxZ:-1.3};
     const pits=[stairPit,westPit];
-    function quarterTurn(build){
+    const quarterTurn=build=>turned(quarter,Math.PI/2,build);
+    function turned(quarter,yaw,build){
       const f0=g.out.faces.length,s0=g.out.signs.length,o0=obstacles.length,c0=contact.length;
       build();
       const all=g.out.faces;
       for(let i=f0;i<all.length;i++)all[i].p=all[i].p.map(quarter);
       for(const sign of g.out.signs.slice(s0)){
         [sign.x,sign.y,sign.z]=quarter([sign.x,sign.y,sign.z]);
-        if(Number.isFinite(sign.yaw))sign.yaw+=Math.PI/2;
+        if(Number.isFinite(sign.yaw))sign.yaw+=yaw;
       }
       for(let i=o0;i<obstacles.length;i++){
         const o=obstacles[i],a=quarter([o.minX,0,o.minZ]),b=quarter([o.maxX,0,o.maxZ]);
@@ -233,10 +237,13 @@
     for(const face of g.out.faces.slice(clockFaces))face.p=face.p.map(faceGate);
     obstacles.push({minX:-.48,maxX:.48,minZ:cz-1.4,maxZ:cz+1.4});
 
-    // Relative exit placement and official HURC landmark names from the station map:
-    // the Exit 1 stair/escalator opens straight off the north-west public hall, with
-    // lift EV1 on the jamb away from Fare Gate 1 (MetroVN/UTH data and photo 216).
-    // Exit 1 at the west/Công viên 23/9 end of the north public corridor that leads to Fare Gate 1;
+    // Relative exit placement and landmark names: the Exit 1 stair/escalator closes
+    // the west end of the north public corridor, in the north-west corner, so its
+    // foot faces a walker coming from Fare Gate 1 with no turn into a side wall
+    // (MetroVN/UTH B1F plan, grid 6; photo 411 sees it straight down the corridor
+    // from Gate 1, photo 216 from close by). The real flight is skewed about 30°
+    // to the corridor; the model keeps it on the axis. Lift EV1 stands to its left
+    // as approached (MetroVN/UTH data and photo 216).
     // Exits 2 & 3 on the north-east gallery past the lotus; Exit 6 at the far east/Hàm Nghi end.
     // Place names follow the yellow exit plaques photographed by Tuổi Trẻ (11/2026).
     const mouths=[
@@ -244,8 +251,14 @@
       {number:2,side:-1,a:28.00,b:31.80,dmax:10.84,H:3.23,kind:'corridor',place:'Lê Lai · Trương Định'},
       {number:3,side:-1,a:33.00,b:37.00,dmax:7.81,H:3.26,kind:'corner',place:'Chợ Bến Thành · Phan Chu Trinh'},
       {number:6,side:1,a:35.80,b:39.80,dmax:8.28,H:3.37,kind:'steps',place:'Lê Lai · Lê Lợi · Huỳnh Thúc Kháng'}
-    ].map(m=>({...m,wall:m.side*W}));
+    ].map(m=>({...m,wall:m.side<0?left:right}));
     const exit1Z=mouths[0].a+(mouths[0].b-mouths[0].a)*.51;
+    // Exit 1 and its lift are authored like the side-wall branches (mouth a..b on
+    // the north wall) and then turned a quarter onto the west end wall.
+    const exit1End={minX:left+.20,maxX:left+.20+mouths[0].b-mouths[0].a};
+    mouths[0].end=exit1End;
+    const westEnd=([x,y,z])=>[exit1End.maxX-(z-mouths[0].a),y,near+x-mouths[0].wall];
+    const exit1X=westEnd([0,0,exit1Z])[0];
     const walkRegions=[{minX:left+.18,maxX:right-.18,minZ:near+.23,maxZ:far-.23}];
     const exitStops={};
     const navPoints=[];
@@ -259,7 +272,7 @@
       // compressing the separate staffed frontage into the same phone frame.
       west:{...home,x:-14.9,z:.5,yaw:.62,pitch:.03,fov:.97,horizontalFov:1.37},
       east:{...home,x:3.2,z:37.9,yaw:Math.PI-.11,pitch:.018,fov:.94,horizontalFov:1.37},
-      exits:{...home,x:-12.39,z:-6.83,yaw:-.46,pitch:.1,fov:.96,horizontalFov:1.34},
+      exits:{...home,x:exit1X+1.1,z:-13.2,yaw:Math.PI+.09,pitch:.06,fov:.96,horizontalFov:1.34},
       aisle:{...home,x:-13.65,z:-3.30,yaw:.048,pitch:.035,fov:.97,horizontalFov:1.28}
     };
     const inRect=(p,r)=>p.x>=r.minX-1e-8&&p.x<=r.maxX+1e-8&&p.z>=r.minZ-1e-8&&p.z<=r.maxZ+1e-8;
@@ -269,7 +282,7 @@
         const zz=Math.min(far,z+2.25);
         let pieces=[[z,zz]];
         for(const m of mouths){
-          if(m.side===Math.sign(x))pieces=pieces.flatMap(([a,b])=>m.b<=a||m.a>=b?[[a,b]]:
+          if(!m.end&&m.side===Math.sign(x))pieces=pieces.flatMap(([a,b])=>m.b<=a||m.a>=b?[[a,b]]:
             [[a,Math.max(a,m.a)],[Math.min(b,m.b),b]].filter(([l,r])=>r-l>.0001));
         }
         for(const [z,zz] of pieces){
@@ -310,6 +323,18 @@
       poly(g,[[x+.015,.858,z+.19],[x+.015,.858,z+.50],[x+.015,2.175,z+w-.15],[x+.015,2.175,z+w-.35]],shadeTone,2);
     }
     for(const branch of mouths){
+      if(!branch.end){buildBranch(branch);continue;}
+      const w0=walkRegions.length,n0=navPoints.length;
+      turned(westEnd,-Math.PI/2,()=>buildBranch(branch));
+      const turn=p=>{const [x,,z]=westEnd([p.x,0,p.z]);return {...p,x,z};};
+      for(let i=w0;i<walkRegions.length;i++){
+        const r=walkRegions[i],p=turn({x:r.minX,z:r.minZ}),q=turn({x:r.maxX,z:r.maxZ});
+        walkRegions[i]={minX:Math.min(p.x,q.x),maxX:Math.max(p.x,q.x),minZ:Math.min(p.z,q.z),maxZ:Math.max(p.z,q.z)};
+      }
+      for(let i=n0;i<navPoints.length;i++)navPoints[i]=turn(navPoints[i]);
+      exitStops[branch.number]={...turn(exitStops[branch.number]),yaw:Math.PI};
+    }
+    function buildBranch(branch){
       const {wall,side,a,b,dmax,H,number}=branch, span=b-a, endWalk=dmax-3.18;
       const p=(u,y,d)=>[wall+side*d,y,a+u];
       const quad=(a,y,b,h,d,col,mat=2)=>poly(g,[p(a,y,d),p(b,y,d),p(b,h,d),p(a,h,d)],col,mat);
@@ -375,13 +400,17 @@
         secondary:branch.place,width:3.30,height:.54,maxPx:19,minPx:5
       });
     }
-    facade(g,left,0,right,low,near,'#a1aaa8');
-    // Subtle flush cladding panels on the west near wall matching the real B1 public concourse.
-    for(let x=left,i=0;x<right;x+=2.16,i++){
-      const xx=Math.min(right,x+2.16);
-      facade(g,x+.010,.16,xx-.010,2.02,near+.012,i%3?'#c7cbc6':'#bfc4bf');
-      facade(g,x+.010,2.033,xx-.010,low-.032,near+.012,i%4?'#d0d3cd':'#c8ccc6');
-      facade(g,x,.025,xx,.113,near+.017,'#8e9591',3);
+    // The west end wall is left open at the Exit 1 mouth.
+    for(const [x0,x1] of [[left,exit1End.minX],[exit1End.maxX,right]]){
+      facade(g,x0,0,x1,low,near,'#a1aaa8');
+      // Subtle flush cladding panels on the west near wall matching the real B1 public concourse.
+      for(let x=x0,i=0;x<x1;x+=2.16,i++){
+        const xx=Math.min(x1,x+2.16);
+        if(xx-x<.05)continue;
+        facade(g,x+.010,.16,xx-.010,2.02,near+.012,i%3?'#c7cbc6':'#bfc4bf');
+        facade(g,x+.010,2.033,xx-.010,low-.032,near+.012,i%4?'#d0d3cd':'#c8ccc6');
+        facade(g,x,.025,xx,.113,near+.017,'#8e9591',3);
+      }
     }
     // Pale cladding and recessed joints, not invented doors or corridors.
     facade(g,left,0,right,low,far,'#b8b8ae');
@@ -409,7 +438,7 @@
     // trim runs to each room edge rather than covering the opening with a grid.
     const outer = a => {
       const vx=Math.sin(a), vz=Math.cos(a);
-      const kl=Math.abs(vx)>.00001 ? W/Math.abs(vx) : 1e6;
+      const kl=Math.abs(vx)>.00001 ? (vx<0?-left:right)/Math.abs(vx) : 1e6;
       const kz=vz>.00001?(far-cz)/vz:vz<-.00001?(near-cz)/vz:1e6;
       return circle(Math.min(kl,kz),a,low);
     };
@@ -426,7 +455,7 @@
       poly(g,[midA,midB,innerB,innerA],flat);
     }
     // Finish the narrow corner spaces not met by a radial segment.
-    for(const x of [-W,W]) for(const z of [near,far]) {
+    for(const x of [left,right]) for(const z of [near,far]) {
       const a=Math.atan2(x,z-cz),i=Math.floor((a+TAU)*sections/TAU) % sections;
       poly(g,[outer(i*TAU/sections),[x,low,z],outer((i+1)*TAU/sections)],'#c6c7c0');
     }
@@ -466,7 +495,7 @@
     }
     // Perimeter downlights + subtle ceiling panel joints; none crosses the skylight.
     for(let z=near+1.5,zi=0;z<far-1;z+=2.76,zi++){
-      for(const [xi,x] of [-12.3,-8.1,-4.1,.9,5.3,10.15].entries()){
+      for(const [xi,x] of [-16.4,-12.3,-8.1,-4.1,.9,5.3,10.15].entries()){
         const r0=Math.hypot(x+.45,z+.35-cz);
         if(r0<R+1.2)continue;
         // Direct daylight dominates the concourse. Keep isolated recessed
@@ -680,7 +709,7 @@
     // louvers. Shallow gray joints, two recessed lines and separate round
     // gate lights are illustrative; no fixture spacing is claimed.
     const ceilingStart=25.6, ceilingEnd=41.96, seam=.008;
-    const panelX=[left+.03,-13.56,-11.82,-10.08,-8.34,-6.6,-4.86,-3.12,-1.38,.36,2.10,3.84,5.58,7.32,9.06,10.80,12.54,14.28,right-.03];
+    const panelX=[left+.03,-17.04,-15.30,-13.56,-11.82,-10.08,-8.34,-6.6,-4.86,-3.12,-1.38,.36,2.10,3.84,5.58,7.32,9.06,10.80,12.54,14.28,right-.03];
     const panelY=low-.045;
     for(let z=ceilingStart,i=0;z<ceilingEnd;z+=1.62,i++){
       const endZ=Math.min(z+1.62,ceilingEnd);
@@ -1023,11 +1052,11 @@
     facade(g,bx-.648,1.692,bx+.647,1.8,boardZ-.049,'#a7a99d',3);
     facade(g,bx-.61,1.105,bx+.61,1.16,boardZ-.050,'#a1a99e',3);
     quarterTurn(()=>g.sign(-1.93,2.98,boundaryZ+1.46,'Lối ra 1, 2, 3',.215,{bg:'#edd247',color:'#192324',secondary:'Ground Floor Exit 1, 2, 3',width:1.86,height:.46,yaw:Math.PI,frontOnly:true,maxPx:17}));
-    // EV1 lift beside Exit 1, on the jamb away from Fare Gate 1: the MetroVN/UTH data
-    // describes it as tucked to the left of Exit 1, its pin lies west of the stair
-    // mouth, and photo 216 walks from Gate 1 past the stairs to reach it.
+    // EV1 lift beside Exit 1, on its south jamb: the MetroVN/UTH data describes it
+    // as tucked to the left of Exit 1, its pin lies south-west of the stair pin, and
+    // photo 216 approaches the stairs from Gate 1 with the lift arrow pointing left.
     // Form follows the station's glass-and-stainless lifts; dimensions are illustrative.
-    {
+    turned(westEnd,-Math.PI/2,()=>{
       const m1=mouths[0], z1=m1.a-.34, z0=z1-2.30, zm=(z0+z1)*.5, x=left+.05;
       const wallFace=(y,a,Y,b,d,tone,mat=3)=>{g.yz(y,a,Y,b,x+d,tone);last(g,mat);};
       wallFace(0,z0-.12,low,z1+.12,0,'#aab3b1');
@@ -1046,13 +1075,13 @@
       plate(g,left+.40,zm-.55,left+.95,zm+.55,.013,'#d9b347',7);
       plate(g,left+.95,zm-.14,left+2.04,zm+.14,.011,'#d4ae45',7);
       plate(g,left+1.76,zm+.14,left+2.04,exit1Z,.011,'#d4ae45',7);
-    }
-    // Yellow tactile guidance from the Exit 1 mouth east along the north corridor to Fare Gate 1.
-    plate(g,left+.04,exit1Z-.14,left+2.04,exit1Z+.14,.011,'#d4ae45',7);
-    plate(g,left+1.76,exit1Z+.14,left+2.04,cz+.14,.011,'#d4ae45',7);
+    });
+    // Yellow tactile guidance runs straight from the Exit 1 mouth east along the
+    // north corridor to Fare Gate 1 (photos 411 and 348).
+    plate(g,exit1X-.14,near+.04,exit1X+.14,cz+.14,.011,'#d4ae45',7);
     quarterTurn(()=>plate(g,gateX-.60,boundaryZ-1.05,gateX+.60,boundaryZ-.62,.013,'#d9b347',7));
     // Public-hall conveniences against the north wall (MetroVN/UTH station data and
-    // photos 108, 134, 141): drink vending machines near Exit 1 and opposite Fare
+    // photos 108, 134, 141): drink vending machines just east of Exit 1 and opposite Fare
     // Gate 1, and a glazed ATM booth in the north-east hall by Exits 2 and 3.
     {
       const x=left+.05;
@@ -1072,7 +1101,7 @@
         obstacles.push({minX:left,maxX:x+.74+.17,minZ:z-.17,maxZ:z+1.92+.17});
         contact.push([x+.37,z+.96,.5,1.0]);
       };
-      drinks(mouths[0].b+.55);
+      drinks(near+4.6);
       drinks(cz+gateX+2.6);
       const az0=mouths[2].b+1.25, az1=az0+1.9, ad=1.5, amid=(az0+az1)*.5;
       box(g,x,0,az0,ad,.12,az1-az0,['#b9c0bd','#9aa3a0','#d2d6d1'],3);
@@ -1219,13 +1248,13 @@
 
     return {
       scene:g.out, floorY:0,
-      bounds:{minX:-35,maxX:32,minZ:near+.23,maxZ:far-.23},
+      bounds:{minX:-35,maxX:32,minZ:near-mouths[0].dmax-1,maxZ:far-.23},
       walkRegions,canWalk,navPoints,exitStops,home,publicViews,
       // Used only as a simulated wayfinding cue; actual geometry stays untouched.
-      exit1Inward:{mouthX:left+.34,turn:{x:-8.5,z:-10.5},clearX:left+4.2},
-      b1MapLandmarks:{lift:{x:left+.4,z:mouths[0].a-1.49},lotus:{x:0,z:cz},gates:{x:-paidEdgeX,z:cz},b2Stairs:{x:-7.5,z:stairPit.maxZ+.6}},
+      exit1Inward:{mouthZ:near+.34,turn:{x:exit1X,z:boundaryZ},clearZ:near+4.2},
+      b1MapLandmarks:{lift:{x:exit1End.maxX+1.49,z:near+.4},lotus:{x:0,z:cz},gates:{x:-paidEdgeX,z:cz},b2Stairs:{x:-7.5,z:stairPit.maxZ+.6}},
       paidInterior, fare:{publicGate,paidGate,firstPaid,lotusStop,lookBack,b2Entry,b2Portal,exitYaw:Math.PI},
-      branchAt:p=>mouths.find(m=>m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,
+      branchAt:p=>mouths.find(m=>m.end?near-p.z>.12&&p.x>=m.end.minX&&p.x<=m.end.maxX:m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,
       gateObservationArea:{minX:left,maxX:-paidEdgeX+3.01,minZ:cz+gateX-3.5,maxZ:cz+gateX+4.25},
       camera:home,
       // Reference poses do not move the walker, and are not recorded as directions.

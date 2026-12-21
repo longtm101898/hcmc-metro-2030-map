@@ -182,12 +182,12 @@
   function paintInwardCue(zone,ready){
     if(!b1InwardCue)return;
     const t=zone.exit1Inward;
-    if(ready&&inwardExit1&&t&&(t.clearX!=null?pose.x>t.clearX:pose.z<t.clearZ))inwardExit1=false;
+    if(ready&&inwardExit1&&t&&(t.clearX!=null?pose.x>t.clearX:pose.z>t.clearZ))inwardExit1=false;
     const show=ready&&inwardExit1&&t&&b1Fare==='public'&&!b1OverviewOpen&&!guideBusy();
     b1InwardCue.hidden=!show;
     if(!show)return;
     let copy='Mô phỏng · Đi tiếp tới miệng hành lang';
-    if(pose.x>=t.mouthX-.94){
+    if(t.mouthZ!=null?pose.z>=t.mouthZ-.94:pose.x>=t.mouthX-.94){
       // Relative to the walker's view, not a compass bearing or an as-built arrow.
       const angle=normalizeAngle(Math.atan2(t.turn.x-pose.x,t.turn.z-pose.z)-pose.yaw);
       copy=Math.abs(angle)<.40?'Mô phỏng · Đi tiếp theo sảnh ngoài':
@@ -419,13 +419,15 @@
       candidate.x = clamp(candidate.x,minX,maxX);
       candidate.z = clamp(candidate.z,minZ,maxZ);
     }
-    const blocked = zone.obstacles?.some(obstacle => (
-      candidate.x > obstacle.minX && candidate.x < obstacle.maxX &&
-      candidate.z > obstacle.minZ && candidate.z < obstacle.maxZ
-    ));
-    if (blocked || zone.canWalk?.(candidate) === false) {
-      candidate.x = pose.x;
-      candidate.z = pose.z;
+    const free = (x,z) => !zone.obstacles?.some(obstacle => (
+      x > obstacle.minX && x < obstacle.maxX && z > obstacle.minZ && z < obstacle.maxZ
+    )) && zone.canWalk?.({x,z}) !== false;
+    if (!free(candidate.x,candidate.z)) {
+      // Slide along whatever blocks a diagonal step: keep the larger axis if it is clear.
+      const dx = candidate.x-pose.x, dz = candidate.z-pose.z;
+      const alongX = [candidate.x,pose.z], alongZ = [pose.x,candidate.z];
+      [candidate.x,candidate.z] = (Math.abs(dx) >= Math.abs(dz) ? [alongX,alongZ] : [alongZ,alongX])
+        .find(([x,z]) => free(x,z)) || [pose.x,pose.z];
     }
     return candidate;
   }
@@ -437,9 +439,13 @@
     // paddle while both ends are clear. Use the same authored obstacles
     // as manual collision and the photo approach, not a wider gate.
     const zone=activeZone();
-    if(zone.id==='concourse'&&(segmentBlocked(from,to,zone.obstacles)||
-      !walkSegment(from,to,zone.walkRegions)||!currentFareAllows(from,to,zone)))return {...from};
-    return to;
+    const clear=to=>zone.id!=='concourse'||!(segmentBlocked(from,to,zone.obstacles)||
+      !walkSegment(from,to,zone.walkRegions)||!currentFareAllows(from,to,zone));
+    if(clear(to))return to;
+    // A diagonal step that clips a corner still slides along its larger clear axis.
+    const dx=to.x-from.x,dz=to.z-from.z,alongX={...to,z:from.z},alongZ={...to,x:from.x};
+    return (Math.abs(dx)>=Math.abs(dz)?[alongX,alongZ]:[alongZ,alongX])
+      .map(ruleBounds).find(p=>(p.x!==from.x||p.z!==from.z)&&clear(p))||{...from};
   }
 
   function focusWalkScene(){
