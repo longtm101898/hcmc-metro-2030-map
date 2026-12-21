@@ -28,7 +28,7 @@
       across(l+.018,r-.018,y-.196,y+.196,d-.012,'#edcf40',5);
       for(const t of [l+.14,r-.14]) across(t-.009,t+.009,y+.21,H-.07,d+.014,'#545e5d',3);
       const [x,Y,z]=P([t,y,d-.022]);
-      g.sign(x,Y,z,label,.165,{width,height:.375,color:'#182120',frontOnly:true,yaw:side*Math.PI/2,secondary:sub,maxPx:19,minPx:5});
+      g.sign(x,Y,z,label,.165,{width,height:.375,color:'#182120',frontOnly:true,yaw:side*Math.PI/2,secondary:sub,maxPx:19,minPx:4});
     }
     function tiledEnd(subtle=false){
       const l=-w+.08,r=w-.08,y=.023;
