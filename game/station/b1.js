@@ -401,9 +401,10 @@
       });
     }
     // A round column stands in front of the stair foot on its lift side and carries
-    // the yellow Exit 1 directory band (photos 95, 245).
+    // the yellow Exit 1 directory band (photos 95, 245). It stays clear of the
+    // tactile spur that links EV1 to the Exit 1 line.
     {
-      const x=exit1End.maxX+.05,z=near+1.75,n=faces.length;
+      const x=exit1End.maxX+.05,z=near+2.95,n=faces.length;
       standingColumn(x,z,.45,true);
       for(let j=n;j<faces.length;j++)faces[j].mat=3;
       contact.push([x,z,.5,.45]);
