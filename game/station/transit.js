@@ -39,11 +39,9 @@
     const L=-6.3,R=6.15,z0=-10,z1=43,upper=4.67,ceil=8.85;
     const flightStart=16.9,flightEnd=32.65;
     g.out.light={room:2,height:ceil,pitch:3.1,offset:2.7,phase:1.7};
-    const columns=[
-      [-2.77,7.43,.65],[3.33,17.08,.51],[-3.71,16.25,.395],
-      [3.16,21.64,.40],[-5.66,25.54,.43],[3.56,27.55,.53],
-      [-3.96,36.85,.37],[4.04,38.67,.39]
-    ];
+    // Two regular rows flank the stair bank and the lift, as in the public
+    // photo looking down from the B1 stair head. Spacing is illustrative.
+    const columns=[34.5,26,17.5,9,.5].flatMap(z=>[[-3.75,z,.46],[3.70,z,.46]]);
     g.out.contact=columns.map(([x,z,r])=>[x,z,r,.38]).concat([
       [-1.10,18.1,1.38,.14],[.8,23.2,1.16,.14],[-4.7,10,.51,.07],[5.77,14.2,.50,.12]
     ]);
@@ -220,7 +218,7 @@
     // The photographed end view shows a glazed lift framed by the wall
     // returns, not a graphic on a single flat surface. Its shallow recess
     // stays behind the public camera limit. No new doors or movement route.
-    const liftZ=z0+1.32, shaftBack=z0+.12, shaftL=-1.76, shaftR=1.79;
+    const liftShift=7, liftZ=z0+1.32, shaftBack=z0+.12, shaftL=-1.76, shaftR=1.79;
     const shaftTop=upper*1.55;
     xy(-6.08,.05,6.05,ceil-.035,z0,'#aebbb9',2);
     for(const [l,r] of [[-5.99,shaftL],[shaftR,5.94]]){
@@ -232,6 +230,7 @@
         xy(x,upper+.03,x+.058,upper+1.96,z0+.235,'#aabbb9',3);
       }
     }
+    const liftFirst=g.out.faces.length,liftSign=g.out.signs.length;
     xy(shaftL,.025,shaftR,shaftTop,shaftBack,'#3e4a4e',2);
     for(const side of [-1,1]){
       const x=side<0?shaftL:shaftR;
@@ -270,6 +269,23 @@
     face([[-.941,2.782,liftBoardZ+.015],[-.887,2.833,liftBoardZ+.015],[-.834,2.782,liftBoardZ+.015]],'#ffda70',5);
     face([[-.835,2.753,liftBoardZ+.015],[-.78,2.701,liftBoardZ+.015],[-.727,2.753,liftBoardZ+.015]],'#ffda70',5);
 
+    // The lift stands free in the island, in line with the stair bank, with a
+    // B1 bridge crossing the void behind it (public photo from the stair head).
+    for(const f of g.out.faces.slice(liftFirst))f.p=f.p.map(([x,y,z])=>[x,y,z+liftShift]);
+    for(const sg of g.out.signs.slice(liftSign))sg.z+=liftShift;
+    {
+      const front=shaftBack+liftShift,back=front-2.7,l=L+.37,r=R-.37;
+      floor(l,r,back,front,upper,.93);
+      deckStructure(l,upper-.36,back,r-l,.36,front-back,'#bbc2c0','#c3c6bf');
+      for(const [z,gaps] of [[front,[[l,shaftL],[shaftR,r]]],[back,[[l,r]]]]){
+        for(const [a,b] of gaps){
+          xy(a,upper+.105,b,upper+.96,z,'#b5c7c330',4);
+          xy(a,upper+.974,b,upper+1.015,z,'#d5d9d3',3);
+          xy(a,upper+.056,b,upper+.087,z,'#b7c0ba',3);
+          for(let x=a;x<b-.2;x+=1.64)xy(x,upper+.05,x+.04,upper+1.012,z,'#9ba7a4',3);
+        }
+      }
+    }
     // Hitachi's passenger-facing blue/white livery and three cars. This
     // stationary set has no timing, machinery or operational behavior.
     // The scene compresses length along the rails; real set length 61.5 m
@@ -402,7 +418,7 @@
     // Round ribbed aluminum columns: panel grooves are expressed geometrically
     // here, with a polished foot and a midpoint belt seam.
     function cylinder(x,z,r,h){
-      const shades=['#b9c2c0','#c0c9c7','#c9d2ce','#cbd4cf','#c0cbc7','#b4c0be','#a7b3b3','#a1aead','#afb9b6'];
+      const shades=['#d3d8d4','#d9ddd8','#e0e3dd','#e3e6df','#d9ddd8','#cfd5d1','#c4cbc8','#bec6c4','#cad0cc'];
       const segments=42;
       for(let j=0;j<segments;j++){
         const a=j/segments*TAU,b=(j+1)/segments*TAU,m=(a+b)/2;
@@ -420,6 +436,12 @@
       }
     }
     for(const [x,z,r] of columns)cylinder(x,z,r,ceil-.026);
+    // Red extinguishers stand at the foot of the columns nearest the stair foot.
+    for(const [x,z,r] of columns.filter(([,z])=>z>5&&z<20)){
+      const ex=x-Math.sign(x)*(r+.16);
+      box(ex-.07,.012,z-.07,.14,.42,.14,['#c2382f','#96281f','#d9584c'],3);
+      box(ex-.025,.43,z-.025,.05,.10,.05,['#2c3133','#1f2325','#4a5153'],3);
+    }
 
     // Recess at the shared staircase centre: B2 looks up, landing camera looks
     // down this same set of flight meshes. Escalators lie at world x < 0,
@@ -503,14 +525,16 @@
     signBeam(beamZ,beamY);
     // On the upper lookout the old x=-3.50 end plaque overlapped the
     // column centred at (-3.71,16.25). Tighten the legend, not the columns.
-    function waymark(x,z,vn,en,w,yaw=0){sign(x,beamY,z,vn,.166,{width:w,height:.418,
+    function waymark(x,z,vn,en,w,yaw=0,minPx){sign(x,beamY,z,vn,.166,{width:w,height:.418,minPx,
       bg:'#ffcf37',color:'#282a26',secondary:en,secondaryColor:'#252925',yaw,frontOnly:true});}
     sign(0,beamY,frontZ,'↑  Lối ra',.24,{height:.458,width:2.62,bg:'#ffcf37',color:'#282a26',secondary:'Exit',secondaryColor:'#252925',yaw:0,frontOnly:true});
     waymark(-2.49,frontZ,'Thang cuốn →','Escalator',1.45);
     waymark(2.31,frontZ,'← Lối lên','Concourse',1.31);
-    sign(0,beamY,backZ,'Đi Bến xe Suối Tiên',.195,{width:3.02,height:.43,bg:'#204b99',color:'#f1f4f1',secondary:'To Suoi Tien Terminal',yaw:Math.PI,frontOnly:true});
-    waymark(-2.31,backZ,'Thang máy','Elevator',1.27,Math.PI);
-    waymark(2.25,backZ,'Thang máy','Elevator',1.19,Math.PI);
+    // Legend of the installed board at the stair foot: platform numbers at both
+    // ends of the blue panel, one yellow lift tab at the escalator end.
+    sign(.80,beamY,backZ,'← 2     đi Bến Xe Suối Tiên     1 →',.195,{width:5.9,height:.43,bg:'#204b99',color:'#f1f4f1',secondary:'for Suoi Tien Terminal',yaw:Math.PI,frontOnly:true,minPx:3});
+    // Read from the stair head, about 18 units away: keep both drawn in the Canvas view.
+    waymark(-2.92,backZ,'↑ Thang máy','Elevator',1.45,Math.PI,3);
     // Passenger-information display is intentionally timeless and labelled.
     for(const x of [3.14,3.97])box(x,beamY+.011,beamZ+.020,.028,.15,.032,['#4d5559','#596265','#666b6a'],3);
     box(3.02,beamY-.39,beamZ-.028,1.12,.42,.077,['#263133','#353e42','#424e51'],3);
@@ -520,7 +544,7 @@
     const pose=(x,y,z,yaw,pitch,fov,horizontalFov,centerY=.50)=>({x,y,z,yaw,pitch,fov,horizontalFov,centerY});
     const bottom=pose(.26,1.63,14.88,Math.PI,-.015,.94,1.28);
     const gallery=pose(.75,upper+1.60,35.45,Math.PI,-.105,.90,1.32,.44);
-    const upperHead=pose(.90,upper+1.58,33.32,Math.PI,.020,.90,1.30,.437);
+    const upperHead=pose(.90,upper+1.58,33.32,Math.PI,-.15,.90,1.30,.437);
     // Descend the granite stair at right on the platform-facing reverse shot.
     // Eyes follow an authored sequence, not switches to a second corridor.
     const descent=[
@@ -535,7 +559,7 @@
     const platformSide=pose(2.86,1.63,5.82,1.04,-.028,1.01,1.26,.51);
     // Photo inspection pose only; not a route or a surveyed relative
     // position. Both levels, guards and door rows use this same atrium.
-    const lookout=pose(6.30,upper+1.53,6.1,-.78,-.39,1.03,1.48,.465);
+    const lookout=pose(6.30,upper+1.53,10.2,-.78,-.39,1.03,1.48,.465);
 
 
     return {
@@ -551,7 +575,8 @@
       platform:{
         floorY:0,scene:g.out,camera:bottom,
         bounds:{minX:-4.74,maxX:4.60,minZ:-5.4,maxZ:22.3},
-        obstacles:[{minX:-2.43,maxX:2.40,minZ:16.46,maxZ:22.35},...columns.map(([x,z,r])=>({minX:x-r-.16,maxX:x+r+.16,minZ:z-r-.16,maxZ:z+r+.16}))],
+        obstacles:[{minX:-2.43,maxX:2.40,minZ:16.46,maxZ:22.35},
+          {minX:shaftL-.2,maxX:shaftR+.2,minZ:shaftBack+liftShift-.2,maxZ:liftZ+liftShift+.45},...columns.map(([x,z,r])=>({minX:x-r-.16,maxX:x+r+.16,minZ:z-r-.16,maxZ:z+r+.16}))],
         checkpoints:[
           {id:'station-sign',label:'Nhìn lại cụm thang từ ke ga',pose:platformPhoto},
           {id:'screen-doors',label:'Xem cửa chắn ke ga',pose:platformSide},
