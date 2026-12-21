@@ -106,7 +106,12 @@ test('phone keeps the single B1 view picker and route actions inside the screen'
     const back = await box(page, '#b1-view-return');
     assert(back.x >= scene.x && back.x + back.width <= scene.x + scene.width, 'return chip is inside the scene');
   }
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'b1-view-return', 'focus moves to Return so Escape works');
+  // Keyboard: the picker keeps focus so arrow keys browse views, and Escape closes the view.
+  await page.locator('#b1-public-view').focus();
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.locator('#station-app').getAttribute('data-b1-view'), 'west');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.locator('#station-app').getAttribute('data-b1-view'), 'east', 'arrow keys keep browsing');
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#station-app').getAttribute('data-b1-view'), 'walk');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'b1-public-view', 'focus returns to the picker');

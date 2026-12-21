@@ -958,10 +958,17 @@
           :'Đã trở về góc nhìn trước. '+currentLocationStatus());
   }
   b1PublicView?.addEventListener('change',()=>{
-    if(!b1PublicView.value){returnB1View();return;}
-    inspectB1View(b1PublicView.value,b1PublicView);
-    // Escape is left to a focused select, so hand focus to Return once a view opens.
-    if(b1OverviewOpen&&b1ViewReturn&&!b1ViewReturn.hidden)b1ViewReturn.focus({preventScroll:true});
+    viewPickerListOpen=false;
+    if(b1PublicView.value)inspectB1View(b1PublicView.value,b1PublicView);
+    else returnB1View();
+  });
+  // Escape should close the picker's open list first and the separate view second, so track
+  // (conservatively) whether that list is open; focus stays on the picker for arrow-key browsing.
+  let viewPickerListOpen=false;
+  b1PublicView?.addEventListener('mousedown',()=>{viewPickerListOpen=!viewPickerListOpen;});
+  b1PublicView?.addEventListener('blur',()=>{viewPickerListOpen=false;});
+  b1PublicView?.addEventListener('keydown',event=>{
+    if([' ','Enter','F4'].includes(event.key)||(event.altKey&&/^Arrow(Up|Down)$/.test(event.key)))viewPickerListOpen=!viewPickerListOpen;
   });
   b1ViewReturn?.addEventListener('click',returnB1View);
   $('reset-button').addEventListener('click', () => {
@@ -1072,7 +1079,9 @@
   window.addEventListener('keydown', event => {
     const k = event.key.toLowerCase();
     if(k==='escape'&&stopB1Route()){event.preventDefault();render();return;}
-    if(k==='escape'&&!document.querySelector('dialog[open]')&&b1OverviewOpen&&!event.target.closest?.('select')){
+    if(k==='escape'&&event.target===b1PublicView&&viewPickerListOpen){viewPickerListOpen=false;return;}
+    if(k==='escape'&&!document.querySelector('dialog[open]')&&b1OverviewOpen&&
+       (event.target===b1PublicView||!event.target.closest?.('select'))){
       event.preventDefault();returnB1View();return;
     }
     if(has3d&&!guideBusy()&&document.activeElement===canvas&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&['+','=','-','0'].includes(k)){
