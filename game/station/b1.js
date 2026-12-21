@@ -1183,10 +1183,13 @@
       poly(g,[[exit1X-w,.0112,zb+.02],[exit1X+w,.0112,zb+.02],[tactileX+w,.0112,zs-.02],[tactileX-w,.0112,zs-.02]],'#d4ae45',7);
       plate(g,tactileX-w,zw-.30,tactileX+w,zs,.011,'#d4ae45',7);
       plate(g,tactileX-.30,zw-.30,tactileX+.30,zw+.30,.013,'#d9b347',7);
-      // Branch parallel to the skewed stair foot, ending at the fixed flight's warning strip.
+      // Branch to the fixed flight's warning strip. It leaves the line in the hall, west of
+      // the directory column, and turns in through the stair opening, clear of the bay's flank wall.
       {
-        const ex=exit1Stair.x, ez=exit1Stair.z;
-        poly(g,[[tactileX-.30,.0112,zw-w/skC],[tactileX-.30,.0112,zw+w/skC],[ex,.0112,ez+w/skC],[ex,.0112,ez-w/skC]],'#d4ae45',7);
+        const ex=exit1Stair.x, ez=exit1Stair.z, bz=near+.6, bx=exit1End.maxX-.8;
+        plate(g,tactileX-.30,bz-.30,tactileX+.30,bz+.30,.013,'#d9b347',7);
+        plate(g,bx,bz-w,tactileX-.30,bz+w,.011,'#d4ae45',7);
+        poly(g,[[bx-w,.0112,bz+w],[bx+w,.0112,bz-w],[ex+w,.0112,ez],[ex-w,.0112,ez]],'#d4ae45',7);
       }
       plate(g,exit1X-.30,zj-.30,exit1X+.30,zj+.30,.013,'#d9b347',7);
       plate(g,exit1X+.30,zj-.14,-paidEdgeX-1.44,zj+.14,.011,'#d4ae45',7);
