@@ -250,9 +250,9 @@
     const publicViews={
       // An oblique gate-and-ticket-machine view can stay close without
       // compressing the separate staffed frontage into the same phone frame.
-      west:{...home,x:-14.8,z:5.5,yaw:.74,pitch:.023,fov:.97,horizontalFov:1.37},
+      west:{...home,x:-14.9,z:.5,yaw:.62,pitch:.03,fov:.97,horizontalFov:1.37},
       east:{...home,x:3.2,z:37.9,yaw:Math.PI-.11,pitch:.018,fov:.94,horizontalFov:1.37},
-      exits:{...home,x:-12.39,z:-6.83,yaw:-.46,pitch:.022,fov:.96,horizontalFov:1.34},
+      exits:{...home,x:-12.39,z:-6.83,yaw:-.46,pitch:.1,fov:.96,horizontalFov:1.34},
       aisle:{...home,x:-13.65,z:-3.30,yaw:.048,pitch:.035,fov:.97,horizontalFov:1.28}
     };
     const inRect=(p,r)=>p.x>=r.minX-1e-8&&p.x<=r.maxX+1e-8&&p.z>=r.minZ-1e-8&&p.z<=r.maxZ+1e-8;
