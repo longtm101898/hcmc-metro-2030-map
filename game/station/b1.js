@@ -1160,7 +1160,7 @@
       {
         const pz=near-1.15;
         box(g,x-.35,0,pz,.70,low,.70,['#d3cdc1','#c6c0b4','#ddd8cd'],2);
-        obstacles.push({minX:x-.70-.17,maxX:x,minZ:pz-.35-.17,maxZ:pz+.35+.17});
+        obstacles.push({minX:x-.35-.17,maxX:x,minZ:pz-.17,maxZ:pz+.70+.17});
       }
       // Yellow hanging board seen on the walk in from Gate 1 (photos 245, 216).
       overheadSign(g,x-2.1,2.78,near+.9,'← Thang máy',.20,'Elevator',{top:low,span:.9,bg:'#ecce43',color:'#25261c',
