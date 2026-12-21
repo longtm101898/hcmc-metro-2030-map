@@ -417,8 +417,9 @@
       });
       // Street operation is not represented. Small in-scene names use no
       // directional arrows and occur at the modeled junction only.
-      const signDepth=number===1?.65:-.085;
-      g.sign(wall+side*signDepth,2.93,(a+b)/2,'Lối ra '+number,.30,{
+      // Exit 1 has a single hanging board at the stair foot (branch-mesh);
+      // its street names are on the column directory (photos 95, 245).
+      if(number!==1)g.sign(wall-side*.085,2.93,(a+b)/2,'Lối ra '+number,.30,{
         bg:'#ecce43',color:'#25261c',yaw:side*Math.PI/2,frontOnly:true,
         secondary:branch.place,width:3.30,height:.54,maxPx:19,minPx:5
       });
@@ -431,7 +432,7 @@
       standingColumn(x,z,.45,true);
       for(let j=n;j<faces.length;j++)faces[j].mat=3;
       contact.push([x,z,.5,.45]);
-      g.sign(x,1.62,z+.47,'Lối ra 1',.26,{bg:'#ecce43',color:'#25261c',secondary:'Exit 1',
+      g.sign(x,1.62,z+.47,'Lối ra 1',.26,{bg:'#ecce43',color:'#25261c',secondary:'Công viên 23/9',
         width:.80,height:1.25,yaw:Math.PI,frontOnly:true,maxPx:17,minPx:4});
     }
     // The ceiling in front of the Exit 1 stair foot is a lit yellow field around
