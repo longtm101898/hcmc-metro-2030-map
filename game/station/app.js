@@ -7,9 +7,7 @@
   const guide = $('guide-button');
   const guideLabel = $('guide-label');
   const status = $('guide-status');
-  const b1Overview = $('b1-overview');
-  const b1Branches = $('b1-branches');
-  const b1Gallery = $('b1-gallery'), b1GalleryNote = $('b1-gallery-note');
+  const b1GalleryNote = $('b1-gallery-note');
   const b1PublicView = $('b1-public-view'), b1PublicViewNote = $('b1-public-view-note'),
     b1ViewReturn = $('b1-view-return');
   const publicViewCopy = new Map([
@@ -19,14 +17,14 @@
     ['aisle',{title:'Hành lang sảnh ngoài',note:'Đối chiếu sàn đá, trần ô vuông và dãy cột. Góc nhìn minh họa, không đổi vị trí đang đi.'}]
   ]);
   const b1RoutePanel=$('b1-route-panel'),b1RouteSelect=$('b1-exit-route'),b1RouteGo=$('b1-route-go'),
-    b1RouteHome=$('b1-route-home'),b1RouteReadout=$('b1-route-readout');
+    b1RouteReadout=$('b1-route-readout');
   const transitOpen=$('b1-transit-open'),transitReturn=$('b1-transit-return');
   const b1Map=window.MetroStationB1Map?.($('b1-map'),$('b1-map-svg'));
   const liftNote=$('b1-lift-note'),b1Inward=$('b1-route-inward'),
     b1ExitWalks=$('b1-map-routes'),b1MapFareNote=$('b1-map-fare-note'),exitWalkTo=$('exit-walk-to'),
     b1InwardCue=$('b1-inward-cue');
   let inwardExit1=false;
-  const b1FareLabel=$('b1-fare-label'),b1FareTransition=$('b1-fare-transition'),textFareOut=$('b1-text-fare-out');
+  const b1FareTransition=$('b1-fare-transition'),textFareOut=$('b1-text-fare-out');
   let transitResume=null,b1Fare='public',b2Source='separate';
   const b1Names={home:'sảnh ngoài',lotus:'giếng trời hoa sen',gates:'cổng soát vé 1','gate-out':'mặt trong cổng soát vé 1','paid-view':'góc nhìn từ giếng trời','b2-stairs':'lối xuống ke B2',
     1:'lối 1',2:'lối 2',3:'lối 3',6:'lối 6'};
@@ -126,10 +124,7 @@
     b1OverviewOpen=open;
     if(!open)inspectionOpener=null;
     if(app.dataset.b1View!==(open||'walk'))app.dataset.b1View=open||'walk';
-    for(const [button,mode] of [[b1Overview,'layout'],[b1Branches,'branches'],[b1Gallery,'gallery']]){
-      if(button)button.setAttribute('aria-pressed',String(open===mode));
-    }
-    if(b1PublicView)b1PublicView.value=publicViewCopy.has(open)?open:'';
+    if(b1PublicView)b1PublicView.value=open||'';
     if(b1PublicViewNote){
       const scope=publicViewCopy.get(open)?.note||
         (open==='layout'?'Góc nhìn từ sảnh đã soát vé. Không di chuyển qua cổng.':'');
@@ -215,16 +210,13 @@
     }
     if(!b1RouteSelect.selectedOptions[0]||b1RouteSelect.selectedOptions[0].disabled)b1RouteSelect.value=paid?'lotus':'gates';
     const atGate=atFareCrossing();
-    b1FareLabel.textContent=paid?'Đã qua cổng (mô phỏng)':'Chưa qua cổng';
     const scope=$('b1-route-scope');
-    if(scope)scope.textContent=paid?'Trong khu soát vé có giếng trời và lối xuống ke B2. Muốn tới lối 1, 2, 3 hoặc 6, hãy ra lại cổng soát vé 1.':
-      'Sảnh ngoài nối liền lối 1, 2, 3 và 6 trong mô phỏng B1. Các đoạn đi bộ dừng trong ga.';
+    if(scope){scope.hidden=!paid;scope.textContent=paid?'Muốn tới lối 1, 2, 3 hoặc 6, hãy ra lại cổng soát vé 1.':'';}
     b1FareTransition.textContent=atGate?(paid?'Ra sảnh ngoài (mô phỏng)':'Qua cổng (mô phỏng)'):'Tới cổng soát vé 1';
     b1FareTransition.setAttribute('aria-disabled',String(guideBusy()));
     b1FareTransition.title=atGate?'Đổi phía cổng trong mô phỏng; không cần vé thật.':
       'Tới điểm dừng cạnh cổng, không tự đi xuyên qua cổng.';
     b1FareTransition.classList.toggle('is-ready',atGate);
-    b1RouteHome.textContent=paid?'Về giếng trời':'Về sảnh';
     const targetName=b1Names[routeId]||'điểm đến';
     const arrived=routePhase==='arrived'&&isExit(routeId)&&branch===Number(routeId)&&
       Math.hypot(pose.x-zone.exitStops[routeId].x,pose.z-zone.exitStops[routeId].z)<.55;
@@ -250,10 +242,8 @@
     const goText=walking?'Dừng':reducesMotion()?'Xem điểm dừng':'Đi tới';
     if(b1RouteGo.textContent!==goText)b1RouteGo.textContent=goText;
     b1RouteGo.title=reducesMotion()?'Giảm chuyển động: đổi ngay góc nhìn tới điểm dừng mô phỏng.':'Đi bộ trong cảnh 3D tới điểm dừng.';
-    b1RouteHome.title=paid?'Đi về góc ngắm giếng trời hoa sen trong khu soát vé.':
-      reducesMotion()?'Giảm chuyển động: đổi ngay góc nhìn về sảnh ngoài.':'Đi bộ về sảnh ngoài trong cảnh 3D.';
     b1RouteGo.classList.toggle('is-walking',walking);
-    b1RouteGo.disabled=b1RouteHome.disabled=guideBusy()&&!animation?.b1Route;
+    b1RouteGo.disabled=guideBusy()&&!animation?.b1Route;
     b1RouteSelect.disabled=walking||guideBusy();
     if(!walking&&String(branch)!==manualBranch){
       manualBranch=String(branch);
@@ -263,19 +253,13 @@
   function render() {
     paintLocalAffordance();
     paintB1Route();
-    const inspectionZone=zones[0], busy=String(guideBusy());
+    const inspectionZone=zones[0];
     if(transitOpen)transitOpen.disabled=guideBusy();
     if(transitReturn)transitReturn.disabled=guideBusy();
-    for(const [button,view] of [[b1Overview,inspectionZone.b1OverviewPose],[b1Branches,inspectionZone.b1BranchesPose],[b1Gallery,inspectionZone.b1Gallery]]){
-      if(!button)continue;
-      button.hidden=!has3d||!view||zix!==0;
-      if(button.getAttribute('aria-disabled')!==busy)button.setAttribute('aria-disabled',busy);
-    }
     if(b1PublicView){
-      // Keep the yellow exit plaque visible in the narrow walking branch.
-      // A selected reference still retains its picker and its Return control.
-      const showPublic=has3d&&zix===0&&(b1OverviewOpen||!app.dataset.b1Branch)&&
-        [...publicViewCopy.keys()].some(mode=>inspectionPose(inspectionZone,mode));
+      // One picker owns every separate B1 view; Return appears beside it.
+      const showPublic=has3d&&zix===0&&
+        [...b1PublicView.options].some(option=>option.value&&inspectionPose(inspectionZone,option.value));
       b1PublicView.hidden=!showPublic;
       b1PublicView.disabled=guideBusy();
       if(showPublic)for(const option of b1PublicView.options){
@@ -340,8 +324,8 @@
     $('objective-eyebrow').textContent = b1 ? 'MÔ PHỎNG · B1' : complete ? 'ĐÃ ĐẾN NƠI' : 'CẢNH MINH HỌA · B2';
     $('objective').textContent = b1 ? 'Khám phá sảnh B1' : complete ? 'Bạn đã đến ke ga Metro số 1' : 'Tìm ke ga Metro số 1';
     $('zone-desc').textContent = b1?(b1Fare==='paid'
-      ?'Đây là sảnh đã qua cổng mô phỏng. Giếng trời và đồng hồ gốm ở B1; khoảng nhìn xuống ke B2 là góc tham chiếu riêng.'
-      :'Bắt đầu ở sảnh ngoài. Tới cổng soát vé 1 rồi chọn qua cổng mô phỏng để vào sảnh có giếng trời. Các nhánh lối ra ở phía công cộng.')
+      ?'Bạn đã qua cổng mô phỏng. Giếng trời và đồng hồ gốm ở sảnh này.'
+      :'Chọn điểm đến hoặc tự đi. Qua cổng soát vé 1 để xem giếng trời.')
       :complete?'Bạn có thể nhìn quanh ke ga B2 hoặc trở lại sảnh B1.':zone.desc;
     paintSeparateScope();
     guide.hidden=walkB1; // One destination picker owns the visual B1 visit.
@@ -701,7 +685,7 @@
     render();
     focusWalkScene();
     announce(inwardExit1?'Đã quay vào sảnh. Dùng W hoặc nút Tiến, rồi theo hướng sảnh ngoài trong mô phỏng.':
-      'Đã quay mặt về phía sảnh ngoài. Có thể tự đi hoặc chọn Về sảnh.');
+      'Đã quay mặt về phía sảnh ngoài. Có thể tự đi hoặc chọn điểm đến.');
   });
   b1ExitWalks?.addEventListener('click',event=>{
     const id=event.target.closest('button')?.dataset.b1ExitWalk;
@@ -719,7 +703,6 @@
     walkB1Route(id);
     focusWalkScene();
   });
-  b1RouteHome?.addEventListener('click',()=>walkB1Route(b1Fare==='paid'?'lotus':'home'));
   b1RouteSelect?.addEventListener('change',render);
   $('b1-map')?.addEventListener('toggle',render);
   app.addEventListener('metro-station:leave-walk',()=>{stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;render();});
@@ -780,9 +763,6 @@
     const recoverFocus=Boolean(focused?.closest('#view-canvas,.movement,#motion-toggle,.wf-stair-action,.b1-view-controls,#b1-route-panel'));
     stopB1Route(false);
     tellB1Overview(false);
-    if(b1Overview)b1Overview.hidden=true;
-    if(b1Branches)b1Branches.hidden=true;
-    if(b1Gallery)b1Gallery.hidden=true;
     if(b1PublicView)b1PublicView.hidden=true;
     if(b1ViewReturn)b1ViewReturn.hidden=true;
     has3d=false;
@@ -977,9 +957,6 @@
           ?'Góc nhìn riêng từ B1 xuống ke Metro 1 ở B2. Lan can kính thẳng ở B1; kính cong nằm trên cửa chắn ke B2. Không mô phỏng đường nối từ sảnh.'
           :'Đã trở về góc nhìn trước. '+currentLocationStatus());
   }
-  b1Overview?.addEventListener('click',()=>inspectB1View('layout',b1Overview));
-  b1Branches?.addEventListener('click',()=>inspectB1View('branches',b1Branches));
-  b1Gallery?.addEventListener('click',()=>inspectB1View('gallery',b1Gallery));
   b1PublicView?.addEventListener('change',()=>{
     if(b1PublicView.value)inspectB1View(b1PublicView.value,b1PublicView);
     else returnB1View();

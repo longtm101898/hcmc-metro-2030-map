@@ -69,7 +69,8 @@ for (const mobile of [false, true]) test(`public B1 ↔ all four exits on ${mobi
     for(let i=0;i<4;i++)await page.locator('#walk-forward').click();
     assert.notEqual(await pose(page), inward);
     assert.doesNotMatch(await page.locator('#b1-route-readout').textContent(), /điểm dừng trong nhà/);
-    await page.locator('#b1-route-home').click();
+    await page.locator('#b1-exit-route').selectOption('home');
+    await page.locator('#b1-route-go').click();
     assert.equal(await selected(page), 'home');
     assert.equal(await pose(page), home);
   }
@@ -240,7 +241,8 @@ test('B1 map exit badges do not overlap, B2 trail does not claim fare-gate passa
   assert.equal(await page.locator('#station-app').getAttribute('data-b1-fare'), 'paid');
 
   // Continuous paid B1 → B2 stair entrance → B2 platform → return to paid B1.
-  assert.equal(await page.locator('#b1-route-home').textContent(), 'Về giếng trời');
+  assert.equal(await page.locator('#b1-exit-route').inputValue(), 'lotus');
+  assert.equal(await page.locator('#b1-route-home').count(), 0, 'the picker is the only way home');
   await page.locator('#b1-exit-route').selectOption('b2-stairs');
   await page.locator('#b1-route-go').click();
   assert.equal(await page.locator('#station-app').getAttribute('data-at-b2-portal'), 'true');
@@ -259,7 +261,7 @@ test('B1 map exit badges do not overlap, B2 trail does not claim fare-gate passa
 
 for (const mobile of [false, true]) test(`movement controls are labelled 44px targets and EV1 sits beside Exit 1 on ${mobile?'mobile':'desktop'}`, {timeout:45000}, async t => {
   const {page, errors} = await open(t, mobile);
-  for (const id of ['look-left','look-right','walk-back','walk-forward','b1-route-go','b1-route-home','b1-fare-transition','motion-toggle']) {
+  for (const id of ['look-left','look-right','walk-back','walk-forward','b1-route-go','b1-fare-transition','b1-public-view','motion-toggle']) {
     const box = await page.locator('#'+id).boundingBox();
     assert.ok(box.width >= 44 && box.height >= 44, `${id} is ${box.width}×${box.height}`);
   }

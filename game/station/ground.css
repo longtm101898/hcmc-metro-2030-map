@@ -38,7 +38,6 @@
 .mission-actions{display:grid;gap:6px;min-width:0}
 #exit-open{border-color:#82cbce;color:#83ced0;max-width:100%;margin:0;white-space:normal;overflow-wrap:anywhere}
 .exit-intro{color:#c3d4d5;font-size:.89rem;line-height:1.48;margin:.4em 0 .7em}
-.exit-scene-title{font-size:1.05rem;margin:.7em 0 .45em}
 .b1-exit-dialog .ground-scene{height:clamp(175px,36vh,315px)}
 @media(max-width:520px) and (orientation:portrait){.b1-exit-dialog .ground-scene{height:clamp(166px,57vw,230px)}}
 @media(max-height:440px){.b1-exit-dialog .ground-scene{height:144px}}

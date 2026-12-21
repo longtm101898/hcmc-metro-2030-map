@@ -85,12 +85,14 @@ test('desktop keeps the scene, movement pad and route picker on one screen', {ti
   assert.deepEqual(errors, []);
 });
 
-test('phone shows every B1 view chip without sideways scrolling', {timeout:45000}, async t => {
+test('phone keeps the single B1 view picker and route actions inside the screen', {timeout:45000}, async t => {
   const {page, errors} = await open(t, 390, 844);
   const scene = await box(page, '#view-canvas');
   const chips = page.locator('.b1-view-controls .b1-overview:visible');
   const count = await chips.count();
-  assert(count >= 4);
+  assert.equal(count, 1, 'one picker replaces the separate view chips');
+  assert.deepEqual(await page.locator('#b1-public-view option').evaluateAll(o => o.map(x => x.value)),
+    ['', 'layout', 'branches', 'gallery', 'west', 'east', 'exits', 'aisle']);
   for (let i = 0; i < count; i++) {
     const b = await chips.nth(i).boundingBox();
     assert(b.height >= 44);
@@ -98,6 +100,17 @@ test('phone shows every B1 view chip without sideways scrolling', {timeout:45000
     assert(b.y + b.height <= scene.y + scene.height);
   }
   assert.equal(await page.evaluate(() => { const s = document.getElementById('b1-public-view'); return s.scrollWidth <= s.clientWidth; }), true);
+  for (const view of ['layout', 'branches', 'gallery']) {
+    await page.locator('#b1-public-view').selectOption(view);
+    assert.equal(await page.locator('#station-app').getAttribute('data-b1-view'), view);
+    const back = await box(page, '#b1-view-return');
+    assert(back.x >= scene.x && back.x + back.width <= scene.x + scene.width, 'return chip is inside the scene');
+  }
+  await page.locator('#b1-view-return').click();
+  assert.equal(await page.locator('#station-app').getAttribute('data-b1-view'), 'walk');
+  assert.equal(await page.locator('#b1-public-view').inputValue(), '');
+  const go = await box(page, '#b1-route-go'), fare = await box(page, '#b1-fare-transition');
+  assert.equal(go.y, fare.y, 'the two route actions share one row');
   assert.equal(await page.locator('.movement-hint').isVisible(), false);
   assert.equal(await page.locator('.mission-actions #ground-open').count(), 1);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
