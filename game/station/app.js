@@ -13,9 +13,9 @@
   const b1PublicView = $('b1-public-view'), b1PublicViewNote = $('b1-public-view-note'),
     b1ViewReturn = $('b1-view-return');
   const publicViewCopy = new Map([
-    ['west',{title:'Sảnh ngoài · Cổng soát vé 1',note:'Cổng 1 ở cạnh bắc khu soát vé. Chỉ đổi góc nhìn.'}],
+    ['west',{title:'Sảnh ngoài · Cổng soát vé 1',note:'Cổng 1 ở cạnh bắc khu soát vé.'}],
     ['east',{title:'Sảnh ngoài · Cổng soát vé 2',note:'Sảnh đợi và máy bán vé. Chỉ quan sát, không qua cổng 2.'}],
-    ['exits',{title:'Khu biển lối ra',note:'Biển chỉ lối ra phố, không phải cổng soát vé. Không dùng để tìm đường tại ga.'}],
+    ['exits',{title:'Khu biển lối ra',note:'Biển lối ra phố, không phải cổng soát vé.'}],
     ['aisle',{title:'Hành lang sảnh ngoài',note:'Đối chiếu sàn đá, trần ô vuông và dãy cột. Góc nhìn minh họa, không đổi vị trí đang đi.'}]
   ]);
   const b1RoutePanel=$('b1-route-panel'),b1RouteSelect=$('b1-exit-route'),b1RouteGo=$('b1-route-go'),
@@ -669,7 +669,7 @@
       animateTo({...pose,yaw:heading,pitch:.01},200,()=>{
         // Leaving, finish facing along the public corridor instead of the wall opposite the gate.
         const turn=!enter&&Number.isFinite(fare.exitYaw);
-        animateTo(end,1070,turn?()=>{animateTo({...end,yaw:fare.exitYaw},320,done,true);render();}:done,true);
+        animateTo(end,1070,turn?()=>{animateTo({...end,yaw:fare.exitYaw,pitch:.02},320,done,true);render();}:done,true);
         render();
       },true);
       render();

@@ -89,7 +89,7 @@
     // toward +z) and then turned a quarter onto the north edge, facing the lotus.
     const quarter=([x,y,z])=>[z-boundaryZ-.39-paidEdgeX,y,cz+gateX-x];
     const quarterPose=p=>{const [x,,z]=quarter([p.x,0,p.z]);return {...p,x,z,yaw:p.yaw+Math.PI/2};};
-    const publicGate=quarterPose({x:gateX,y:1.64,z:boundaryZ-1.66,yaw:0,pitch:.02,fov:1.02,horizontalFov:1.27,centerY:.49});
+    const publicGate=quarterPose({x:gateX,y:1.64,z:boundaryZ-1.66,yaw:0,pitch:.12,fov:1.02,horizontalFov:1.27,centerY:.49});
     const paidGate={...publicGate,x:quarter([0,0,boundaryZ+2.18])[0],yaw:-Math.PI/2};
     const lotusStop={...publicGate,x:1.65,z:3.05,yaw:-.15,pitch:.47,fov:1.16,horizontalFov:1.26};
     const firstPaid={...paidGate,yaw:Math.PI/2+.04,pitch:.06};
@@ -295,7 +295,7 @@
     // independently of the fare frontage. No posters, text or door positions
     // are reproduced from the rider photograph. Inserts lie flush with the
     // modeled perimeter and never intrude into the walker footprint.
-    for(const [z,tone,shadeTone] of [[24.9,'#6f8183','#889b9c'],[27.08,'#7a817e','#a1aaa5'],[31.1,'#818889','#999f9d']]){
+    for(const [z,tone,shadeTone] of [[20.6,'#6f8183','#889b9c'],[23.0,'#7a817e','#a1aaa5'],[25.4,'#818889','#999f9d']]){
       const x=left+.044, w=1.28;
       g.yz(.78,z,2.26,z+w,x,'#a5a7a2');last(g,3);
       g.yz(.815,z+.033,2.224,z+w-.032,x+.006,'#bdbdb4');last(g,3);
@@ -1107,7 +1107,7 @@
         }
       }
       overheadSign(g,scx,2.68,sz0+.2,'↓ Ke ga B2 · Tuyến 1',.21,'1 · đi Bến Xe Suối Tiên · 2',{top:low,span:1.5,
-        bg:'#163d7a',width:2.75,height:.46,maxPx:19,yaw:0,frontOnly:true});
+        bg:'#163d7a',width:2.75,height:.46,maxPx:19,yaw:0,frontOnly:true,layer:.4});
       obstacles.push({minX:sx0-.16,maxX:sx1+.16,minZ:sz0-.12,maxZ:sz1+.16});
     }
     descent(stairPit);
