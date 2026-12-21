@@ -1352,6 +1352,15 @@
     window.MetroStationB1Visual?.({g,poly,plate,box,facade,low,left,right,near,far,cz,R,boundaryZ,
       gateFrame:quarterTurn,faceGate,infoBack:{x0:-6.42,x1:-4.12,z:boundaryZ+.39+1.1+.075}});
 
+    // The ceiling is painted early in the painter-ordered fallback (cpuLayer)
+    // so it cannot cover a hanging sign. Everything in the light well above
+    // it must then be painted earlier still, or it would show through.
+    for(const face of g.out.faces){
+      if(face.cpuLayer!=null)continue;
+      let top=-1e9,base=1e9,mx=0,mz=0;
+      for(const q of face.p){top=Math.max(top,q[1]);base=Math.min(base,q[1]);mx+=q[0];mz+=q[2];}
+      if(base>=low-.17&&top>low+.3&&Math.hypot(mx/face.p.length,mz/face.p.length-cz)<R+1)face.cpuLayer=-.8;
+    }
     return {
       scene:g.out, floorY:0,
       bounds:{minX:-35,maxX:32,minZ:near-mouths[0].dmax-exit1Span*skS-1,maxZ:far-.23},
