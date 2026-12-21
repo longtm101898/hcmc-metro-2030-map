@@ -1096,6 +1096,14 @@
       plate(g,exit1X-.14,near+.04,exit1X+.14,zj+4.0,.011,'#d4ae45',7);
       plate(g,exit1X-.30,zj-.30,exit1X+.30,zj+.30,.013,'#d9b347',7);
       plate(g,exit1X+.30,zj-.14,-paidEdgeX-1.44,zj+.14,.011,'#d4ae45',7);
+      // Blue boards hang across the corridor either side of the gate: Line 1 towards
+      // the gate bank on both faces, and Information on the east approach
+      // (photos 246, 309). Wording and spacing are illustrative.
+      const mid=(left-paidEdgeX)*.5, blue={top:low,span:1.3,bg:'#0f6fc4',color:'#f6f8f4',width:2.5,height:.46,frontOnly:true,maxPx:19};
+      overheadSign(g,mid,2.78,zj-3.4,'L1 Tuyến 1 →',.20,'Line 1 · Cửa 1',{...blue,yaw:0});
+      g.sign(mid,2.78,zj-3.4+.012,'← L1 Tuyến 1',.20,{...blue,secondary:'Line 1 · Cửa 1',yaw:Math.PI});
+      overheadSign(g,mid,2.78,zj+5.2,'Thông tin',.22,'Information',{...blue,width:1.9,span:1.0,yaw:Math.PI});
+      g.sign(mid,2.78,zj+5.2-.024,'\u00a0',.20,{bg:'#8d9396',width:1.9,height:.46,yaw:0,frontOnly:true,minPx:0});
     }
     quarterTurn(()=>plate(g,gateX-.60,boundaryZ-1.05,gateX+.60,boundaryZ-.62,.013,'#d9b347',7));
     // Public-hall conveniences against the north wall (MetroVN/UTH station data and
@@ -1111,7 +1119,12 @@
         front(.62,z+w-.25,1.42,z+w-.07,d+.006,'#27343a',6);
         front(.16,z+.12,.44,z+w-.12,d+.006,'#20292c',6);
       };
-      const drinks=z=>{
+      const drinks=(z,third=false)=>{
+        // Photo 108 shows a third, red machine on the Exit 1 side of that group.
+        if(third){
+          vending(z-1.0,['#c0392f','#9c2d25','#d65a50'],'#ecd9d2');
+          obstacles.push({minX:left,maxX:x+.74+.17,minZ:z-1.17,maxZ:z});
+        }
         vending(z,['#2f6fb5','#255a94','#4a86c6'],'#cfe3ea');
         vending(z+1.0,['#1f9a80','#187a66','#3cb39a'],'#d7ebe2');
         g.sign(x+.80,2.16,z+.96,'Máy bán nước',.15,{bg:'#f2f1e8',color:'#1c2526',secondary:'Drinks',
@@ -1119,7 +1132,7 @@
         obstacles.push({minX:left,maxX:x+.74+.17,minZ:z-.17,maxZ:z+1.92+.17});
         contact.push([x+.37,z+.96,.5,1.0]);
       };
-      drinks(near+4.6);
+      drinks(near+4.6,true);
       drinks(cz+gateX+2.6);
       // Waiting seats and a litter bin against the same wall, between Exit 1 and
       // Fare Gate 1 (photos 246, 309, 402).
