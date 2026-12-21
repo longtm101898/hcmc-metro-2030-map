@@ -1089,7 +1089,14 @@
     });
     // Yellow tactile guidance runs straight from the Exit 1 mouth east along the
     // north corridor to Fare Gate 1 (photos 411 and 348).
-    plate(g,exit1X-.14,near+.04,exit1X+.14,cz+.14,.011,'#d4ae45',7);
+    // It carries on east past the gate, where a warning pad marks the junction
+    // and a spur turns in to the gate bank (photos 246, 309, 402).
+    {
+      const zj=cz+gateX;
+      plate(g,exit1X-.14,near+.04,exit1X+.14,zj+4.0,.011,'#d4ae45',7);
+      plate(g,exit1X-.30,zj-.30,exit1X+.30,zj+.30,.013,'#d9b347',7);
+      plate(g,exit1X+.30,zj-.14,-paidEdgeX-1.44,zj+.14,.011,'#d4ae45',7);
+    }
     quarterTurn(()=>plate(g,gateX-.60,boundaryZ-1.05,gateX+.60,boundaryZ-.62,.013,'#d9b347',7));
     // Public-hall conveniences against the north wall (MetroVN/UTH station data and
     // photos 108, 134, 141): drink vending machines just east of Exit 1 and opposite Fare
