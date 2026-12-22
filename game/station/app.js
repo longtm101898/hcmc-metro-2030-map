@@ -26,7 +26,7 @@
   let inwardExit1=false, b1PriorGaze=null;
   const b1FareTransition=$('b1-fare-transition'),textFareOut=$('b1-text-fare-out');
   let transitResume=null,b1Fare='public',b2Source='separate';
-  const b1Names={home:'sảnh ngoài',lotus:'giếng trời hoa sen',gates:'cổng soát vé 1','gate-out':'mặt trong cổng soát vé 1','paid-view':'góc nhìn từ giếng trời','b2-stairs':'cụm thang B2 gần Cổng soát vé 2','b2-west':'cụm thang B2 gần Cổng soát vé 1',
+  const b1Names={home:'sảnh ngoài',lotus:'giếng trời hoa sen',gates:'cổng soát vé 1','gate-out':'mặt trong cổng soát vé 1','paid-view':'góc nhìn từ giếng trời','b2-stairs':'cụm thang B2 gần Cổng soát vé 2','b2-west':'cụm thang B2 gần Cổng soát vé 1',ev2:'sảnh trước thang máy EV2',
     1:'lối 1',2:'lối 2',3:'lối 3',6:'lối 6'};
   const isExit=id=>/^[1236]$/.test(id);
   const fallback = [
@@ -108,7 +108,15 @@
       pose.x>=p.minX && pose.x<=p.maxX && pose.z>=p.minZ && pose.z<=p.maxZ);
   }
   const atB2Portal=()=>atB1LookArea(activeZone().fare?.b2Portal);
-  const atWestB2=()=>atB1LookArea(activeZone().fare?.westLook);
+  function facingEV2(){
+    const ev2=activeZone().fare?.ev2Entry;
+    // The west head and EV2 approach share the solid apron, but face
+    // opposite ways. Never offer "Cúi nhìn" while at the EV2 front.
+    return Boolean(ev2&&has3d&&inB1()&&b1Fare==='paid'&&!b1OverviewOpen&&!animation?.blocking&&
+      Math.abs(pose.x-ev2.x)<1.62&&pose.z>=ev2.z-.42&&pose.z<=ev2.z+2.65&&
+      Math.abs(normalizeAngle(pose.yaw-ev2.yaw))<1.10);
+  }
+  const atWestB2=()=>atB1LookArea(activeZone().fare?.westLook)&&!facingEV2();
   const b1B2View=()=>atB2Portal()?'east':atWestB2()?'west':'';
   function b1GazeIsActive(){
     const next=b1PriorGaze?.look;
@@ -180,6 +188,7 @@
     if(id==='paid-view')return paid?zone.fare?.lookBack:null;
     if(id==='b2-stairs')return paid?zone.fare?.b2Entry:null;
     if(id==='b2-west')return paid?zone.fare?.westEntry:null;
+    if(id==='ev2')return paid?zone.fare?.ev2Entry:null;
     if(id==='home')return paid?gatePose():zone.home;
     return paid?null:zone.exitStops?.[id];
   }
@@ -215,18 +224,22 @@
     const walking=routePhase==='walking',branch=zone.branchAt?.(pose)||'';
     const lotus=zone.b1MapLandmarks?.lotus;
     const nearGates=atModeledGates(false),nearLotus=lotus&&Math.hypot(pose.x-lotus.x,pose.z-lotus.z)<8.3;
+    const nearEV2=facingEV2();
     const paid=b1Fare==='paid';
-    const place=paid?(atB2Portal()?'cụm thang B2 gần Cổng soát vé 2':atWestB2()?'cụm thang B2 gần Cổng soát vé 1 · chỉ quan sát':nearGates?'phía trong cổng soát vé 1':nearLotus?'góc ngắm giếng trời · trong khu soát vé':'sảnh trong khu soát vé'):
+    const place=paid?(nearEV2?'sảnh trước thang máy EV2 · chỉ quan sát':
+      atB2Portal()?'cụm thang B2 gần Cổng soát vé 2':atWestB2()?'cụm thang B2 gần Cổng soát vé 1 · chỉ quan sát':nearGates?'phía trong cổng soát vé 1':nearLotus?'góc ngắm giếng trời · trong khu soát vé':'sảnh trong khu soát vé'):
       branch?'nhánh lối ra '+branch:nearGates?'trước cổng soát vé 1':'sảnh ngoài · chưa qua cổng';
     app.dataset.b1Fare=b1Fare;
     for(const choice of b1RouteSelect.options){
-      const paidOnly=['lotus','paid-view','b2-stairs','b2-west','gate-out'].includes(choice.value);
+      const paidOnly=['lotus','paid-view','b2-stairs','b2-west','ev2','gate-out'].includes(choice.value);
       choice.disabled=choice.hidden=paidOnly!==paid;
     }
     if(!b1RouteSelect.selectedOptions[0]||b1RouteSelect.selectedOptions[0].disabled)b1RouteSelect.value=paid?'lotus':'gates';
     const atGate=atFareCrossing();
     const scope=$('b1-route-scope');
-    if(scope){scope.hidden=!paid;scope.textContent=paid?'Muốn tới lối 1, 2, 3 hoặc 6, hãy ra lại cổng soát vé 1.':'';}
+    if(scope){scope.hidden=!paid;scope.textContent=paid?(nearEV2
+      ?'Chỉ quan sát sảnh EV2. Mô phỏng không mở cửa hay vận hành thang máy.'
+      :'Muốn tới lối 1, 2, 3 hoặc 6, hãy ra lại cổng soát vé 1.') : '';}
     b1FareTransition.textContent=atGate?(paid?'Ra sảnh ngoài (mô phỏng)':'Qua cổng (mô phỏng)'):'Tới cổng soát vé 1';
     b1FareTransition.setAttribute('aria-disabled',String(guideBusy()));
     b1FareTransition.title=atGate?'Đổi phía cổng trong mô phỏng; không cần vé thật.':
@@ -603,6 +616,32 @@
     return rounded;
   }
 
+  // Preserve the two distinct approaches as real floor routes: a short
+  // curve-side approach near Gate 1 and a walk along the glass near Gate 2.
+  // Every optional waypoint still goes through the existing collision planner;
+  // if the visitor approaches unusually, fall back to a reachable short path.
+  function b1DestinationDetour(from,to,zone,id){
+    const detour=(a,b)=>guidedFloorDetour(a,b,zone,{fareSide:b1Fare});
+    const direct=()=>detour(from,to);
+    const anchors=zone.b1RouteAnchors?.[id];
+    if(b1Fare!=='paid'||!anchors?.length||Math.hypot(from.x-to.x,from.z-to.z)<2.65)return direct();
+    // By Gate 1 already, use the short curve-side approach rather than
+    // walking past the compact head or lift just to come back.
+    if(id!=='b2-stairs'&&from.x<=-4.1&&from.z>=7.5&&from.z<=11.5)return direct();
+    const via=id==='b2-stairs'?anchors.filter(p=>p.z>=from.z-.75):anchors;
+    const result=[];
+    let prev=from;
+    for(const next of [...via,to]){
+      if(Math.hypot(next.x-prev.x,next.z-prev.z)<.015)continue;
+      const route=detour(prev,next);
+      if(route&&!route.length)return direct();
+      if(route)result.push(...route);
+      if(next!==to)result.push(next);
+      prev=next;
+    }
+    return result.length?result:null;
+  }
+
   function stopB1Route(speak=true){
     if(!animation?.b1Route)return false;
     animation=null; routePhase='paused';
@@ -619,7 +658,7 @@
     if(!to){announce('Hãy qua cổng mô phỏng trước khi chọn điểm ở phía bên kia.');return;}
     const targetName=b1Names[id]||'điểm đến';
     stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;tellB1Overview(false);
-    const from={...pose},detour=guidedFloorDetour(from,to,zone,{fareSide:b1Fare});
+    const from={...pose},detour=b1DestinationDetour(from,to,zone,id);
     if(detour&&!detour.length){
       announce('Chưa tìm được lối đi trong mô phỏng từ vị trí này. Hãy thử lùi ra sảnh.');render();return;
     }

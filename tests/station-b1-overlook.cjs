@@ -51,6 +51,11 @@ async function checkVistaMesh(page) {
       layout: room.b2Layout,
       oldWestFloor: hasSolidB1(-8.33,-4.03),
       lotusFloor: hasSolidB1(lotus.x+.03,lotus.z+.03),
+      ev2Floor: [-9.91,-8.31,-7.58,-6.51,-5.36,-4.47,-3.35].every(x=>hasSolidB1(x,room.b2Layout.lift.minZ-.12)),
+      lowerEscalatorTrim:room.faces.filter(f=>f.escalatorTrim&&f.p.some(p=>p[1]<0)),
+      localApproaches:concourse.b1RouteAnchors,
+      ev2Entry:concourse.fare.ev2Entry,
+      platformLift:island.platformLift,
       lotus,
       floatingAccents: room.faces.filter(face => ['#4f5651','#e9dcba','#fff6df'].includes(face.fill) &&
         face.p.every(p=>p[1]>=0&&p[1]<.03) &&
@@ -68,7 +73,7 @@ async function checkVistaMesh(page) {
   });
   assert.equal(mesh.apertures.length, 2, 'one lower island must be visible through two distinct B1 openings');
   assert(mesh.apertures.every(points=>points.length===4&&points.every(p=>p[1]===0)));
-  const {west,east,lift,feet,platformY,gate1Z,gate2Z}=mesh.layout;
+  const {west,east,lift,liftApron,liftBayColumnZ,feet,platformY,gate1Z,gate2Z}=mesh.layout;
   const center=b=>(b.minZ+b.maxZ)/2, span=b=>b.maxZ-b.minZ, transverse=b=>b.maxX-b.minX;
   assert(west.maxZ<mesh.lotus.z && mesh.lotus.z<east.minZ, 'the lotus stays on a solid span between the stair groups');
   assert(mesh.lotusFloor && mesh.oldWestFloor, 'neither the lotus nor the false old west hole is cut from the B1 slab');
@@ -76,9 +81,26 @@ async function checkVistaMesh(page) {
     'the west head stays beside Gate 1; the east head is set back from Gate 2');
   assert(span(east)>1.8*span(west)&&transverse(west)>7&&Math.abs(transverse(east)-transverse(west))<.4,
     'similar flight widths, different lengths of the two guarded openings');
-  assert(lift.minZ>east.minZ && center(lift)<center(east) && lift.maxZ+.48<feet.east,
-    'EV2 sits inside the western east lip but is clear of the east flight and handrail turnover');
+  assert(lift.minZ<east.minZ && lift.maxZ>east.minZ && center(lift)<center(east),
+    'the lift straddles the west rim, with the door on the solid side');
+  assert(Math.abs((lift.minX+lift.maxX)-(east.minX+east.maxX))<.12,
+    'EV2 is centered between the long rail sides');
+  assert(mesh.ev2Floor && liftApron.maxZ===east.minZ && transverse(liftApron)===transverse(east),
+    'the full granite approach remains solid across both glass wings and the central door');
+  assert(feet.east-lift.maxZ>=3 && lift.maxZ<liftBayColumnZ && liftBayColumnZ<feet.east,
+    'there is clear lower floor and a column bay between lift and stair foot');
+  assert(mesh.ev2Entry.z<lift.minZ && mesh.ev2Entry.yaw===0,'the EV2 stop faces the door from the B1 apron');
+  assert(mesh.localApproaches['b2-west'].every(p=>p.z<east.minZ) &&
+    mesh.localApproaches['b2-stairs'].some(p=>p.z>east.minZ&&p.z<east.maxZ&&p.x>east.maxX) &&
+    mesh.localApproaches['b2-stairs'].at(-1).z>east.maxZ,
+    'West follows the curve; East follows the long glass before reaching the opposite head');
+  const playable=mesh.platformLift;
+  assert(playable.shaftMinX-playable.islandMinX>2&&playable.islandMaxX-playable.shaftMaxX>2&&
+    playable.columnRows.some(z=>z>playable.shaftMaxZ&&z<playable.flightFootZ),
+    'the playable B2 lift is also flanked by two aisles and separated by a column bay');
   assert.equal(mesh.floatingAccents,0,'floor accents must stop at both edges');
+  assert(mesh.lowerEscalatorTrim.length>0&&mesh.lowerEscalatorTrim.every(f=>f.b2Vista&&f.p.every(p=>p[1]<=0)),
+    'Canvas must clip lower stair trim to the holes, not paint it over the elevator apron');
   assert(mesh.sliceMinY<platformY&&mesh.sliceMaxY<=0, 'shared B2 scenery stays below B1');
   for(const part of ['deck','doors','tactile','beam']) assert(mesh.parts.includes(part));
   assert.equal(mesh.sameScene, false, 'the playable B2 scene stays separate');
@@ -193,10 +215,28 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   assert.equal(await look.isVisible(), false);
   await grab(page, 'solid-lotus-floor', engine);
 
+  await select.selectOption('ev2');
+  await go.click();
+  await atB1(app);
+  assert.match(await page.locator('#b1-route-scope').textContent(),/Chỉ quan sát sảnh EV2/);
+  assert.equal(await app.getAttribute('data-b1-look-at'),'');
+  assert.equal(await look.isVisible(),false,'the EV2 front must not show the West stair camera action');
+  assert.equal(await descend.isVisible(),false,'the lift is not a playable descent');
+  await grab(page, 'ev2-solid-apron', engine);
+  const ev2Front=await rendererCamera(page), doorStep=page.locator('#walk-forward');
+  for(let i=0;i<5;i++) await doorStep.click();
+  const ev2Limit=await rendererCamera(page);
+  assert(ev2Limit.z>ev2Front.z+.8,'the stone apron can actually be walked across');
+  for(let i=0;i<3;i++) await doorStep.click();
+  assert.deepEqual(await rendererCamera(page),ev2Limit,'ordinary walking stops before the lift door');
+  assert.equal(await look.isVisible(),false);
+  await atB1(app);
+
   await select.selectOption('b2-west');
   await go.click();
   await atB1(app);
   assert.equal(await app.getAttribute('data-b1-look-at'), 'west');
+  assert.doesNotMatch(await page.locator('#b1-route-scope').textContent(),/Chỉ quan sát sảnh EV2/);
   assert.equal(await descend.isVisible(), false, 'the pictured west flight is for viewing only');
   const westPose=await pose(page), westCamera=await rendererCamera(page);
   await grab(page, 'west-stair-arrival', engine);

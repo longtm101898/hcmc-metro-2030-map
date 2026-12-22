@@ -11,7 +11,7 @@
 
   // One shared scenery-only Line 1 island visible through the two B1
   // openings, separate from the playable B2 space.
-  window.MetroStationB2Slice = (g,{x:ox,y:oy,z:oz,decks})=>{
+  window.MetroStationB2Slice = (g,{x:ox,y:oy,z:oz,decks,liftBayColumnZ})=>{
     const left=ISLAND_LEFT,right=ISLAND_RIGHT,z0=-4.7,z1=33.8,tile=.98;
     const mark=(material,part)=>Object.assign(g.out.faces.at(-1),{mat:material,b2SlicePart:part});
     const floor=(a,b,c,d,y,color,material,part)=>{
@@ -75,7 +75,7 @@
         g.xz(ox+a,oz+beamZ,ox+b,oz+beamZ+.09,oy+2.18,'#324467');mark(2,'beam');
       }
     }
-    for(const z of [.4,9.0,16.4,24.55,31.35])for(const x of [-3.75,3.70]){
+    for(const z of [.4,9.0,16.4,liftBayColumnZ-oz,31.35])for(const x of [-3.75,3.70]){
       const r=.43;
       const ring=(i,y)=>[ox+x+r*Math.cos(i*TAU/16),oy+y,oz+z+r*Math.sin(i*TAU/16)];
       const tones=['#dce2df','#c4cbca','#a4abac','#bac6c4'];
@@ -302,6 +302,11 @@
     // stays behind the public camera limit. No new doors or movement route.
     const liftShift=7, liftZ=z0+1.32, shaftBack=z0+.12, shaftL=-1.76, shaftR=1.79;
     const shaftTop=upper*1.55;
+    // Shared visual relationship with the B1 scenic inset: separate lift,
+    // two bypass aisles and a column bay before the east stair. The guide
+    // still uses its original staged approach and checkpoints.
+    g.out.platformLift={islandMinX:L,islandMaxX:R,shaftMinX:shaftL,shaftMaxX:shaftR,
+      shaftMaxZ:liftZ+liftShift,flightFootZ:flightStart,columnRows:[...new Set(columns.map(([,z])=>z))]};
     xy(-6.08,.05,6.05,ceil-.035,z0,'#aebbb9',2);
     for(const [l,r] of [[-5.99,shaftL],[shaftR,5.94]]){
       xy(l,upper-.88,r,upper-.15,z0+.38,'#879396',2);
