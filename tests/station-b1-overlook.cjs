@@ -50,12 +50,18 @@ async function checkVistaMesh(page) {
     const h=shared.clearHall;
     const hallFloor=[-10.27,-8.18,-5.23,-2.17,1.13,4.02,8.16,10.23].every(x=>
       [h.minZ+.17,(h.minZ+h.maxZ)*.5+.03,h.maxZ-.17].every(z=>hasSolidB1(x,z)));
+    const treadCenters=room.faces.filter(f=>['#b4b6b0','#acafa9'].includes(f.fill)&&f.p.every(p=>p[1]<=0))
+      .map(f=>({y:f.p[0][1],z:f.p.reduce((sum,p)=>sum+p[2],0)/f.p.length}));
     return {
       apertures: room.b2Apertures || [],
+      treadCenters,
       layout: room.b2Layout,
       singleLayout: concourse.layout===shared,
       hallFloor,
-      oldWestFloor: hasSolidB1(-8.33,-4.03),
+      oldWestFloor: hasSolidB1(-8.33,-6.03),
+      upperStops:[concourse.fare.westEntry,concourse.fare.b2Entry],
+      lowerTargets:[concourse.fare.westSight,concourse.fare.b2Sight],
+      landingAreas:[concourse.fare.westLook,concourse.fare.b2Portal],
       lotusFloor: hasSolidB1(lotus.x+.03,lotus.z+.03),
       ev2Floor: [-9.91,-8.31,-7.58,-6.51,-5.36,-4.47,-3.35].every(x=>hasSolidB1(x,room.b2Layout.lift.minZ-.12)),
       lowerEscalatorTrim:room.faces.filter(f=>f.escalatorTrim&&f.p.some(p=>p[1]<0)),
@@ -79,7 +85,7 @@ async function checkVistaMesh(page) {
   });
   assert.equal(mesh.apertures.length, 2, 'one lower island must be visible through two distinct B1 openings');
   assert(mesh.apertures.every(points=>points.length===4&&points.every(p=>p[1]===0)));
-  const {west,east,lift,liftApron,liftBayColumnZ,feet,platformY,gate1,gate2,clearHall}=mesh.layout;
+  const {west,east,lift,liftApron,liftBayColumnZ,feet,flights,platformY,gate1,gate2,clearHall}=mesh.layout;
   const center=b=>(b.minZ+b.maxZ)/2, span=b=>b.maxZ-b.minZ, transverse=b=>b.maxX-b.minX;
   assert(west.maxZ<mesh.lotus.z && mesh.lotus.z<east.minZ, 'the lotus stays on a solid span between the stair groups');
   assert(mesh.lotusFloor && mesh.oldWestFloor, 'neither the lotus nor the false old west hole is cut from the B1 slab');
@@ -88,9 +94,25 @@ async function checkVistaMesh(page) {
   assert.equal(clearHall.maxZ,east.minZ);
   assert(west.maxZ<gate1.z && gate1.z<east.minZ && east.maxZ<gate2.z,
     'the original Gate 1 edge meets the hall; the east head remains set back from Gate 2');
-  assert(Math.abs(span(clearHall)/span(west)-2.2)<.02&&Math.abs(span(east)/span(west)-2.2)<.02&&
-    transverse(west)>7&&Math.abs(transverse(east)-transverse(west))<.4,
-    'the broad solid hall and long void both exceed the compact void along the common axis');
+  assert(span(clearHall)>=15.5 && transverse(clearHall)>=25 &&
+    mesh.lotus.z-west.maxZ>mesh.lotus.radius && east.minZ-mesh.lotus.z>mesh.lotus.radius,
+    'the enlarged solid hall clears the lotus in both directions without increasing the roof diameter');
+  assert(Math.abs(span(east)/span(west)-2.2)<.02 &&
+    transverse(west)>7 && Math.abs(transverse(east)-transverse(west))<.4,
+    'the long and compact openings remain distinct');
+  assert.equal(flights.west.head,west.minZ);
+  assert.equal(flights.east.head,east.maxZ);
+  assert(feet.west>flights.west.head && feet.east<flights.east.head,'the two flights descend in opposing directions');
+  assert(mesh.landingAreas[0].maxZ<west.minZ && mesh.landingAreas[1].minZ>east.maxZ);
+  for(const [i,flight] of [flights.west,flights.east].entries()){
+    assert((flight.head-mesh.upperStops[i].z)*flight.direction>0);
+    assert((mesh.lowerTargets[i].z-mesh.upperStops[i].z)*flight.direction>0);
+    assert(Math.cos(mesh.upperStops[i].yaw)*flight.direction>.8,'walk arrival faces down its own bank');
+    const treads=mesh.treadCenters.filter(p=>i===0?p.z<mesh.lotus.z:p.z>mesh.lotus.z).sort((a,b)=>b.y-a.y);
+    assert.equal(treads.length,flight.risers,'the actual stair mesh contains all of its treads');
+    assert(treads.slice(1).every((p,j)=>(p.z-treads[j].z)*flight.direction>0),
+      'the actual rendered treads descend in the direction shown by the map');
+  }
   assert(lift.minZ<east.minZ && lift.maxZ>east.minZ && center(lift)<center(east),
     'the lift straddles the west rim, with the door on the solid side');
   assert(Math.abs((lift.minX+lift.maxX)-(east.minX+east.maxX))<.12,
@@ -102,7 +124,7 @@ async function checkVistaMesh(page) {
   assert(feet.east-lift.maxZ>=3 && lift.maxZ<liftBayColumnZ && liftBayColumnZ<feet.east,
     'there is clear lower floor and a column bay between lift and stair foot');
   assert(mesh.ev2Entry.z<lift.minZ && mesh.ev2Entry.yaw===0,'the EV2 stop faces the door from the B1 apron');
-  assert(mesh.localApproaches['b2-west'].every(p=>p.z<east.minZ) &&
+  assert(mesh.localApproaches['b2-west'].at(-1).z<west.minZ &&
     mesh.localApproaches['b2-stairs'].some(p=>p.z>east.minZ&&p.z<east.maxZ&&p.x>east.maxX) &&
     mesh.localApproaches['b2-stairs'].at(-1).z>east.maxZ,
     'West follows the curve; East follows the long glass before reaching the opposite head');
@@ -212,10 +234,15 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
       Number(svg.querySelector(`[data-b1-map-area="${id}"]`)?.getAttribute('width'))]));
     const positions=['west','lotus','ev2','east'].map(id=>
       Number(svg.querySelector(`[data-b1-map-point="${id}"]`)?.getAttribute('cx')));
-    return {widths,positions};
+    const arrows=['west','east'].map(id=>svg.querySelector(`[data-b1-map-flight="${id}"]`)?.getAttribute('d'));
+    return {widths,positions,arrows};
   });
   const map=await readMap();
-  assert(Math.abs(map.widths.clearHall/map.widths.west-2.2)<.02&&Math.abs(map.widths.east/map.widths.west-2.2)<.02);
+  assert(map.widths.clearHall/map.widths.west>3.2 && Math.abs(map.widths.east/map.widths.west-2.2)<.02);
+  for(const [i,d] of map.arrows.entries()){
+    const [,start,end]=d.match(/^M ([\d.-]+) [\d.-]+ H ([\d.-]+)/).map(Number);
+    assert(i===0?end>start:end<start,'map arrows agree with the opposed heads');
+  }
   assert(map.positions.every((x,i,a)=>i===0||x>a[i-1]), 'the SVG uses the same west → lotus → EV2 → east axis');
   await page.locator('#station-mode-cut').click();
   await page.locator('#cutaway-labels [data-b1-landmark="east"] circle').waitFor();

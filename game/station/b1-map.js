@@ -43,6 +43,17 @@
       for(const key of ['clearHall','west','east','lift']){
         layers.append(rect(layout[key],'b1-map-area '+key,{'data-b1-map-area':key}));
       }
+      // The arrows label the direction of descent in the simulated space,
+      // not a real sign or a route to follow through the opening.
+      for(const key of ['west','east']){
+        const pit=layout[key],{head,direction}=layout.flights[key];
+        const length=pit.maxZ-pit.minZ;
+        const [a,y]=project({x:midpoint(pit).x,z:head+direction*length*.18});
+        const [b]=project({x:midpoint(pit).x,z:head+direction*length*.82});
+        const tip=b-direction*3.2;
+        layers.append(shape('path',{d:`M ${a} ${y} H ${b} M ${tip} ${y-2.6} L ${b} ${y} L ${tip} ${y+2.6}`,
+          class:'b1-map-flight','data-b1-map-flight':key}));
+      }
       const [lx,ly]=project(layout.lotus);
       layers.append(shape('circle',{cx:lx,cy:ly,r:layout.lotus.radius*scale,class:'b1-map-toplight'}));
       route=shape('polyline',{class:'b1-map-path',fill:'none'});

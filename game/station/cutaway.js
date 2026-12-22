@@ -140,21 +140,23 @@
       face('B2',[[x,head,z],[end,head,z],[end,head+1.05,z],[x,head+1.05,z]],'#448197',{stroke:'#316474'});
     }
   }
-  // At both openings the head is on the same side, as in the walk scene.
-  // Diagrammatic treads and two escalator ribbons do not specify a tread
-  // count, pitch or real directions for use by passengers.
-  for(const [key,pit] of [['west',west],['east',east]]){
-    const head=pit.x+pit.rx-.08, foot=plan({x:layout[key].minX,z:layout.feet[key]}).x;
-    const fixedNear=pit.z+pit.rz*.33, fixedFar=pit.z-pit.rz*.45, n=12, dx=(head-foot)/n;
+  // Treads and escalator ribbons use the same opposing heads, feet and
+  // left/right order as the walk. This is not a measured section.
+  for(const key of ['west','east']){
+    const pit=layout[key], flight=layout.flights[key];
+    const head=plan({x:pit.minX,z:flight.head+flight.direction*flight.lead}).x;
+    const foot=plan({x:pit.minX,z:flight.foot}).x;
+    const across=u=>plan({x:flight.direction>0?pit.minX+u:pit.maxX-u,z:flight.head}).z;
+    const fixed=[across(1.18),across(4.44)].sort((a,b)=>a-b), n=12;
     for(let i=0;i<n;i++){
-      const x=head-i*dx, y=B1-(i+1)*(B1-B2)/n;
-      slab('atrium',x-dx,x,fixedFar,fixedNear,y,1.28,['#d8c79e','#9a8b6f','#bcaf8a','#998b6d']);
+      const a=head+(foot-head)*i/n,b=head+(foot-head)*(i+1)/n,y=B1-(i+1)*(B1-B2)/n;
+      slab('atrium',Math.min(a,b),Math.max(a,b),...fixed,y,1.28,['#d8c79e','#9a8b6f','#bcaf8a','#998b6d']);
     }
-    for(const z of [fixedFar,fixedNear])
+    for(const z of fixed)
       face('atrium',[[head,B1,z],[foot,B2,z],[foot,B2+1.64,z],[head,B1+1.64,z]],
         '#7e9599',{stroke:'#4f686d',opacity:.76});
-    for(const k of [.52,.80]){
-      const za=pit.z-pit.rz*(k+.11), zb=pit.z-pit.rz*(k-.10);
+    for(const [a,b] of [[4.58,5.84],[6.02,7.31]]){
+      const [za,zb]=[across(a),across(b)].sort((a,b)=>a-b);
       face('atrium',[[head,B1-.18,za],[foot,B2+.14,za],[foot,B2+.14,zb],[head,B1-.18,zb]],
         '#597d7d',{stroke:'#2f5659'});
     }

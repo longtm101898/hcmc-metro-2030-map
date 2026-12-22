@@ -98,39 +98,44 @@
       fov:1.16,horizontalFov:1.49,centerY:.49};
     const firstPaid={...paidGate,yaw:Math.PI/2+.04,pitch:.06};
     const lookBack={...publicGate,x:1.12,z:cz+3.66,yaw:Math.PI+.15,pitch:.04,fov:1.10,horizontalFov:1.43};
-    // The paid-side stair heads have two different local contexts, not two
-    // identical holes. MetroVN/UTH B1F zoning and verified ST/ESC pins:
-    // west lies shortly west of the Toplight/Gate 1, and east lies between
-    // EV2 and Gate 2. Both have the fixed stair south of the paired escalators
-    // and descend westward. Pin fractions guide relative placement only.
+    // The paid-side heads approach the two separate openings from their
+    // outer ends. This orientation models visitor feedback; the MetroVN/UTH
+    // diagram and photos establish the two groups, not exact bearings.
+    // Each upper approach keeps the fixed stair to the left of the escalators.
     const {platformY,west:westPit,east:stairPit,lift,liftApron,flights}=layout;
     const pits=[stairPit,westPit],liftMidX=(lift.minX+lift.maxX)*.5;
     const flightFor=pit=>pit===stairPit?flights.east:flights.west;
     const stairFoot=pit=>flightFor(pit).foot;
+    const atApproach=(pit,distance)=>{
+      const {head,direction}=flightFor(pit);
+      return head-direction*distance;
+    };
     const liftBayColumnZ=(lift.maxZ+stairFoot(stairPit))*.5;
     const b2Sight={x:-4.32,y:platformY,z:liftBayColumnZ-.73};
-    const westSight={x:-3.8,y:platformY,z:stairFoot(westPit)-2.6};
-    const headView=(pit,target,pitch,setback=1.48)=>{
-      const x=-5.7,z=pit.maxZ+setback;
+    const westSight={x:-7.05,y:platformY,z:stairFoot(westPit)+1.1};
+    const headView=(pit,target,pitch,setback=1.48,x=-5.7)=>{
+      const z=atApproach(pit,setback);
       return {...publicGate,x,z,yaw:Math.atan2(target.x-x,target.z-z),
         pitch,fov:1.16,horizontalFov:1.45,centerY:.47};
     };
     const b2Entry={...headView(stairPit,b2Sight,-.27,1.78),fov:1.07,centerY:.45};
-    // The compact flight is approached beneath the curved soffit; the long
-    // opening is approached along its glass before turning back to the head.
-    const westEntry={...headView(westPit,westSight,.015,2.18),x:-6.34,yaw:Math.PI};
+    // The compact flight looks back toward the hall from the west; the long
+    // opening is approached along its glass before turning back from the east.
+    const westEntry={...headView(westPit,westSight,.015,2.18,-6.34),yaw:0};
     const ev2Entry={...publicGate,x:liftMidX,z:lift.minZ-2.77,yaw:0,pitch:-.085,
       fov:1.17,horizontalFov:1.39,centerY:.51};
-    const eastApron=stairPit.maxZ+1.75;
+    const westApron=atApproach(westPit,1.90),eastApron=atApproach(stairPit,1.75);
     const b1RouteAnchors={
-      'b2-west':[{x:-3.75,z:westPit.maxZ+3.70},{x:westEntry.x,z:westPit.maxZ+2.75}],
+      'b2-west':[{x:-1.08,z:westPit.maxZ+1.05},{x:-1.08,z:westApron},{x:-3.75,z:westApron}],
       'b2-stairs':[{x:-.86,z:stairPit.minZ+.90},{x:-.86,z:stairPit.maxZ-1.60},
         {x:-.86,z:eastApron},{x:-3.48,z:eastApron}],
       ev2:[{x:-3.75,z:ev2Entry.z+1.40}],
     };
-    const headArea=(pit,maxZ)=>({minX:pit.minX-.18,maxX:pit.maxX+.18,
-      minZ:pit.maxZ+.1,maxZ});
-    const b2Portal=headArea(stairPit,stairPit.maxZ+2.85),westLook=headArea(westPit,westPit.maxZ+2.40);
+    const headArea=(pit,distance)=>{
+      const a=atApproach(pit,.1),b=atApproach(pit,distance);
+      return {minX:pit.minX-.18,maxX:pit.maxX+.18,minZ:Math.min(a,b),maxZ:Math.max(a,b)};
+    };
+    const b2Portal=headArea(stairPit,2.85),westLook=headArea(westPit,2.65);
 
     // Floor-only stone inlays and daylight must terminate at either opening.
     function floorAccent(points,color,material,options){
@@ -1388,7 +1393,7 @@
     // Paired yellow + blue HURC overhead corridor sign along the west public concourse (per baodautu-corridor.jpg).
     overheadSign(g,-7.6,2.78,-11.0,'← Lối ra 1 · Công viên 23/9',.20,'Exit 1 · 23/9 Park',{top:low,span:1.4,
       bg:'#edd247',color:'#1b2220',width:2.85,height:.46,maxPx:18,yaw:-Math.PI*.35});
-    overheadSign(g,-5.3,2.78,-10.0,'↑ L1 Tuyến 1',.20,'Line 1 · Cổng soát vé 1',{top:low,span:.95,
+    overheadSign(g,-5.3,2.78,-11.2,'↑ L1 Tuyến 1',.20,'Line 1 · Cổng soát vé 1',{top:low,span:.95,
       bg:'#14438e',color:'#f6f8f4',width:1.95,height:.46,maxPx:18,yaw:-Math.PI*.35});
     // Overhead wayfinding cue in the east public gallery pointing toward Exits 2, 3 and 6.
     overheadSign(g,-1.5,2.82,31.5,'← Lối ra 2, 3 · Chợ Bến Thành',.20,'Exit 2, 3 · Lối ra 6 → Hàm Nghi',{top:low,span:1.5,
@@ -1401,7 +1406,7 @@
     const vistaFirst=g.out.faces.length;
     window.MetroStationB2Slice?.(g,{x:liftMidX,y:platformY,z:-9.12,
       minZ:Math.min(westPit.minZ,stairFoot(westPit))-6.50,maxZ:stairPit.maxZ+5.75,
-      decks:[stairFoot(westPit)-1.7,liftBayColumnZ+.39],liftBayColumnZ});
+      decks:[stairFoot(westPit)+flights.west.direction*1.7,liftBayColumnZ+.39],liftBayColumnZ});
     const hasB2Vista=g.out.faces.length>vistaFirst;
     if(hasB2Vista){
       g.out.b2Apertures=pits.map(({minX,maxX,minZ,maxZ})=>
@@ -1441,7 +1446,7 @@
     }
     function descent(pit){
       const {minX:sx0,maxX:sx1,minZ:sz0,maxZ:sz1}=pit, scx=(sx0+sx1)*.5, first=g.out.faces.length, firstSign=g.out.signs.length;
-      const east=pit===stairPit, fallbackDepth=-2.2;
+      const east=pit===stairPit, {direction}=flightFor(pit), fallbackDepth=-2.2;
       const frontTread=sx0+1.18, stairRight=frontTread+3.26;
       // The near warning strip serves the actual flight, not the side gaps.
       plate(g,frontTread+.05,sz0-.56,sx1-.25,sz0-.14,.014,'#d9b347',7);
@@ -1466,9 +1471,9 @@
         facade(g,sx0,lip,lx0,0,sz1,'#869295',2);
         facade(g,lx1,lip,sx1,0,sz1,'#869295',2);
       }
-      // Granite stair treads + risers, with two escalator runs alongside. Built head
-      // at sz0 and turned half a turn below, the stair ends up on the south side and
-      // the escalators on the north, as the MetroVN/UTH pins and photos 388, 404 show.
+      // Build in the visitor's local frame: granite on the left and parallel
+      // escalators on the right. Rotate the entire assembly only when the
+      // head is at maxZ. The photographed EV2 rim stays at minZ independently.
       const shaftEnd=g.out.faces.length;
       const stX0=frontTread, stX1=stairRight;
       const {risers,lead,run:profileRun,landing}=flightFor(pit);
@@ -1573,23 +1578,28 @@
           box(g,px-.026,.02,pz-.026,.052,1.06,.052,['#9ea7a5','#737f7e','#cfd4d0'],3);
         }
       }
-      // Wording of the installed board over both stair heads (MetroVN/UTH photos 130, 123).
-      overheadSign(g,scx,2.68,sz0+.2,'2 · đi Bến Xe Suối Tiên · 1',.25,'for Suoi Tien Terminal',{top:low,span:2.75,
-        bg:'#163d7a',width:4.18,height:.46,maxPx:19,yaw:0,frontOnly:true,layer:.4});
+      // The east board follows the photographed sign. The west orientation
+      // is illustrative, so do not copy platform numbers or wayfinding.
+      overheadSign(g,scx,2.68,sz0+.2,east?'2 · đi Bến Xe Suối Tiên · 1':'Ke ga · Metro số 1',.25,
+        east?'for Suoi Tien Terminal':'Line 1 · Platforms',{top:low,span:2.75,
+          bg:'#163d7a',width:4.18,height:.46,maxPx:19,yaw:0,frontOnly:true,layer:.4});
       // Blank back, so the board is not just two rods from the lotus side.
       g.sign(scx,2.68,sz0+.2,'\u00a0',.21,{bg:'#8d9396',width:4.18,height:.46,yaw:Math.PI,frontOnly:true,minPx:0});
-      const half=([x,y,z])=>[sx0+sx1-x,y,sz0+sz1-z];
-      for(const face of g.out.faces.slice(first))face.p=face.p.map(half);
-      for(const sign of g.out.signs.slice(firstSign)){[sign.x,sign.y,sign.z]=half([sign.x,sign.y,sign.z]);sign.yaw+=Math.PI;}
-      obstacles.push({minX:sx0-.16,maxX:sx1+.16,minZ:sz0-.16,maxZ:sz1+.12});
+      if(direction<0){
+        const half=([x,y,z])=>[sx0+sx1-x,y,sz0+sz1-z];
+        for(const face of g.out.faces.slice(first))face.p=face.p.map(half);
+        for(const sign of g.out.signs.slice(firstSign)){[sign.x,sign.y,sign.z]=half([sign.x,sign.y,sign.z]);sign.yaw+=Math.PI;}
+      }
+      obstacles.push({minX:sx0-.16,maxX:sx1+.16,minZ:sz0-.16,maxZ:sz1+.16});
     }
     descent(stairPit);
     // West is an in-place look, not a second transition to the playable B2.
     descent(westPit);
     // The tight west approach is flanked by round clad columns in photo 123.
     for(const x of [westPit.minX-.38,westPit.maxX+.43]){
-      standingColumn(x,westPit.maxZ+.25,.38,true);
-      contact.push([x,westPit.maxZ+.25,.4,.43]);
+      const z=atApproach(westPit,.25);
+      standingColumn(x,z,.38,true);
+      contact.push([x,z,.4,.43]);
     }
     {
       // A full, flush landing, not a narrow catwalk to a dangling lift.
@@ -1699,7 +1709,7 @@
       walkRegions,canWalk,navPoints,exitStops,home,publicViews,
       // Used only as a simulated wayfinding cue; actual geometry stays untouched.
       exit1Inward:{mouthZ:near+2.6,turn:{x:exit1X,z:boundaryZ},clearZ:near+4.2},
-      b1MapLandmarks:{lift:westBlock.lift,lotus:layout.lotus,gates:layout.gate1,b2Stairs:{x:b2Entry.x,z:stairPit.maxZ+.6}},
+      b1MapLandmarks:{lift:westBlock.lift,lotus:layout.lotus,gates:layout.gate1,b2Stairs:{x:b2Entry.x,z:atApproach(stairPit,.6)}},
       layout,paidInterior,b1RouteAnchors,
       fare:{publicGate,paidGate,firstPaid,lotusStop,lookBack,b2Entry,b2Portal,b2Sight,westEntry,westLook,westSight,ev2Entry,exitYaw:Math.PI},
       branchAt:p=>mouths.find(m=>m.end?(q=>near-q.z>-exit1Apron&&q.x>=m.end.minX-.2&&q.x<=m.end.minX+exit1Span)(stairLocal(p)):m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,

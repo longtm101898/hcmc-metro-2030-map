@@ -1,24 +1,28 @@
 /* An authored, non-metric layout shared by the B1 scene, plan and section.
    UTH B1F supports the order and relative length of the two voids, not
-   measured positions, a compass bearing, or wayfinding. */
+   measured positions, a compass bearing, or wayfinding. The opposed heads
+   and larger clear hall model visitor feedback, not an as-built survey. */
 (() => {
   'use strict';
   const box=(minX,maxX,minZ,maxZ)=>Object.freeze({minX,maxX,minZ,maxZ});
-  const hall=box(-17.7,15.2,-31.2,42.5);
-  const paid=box(-11.75,11.75,-7.41,26.5);
-  const short=4.8, span=2.2*short, eastHead=22.42;
-  const east=box(-10.48,-2.53,eastHead-span,eastHead);
-  const west=box(east.minX,east.maxX,east.minZ-span-short,east.minZ-span);
+  const hall=box(-18.7,16.9,-31.2,42.5);
+  const paid=box(-12.65,12.65,-10.11,30.0);
+  const short=4.8, long=2.2*short, hallSpan=15.76, eastEnd=25.92;
+  const east=box(-10.48,-2.53,eastEnd-long,eastEnd);
+  const west=box(east.minX,east.maxX,east.minZ-hallSpan-short,east.minZ-hallSpan);
   const clearHall=box(paid.minX,paid.maxX,west.maxZ,east.minZ);
   const lotus=Object.freeze({x:0,z:(clearHall.minZ+clearHall.maxZ)*.5,radius:7.08});
   const liftX=(east.minX+east.maxX)*.5;
   const lift=box(liftX-1.08,liftX+1.08,east.minZ-.83,east.minZ+.72);
   const liftApron=box(east.minX,east.maxX,lift.minZ-2.33,east.minZ);
-  const flight=(pit,run,landing)=>{
-    const risers=29,lead=.12;
-    return Object.freeze({run,landing,risers,lead,foot:pit.maxZ-lead-risers*run-landing});
+  const flight=(pit,direction,run,landing)=>{
+    // Local positive Z runs down the flight. In world coordinates, the
+    // two visitors at the outer heads descend in opposing directions.
+    const risers=29,lead=.12,head=direction>0?pit.minZ:pit.maxZ;
+    const foot=head+direction*(lead+risers*run+landing);
+    return Object.freeze({direction,head,foot,run,landing,risers,lead});
   };
-  const flights=Object.freeze({west:flight(west,.245,.90),east:flight(east,.204,.68)});
+  const flights=Object.freeze({west:flight(west,1,.245,.90),east:flight(east,-1,.204,.68)});
   const feet=Object.freeze({west:flights.west.foot,east:flights.east.foot});
   window.MetroStationB1Layout=Object.freeze({
     hall,paid,clearHall,lotus,west,east,lift,liftApron,flights,feet,platformY:-4.67,
