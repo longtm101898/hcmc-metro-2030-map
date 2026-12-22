@@ -11,7 +11,7 @@
 
   // One shared scenery-only Line 1 island visible through the two B1
   // openings, separate from the playable B2 space.
-  window.MetroStationB2Slice = (g,{x:ox,y:oy,z:oz,minZ,maxZ,decks,liftBayColumnZ})=>{
+  window.MetroStationB2Slice = (g,{x:ox,y:oy,z:oz,minZ,maxZ,decks,liftBayColumnZ,eastMinZ=Infinity})=>{
     const left=ISLAND_LEFT,right=ISLAND_RIGHT,z0=minZ-oz,z1=maxZ-oz,tile=.98;
     const mark=(material,part)=>Object.assign(g.out.faces.at(-1),{mat:material,b2SlicePart:part});
     const floor=(a,b,c,d,y,color,material,part)=>{
@@ -46,7 +46,8 @@
       }
     }
     // Curved glazed shoulder bowing inward right beneath the B1 opening lip
-    // (x = ±3.98 relative to island center) down to the PSD fascia (photos 132, 404).
+    // ONLY along the long east opening (oz + end > eastMinZ - .5); the compact
+    // west opening has straight vertical walls without curved side canopies (photos 123, 388, 404).
     const lipEdge=direction=>direction*4.02;
     const canopyPts=[[0,4.58],[-.56,4.34],[-.50,3.68],[1.78,3.24]];
     const canopyArc=(edge,dir,t,z,proud=0)=>{
@@ -62,21 +63,25 @@
         side(.12,z,2.72,end,edge,PSD_GLASS[i%2],3,'doors');
         side(2.70,z,2.89,end,front,'#d7dbd1',3,'doors');
         side(2.93,z,3.19,end,front,PSD_FASCIA,2,'doors');
-        side(3.22,z,4.52,end,shoulderEdge+direction*.35,'#4f5d63',2,'doors');
-        for(let j=0;j<6;j++){
-          const a=j/6,b=(j+1)/6;
-          const glass=j<2?'#c2d2d4b8':j<4?'#899ea4ad':'#6f848aa6';
-          g.face([canopyArc(shoulderEdge,direction,a,z),canopyArc(shoulderEdge,direction,a,end),
-            canopyArc(shoulderEdge,direction,b,end),canopyArc(shoulderEdge,direction,b,z)],glass);
-          mark(9,'doors');
-          g.face([canopyArc(shoulderEdge,direction,a,z+.015,.022),canopyArc(shoulderEdge,direction,a,z+.105,.022),
-            canopyArc(shoulderEdge,direction,b,z+.105,.022),canopyArc(shoulderEdge,direction,b,z+.015,.022)],'#dce1dc');
-          mark(3,'doors');
-        }
-        for(const [j,w,c] of [[.03,.045,'#dde2de'],[.48,.032,'#e5ece9a8'],[.92,.05,'#b8c6ca']]){
-          g.face([canopyArc(shoulderEdge,direction,j,z,.025),canopyArc(shoulderEdge,direction,j,end,.025),
-            canopyArc(shoulderEdge,direction,j+w,end,.025),canopyArc(shoulderEdge,direction,j+w,z,.025)],c);
-          mark(3,'doors');
+        if(oz+end>eastMinZ-.5){
+          side(3.22,z,4.52,end,shoulderEdge+direction*.35,'#4f5d63',2,'doors');
+          for(let j=0;j<6;j++){
+            const a=j/6,b=(j+1)/6;
+            const glass=j<2?'#c2d2d4b8':j<4?'#899ea4ad':'#6f848aa6';
+            g.face([canopyArc(shoulderEdge,direction,a,z),canopyArc(shoulderEdge,direction,a,end),
+              canopyArc(shoulderEdge,direction,b,end),canopyArc(shoulderEdge,direction,b,z)],glass);
+            mark(9,'doors');
+            g.face([canopyArc(shoulderEdge,direction,a,z+.015,.022),canopyArc(shoulderEdge,direction,a,z+.105,.022),
+              canopyArc(shoulderEdge,direction,b,z+.105,.022),canopyArc(shoulderEdge,direction,b,z+.015,.022)],'#dce1dc');
+            mark(3,'doors');
+          }
+          for(const [j,w,c] of [[.03,.045,'#dde2de'],[.48,.032,'#e5ece9a8'],[.92,.05,'#b8c6ca']]){
+            g.face([canopyArc(shoulderEdge,direction,j,z,.025),canopyArc(shoulderEdge,direction,j,end,.025),
+              canopyArc(shoulderEdge,direction,j+w,end,.025),canopyArc(shoulderEdge,direction,j+w,z,.025)],c);
+            mark(3,'doors');
+          }
+        }else{
+          side(3.20,z,4.62,end,front,'#879396',2,'doors');
         }
         side(1.11,z,1.165,end,front,PSD_FRAME,3,'doors');
         side(2.30,z,2.37,end,front,PSD_FRAME,3,'doors');
@@ -94,9 +99,14 @@
         for(const f of g.out.faces.slice(-6))Object.assign(f,{mat:2,b2SlicePart:'beam'});
       }
       for(const [a,b,c] of [[-4.42,-3.27,'#e5c04b'],[-3.27,3.27,PSD_FASCIA],[3.27,4.42,'#e5c04b']]){
-        g.xy(ox+a,oy+2.18,ox+b,oy+2.53,oz+beamZ+.09,c);mark(2,'beam');
-        g.xz(ox+a,oz+beamZ,ox+b,oz+beamZ+.09,oy+2.18,'#324467');mark(2,'beam');
+        g.xy(ox+a,oy+2.10,ox+b,oy+2.62,oz+beamZ+.09,c);mark(2,'beam');
+        g.xz(ox+a,oz+beamZ,ox+b,oz+beamZ+.09,oy+2.10,'#324467');mark(2,'beam');
       }
+      // Readable platform legend on the blue crossbar as seen down the stairs (photos 388, 404).
+      g.sign(ox,oy+2.36,oz+beamZ+.115,'← 2   đi Bến Xe Suối Tiên   1 →',.26,{
+        bg:PSD_FASCIA,color:'#f2f5f2',secondary:'for Suoi Tien Terminal',
+        width:6.3,height:.50,yaw:Math.PI,frontOnly:true,minPx:2,maxPx:22,layer:-3.9,b2Vista:true
+      });
     }
     for(const z of [.4,9.0,16.4,liftBayColumnZ-oz,31.35])for(const x of [-3.75,3.70]){
       const r=.43;

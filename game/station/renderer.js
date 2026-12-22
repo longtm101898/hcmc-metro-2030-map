@@ -250,6 +250,7 @@
 
       for (let i = 0; i < lastSigns.length; i++) {
         const sign = lastSigns[i];
+        if (sign.b2Vista && !apertures.length) continue;
         const center = cameraSpace([sign.x, sign.y, sign.z]);
         if (!Number.isFinite(center[2]) || center[2] < NEAR || center[2] > numeric(sign.maxDistance, 80)) continue;
         queue.push({sign, center, pos: screen(center), depth: center[2] + numeric(sign.depthBias, -.02), layer: numeric(sign.layer), order: lastFaces.length + i});
@@ -259,7 +260,7 @@
       for (const entry of queue) {
         // These faces paint first, behind the existing slab and rails. Keep
         // them in the projected hole wherever depth-sorting is approximate.
-        if(Boolean(entry.face?.b2Vista)!==clipped){
+        if(Boolean((entry.face||entry.sign)?.b2Vista)!==clipped){
           clipped=!clipped;
           if(clipped){
             ctx.save();

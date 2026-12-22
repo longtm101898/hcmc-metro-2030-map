@@ -123,7 +123,7 @@
     const b2Entry={...headView(stairPit,b2Sight,-.27,1.78),fov:1.07,centerY:.45};
     // Walk straight from the lotus hall to the short upper landing. At the
     // long opening, walk along the glass before turning back from Gate 2.
-    const westEntry={...headView(westPit,westSight,.015,2.18,-6.34),yaw:Math.PI};
+    const westEntry={...headView(westPit,westSight,.025,2.45,-6.34),yaw:Math.PI,fov:1.18,horizontalFov:1.50};
     const ev2Entry={...publicGate,x:liftMidX,z:lift.minZ-2.77,yaw:0,pitch:-.085,
       fov:1.17,horizontalFov:1.39,centerY:.51};
     const eastApron=atApproach(stairPit,1.75);
@@ -137,7 +137,7 @@
       const a=atApproach(pit,.1),b=atApproach(pit,distance);
       return {minX:pit.minX-.18,maxX:pit.maxX+.18,minZ:Math.min(a,b),maxZ:Math.max(a,b)};
     };
-    const b2Portal=headArea(stairPit,2.85),westLook=headArea(westPit,2.65);
+    const b2Portal=headArea(stairPit,2.85),westLook=headArea(westPit,2.95);
 
     // Floor-only stone inlays and daylight must terminate at either opening.
     function floorAccent(points,color,material,options){
@@ -1478,7 +1478,8 @@
     const vistaFirst=g.out.faces.length;
     window.MetroStationB2Slice?.(g,{x:liftMidX,y:platformY,z:-9.12,
       minZ:Math.min(westPit.minZ,stairFoot(westPit))-6.50,maxZ:stairPit.maxZ+5.75,
-      decks:[stairFoot(westPit)+flights.west.direction*1.7,liftBayColumnZ+.39],liftBayColumnZ});
+      decks:[stairFoot(westPit)+flights.west.direction*1.7,liftBayColumnZ+.39],liftBayColumnZ,
+      eastMinZ:stairPit.minZ});
     const hasB2Vista=g.out.faces.length>vistaFirst;
     if(hasB2Vista){
       g.out.b2Apertures=pits.map(({minX,maxX,minZ,maxZ})=>
@@ -1534,6 +1535,9 @@
         facade(g,sx0,apronFascia,sx1,0,sz1,'#929b9d',3);
         for(let x=sx0,i=0;x<sx1-.002;x+=.24,i++)
           facade(g,x,apronFascia+.009,Math.min(x+.236,sx1),-.012,sz1-.006,i%2?'#919a9c':'#969fa1',3);
+        // Clean brushed metallic bottom and top edge trim on the deep transverse fascia (photo 388).
+        facade(g,sx0,apronFascia,sx1,apronFascia+.048,sz1-.012,'#bac2c3',3);
+        facade(g,sx0,-.045,sx1,0,sz1-.012,'#b8c0c1',3);
       }else{
         // The EV2 shaft occupies part of the western lip of the east void.
         const lx0=sx0+sx1-lift.maxX,lx1=sx0+sx1-lift.minX;
@@ -1563,8 +1567,9 @@
         plate(g,stX0,zA,stX1,zB,yTop,
           i%4?'#b4b6b0':'#acafa9',1);
         if(i>0)poly(g,[[stX0,yTop,zA],[stX1,yTop,zA],[stX1,yTop+drop,zA],[stX0,yTop+drop,zA]],'#656b68',2);
-        // Pale granite nosing and visual landing between the fixed flights.
-        plate(g,stX0+.025,zA+.012,stX1-.025,zA+.061,yTop+.006,'#e1dfd7',3);
+        // Contrasting granite + dark anti-slip nosing strips so individual treads read cleanly (photos 388, 404).
+        plate(g,stX0+.025,zA+.010,stX1-.025,zA+.036,yTop+.006,'#e1dfd7',3);
+        plate(g,stX0+.025,zA+.038,stX1-.025,zA+.066,yTop+.007,'#474f53',3);
         for(const x of [stX0+.09,stX1-.09]){
           if(i%3===0||i===landingIndex+1)box(g,x-.025,yTop,zA+.11,.05,.86,.053,stairPalette,3);
           for(const h of [.42,.65,.86])
@@ -1685,6 +1690,24 @@
       g.sign(x,y1-.11,pz+.014,'L1 · '+plat,.09,{bg:'#1555a3',color:'#f6f8f4',
         secondary:'Suối Tiên',width:pw-.02,height:.20,yaw:Math.PI,frontOnly:true,maxPx:13,minPx:3});
     }
+    // Matching pair of round columns on the far (west) edge of the short void (B1F grid 10; photo 123).
+    for(const x of [westPit.minX-.38,westPit.maxX+.43]){
+      const z=westPit.minZ-.35;
+      standingColumn(x,z,.38,true);
+      contact.push([x,z,.4,.43]);
+    }
+    // Recessed dark transverse service slots with round downlights across the
+    // ceiling above the long east stair opening (photo 404; matches transit.js).
+    {
+      const cY=low-.048, slotL=stairPit.minX+.35, slotR=stairPit.maxX-.35;
+      for(let z=stairPit.minZ+1.35;z<stairPit.maxZ+1.4;z+=2.55){
+        plate(g,slotL,z,slotR,z+.46,cY,'#1d2226',6,{cpuLayer:-.52});
+        for(const x of [liftMidX-2.35,liftMidX,liftMidX+2.35]){
+          puck(x,z+.23,.16,cY-.008,'#bfc6c3',3);
+          puck(x,z+.23,.118,cY-.014,'#fffcf0',5);
+        }
+      }
+    }
     // Continue the B2 platform round columns inside the long east opening straight up
     // to the B1 ceiling (photos 132, 404). Split at y=0 so b2Vista stays strictly <= 0.
     for(const z of [liftBayColumnZ,-9.12+31.35]){
@@ -1769,7 +1792,17 @@
       for(const x of [c-.239,c+.167])
         facade(g,x,.86,x+.072,1.83,vz0-.039,'#425158',3);
       facade(g,c-.43,2.36,c+.43,2.78,vz0-.027,'#bec4c1',3);
-      facade(g,c+.715,1.02,c+.806,1.42,vz0-.014,'#606d6f',3);
+      // White vertical interior steel guide beams + call-button strip with glowing
+      // red B1 floor indicator inside the glass wings of EV2 (photo 132).
+      const beamWhite=['#e5e8e4','#c8ceca','#f1f3ef'];
+      for(const bx of [vx0+.26,vx1-.38]){
+        box(g,bx,.02,vz0+.28,.12,low-.08,.12,beamWhite,3);
+        box(g,bx,platformY+.06,vz0+.28,.12,-platformY-.08,.12,beamWhite,3,{layer:-2.46,b2Vista:true});
+      }
+      box(g,vx0+.38,2.52,vz0+.28,vx1-vx0-.76,.14,.10,beamWhite,3);
+      facade(g,c+.65,.88,c+.83,1.72,vz0-.014,'#bcc2c0',3);
+      facade(g,c+.67,1.44,c+.81,1.68,vz0-.020,'#1c2226',6);
+      facade(g,c+.71,1.52,c+.77,1.60,vz0-.024,'#e0583e',5);
       plate(g,c-.58,vz0-.38,c+.58,vz0-.009,.012,'#485253',3);
       plate(g,c+.74,vz0-1.49,c+1.04,vz0-.25,.015,'#d8b54b',7);
       plate(g,c+.60,vz0-.47,c+1.28,vz0-.24,.016,'#dfbd50',7);
