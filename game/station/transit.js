@@ -4,6 +4,65 @@
 (() => {
   'use strict';
   const TAU=Math.PI*2;
+  const ISLAND_LEFT=-6.3, ISLAND_RIGHT=6.15;
+  const ISLAND_STONE=['#e1ddd3','#d2d0c6','#dbd6cb','#d9d5ca','#d1cfc5','#e2dfd4','#d8d6cc'];
+  const TACTILE_STONE='#d8b145', TACTILE_LIGHT='#e4be4e';
+  const PSD_GLASS=['#43515a','#3e4c56'], PSD_FRAME='#cfd3ca', PSD_FASCIA='#183a98';
+
+  // A small scenery-only view toward the same Line 1 island from B1's east
+  // opening, not a second platform or a separate scene. The B1 caller owns
+  // its origin and clipping/paint order. The live platform remains unchanged.
+  window.MetroStationB2Slice = (g,{x:ox,y:oy,z:oz})=>{
+    const left=ISLAND_LEFT,right=ISLAND_RIGHT,z0=15.5,z1=33.8,tile=.82;
+    const mark=(material,part)=>Object.assign(g.out.faces.at(-1),{mat:material,b2SlicePart:part});
+    const floor=(a,b,c,d,y,color,material,part)=>{
+      g.xz(ox+a,oz+b,ox+c,oz+d,oy+y,color);mark(material,part);
+    };
+    const side=(a,b,c,d,x,color,material,part)=>{
+      g.yz(oy+a,oz+b,oy+c,oz+d,ox+x,color);mark(material,part);
+    };
+    // Continue the visual crop beyond the stair foot, under the slab. A set-
+    // back matte end panel keeps the edge of the simplified model invisible.
+    g.xy(ox+left,oy,ox+right,oy+4.27,oz+z0,'#a4adab');mark(2,'backdrop');
+    floor(left,z0,right,z1,-.013,'#9b9d96',1,'backing');
+    for(let z=z0,i=0;z<z1-.02;z+=tile,i++){
+      for(let x=left,j=0;x<right-.02;x+=tile,j++){
+        floor(x+.005,z+.005,Math.min(x+tile,right)-.005,Math.min(z+tile,z1)-.005,0,
+          ISLAND_STONE[(i*17+j*23+i*j*7)%ISLAND_STONE.length],1,'deck');
+      }
+    }
+    // Scenic crop: the existing platform's door/stone palette and tactile
+    // cue at the stair landing; no added operating signs, train, lift or path.
+    for(const [a,b,start,end] of [
+      [left+.52,left+.97,z0,z1],[right-.91,right-.49,z0,z1],
+      [2.67,3.08,16.7,22.1],[2.67,3.08,26.9,31],
+    ]){
+      for(let z=start,i=0;z<end-.012;z+=.43,i++){
+        floor(a,z,b,Math.min(z+.43,end),.016,i%7===3?TACTILE_LIGHT:TACTILE_STONE,8,'tactile');
+      }
+    }
+    for(const [edge,direction] of [[left,-1],[right,1]]){
+      for(let z=z0,i=0;z<z1-.02;z+=2.75,i++){
+        const end=Math.min(z+2.75,z1),front=edge-direction*.018;
+        side(.12,z,2.72,end,edge,PSD_GLASS[i%2],3,'doors');
+        side(2.89,z,3.20,end,front,i%3===1?PSD_FASCIA:'#e1e1d7',2,'doors');
+        side(1.11,z,1.165,end,front,PSD_FRAME,3,'doors');
+        side(2.30,z,2.37,end,front,PSD_FRAME,3,'doors');
+        for(const post of [z+.05,(z+end)/2,end-.085])
+          side(.12,post,2.72,post+.035,front,'#aeb6ad',3,'doors');
+      }
+    }
+    for(const x of [-3.75,3.70]){
+      const z=26,r=.46;
+      const ring=(i,y)=>[ox+x+r*Math.cos(i*TAU/12),oy+y,oz+z+r*Math.sin(i*TAU/12)];
+      const tones=['#dce2df','#c4cbca','#a4abac'];
+      for(let i=0;i<12;i++){
+        g.face([ring(i,.02),ring(i+1,.02),ring(i+1,4.60),ring(i,4.60)],tones[Math.floor(i/4)]);
+        mark(3,'column');
+      }
+    }
+  };
+
   window.MetroStationTransit = function MetroStationTransit({scene}) {
     const g=scene('#9ca8aa','#778387');
     const set=(m,bias)=>{
@@ -36,7 +95,7 @@
       const points=Array.from({length:14},(_,j)=>[x+r*Math.cos(j/14*TAU),y,z+r*Math.sin(j/14*TAU)]);
       face(points,color,m);
     };
-    const L=-6.3,R=6.15,z0=-10,z1=43,upper=4.67,ceil=8.85;
+    const L=ISLAND_LEFT,R=ISLAND_RIGHT,z0=-10,z1=43,upper=4.67,ceil=8.85;
     const flightStart=16.9,flightEnd=32.65;
     g.out.light={room:2,height:ceil,pitch:3.1,offset:2.7,phase:1.7};
     // Two regular rows flank the stair bank and the lift, as in the public
@@ -48,7 +107,7 @@
 
     // Multi-bay ceramic/granite floor with fine individual joints and a low
     // reflection. Its dark recessed track beds sit physically behind the doors.
-    const stones=['#e1ddd3','#d2d0c6','#dbd6cb','#d9d5ca','#d1cfc5','#e2dfd4','#d8d6cc'];
+    const stones=ISLAND_STONE;
     const floor=(l,r,start,end,y,step=.78)=>{
       for(let z=start,i=0;z<end-.015;z+=step,i++){
         for(let x=l,j=0;x<r-.015;x+=step,j++){
@@ -79,7 +138,7 @@
       for(let u=a,i=0;u<b-.01;u+=step,i++){
         const end=Math.min(b,u+step);
         xz(across?u:l,across?l:u,across?end:r,across?r:end,.012,
-           i%7===3?'#e4be4e':'#d8b145',8);
+           i%7===3?TACTILE_LIGHT:TACTILE_STONE,8);
         for(const t of [.11,.235,.36]){
           if(u+t>=end-.035)continue;
           for(let j=1;j<5;j++){
@@ -374,7 +433,7 @@
           yz(1.49,q+.009,1.533,q+.043,at(.003),'#35434b',5);
         }
         yz(2.74,z,2.88,t,at(-.004),'#b9c2bc',3);
-        yz(2.89,z,3.258,t,at(-.026),k%3===1?'#183a98':'#e1e1d7',2);
+        yz(2.89,z,3.258,t,at(-.026),k%3===1?PSD_FASCIA:'#e1e1d7',2);
         if(k%3===1){
           if(side===1 && k===7){
             // A single readable plaque on the front of the gallery fascia

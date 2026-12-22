@@ -76,9 +76,9 @@
     g.out.light={room:1,height:4.55,pitch:2.62,offset:2.58,phase:.7};
     const contact = [];
     const obstacles = [];
-    // The public floor is continuous in this staged view. The separate
-    // B1/B2 lookout lives in the transit mesh, with no inferred floor-plan
-    // alignment to this lotus/gate hall.
+    // The floor under the lotus stays intact. Only the existing east stair
+    // opening exposes a small scenic piece of the B2 model. The wider gallery
+    // comparison remains a separate inspection scene.
     // Schematic simulation topology, not surveyed positions or distances.
     // Model x runs north (−) to south (+) and z west (−) to east (+).
     // Gate 1 is on the north edge of the paid area, off the north public
@@ -1348,30 +1348,52 @@
 
     // Modeled B1→B2 descent entrance inside the paid concourse so visitors can
     // walk continuously from Fare Gate 1 past the lotus skylight down to B2.
+    // Register the two illustrative models at the east stair head. The B1
+    // slab is y=0; transit's upper walk level is y=4.67. Both heads face -z.
+    // This is a scenic alignment, not an as-built station coordinate transform.
+    const vistaFirst=g.out.faces.length;
+    window.MetroStationB2Slice?.(g,{x:-8.4,y:-4.67,z:-8.12});
+    const hasB2Vista=g.out.faces.length>vistaFirst;
+    if(hasB2Vista){
+      g.out.b2Aperture=[[stairPit.minX,0,stairPit.minZ],[stairPit.maxX,0,stairPit.minZ],
+        [stairPit.maxX,0,stairPit.maxZ],[stairPit.minX,0,stairPit.maxZ]];
+      for(const face of g.out.faces.slice(vistaFirst)){
+        face.b2Vista=true;
+        face.cpuLayer=face.b2SlicePart==='backing'?-4.2:face.b2SlicePart==='deck'?-4.1:-4;
+      }
+    }
     function descent(pit){
       const {minX:sx0,maxX:sx1,minZ:sz0,maxZ:sz1}=pit, scx=(sx0+sx1)*.5, pitDepth=-2.2, first=g.out.faces.length, firstSign=g.out.signs.length;
       // Yellow tactile strip before the stair head.
       plate(g,sx0+.25,sz0-.56,sx1-.25,sz0-.14,.014,'#d9b347',7);
       // Deep recessed stairwell shaft walls and B2-tinted lower opening floor.
-      plate(g,sx0,sz0,sx1,sz1,pitDepth,'#31484f',2);
-      poly(g,[[sx0,pitDepth,sz0],[sx0,pitDepth,sz1],[sx0,0,sz1],[sx0,0,sz0]],'#4a5b5f',2);
-      poly(g,[[sx1,pitDepth,sz1],[sx1,pitDepth,sz0],[sx1,0,sz0],[sx1,0,sz1]],'#4a5b5f',2);
-      poly(g,[[sx0,pitDepth,sz1],[sx1,pitDepth,sz1],[sx1,0,sz1],[sx0,0,sz1]],'#3d4d52',2);
+      const showsPlatform=pit===stairPit&&hasB2Vista;
+      // Only the east scenic continuation links visually to the lower deck.
+      if(!showsPlatform)plate(g,sx0,sz0,sx1,sz1,pitDepth,'#31484f',2);
+      // The east landing has a slab edge, not opaque walls to the lower
+      // platform. Keep the fascia below all three original glass edges.
+      const fascia=showsPlatform?-.36:pitDepth;
+      poly(g,[[sx0,fascia,sz0],[sx0,fascia,sz1],[sx0,0,sz1],[sx0,0,sz0]],'#4a5b5f',2);
+      poly(g,[[sx1,fascia,sz1],[sx1,fascia,sz0],[sx1,0,sz0],[sx1,0,sz1]],'#4a5b5f',2);
+      poly(g,[[sx0,fascia,sz1],[sx1,fascia,sz1],[sx1,0,sz1],[sx0,0,sz1]],'#3d4d52',2);
       // Granite stair treads + risers, with two escalator runs alongside. Built head
       // at sz0 and turned half a turn below, the stair ends up on the south side and
       // the escalators on the north, as the MetroVN/UTH pins and photos 388, 404 show.
       const shaftEnd=g.out.faces.length;
       const stX0=sx0+.1, stX1=sx0+2.0;
-      for(let i=0;i<10;i++){
+      const treadCount=showsPlatform?26:10;
+      for(let i=0;i<treadCount;i++){
         const zA=sz0+.12+i*.50, zB=zA+.50, yTop=-.16-i*.18, yBot=yTop-.18;
         plate(g,stX0,zA,stX1,zB,yTop,i%2?'#999f98':'#8a9089',1);
         poly(g,[[stX0,yBot,zA],[stX1,yBot,zA],[stX1,yTop,zA],[stX0,yTop,zA]],'#666d6a',2);
       }
+      const rampEndZ=showsPlatform?sz0+.12+treadCount*.50:sz1-.18;
+      const rampEndY=showsPlatform?-4.59:pitDepth+.25;
       for(const [ex0,ex1] of [[stX1+.12,stX1+1.06],[stX1+1.16,sx1-.08]]){
-        poly(g,[[ex0,-.04,sz0+.08],[ex1,-.04,sz0+.08],[ex1,pitDepth+.25,sz1-.18],[ex0,pitDepth+.25,sz1-.18]],'#566163',3);
+        poly(g,[[ex0,-.04,sz0+.08],[ex1,-.04,sz0+.08],[ex1,rampEndY,rampEndZ],[ex0,rampEndY,rampEndZ]],'#566163',3);
         // Each handrail is split where it passes the slab, so the canvas fallback can
         // paint the lower run before the floor and the upper run after it.
-        const y0=.88,y1=pitDepth+1.15,za=sz0+.08,zb=sz1-.18,zs=za+(zb-za)*(y0+.07)/(y0-y1);
+        const y0=.88,y1=rampEndY+.90,za=sz0+.08,zb=rampEndZ,zs=za+(zb-za)*(y0+.07)/(y0-y1);
         for(const rx of [ex0+.06,ex1-.06]){
           rod(g,[rx,y0,za],[rx,-.07,zs],.06,.05,['#2c3336','#1d2326','#434b4e'],3);
           const low=g.out.faces.length;

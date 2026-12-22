@@ -218,8 +218,10 @@
 
       for (let i = 0; i < points.length; i++) cameraSpace(points[i], localPoints[i]);
       queue.length = 0;
+      const aperture = scene.b2Aperture&&clipNear(scene.b2Aperture.map(p=>cameraSpace(p))).map(screen);
       for (let i = 0; i < lastFaces.length; i++) {
         const face = lastFaces[i];
+        if(face.b2Vista&&(!aperture||aperture.length<3))continue;
         if(face.cpuBelow!=null&&view.y>face.cpuBelow)continue;
         let verts = byFace[i].map(idx => localPoints[idx]);
         // Open faces are for small floor details; all filled geometry uses near clipping.
@@ -251,13 +253,27 @@
         queue.push({sign, center, pos: screen(center), depth: center[2] + numeric(sign.depthBias, -.02), layer: numeric(sign.layer), order: lastFaces.length + i});
       }
       queue.sort((a, b) => a.layer - b.layer || b.depth - a.depth || a.order - b.order);
+      let clipped=false;
       for (const entry of queue) {
+        // These faces paint first, behind the existing slab and rails. Keep
+        // them in the projected hole wherever depth-sorting is approximate.
+        if(Boolean(entry.face?.b2Vista)!==clipped){
+          clipped=!clipped;
+          if(clipped){
+            ctx.save();
+            ctx.beginPath();
+            aperture.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+            ctx.closePath();
+            ctx.clip();
+          }else ctx.restore();
+        }
         if (entry.face) drawFace(entry);
         else {
           ctx.globalAlpha = 1;
           drawSign(entry);
         }
       }
+      if(clipped)ctx.restore();
       ctx.globalAlpha = 1;
       return {width, height, ratio, count: queue.length};
     }

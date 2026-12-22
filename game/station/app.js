@@ -326,6 +326,7 @@
     $('objective').textContent = b1 ? 'Khám phá sảnh B1' : complete ? 'Bạn đã đến ke ga Metro số 1' : 'Tìm ke ga Metro số 1';
     $('zone-desc').textContent = b1?(b1Fare==='paid'
       ?'Bạn đã qua cổng mô phỏng. Giếng trời và đồng hồ gốm ở sảnh này.'
+        +(walkB1?' Tới lối xuống ke B2 rồi kéo lên trong khung cảnh để nhìn xuống, vẫn đứng ở B1.':'')
       :'Chọn điểm đến hoặc tự đi. Qua cổng soát vé 1 để xem giếng trời.')
       :complete?'Bạn có thể nhìn quanh ke ga B2 hoặc trở lại sảnh B1.':zone.desc;
     paintSeparateScope();
