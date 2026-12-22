@@ -101,10 +101,11 @@ async function checkVistaMesh(page) {
   assert(Math.abs(span(east)/span(west)-2.2)<.02 &&
     transverse(west)>7 && Math.abs(transverse(east)-transverse(west))<.4,
     'the long and compact openings remain distinct');
-  assert.equal(flights.west.head,west.minZ);
+  assert.equal(flights.west.head,west.maxZ);
   assert.equal(flights.east.head,east.maxZ);
-  assert(feet.west>flights.west.head && feet.east<flights.east.head,'the two flights descend in opposing directions');
-  assert(mesh.landingAreas[0].maxZ<west.minZ && mesh.landingAreas[1].minZ>east.maxZ);
+  assert(feet.west<flights.west.head && feet.east<flights.east.head,'both flights descend along the same station axis');
+  assert(mesh.landingAreas[0].minZ>west.maxZ && mesh.landingAreas[0].maxZ<mesh.lotus.z &&
+    mesh.landingAreas[1].minZ>east.maxZ,'the short upper landing opens onto the solid lotus hall');
   for(const [i,flight] of [flights.west,flights.east].entries()){
     assert((flight.head-mesh.upperStops[i].z)*flight.direction>0);
     assert((mesh.lowerTargets[i].z-mesh.upperStops[i].z)*flight.direction>0);
@@ -131,10 +132,10 @@ async function checkVistaMesh(page) {
   assert(feet.east-lift.maxZ>=3 && lift.maxZ<liftBayColumnZ && liftBayColumnZ<feet.east,
     'there is clear lower floor and a column bay between lift and stair foot');
   assert(mesh.ev2Entry.z<lift.minZ && mesh.ev2Entry.yaw===0,'the EV2 stop faces the door from the B1 apron');
-  assert(mesh.localApproaches['b2-west'].at(-1).z<west.minZ &&
+  assert(mesh.localApproaches['b2-west'].every(p=>west.maxZ<p.z && p.z<mesh.lotus.z) &&
     mesh.localApproaches['b2-stairs'].some(p=>p.z>east.minZ&&p.z<east.maxZ&&p.x>east.maxX) &&
     mesh.localApproaches['b2-stairs'].at(-1).z>east.maxZ,
-    'West follows the curve; East follows the long glass before reaching the opposite head');
+    'the short bank is reached entirely from the solid hall, long bank via its side glazing');
   const playable=mesh.platformLift;
   assert(playable.shaftMinX-playable.islandMinX>2&&playable.islandMaxX-playable.shaftMaxX>2&&
     playable.columnRows.some(z=>z>playable.shaftMaxZ&&z<playable.flightFootZ),
@@ -248,11 +249,13 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   assert(map.widths.clearHall/map.widths.west>3.2 && Math.abs(map.widths.east/map.widths.west-2.2)<.02);
   for(const [i,d] of map.arrows.entries()){
     const [,start,end]=d.match(/^M ([\d.-]+) [\d.-]+ H ([\d.-]+)/).map(Number);
-    assert(i===0?end>start:end<start,'map arrows agree with the opposed heads');
+    assert(end<start,`layout arrow ${i} agrees with the same-direction slopes`);
   }
   assert(map.positions.every((x,i,a)=>i===0||x>a[i-1]), 'the SVG uses the same west → lotus → EV2 → east axis');
   await page.locator('#station-mode-cut').click();
   await page.locator('#cutaway-labels [data-b1-landmark="east"] circle').waitFor();
+  assert.match(await page.locator('#cutaway-help').textContent(),/ô ngắn từ sảnh giếng trời.+ô dài từ phía Cổng soát vé 2.+cùng chiều dọc ga/);
+  assert.equal(await page.locator('#cutaway-model').getAttribute('aria-describedby'),'cutaway-help');
   const cut=await page.locator('#cutaway-labels').evaluate(group=>['west','lotus','ev2','east'].map(id=>
     Number(group.querySelector(`[data-b1-landmark="${id}"] circle`)?.getAttribute('cx'))));
   assert(cut.every((x,i,a)=>i===0||x>a[i-1]), 'section leader locations have the same orientation as the map');
@@ -294,6 +297,9 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   assert.equal(await look.isVisible(),false);
   await atB1(app);
 
+  // The head is now reached from the central hall, without circling the short hole.
+  await select.selectOption('lotus');
+  await go.click();
   await select.selectOption('b2-west');
   await go.click();
   await atB1(app);

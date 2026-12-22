@@ -625,11 +625,11 @@
     const direct=()=>detour(from,to);
     const anchors=zone.b1RouteAnchors?.[id];
     if(b1Fare!=='paid'||!anchors?.length||Math.hypot(from.x-to.x,from.z-to.z)<2.65)return direct();
-    // Don't backtrack along either glass rail when the visitor is already
-    // past one of the approach waypoints. The heads are in opposite directions.
-    const stair=id==='b2-west'?'west':id==='b2-stairs'?'east':null;
-    const flight=stair&&zone.layout?.flights[stair];
-    const via=flight?anchors.filter(p=>(from.z-p.z)*flight.direction>=-.75):anchors;
+    // Waypoints describe the visitor's path before the landing, not the
+    // slope below it. Skip passed waypoints along either approach.
+    const stair=id==='b2-west'||id==='b2-stairs';
+    const approach=Math.sign(anchors.at(-1).z-anchors[0].z);
+    const via=stair?anchors.filter(p=>(p.z-from.z)*approach>=-.75):anchors;
     const {ev2Entry}=zone.fare;
     if(id==='ev2'&&from.x<=-4.1&&from.z>=zone.layout.clearHall.minZ&&from.z<=ev2Entry.z+3.2)return direct();
     const result=[];

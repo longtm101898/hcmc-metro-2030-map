@@ -1,7 +1,7 @@
 /* An authored, non-metric layout shared by the B1 scene, plan and section.
-   UTH B1F supports the order and relative length of the two voids, not
-   measured positions, a compass bearing, or wayfinding. The opposed heads
-   and larger clear hall model visitor feedback, not an as-built survey. */
+   MetroVN/UTH B1F, B2F and its 3D model support the two voids and the
+   direction of their flights. The enlarged clear hall is interpretive:
+   no measured positions, compass bearing or official wayfinding. */
 (() => {
   'use strict';
   const box=(minX,maxX,minZ,maxZ)=>Object.freeze({minX,maxX,minZ,maxZ});
@@ -16,13 +16,13 @@
   const lift=box(liftX-1.08,liftX+1.08,east.minZ-.83,east.minZ+.72);
   const liftApron=box(east.minX,east.maxX,lift.minZ-2.33,east.minZ);
   const flight=(pit,direction,run,landing)=>{
-    // Local positive Z runs down the flight. In world coordinates, the
-    // two visitors at the outer heads descend in opposing directions.
+    // Local positive Z runs down each flight. The short head opens onto
+    // the lotus hall; the long head is on the far side of its void.
     const risers=29,lead=.12,head=direction>0?pit.minZ:pit.maxZ;
     const foot=head+direction*(lead+risers*run+landing);
     return Object.freeze({direction,head,foot,run,landing,risers,lead});
   };
-  const flights=Object.freeze({west:flight(west,1,.245,.90),east:flight(east,-1,.204,.68)});
+  const flights=Object.freeze({west:flight(west,-1,.245,.90),east:flight(east,-1,.204,.68)});
   const feet=Object.freeze({west:flights.west.foot,east:flights.east.foot});
   window.MetroStationB1Layout=Object.freeze({
     hall,paid,clearHall,lotus,west,east,lift,liftApron,flights,feet,platformY:-4.67,

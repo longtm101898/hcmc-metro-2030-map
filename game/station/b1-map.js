@@ -48,7 +48,8 @@
       for(const key of ['west','east']){
         const pit=layout[key],{head,direction}=layout.flights[key];
         const length=pit.maxZ-pit.minZ;
-        const [a,y]=project({x:midpoint(pit).x,z:head+direction*length*.18});
+        // Keep the small arrow clear of the landmark dot inside the short void.
+        const [a,y]=project({x:midpoint(pit).x-(key==='west'?1.30:0),z:head+direction*length*.18});
         const [b]=project({x:midpoint(pit).x,z:head+direction*length*.82});
         const tip=b-direction*3.2;
         layers.append(shape('path',{d:`M ${a} ${y} H ${b} M ${tip} ${y-2.6} L ${b} ${y} L ${tip} ${y+2.6}`,

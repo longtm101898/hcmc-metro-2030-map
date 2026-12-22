@@ -99,10 +99,11 @@
       fov:1.16,horizontalFov:1.49,centerY:.49};
     const firstPaid={...paidGate,yaw:Math.PI/2+.04,pitch:.06};
     const lookBack={...publicGate,x:1.12,z:cz+3.66,yaw:Math.PI+.15,pitch:.04,fov:1.10,horizontalFov:1.43};
-    // The paid-side heads approach the two separate openings from their
-    // outer ends. This orientation models visitor feedback; the MetroVN/UTH
-    // diagram and photos establish the two groups, not exact bearings.
-    // Each upper approach keeps the fixed stair to the left of the escalators.
+    // The short head opens onto the lotus hall; the long head is beyond
+    // EV2 and the long glass rim beside Gate 2. Both descend in the same
+    // longitudinal direction, as shown in MetroVN/UTH B1F, B2F and its 3D
+    // mesh; exact bearings and distances are not surveyed. Each approach
+    // keeps the fixed stair to the visitor's left of the escalators.
     const {platformY,west:westPit,east:stairPit,lift,liftApron,flights}=layout;
     const pits=[stairPit,westPit],liftMidX=(lift.minX+lift.maxX)*.5;
     const flightFor=pit=>pit===stairPit?flights.east:flights.west;
@@ -113,21 +114,21 @@
     };
     const liftBayColumnZ=(lift.maxZ+stairFoot(stairPit))*.5;
     const b2Sight={x:-4.32,y:platformY,z:liftBayColumnZ-.73};
-    const westSight={x:-7.05,y:platformY,z:stairFoot(westPit)+1.1};
+    const westSight={x:-3.8,y:platformY,z:stairFoot(westPit)+flights.west.direction*2.6};
     const headView=(pit,target,pitch,setback=1.48,x=-5.7)=>{
       const z=atApproach(pit,setback);
       return {...publicGate,x,z,yaw:Math.atan2(target.x-x,target.z-z),
         pitch,fov:1.16,horizontalFov:1.45,centerY:.47};
     };
     const b2Entry={...headView(stairPit,b2Sight,-.27,1.78),fov:1.07,centerY:.45};
-    // The compact flight looks back toward the hall from the west; the long
-    // opening is approached along its glass before turning back from the east.
-    const westEntry={...headView(westPit,westSight,.015,2.18,-6.34),yaw:0};
+    // Walk straight from the lotus hall to the short upper landing. At the
+    // long opening, walk along the glass before turning back from Gate 2.
+    const westEntry={...headView(westPit,westSight,.015,2.18,-6.34),yaw:Math.PI};
     const ev2Entry={...publicGate,x:liftMidX,z:lift.minZ-2.77,yaw:0,pitch:-.085,
       fov:1.17,horizontalFov:1.39,centerY:.51};
-    const westApron=atApproach(westPit,1.90),eastApron=atApproach(stairPit,1.75);
+    const eastApron=atApproach(stairPit,1.75);
     const b1RouteAnchors={
-      'b2-west':[{x:-1.08,z:westPit.maxZ+1.05},{x:-1.08,z:westApron},{x:-3.75,z:westApron}],
+      'b2-west':[{x:-3.75,z:atApproach(westPit,3.70)},{x:westEntry.x,z:atApproach(westPit,2.75)}],
       'b2-stairs':[{x:-.86,z:stairPit.minZ+.90},{x:-.86,z:stairPit.maxZ-1.60},
         {x:-.86,z:eastApron},{x:-3.48,z:eastApron}],
       ev2:[{x:-3.75,z:ev2Entry.z+1.40}],
@@ -1582,8 +1583,8 @@
           box(g,px-.026,.02,pz-.026,.052,1.06,.052,['#9ea7a5','#737f7e','#cfd4d0'],3);
         }
       }
-      // The east board follows the photographed sign. The west orientation
-      // is illustrative, so do not copy platform numbers or wayfinding.
+      // The east board follows the photographed sign. The west board labels
+      // only the destination; don't add wayfinding to a view-only flight.
       overheadSign(g,scx,2.68,sz0+.2,east?'2 · đi Bến Xe Suối Tiên · 1':'Ke ga · Metro số 1',.25,
         east?'for Suoi Tien Terminal':'Line 1 · Platforms',{top:low,span:2.75,
           bg:'#163d7a',width:4.18,height:.46,maxPx:19,yaw:0,frontOnly:true,layer:.4});

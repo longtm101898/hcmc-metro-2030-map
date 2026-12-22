@@ -140,8 +140,9 @@
       face('B2',[[x,head,z],[end,head,z],[end,head+1.05,z],[x,head+1.05,z]],'#448197',{stroke:'#316474'});
     }
   }
-  // Treads and escalator ribbons use the same opposing heads, feet and
-  // left/right order as the walk. This is not a measured section.
+  // Treads and escalator ribbons use the same heads, feet and left/right
+  // order as the walk. Both descend the same way, from different B1
+  // approaches. This is not a measured section.
   for(const key of ['west','east']){
     const pit=layout[key], flight=layout.flights[key];
     const head=plan({x:pit.minX,z:flight.head+flight.direction*flight.lead}).x;
