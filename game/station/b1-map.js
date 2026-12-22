@@ -38,7 +38,7 @@
       const landmarks=[
         [zone.b1MapLandmarks.lotus,'Giếng trời',0,15],
         [zone.b1MapLandmarks.gates,'Cổng vé 1',38,-7],
-        ...(zone.b1MapLandmarks.lift?[[zone.b1MapLandmarks.lift,'Thang máy',-42,-8]]:[]),
+        ...(zone.b1MapLandmarks.lift?[[zone.b1MapLandmarks.lift,'Thang máy',40,4]]:[]),
         ...(zone.b1MapLandmarks.b2Stairs?[[zone.b1MapLandmarks.b2Stairs,'Xuống B2',44,6]]:[]),
       ];
       for(const [p,label,dx,dy] of landmarks){
@@ -74,10 +74,13 @@
         const text=shape('text',{x:e.bx.toFixed(2),y:e.by.toFixed(2),class:'b1-map-number','text-anchor':'middle','dominant-baseline':'central'});
         text.textContent=e.key;layers.append(text);
       }
+      // The side cue drops below any exit badge that reaches into its line.
+      const crowding=exits.filter(e=>e.bx-exitRadius<126);
+      const cueY=[54,68,82,40,26].find(y=>crowding.every(e=>Math.abs(e.by-(y-4))>exitRadius+9))??54;
       for(const [label,x,y,anchor] of [
         ['↑ Hướng Hàm Nghi (Đông)',180,12,'middle'],
         ['↓ Công viên 23/9 (Tây)',180,196,'middle'],
-        ['← Chợ Bến Thành',8,54,'start'],
+        ['← Chợ Bến Thành',8,cueY,'start'],
       ]){
         const cue=shape('text',{x,y,class:'b1-map-label','text-anchor':anchor,opacity:'.72'});
         cue.textContent=label;layers.append(cue);

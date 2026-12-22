@@ -28,7 +28,7 @@
       across(l+.018,r-.018,y-.196,y+.196,d-.012,'#edcf40',5);
       for(const t of [l+.14,r-.14]) across(t-.009,t+.009,y+.21,H-.07,d+.014,'#545e5d',3);
       const [x,Y,z]=P([t,y,d-.022]);
-      g.sign(x,Y,z,label,.215,{width,height:.375,color:'#182120',frontOnly:true,yaw:side*Math.PI/2,secondary:sub,maxPx:19,minPx:5});
+      g.sign(x,Y,z,label,.165,{width,height:.375,color:'#182120',frontOnly:true,yaw:side*Math.PI/2,secondary:sub,maxPx:19,minPx:4});
     }
     function tiledEnd(subtle=false){
       const l=-w+.08,r=w-.08,y=.023;
@@ -114,7 +114,7 @@
       // Small bounced highlight spills onto the landing, not the treads.
       flat(brightL,brightR,D+.04,faceDepth,y+.008,'#b8c8bc',2);
     }
-    function stairs(l,r,d,D,n,rise,escalator=false){
+    function stairs(l,r,d,D,n,rise,escalator=false,midRail=false){
       const run=(D-d)/n, h=rise/n, base=.02;
       for(let i=0;i<n;i++){
         const z=d+i*run,y=base+i*h;
@@ -134,7 +134,7 @@
           }
         }
       }
-      for (const t of [l,r]){
+      for (const t of midRail?[l,(l+r)/2,r]:[l,r]){
         const shoulder=escalator?.72:.84, y0=base+shoulder,y1=base+rise+shoulder;
         if(escalator){
           face([[t,base+.1,d],[t,base+rise+.052,D],[t,y1,D],[t,y0,d]],'#9eaaa952',4);
@@ -184,23 +184,22 @@
     const h=H-.07;
     if(number===1){
       const d=start+.37,D=end-.51,rise=Math.min(1.24,h-1.8);
-      const stairL=-Math.min(w-.24,2.16),stairR=.18,escL=.37,escR=Math.min(w-.23,1.63);
+      // The fixed flight is about two and a half escalator widths (photo 95, Tuổi Trẻ 11/2026).
+      const escR=w-.15,escL=escR-1.26,stairR=escL-.19,stairL=-w+.06;
       tiledEnd();
       warningPad(stairL+.035,stairR-.038,d-.31,d-.07);
       warningPad(escL-.022,escR+.027,d-.51,d-.295);
-      stairs(stairL,stairR,d,D,8,rise);
+      // The fixed flight has a handrail down its middle (photo 95, Tuổi Trẻ 11/2026).
+      stairs(stairL,stairR,d,D,8,rise,false,true);
       stairs(escL,escR,d+.027,D,10,rise,true);
       upperCut(stairL,escR,D,rise);
       // Broad granite fixed flight, one visibly slimmer escalator with
-      // polished body and dark handrails; only the local mouth is modeled.
-      pier(-2.02,start+.26,.26,H-.004);
-      // The badge and blade sit beside, not over, the stair mouth.
-      const badge=-Math.min(w-.46,2.77), signD=start-.018;
-      across(badge-.055,badge+.055,.025,1.28,signD+.018,'#909d97',3);
-      along(badge+.054,signD+.017,signD+.105,.025,1.28,'#657773',3);
-      flat(badge-.16,badge+.16,signD-.06,signD+.17,.034,'#8e9b95',3);
-      plaque(badge,1.70,signD,1,.57);
-      overhead(-.27,Math.min(h-.26,2.68),start+.38,'↑ Lối ra 1','Exit 1',3.10);
+      // polished body and dark handrails. The foot stands at the hall edge with
+      // no pier or number plaque in front of it (photos 95, 245).
+      // The board hangs over the escalator and the right of the flight (photos 245, 95).
+      overhead(escR-1.85,Math.min(h-.26,2.68),start+.38,'↑ Lối ra 1','Exit 1',3.50);
+      // Low stone cheek on the open bay side of the flight (photos 245, 95).
+      face([[stairL-.03,.02,d-.25],[stairL-.03,.02,end],[stairL-.03,rise+.30,end],[stairL-.03,rise+.30,D],[stairL-.03,.30,d],[stairL-.03,.30,d-.25]],'#b9b7ae',2);
       combPlate(escL+.012,escR-.012,d-.29,d+.018);
       polishedStart(escL-.025,d+.027,D,rise,-1);
       polishedStart(escR+.025,d+.027,D,rise,1);

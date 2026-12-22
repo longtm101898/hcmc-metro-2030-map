@@ -159,27 +159,39 @@ test('walking in from Exit 1 hands off the keyboard and shows a simulated cue be
   assert.deepEqual(errors,[]);
 });
 
-test('a diagonal step at the west end wall beside Exit 1 slides along it', {timeout:45000}, async t => {
+test('a diagonal step at the north wall beside Exit 1 slides along it', {timeout:45000}, async t => {
   const {page, errors} = await open(t);
   await page.locator('#b1-map-routes [data-b1-exit-walk="1"]').click();
   await page.waitForFunction(() => document.querySelector('#station-app').dataset.b1Branch === '1');
   await page.locator('#view-canvas').focus();
-  // Back out along the skewed flight, then sidestep to face the solid wall south of the mouth.
-  for(const key of [...Array(9).fill('s'),...Array(10).fill('a'),'ArrowLeft']) await page.keyboard.press(key);
+  // The stair foot stands at the hall edge, so the solid wall beside it is the north wall,
+  // a recess's width beyond the escalator: back out along the skewed flight, sidestep north
+  // past that recess, then turn to face the wall diagonally.
+  for(const key of [...Array(4).fill('s'),...Array(10).fill('d'),'ArrowRight']) await page.keyboard.press(key);
   assert.equal(await branch(page),'');
   const seen = [];
   for(let i=0;i<8;i++){ await page.keyboard.press('w'); seen.push(await pose(page)); }
   assert.equal(new Set(seen).size, seen.length, 'each step keeps moving along the wall');
-  assert.equal(new Set(seen.slice(-4).map(p => p.match(/translate\(\S+ (\S+)\)/)[1])).size, 1, 'the wall still stops the walker');
+  assert.equal(new Set(seen.slice(-4).map(p => p.match(/translate\((\S+) \S+\)/)[1])).size, 1, 'the wall still stops the walker');
   assert.equal(await branch(page),'');
 
-  // The same diagonal keeps sliding to the mouth jamb, then enters the skewed branch.
-  for(let i=0; i<40 && await branch(page)!=='1'; i++) await page.keyboard.press('w');
-  assert.equal(await branch(page),'1');
-  // Inside it a blocked step slides along the flight instead of sticking on its skewed wall.
+  // The same diagonal slides on into the corner of the recess beside the escalator, which
+  // is not the Exit 1 foot.
+  for(let i=0; i<12; i++) await page.keyboard.press('w');
+  const corner = await pose(page);
+  await page.keyboard.press('w');
+  assert.equal(await pose(page), corner, 'the recess corner stops the walker');
+  assert.equal(await branch(page),'');
+  // The flight's bay side is open floor, so the skewed edge left to slide on is its foot:
+  // sidestep out past the bay side, turn back and walk diagonally into the foot line.
+  await page.locator('#b1-map-routes [data-b1-exit-walk="1"]').click();
+  await page.locator('#view-canvas').focus();
+  for(const key of [...Array(7).fill('a'),'ArrowRight','ArrowRight']) await page.keyboard.press(key);
+  assert.equal(await branch(page),'','the open floor beside the flight is outside the Exit 1 foot');
   const inside = [];
-  for(let i=0;i<4;i++){ await page.keyboard.press('w'); inside.push(await pose(page)); }
+  for(let i=0;i<7;i++){ await page.keyboard.press('w'); inside.push(await pose(page)); }
   assert.equal(new Set(inside).size, inside.length);
+  assert.notEqual(inside[4].match(/translate\((\S+) /)[1], inside[6].match(/translate\((\S+) /)[1], 'the walker is carried along the skewed flight');
   assert.equal(await branch(page),'1');
   assert.deepEqual(errors, []);
 });
@@ -297,5 +309,19 @@ for (const mobile of [false, true]) test(`B1 map destination ring clears the gat
     return [...a.getClientRects()].every(r => [r.top + 1, (r.top + r.bottom) / 2, r.bottom - 1].every(y => document.elementFromPoint(r.left + 3, y) === a));
   }));
   assert.ok(hits.length > 3 && hits.every(Boolean), 'each citation link owns its whole padded box: ' + hits);
+  assert.deepEqual(errors, []);
+});
+
+for (const mobile of [false, true]) test(`B1 map direction cues stay clear of the exit badges on ${mobile?'mobile':'desktop'}`, {timeout:45000}, async t => {
+  const {page, errors} = await open(t, mobile);
+  await page.locator('#b1-map-svg .b1-map-exit').first().waitFor();
+  const crossed = await page.evaluate(() => {
+    const badges = [...document.querySelectorAll('#b1-map-svg .b1-map-exit')].map(el => el.getBoundingClientRect());
+    return [...document.querySelectorAll('#b1-map-svg .b1-map-label')].filter(el => /^[←↑↓]/.test(el.textContent)).filter(el => {
+      const r = el.getBoundingClientRect();
+      return badges.some(b => !(r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom));
+    }).map(el => el.textContent);
+  });
+  assert.deepEqual(crossed, []);
   assert.deepEqual(errors, []);
 });
