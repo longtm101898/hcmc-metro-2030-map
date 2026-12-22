@@ -657,9 +657,9 @@
     // ceiling two actual planes in the walking view. Keep the clear span
     // and the original headroom/collision profile untouched.
     const soffit=[
-      [R-.066,low-.196,'#999a92'],[R+.038,low-.216,'#b9b9ad'],
-      [R+.278,low-.184,'#a6ada3'],[R+.67,low-.094,'#98a299'],
-      [R+1.16,low-.017,'#909a92']
+      [R-.066,low-.196,'#c8cdc8'],[R+.038,low-.216,'#e3e5df'],
+      [R+.278,low-.184,'#d8dcd7'],[R+.67,low-.094,'#cdd3ce'],
+      [R+1.16,low-.017,'#bec5c0']
     ];
     for(let i=0;i<sections;i++){
       for(let b=0;b<soffit.length-1;b++){
@@ -703,15 +703,20 @@
       }
     }
 
-    // The smooth blue-gray collar and round vents sit below the daylight dome.
-    // Báo Đầu Tư photo 1 shows the angular lattice above, not on this fascia.
+    // The bright vertically fluted silver-white collar sits below the daylight dome
+    // (photos 123, 138). Báo Đầu Tư photo 1 shows the angular lattice above, not on this fascia.
     for(let i=0;i<sections;i++) {
       const a=i*TAU/sections,b=(i+1)*TAU/sections;
       const at=(r,u,y)=>circle(r,lerp(a,b,u),y);
       const wallR=R-.075;
-      const grey=i%4===0?'#929da2':i%3===0?'#949ea2':'#909ba1';
+      const grey=i%4===0?'#cdd4d6':i%3===0?'#d5dbdc':'#c7cfd1';
       poly(g,[at(wallR,0,low-.16),at(wallR,1,low-.16),at(wallR,1,7.45),at(wallR,0,7.45)],grey);
-      poly(g,[at(wallR-.04,0,low-.21),at(wallR-.04,1,low-.21),at(wallR-.04,1,low+.02),at(wallR-.04,0,low+.02)],'#98998d');
+      // Subtle vertical fluting ribs matching the corrugated aluminum cladding in photo 123.
+      for(const u of [.18,.52,.84]){
+        poly(g,[at(wallR-.012,u,low-.12),at(wallR-.012,u+.06,low-.12),at(wallR-.012,u+.06,7.42),at(wallR-.012,u,7.42)],
+          '#aeb8bc',3,{alpha:.42});
+      }
+      poly(g,[at(wallR-.04,0,low-.21),at(wallR-.04,1,low-.21),at(wallR-.04,1,low+.02),at(wallR-.04,0,low+.02)],'#d6d8d1');
       // Read the lower glazed ring as a real light well with distant sky
       // and a trace of pale sunlit masonry instead of a solid blue stripe.
       const backdrop=wallR+.29;
@@ -1030,11 +1035,20 @@
     // angle, not the default treatment of the public hall ceiling.
     for(let i=0;i<9;i++)
       plate(g,-2.16,boundaryZ+.07+i*.085,2.14,boundaryZ+.095+i*.085,panelY-.008,i%3===0?'#888a81':'#74796f',6);
-    // Overhead gate signs use the wording photographed at the station
-    // ("Cửa 1 / Gate 1", white on blue); the page UI keeps "Cổng soát vé 1"
-    // so the fare gate is not confused with street Exit 1.
-    overheadSign(g,-.54,2.69,boundaryZ+.75,'Cửa 1',.26,'Gate 1',{top:low,span:.97,
-      bg:'#0f6fc4',color:'#f6f8f4',width:2.22,height:.49,maxPx:22,yaw:0,frontOnly:true});
+    // Overhead gate signs follow photo 138: paired blue boards flanking the center
+    // aisle — "Cấm vào / No Entry" over the left exit-only lanes and "Cửa 1 / Gate 1"
+    // over the right entry lanes, leaving a clear center sightline to the PIDS and clock.
+    overheadSign(g,1.18,2.69,boundaryZ+.75,'Cửa 1',.24,'Gate 1',{top:low,span:.88,
+      bg:'#0f6fc4',color:'#f6f8f4',width:1.86,height:.47,maxPx:21,yaw:0,frontOnly:true});
+    overheadSign(g,-1.74,2.69,boundaryZ+.75,'   Cấm vào',.23,'   No Entry',{top:low,span:.88,
+      bg:'#0f6fc4',color:'#f6f8f4',width:1.96,height:.47,maxPx:21,yaw:0,frontOnly:true});
+    // Vector No-Entry disc on the left end of the "Cấm vào" board (no emoji font needed).
+    {
+      const nx=-2.44, ny=2.69, nz=boundaryZ+.738;
+      oval(g,nx,ny,nz,.140,.140,'#f4f6f2',5,{depthBias:-.04});
+      oval(g,nx,ny,nz-.004,.124,.124,'#cf2e2a',5,{depthBias:-.06});
+      facade(g,nx-.082,ny-.022,nx+.082,ny+.022,nz-.008,'#f6f8f4',5,{depthBias:-.08});
+    }
     g.sign(1.58,2.83,boundaryZ+1.06,'Cửa 1',.24,{bg:'#0f6fc4',color:'#f6f8f4',secondary:'Gate 1',width:2.22,height:.38,yaw:Math.PI,frontOnly:true,maxPx:19});
     });
     // Photographed on the paid side one bay before Gate 2: a wide yellow
@@ -1652,11 +1666,24 @@
     descent(stairPit);
     // West is an in-place look, not a second transition to the playable B2.
     descent(westPit);
-    // The tight west approach is flanked by round clad columns in photo 123.
-    for(const x of [westPit.minX-.38,westPit.maxX+.43]){
+    // The tight west approach is flanked by round clad columns in photo 123,
+    // each carrying a vertical Line 1 station-diagram plaque facing the lotus hall.
+    for(const [x,plat] of [[westPit.minX-.38,'1'],[westPit.maxX+.43,'2']]){
       const z=atApproach(westPit,.25);
       standingColumn(x,z,.38,true);
       contact.push([x,z,.4,.43]);
+      const pz=z+.398, pw=.52, y0=.92, y1=2.04;
+      facade(g,x-pw/2,y0,x+pw/2,y1,pz,'#eef0ec',2,{depthBias:-.08});
+      facade(g,x-pw/2,y1-.22,x+pw/2,y1,pz+.005,'#1555a3',2,{depthBias:-.12});
+      // Vertical Line 1 schematic line + station dots inside the white body.
+      facade(g,x-.13,y0+.08,x-.105,y1-.26,pz+.007,'#1d63b8',5,{depthBias:-.15});
+      for(let k=0;k<9;k++){
+        const sy=y0+.12+k*((y1-.38-y0)/.85/10);
+        facade(g,x-.145,sy,x-.09,sy+.032,pz+.010,k===8?'#e6b83c':'#2c6ec0',5,{depthBias:-.18});
+        facade(g,x-.05,sy+.008,x+.21-(k%3)*.04,sy+.022,pz+.010,'#5d6870',2,{depthBias:-.18});
+      }
+      g.sign(x,y1-.11,pz+.014,'L1 · '+plat,.09,{bg:'#1555a3',color:'#f6f8f4',
+        secondary:'Suối Tiên',width:pw-.02,height:.20,yaw:Math.PI,frontOnly:true,maxPx:13,minPx:3});
     }
     // Continue the B2 platform round columns inside the long east opening straight up
     // to the B1 ceiling (photos 132, 404). Split at y=0 so b2Vista stays strictly <= 0.

@@ -45,9 +45,10 @@
         floor(a,z,b,Math.min(z+.43,end),.016,i%7===3?TACTILE_LIGHT:TACTILE_STONE,8,'tactile');
       }
     }
-    // Curved glazed shoulder bowing into the void above the PSD fascia (photos 132, 404).
-    const canopyEdge=direction=>direction<0?left+.37:right-.37;
-    const canopyPts=[[.075,4.55],[-.787,4.52],[-.853,3.58],[.097,3.38]];
+    // Curved glazed shoulder bowing inward right beneath the B1 opening lip
+    // (x = ±3.98 relative to island center) down to the PSD fascia (photos 132, 404).
+    const lipEdge=direction=>direction*4.02;
+    const canopyPts=[[0,4.58],[-.56,4.34],[-.50,3.68],[1.78,3.24]];
     const canopyArc=(edge,dir,t,z,proud=0)=>{
       const u=1-t, w=[u*u*u,3*u*u*t,3*u*t*t,t*t*t];
       const o=w[0]*canopyPts[0][0]+w[1]*canopyPts[1][0]+w[2]*canopyPts[2][0]+w[3]*canopyPts[3][0];
@@ -55,26 +56,26 @@
       return [ox+edge+dir*(o-proud),oy+h,oz+z];
     };
     for(const [edge,direction] of [[left,-1],[right,1]]){
-      const shoulderEdge=canopyEdge(direction);
+      const shoulderEdge=lipEdge(direction);
       for(let z=z0,i=0;z<z1-.02;z+=2.75,i++){
         const end=Math.min(z+2.75,z1),front=edge-direction*.018;
         side(.12,z,2.72,end,edge,PSD_GLASS[i%2],3,'doors');
         side(2.70,z,2.89,end,front,'#d7dbd1',3,'doors');
         side(2.93,z,3.19,end,front,PSD_FASCIA,2,'doors');
-        side(3.20,z,4.45,end,shoulderEdge+direction*.28,'#566167',2,'doors');
-        for(let j=0;j<5;j++){
-          const a=j/5,b=(j+1)/5;
-          const glass=j<1?'#abbabdad':j<3?'#6c7f85a3':'#65787da9';
+        side(3.22,z,4.52,end,shoulderEdge+direction*.35,'#4f5d63',2,'doors');
+        for(let j=0;j<6;j++){
+          const a=j/6,b=(j+1)/6;
+          const glass=j<2?'#c2d2d4b8':j<4?'#899ea4ad':'#6f848aa6';
           g.face([canopyArc(shoulderEdge,direction,a,z),canopyArc(shoulderEdge,direction,a,end),
             canopyArc(shoulderEdge,direction,b,end),canopyArc(shoulderEdge,direction,b,z)],glass);
           mark(9,'doors');
-          g.face([canopyArc(shoulderEdge,direction,a,z+.015,.020),canopyArc(shoulderEdge,direction,a,z+.095,.020),
-            canopyArc(shoulderEdge,direction,b,z+.095,.020),canopyArc(shoulderEdge,direction,b,z+.015,.020)],'#d3d9d4');
+          g.face([canopyArc(shoulderEdge,direction,a,z+.015,.022),canopyArc(shoulderEdge,direction,a,z+.105,.022),
+            canopyArc(shoulderEdge,direction,b,z+.105,.022),canopyArc(shoulderEdge,direction,b,z+.015,.022)],'#dce1dc');
           mark(3,'doors');
         }
-        for(const [j,w,c] of [[.04,.04,'#cad0cd'],[.94,.045,'#aebbbf']]){
-          g.face([canopyArc(shoulderEdge,direction,j,z,.023),canopyArc(shoulderEdge,direction,j,end,.023),
-            canopyArc(shoulderEdge,direction,j+w,end,.023),canopyArc(shoulderEdge,direction,j+w,z,.023)],c);
+        for(const [j,w,c] of [[.03,.045,'#dde2de'],[.48,.032,'#e5ece9a8'],[.92,.05,'#b8c6ca']]){
+          g.face([canopyArc(shoulderEdge,direction,j,z,.025),canopyArc(shoulderEdge,direction,j,end,.025),
+            canopyArc(shoulderEdge,direction,j+w,end,.025),canopyArc(shoulderEdge,direction,j+w,z,.025)],c);
           mark(3,'doors');
         }
         side(1.11,z,1.165,end,front,PSD_FRAME,3,'doors');
