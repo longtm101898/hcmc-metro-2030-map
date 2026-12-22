@@ -1,5 +1,4 @@
 const assert = require('node:assert/strict');
-const { createHash } = require('node:crypto');
 const { once } = require('node:events');
 const { mkdir, readFile } = require('node:fs/promises');
 const { createServer } = require('node:http');
@@ -32,11 +31,10 @@ after(async () => {
 
 const renderers = [ ['Canvas', ['--disable-webgl']], ['WebGL', ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']] ];
 const pose = page => page.locator('.b1-map-position').getAttribute('transform');
-async function canvasFingerprint(page) {
-  const snapshot = await page.locator('#view-canvas').evaluate(canvas => canvas.toDataURL());
-  assert(snapshot.startsWith('data:image/png;base64,'));
-  return createHash('sha256').update(snapshot).digest('hex');
-}
+// Compare the actual input to the renderer, not a framebuffer hash.
+// WebGL's blended panes can reorder equal-depth fragments when returning
+// from a different view, even with an exactly restored camera.
+const rendererCamera = page => page.evaluate(() => window.__testB1Camera);
 async function checkVistaMesh(page) {
   const mesh = await page.evaluate(() => {
     const zones = window.MetroStationWorld.zones;
@@ -146,6 +144,25 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN || undefined, args });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width:1440, height:900 }, reducedMotion:'reduce' });
+  await page.addInitScript(()=>{
+    for(const name of ['MetroStationRenderer','MetroStationLit']){
+      let factory;
+      Object.defineProperty(window,name,{configurable:true,get:()=>factory,set(make){
+        factory=(...args)=>{
+          const renderer=make(...args);
+          if(renderer?.render){
+            const render=renderer.render.bind(renderer);
+            renderer.render=(scene,camera,options)=>{
+              const {x,y,z,yaw,pitch,fov,horizontalFov,centerY}=camera;
+              window.__testB1Camera={x,y,z,yaw,pitch,fov,horizontalFov,centerY};
+              return render(scene,camera,options);
+            };
+          }
+          return renderer;
+        };
+      }});
+    }
+  });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('response', response => { if (response.status() >= 400) errors.push(response.url()); });
@@ -181,7 +198,7 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   await atB1(app);
   assert.equal(await app.getAttribute('data-b1-look-at'), 'west');
   assert.equal(await descend.isVisible(), false, 'the pictured west flight is for viewing only');
-  const westPose=await pose(page), westFrame=await canvasFingerprint(page);
+  const westPose=await pose(page), westCamera=await rendererCamera(page);
   await grab(page, 'west-stair-arrival', engine);
   await look.click();
   assert.equal(await look.getAttribute('aria-pressed'), 'true');
@@ -189,12 +206,12 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   assert.equal(westAimedPose.split(' rotate(')[0],westPose.split(' rotate(')[0],
     'aiming the west gaze never changes the walker position');
   assert.notEqual(westAimedPose,westPose,'the west gaze may turn toward the opening');
-  assert.notEqual(await canvasFingerprint(page), westFrame);
+  assert.notDeepEqual(await rendererCamera(page),westCamera);
   assert.equal(await descend.isVisible(), false);
   await grab(page, 'west-look-in-place', engine);
   await look.click();
   assert.equal(await pose(page),westPose,'the west gaze restores its prior heading');
-  assert.equal(await canvasFingerprint(page), westFrame, 'the west gaze is also reversible');
+  assert.deepEqual(await rendererCamera(page), westCamera, 'the west gaze is also reversible');
   const step=page.locator('#walk-forward');
   for(let i=0;i<10;i++) await step.click();
   await atB1(app);
@@ -206,7 +223,7 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   await atB1(app);
   assert.equal(await app.getAttribute('data-b1-look-at'), 'east');
   await grab(page, 'b1-stair-arrival', engine);
-  const arrivalPose=await pose(page), arrivalFrame=await canvasFingerprint(page);
+  const arrivalPose=await pose(page), arrivalCamera=await rendererCamera(page);
   const hit=await look.boundingBox();
   assert(hit?.width>=44 && hit?.height>=44, 'the look button has a 44px target immediately on arrival');
   await page.locator('#view-canvas').focus();
@@ -216,11 +233,11 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   await atB1(app);
   assert.equal(await pose(page), arrivalPose, 'looking does not move the B1 walker');
   assert.equal(await look.getAttribute('aria-pressed'), 'true');
-  assert.notEqual(await canvasFingerprint(page), arrivalFrame);
+  assert.notDeepEqual(await rendererCamera(page),arrivalCamera);
   await grab(page, 'b1-look-in-place', engine);
   await page.keyboard.press('Enter');
   assert.equal(await look.getAttribute('aria-pressed'), 'false');
-  assert.equal(await canvasFingerprint(page), arrivalFrame, 'looking again restores exact original orientation');
+  assert.deepEqual(await rendererCamera(page), arrivalCamera, 'looking again restores exact original orientation');
   await lookDown(page);
   const before = await pose(page);
   const forward = page.locator('#walk-forward');
@@ -237,7 +254,7 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   await grab(page, 'b1-stair-lip', engine);
   await page.locator('#view-canvas').focus();
   await page.keyboard.press('=');
-  const railFrame = await canvasFingerprint(page);
+  const railCamera = await rendererCamera(page);
 
   // The in-situ view is not the existing panorama/reference mode.
   await page.locator('#b1-public-view').selectOption({ label:'Nhìn xuống ke B2' });
@@ -245,7 +262,7 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   await page.locator('#b1-view-return').click();
   await atB1(app);
   assert.equal(await pose(page), rail);
-  assert.equal(await canvasFingerprint(page), railFrame, 'leaving inspection restores the exact view, including zoom/pitch');
+  assert.deepEqual(await rendererCamera(page), railCamera, 'leaving inspection restores the exact view, including zoom/pitch');
   await grab(page, 'b1-stair-lip-restored', engine);
 
   await descend.click();
@@ -255,7 +272,7 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   await atB1(app);
   assert.equal(await pose(page), rail);
   assert.equal(await descend.isVisible(), true);
-  assert.equal(await canvasFingerprint(page), railFrame, 'returning from B2 restores the exact view, including zoom/pitch');
+  assert.deepEqual(await rendererCamera(page), railCamera, 'returning from B2 restores the exact view, including zoom/pitch');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'view-canvas');
   await grab(page, 'b1-after-b2-return', engine);
   await sideEvidence(page, engine, go, app);
