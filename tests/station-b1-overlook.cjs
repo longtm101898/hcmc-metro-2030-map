@@ -44,37 +44,44 @@ async function checkVistaMesh(page) {
     const room = concourse.scene;
     const island = zones.find(zone => zone.id === 'platform').scene;
     const components = room.faces.filter(face => face.b2Vista);
+    const hasSolidB1=(x,z)=>room.faces.some(face=>face.p.every(p=>p[1]===0)&&
+      Math.min(...face.p.map(p=>p[0]))<x&&Math.max(...face.p.map(p=>p[0]))>x&&
+      Math.min(...face.p.map(p=>p[2]))<z&&Math.max(...face.p.map(p=>p[2]))>z);
+    const lotus=concourse.b1MapLandmarks.lotus;
     return {
-      aperture: room.b2Aperture || [],
-      eastEntry: concourse.fare.b2Entry,
-      lotus: concourse.b1MapLandmarks.lotus,
+      apertures: room.b2Apertures || [],
+      layout: room.b2Layout,
+      oldWestFloor: hasSolidB1(-8.33,-4.03),
+      lotusFloor: hasSolidB1(lotus.x+.03,lotus.z+.03),
+      lotus,
       floatingAccents: room.faces.filter(face => ['#4f5651','#e9dcba','#fff6df'].includes(face.fill) &&
         face.p.every(p=>p[1]>=0&&p[1]<.03) &&
-        room.b2Aperture &&
-        [0,2].every(axis=>{
-          const axisExtent=room.b2Aperture.map(p=>p[axis]);
-          return Math.max(...face.p.map(p=>p[axis]))>Math.min(...axisExtent)+.0001 &&
-            Math.min(...face.p.map(p=>p[axis]))<Math.max(...axisExtent)-.0001;
-        })).length,
+        room.b2Apertures?.some(aperture=>[0,2].every(axis=>{
+          const extent=aperture.map(p=>p[axis]);
+          return Math.max(...face.p.map(p=>p[axis]))>Math.min(...extent)+.0001 &&
+            Math.min(...face.p.map(p=>p[axis]))<Math.max(...extent)-.0001;
+        }))).length,
       sliceMinY: Math.min(...components.flatMap(face => face.p.map(point => point[1]))),
       sliceMaxY: Math.max(...components.flatMap(face => face.p.map(point => point[1]))),
       parts: [...new Set(components.map(face => face.b2SlicePart))],
       sameScene: room === island,
-      islandHasClipping: Boolean(island.b2Aperture),
+      islandHasClipping: Boolean(island.b2Apertures || island.b2Aperture),
     };
   });
-  assert.equal(mesh.aperture.length, 4, 'the vista is clipped by one existing B1 floor opening');
-  assert(mesh.aperture.every(point => point[1] === 0));
-  assert(mesh.aperture.every(point =>
-    Math.abs(point[0] - mesh.eastEntry.x) < 5 &&
-    point[2] < mesh.eastEntry.z &&
-    point[2] > mesh.eastEntry.z - 12
-  ), 'only the east stair opening has a platform vista; the west cut stays scenery-only');
-  const xs=mesh.aperture.map(p=>p[0]), zs=mesh.aperture.map(p=>p[2]);
-  assert(Math.max(...xs)-Math.min(...xs)>7, 'the aperture includes broad fixed stairs, both escalators and the glazed side gaps');
-  assert(mesh.lotus.x>Math.max(...xs)&&mesh.lotus.z<Math.min(...zs), 'the lotus floor stays separate from the void');
-  assert.equal(mesh.floatingAccents,0,'floor accents must stop at the new slab edge');
-  assert(mesh.sliceMinY < -2 && mesh.sliceMaxY <= 0, 'the B2 scenery stays below the B1 surface');
+  assert.equal(mesh.apertures.length, 2, 'one lower island must be visible through two distinct B1 openings');
+  assert(mesh.apertures.every(points=>points.length===4&&points.every(p=>p[1]===0)));
+  const {west,east,lift,feet,platformY,gate1Z,gate2Z}=mesh.layout;
+  const center=b=>(b.minZ+b.maxZ)/2, span=b=>b.maxZ-b.minZ, transverse=b=>b.maxX-b.minX;
+  assert(west.maxZ<mesh.lotus.z && mesh.lotus.z<east.minZ, 'the lotus stays on a solid span between the stair groups');
+  assert(mesh.lotusFloor && mesh.oldWestFloor, 'neither the lotus nor the false old west hole is cut from the B1 slab');
+  assert(west.maxZ<gate1Z && east.maxZ<gate2Z && gate2Z-east.maxZ>gate1Z-west.maxZ,
+    'the west head stays beside Gate 1; the east head is set back from Gate 2');
+  assert(span(east)>1.8*span(west)&&transverse(west)>7&&Math.abs(transverse(east)-transverse(west))<.4,
+    'similar flight widths, different lengths of the two guarded openings');
+  assert(lift.minZ>east.minZ && center(lift)<center(east) && lift.maxZ+.48<feet.east,
+    'EV2 sits inside the western east lip but is clear of the east flight and handrail turnover');
+  assert.equal(mesh.floatingAccents,0,'floor accents must stop at both edges');
+  assert(mesh.sliceMinY<platformY&&mesh.sliceMaxY<=0, 'shared B2 scenery stays below B1');
   for(const part of ['deck','doors','tactile','beam']) assert(mesh.parts.includes(part));
   assert.equal(mesh.sameScene, false, 'the playable B2 scene stays separate');
   assert.equal(mesh.islandHasClipping, false, 'the B1 aperture is not applied to live B2');
@@ -169,9 +176,31 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   assert.equal(await look.isVisible(), false);
   await grab(page, 'solid-lotus-floor', engine);
 
+  await select.selectOption('b2-west');
+  await go.click();
+  await atB1(app);
+  assert.equal(await app.getAttribute('data-b1-look-at'), 'west');
+  assert.equal(await descend.isVisible(), false, 'the pictured west flight is for viewing only');
+  const westPose=await pose(page), westFrame=await canvasFingerprint(page);
+  await grab(page, 'west-stair-arrival', engine);
+  await look.click();
+  assert.equal(await look.getAttribute('aria-pressed'), 'true');
+  assert.equal(await pose(page), westPose);
+  assert.notEqual(await canvasFingerprint(page), westFrame);
+  assert.equal(await descend.isVisible(), false);
+  await grab(page, 'west-look-in-place', engine);
+  await look.click();
+  assert.equal(await canvasFingerprint(page), westFrame, 'the west gaze is also reversible');
+  const step=page.locator('#walk-forward');
+  for(let i=0;i<10;i++) await step.click();
+  await atB1(app);
+  assert.equal(await app.getAttribute('data-b1-look-at'), 'west');
+  assert.equal(await descend.isVisible(), false);
+
   await select.selectOption('b2-stairs');
   await go.click();
   await atB1(app);
+  assert.equal(await app.getAttribute('data-b1-look-at'), 'east');
   await grab(page, 'b1-stair-arrival', engine);
   const arrivalPose=await pose(page), arrivalFrame=await canvasFingerprint(page);
   const hit=await look.boundingBox();

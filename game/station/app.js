@@ -26,7 +26,7 @@
   let inwardExit1=false, b1PriorGaze=null;
   const b1FareTransition=$('b1-fare-transition'),textFareOut=$('b1-text-fare-out');
   let transitResume=null,b1Fare='public',b2Source='separate';
-  const b1Names={home:'sảnh ngoài',lotus:'giếng trời hoa sen',gates:'cổng soát vé 1','gate-out':'mặt trong cổng soát vé 1','paid-view':'góc nhìn từ giếng trời','b2-stairs':'lối xuống ke B2',
+  const b1Names={home:'sảnh ngoài',lotus:'giếng trời hoa sen',gates:'cổng soát vé 1','gate-out':'mặt trong cổng soát vé 1','paid-view':'góc nhìn từ giếng trời','b2-stairs':'cụm thang B2 gần Cổng soát vé 2','b2-west':'cụm thang B2 gần Cổng soát vé 1',
     1:'lối 1',2:'lối 2',3:'lối 3',6:'lối 6'};
   const isExit=id=>/^[1236]$/.test(id);
   const fallback = [
@@ -103,11 +103,13 @@
     return Boolean(has3d && zone.id==='concourse' && (!beforeGuidedStop||st<2) && !animation?.blocking && area &&
       pose.x>=area.minX && pose.x<=area.maxX && pose.z>=area.minZ && pose.z<=area.maxZ);
   }
-  function atB2Portal(){
-    const p=activeZone().fare?.b2Portal;
+  function atB1LookArea(p){
     return Boolean(has3d && inB1() && b1Fare==='paid' && !b1OverviewOpen && !animation?.blocking && p &&
       pose.x>=p.minX && pose.x<=p.maxX && pose.z>=p.minZ && pose.z<=p.maxZ);
   }
+  const atB2Portal=()=>atB1LookArea(activeZone().fare?.b2Portal);
+  const atWestB2=()=>atB1LookArea(activeZone().fare?.westLook);
+  const b1B2View=()=>atB2Portal()?'east':atWestB2()?'west':'';
   function b1GazeIsActive(){
     const next=b1PriorGaze?.look;
     return Boolean(next&&['x','z','yaw','pitch'].every(key=>next[key]===pose[key]));
@@ -117,7 +119,9 @@
     if(app.dataset.atGates!==gates)app.dataset.atGates=gates;
     if(app.dataset.atB2Portal!==b2Portal)app.dataset.atB2Portal=b2Portal;
     if(b1LookDown){
-      b1LookDown.hidden=b2Portal!=='true'||!activeZone().fare?.b2Sight;
+      const localLook=b1B2View();
+      if(app.dataset.b1LookAt!==localLook)app.dataset.b1LookAt=localLook;
+      b1LookDown.hidden=!localLook;
       const pressed=String(!b1LookDown.hidden&&b1GazeIsActive());
       if(b1LookDown.getAttribute('aria-pressed')!==pressed)b1LookDown.setAttribute('aria-pressed',pressed);
     }
@@ -175,6 +179,7 @@
     if(id==='lotus')return paid?zone.fare?.lotusStop:null;
     if(id==='paid-view')return paid?zone.fare?.lookBack:null;
     if(id==='b2-stairs')return paid?zone.fare?.b2Entry:null;
+    if(id==='b2-west')return paid?zone.fare?.westEntry:null;
     if(id==='home')return paid?gatePose():zone.home;
     return paid?null:zone.exitStops?.[id];
   }
@@ -211,11 +216,11 @@
     const lotus=zone.b1MapLandmarks?.lotus;
     const nearGates=atModeledGates(false),nearLotus=lotus&&Math.hypot(pose.x-lotus.x,pose.z-lotus.z)<8.3;
     const paid=b1Fare==='paid';
-    const place=paid?(atB2Portal()?'đầu lối xuống ke B2 · trong khu soát vé':nearGates?'phía trong cổng soát vé 1':nearLotus?'góc ngắm giếng trời · trong khu soát vé':'sảnh trong khu soát vé'):
+    const place=paid?(atB2Portal()?'cụm thang B2 gần Cổng soát vé 2':atWestB2()?'cụm thang B2 gần Cổng soát vé 1 · chỉ quan sát':nearGates?'phía trong cổng soát vé 1':nearLotus?'góc ngắm giếng trời · trong khu soát vé':'sảnh trong khu soát vé'):
       branch?'nhánh lối ra '+branch:nearGates?'trước cổng soát vé 1':'sảnh ngoài · chưa qua cổng';
     app.dataset.b1Fare=b1Fare;
     for(const choice of b1RouteSelect.options){
-      const paidOnly=['lotus','paid-view','b2-stairs','gate-out'].includes(choice.value);
+      const paidOnly=['lotus','paid-view','b2-stairs','b2-west','gate-out'].includes(choice.value);
       choice.disabled=choice.hidden=paidOnly!==paid;
     }
     if(!b1RouteSelect.selectedOptions[0]||b1RouteSelect.selectedOptions[0].disabled)b1RouteSelect.value=paid?'lotus':'gates';
@@ -994,8 +999,9 @@
   });
   b1ViewReturn?.addEventListener('click',returnB1View);
   b1LookDown?.addEventListener('click',()=>{
-    const target=activeZone().fare?.b2Sight;
-    if(!target||!atB2Portal())return;
+    const view=b1B2View(), fare=activeZone().fare;
+    const target=view==='east'?fare?.b2Sight:view==='west'?fare?.westSight:null;
+    if(!target)return;
     stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;
     if(b1GazeIsActive()){
       pose={...pose,yaw:b1PriorGaze.yaw,pitch:b1PriorGaze.pitch};

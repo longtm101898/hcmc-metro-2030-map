@@ -9,11 +9,10 @@
   const TACTILE_STONE='#d8b145', TACTILE_LIGHT='#e4be4e';
   const PSD_GLASS=['#43515a','#3e4c56'], PSD_FRAME='#cfd3ca', PSD_FASCIA='#183a98';
 
-  // A small scenery-only view toward the same Line 1 island from B1's east
-  // opening, not a second platform or a separate scene. The B1 caller owns
-  // its origin and clipping/paint order. The live platform remains unchanged.
-  window.MetroStationB2Slice = (g,{x:ox,y:oy,z:oz})=>{
-    const left=ISLAND_LEFT,right=ISLAND_RIGHT,z0=10.7,z1=33.8,tile=.82;
+  // One shared scenery-only Line 1 island visible through the two B1
+  // openings, separate from the playable B2 space.
+  window.MetroStationB2Slice = (g,{x:ox,y:oy,z:oz,decks})=>{
+    const left=ISLAND_LEFT,right=ISLAND_RIGHT,z0=-4.7,z1=33.8,tile=.98;
     const mark=(material,part)=>Object.assign(g.out.faces.at(-1),{mat:material,b2SlicePart:part});
     const floor=(a,b,c,d,y,color,material,part)=>{
       g.xz(ox+a,oz+b,ox+c,oz+d,oy+y,color);mark(material,part);
@@ -40,7 +39,7 @@
     // cue at the stair landing; no added operating signs, train, lift or path.
     for(const [a,b,start,end] of [
       [left+.52,left+.97,z0,z1],[right-.91,right-.49,z0,z1],
-      [2.67,3.08,16.7,22.1],[2.67,3.08,26.9,31],
+      ...decks.map(z=>[2.67,3.08,z-oz-1.2,z-oz+4.9]),
     ]){
       for(let z=start,i=0;z<end-.012;z+=.43,i++){
         floor(a,z,b,Math.min(z+.43,end),.016,i%7===3?TACTILE_LIGHT:TACTILE_STONE,8,'tactile');
@@ -65,16 +64,18 @@
     // The blue crossbar with small yellow ends is the most distinctive
     // depth cue in the architect's photograph. It is scenery, not live
     // directions; the position follows the illustrative stair foot.
-    const beamZ=20.6;
-    for(const x of [-4.25,4.25]){
-      g.box(ox+x-.043,oy,oz+beamZ,.086,2.55,.11,['#274782','#17305a','#365b99']);
-      for(const f of g.out.faces.slice(-6))Object.assign(f,{mat:2,b2SlicePart:'beam'});
+    for(const deck of decks){
+      const beamZ=deck-oz;
+      for(const x of [-4.25,4.25]){
+        g.box(ox+x-.043,oy,oz+beamZ,.086,2.55,.11,['#274782','#17305a','#365b99']);
+        for(const f of g.out.faces.slice(-6))Object.assign(f,{mat:2,b2SlicePart:'beam'});
+      }
+      for(const [a,b,c] of [[-4.42,-3.27,'#e5c04b'],[-3.27,3.27,PSD_FASCIA],[3.27,4.42,'#e5c04b']]){
+        g.xy(ox+a,oy+2.18,ox+b,oy+2.53,oz+beamZ+.09,c);mark(2,'beam');
+        g.xz(ox+a,oz+beamZ,ox+b,oz+beamZ+.09,oy+2.18,'#324467');mark(2,'beam');
+      }
     }
-    for(const [a,b,c] of [[-4.42,-3.27,'#e5c04b'],[-3.27,3.27,PSD_FASCIA],[3.27,4.42,'#e5c04b']]){
-      g.xy(ox+a,oy+2.18,ox+b,oy+2.53,oz+beamZ+.09,c);mark(2,'beam');
-      g.xz(ox+a,oz+beamZ,ox+b,oz+beamZ+.09,oy+2.18,'#324467');mark(2,'beam');
-    }
-    for(const z of [16.4,24.55,31.35])for(const x of [-3.75,3.70]){
+    for(const z of [.4,9.0,16.4,24.55,31.35])for(const x of [-3.75,3.70]){
       const r=.43;
       const ring=(i,y)=>[ox+x+r*Math.cos(i*TAU/16),oy+y,oz+z+r*Math.sin(i*TAU/16)];
       const tones=['#dce2df','#c4cbca','#a4abac','#bac6c4'];

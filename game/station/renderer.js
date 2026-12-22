@@ -218,10 +218,12 @@
 
       for (let i = 0; i < points.length; i++) cameraSpace(points[i], localPoints[i]);
       queue.length = 0;
-      const aperture = scene.b2Aperture&&clipNear(scene.b2Aperture.map(p=>cameraSpace(p))).map(screen);
+      const apertureSources=scene.b2Apertures??(scene.b2Aperture?[scene.b2Aperture]:[]);
+      const apertures=apertureSources.filter(p=>p.length>=3)
+        .map(quad=>clipNear(quad.map(p=>cameraSpace(p))).map(screen)).filter(poly=>poly.length>=3);
       for (let i = 0; i < lastFaces.length; i++) {
         const face = lastFaces[i];
-        if(face.b2Vista&&(!aperture||aperture.length<3))continue;
+        if(face.b2Vista&&!apertures.length)continue;
         if(face.cpuBelow!=null&&view.y>face.cpuBelow)continue;
         let verts = byFace[i].map(idx => localPoints[idx]);
         // Open faces are for small floor details; all filled geometry uses near clipping.
@@ -262,8 +264,11 @@
           if(clipped){
             ctx.save();
             ctx.beginPath();
-            aperture.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
-            ctx.closePath();
+            // Clip once to the union: separate clip() calls would intersect.
+            for(const aperture of apertures){
+              aperture.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+              ctx.closePath();
+            }
             ctx.clip();
           }else ctx.restore();
         }
