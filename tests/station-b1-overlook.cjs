@@ -62,6 +62,7 @@ async function checkVistaMesh(page) {
       upperStops:[concourse.fare.westEntry,concourse.fare.b2Entry],
       lowerTargets:[concourse.fare.westSight,concourse.fare.b2Sight],
       landingAreas:[concourse.fare.westLook,concourse.fare.b2Portal],
+      columnCenters:room.faces.filter(f=>f.smoothRadial).map(f=>f.smoothRadial),
       lotusFloor: hasSolidB1(lotus.x+.03,lotus.z+.03),
       ev2Floor: [-9.91,-8.31,-7.58,-6.51,-5.36,-4.47,-3.35].every(x=>hasSolidB1(x,room.b2Layout.lift.minZ-.12)),
       lowerEscalatorTrim:room.faces.filter(f=>f.escalatorTrim&&f.p.some(p=>p[1]<0)),
@@ -108,6 +109,12 @@ async function checkVistaMesh(page) {
     assert((flight.head-mesh.upperStops[i].z)*flight.direction>0);
     assert((mesh.lowerTargets[i].z-mesh.upperStops[i].z)*flight.direction>0);
     assert(Math.cos(mesh.upperStops[i].yaw)*flight.direction>.8,'walk arrival faces down its own bank');
+    const [a,b]=[mesh.upperStops[i],mesh.lowerTargets[i]], dx=b.x-a.x,dz=b.z-a.z;
+    for(const [x,z] of mesh.columnCenters){
+      const at=((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz);
+      assert(at<=0 || at>=1 || Math.hypot(x-a.x-at*dx,z-a.z-at*dz)>.55,
+        'an upright column must not block the view down the stairs');
+    }
     const treads=mesh.treadCenters.filter(p=>i===0?p.z<mesh.lotus.z:p.z>mesh.lotus.z).sort((a,b)=>b.y-a.y);
     assert.equal(treads.length,flight.risers,'the actual stair mesh contains all of its treads');
     assert(treads.slice(1).every((p,j)=>(p.z-treads[j].z)*flight.direction>0),

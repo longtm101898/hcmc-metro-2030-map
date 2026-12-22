@@ -93,8 +93,9 @@
     const quarterPose=p=>{const [x,,z]=quarter([p.x,0,p.z]);return {...p,x,z,yaw:p.yaw+Math.PI/2};};
     const publicGate=quarterPose({x:gateX,y:1.64,z:boundaryZ-1.66,yaw:0,pitch:.12,fov:1.02,horizontalFov:1.27,centerY:.49});
     const paidGate={...publicGate,x:quarter([0,0,boundaryZ+2.18])[0],yaw:-Math.PI/2};
-    // Eye-level: open stone can be read before the user chooses to look up.
-    const lotusStop={...publicGate,x:-4.85,z:cz-2.55,yaw:1.087,pitch:.10,
+    // Eye-level and still under the rim; leave some open stone between the
+    // visitor and clock rather than starting tight on the same ornament.
+    const lotusStop={...publicGate,x:-5.90,z:cz-3.10,yaw:1.087,pitch:.10,
       fov:1.16,horizontalFov:1.49,centerY:.49};
     const firstPaid={...paidGate,yaw:Math.PI/2+.04,pitch:.06};
     const lookBack={...publicGate,x:1.12,z:cz+3.66,yaw:Math.PI+.15,pitch:.04,fov:1.10,horizontalFov:1.43};
@@ -927,7 +928,10 @@
       puck(x,z,.081,panelY-.019,'#87938d',2);
     }
     for(const x of [-5.85,5.85]){
-      for(const z of [26.2,36.6]){
+      // The row sits behind the upper arrival, not on the head landing.
+      // Keep it ahead of the Gate 2 rails without moving a visitor around
+      // a column left at the old absolute coordinate.
+      for(const z of [bank2z-1.05,36.6]){
         const n=faces.length;standingColumn(x,z,.365,true);
         for(let j=n;j<faces.length;j++)faces[j].mat=3;
         contact.push([x,z,.4,.45]);
