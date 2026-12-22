@@ -627,7 +627,8 @@
     if(b1Fare!=='paid'||!anchors?.length||Math.hypot(from.x-to.x,from.z-to.z)<2.65)return direct();
     // By Gate 1 already, use the short curve-side approach rather than
     // walking past the compact head or lift just to come back.
-    if(id!=='b2-stairs'&&from.x<=-4.1&&from.z>=7.5&&from.z<=11.5)return direct();
+    const {westLook,ev2Entry}=zone.fare;
+    if(id!=='b2-stairs'&&from.x<=-4.1&&from.z>=westLook.minZ&&from.z<=ev2Entry.z+3.2)return direct();
     const via=id==='b2-stairs'?anchors.filter(p=>p.z>=from.z-.75):anchors;
     const result=[];
     let prev=from;

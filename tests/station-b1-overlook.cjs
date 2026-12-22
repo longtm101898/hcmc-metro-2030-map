@@ -46,9 +46,15 @@ async function checkVistaMesh(page) {
       Math.min(...face.p.map(p=>p[0]))<x&&Math.max(...face.p.map(p=>p[0]))>x&&
       Math.min(...face.p.map(p=>p[2]))<z&&Math.max(...face.p.map(p=>p[2]))>z);
     const lotus=concourse.b1MapLandmarks.lotus;
+    const shared=window.MetroStationB1Layout;
+    const h=shared.clearHall;
+    const hallFloor=[-10.27,-8.18,-5.23,-2.17,1.13,4.02,8.16,10.23].every(x=>
+      [h.minZ+.17,(h.minZ+h.maxZ)*.5+.03,h.maxZ-.17].every(z=>hasSolidB1(x,z)));
     return {
       apertures: room.b2Apertures || [],
       layout: room.b2Layout,
+      singleLayout: concourse.layout===shared,
+      hallFloor,
       oldWestFloor: hasSolidB1(-8.33,-4.03),
       lotusFloor: hasSolidB1(lotus.x+.03,lotus.z+.03),
       ev2Floor: [-9.91,-8.31,-7.58,-6.51,-5.36,-4.47,-3.35].every(x=>hasSolidB1(x,room.b2Layout.lift.minZ-.12)),
@@ -73,18 +79,24 @@ async function checkVistaMesh(page) {
   });
   assert.equal(mesh.apertures.length, 2, 'one lower island must be visible through two distinct B1 openings');
   assert(mesh.apertures.every(points=>points.length===4&&points.every(p=>p[1]===0)));
-  const {west,east,lift,liftApron,liftBayColumnZ,feet,platformY,gate1Z,gate2Z}=mesh.layout;
+  const {west,east,lift,liftApron,liftBayColumnZ,feet,platformY,gate1,gate2,clearHall}=mesh.layout;
   const center=b=>(b.minZ+b.maxZ)/2, span=b=>b.maxZ-b.minZ, transverse=b=>b.maxX-b.minX;
   assert(west.maxZ<mesh.lotus.z && mesh.lotus.z<east.minZ, 'the lotus stays on a solid span between the stair groups');
   assert(mesh.lotusFloor && mesh.oldWestFloor, 'neither the lotus nor the false old west hole is cut from the B1 slab');
-  assert(west.maxZ<gate1Z && east.maxZ<gate2Z && gate2Z-east.maxZ>gate1Z-west.maxZ,
-    'the west head stays beside Gate 1; the east head is set back from Gate 2');
-  assert(span(east)>1.8*span(west)&&transverse(west)>7&&Math.abs(transverse(east)-transverse(west))<.4,
-    'similar flight widths, different lengths of the two guarded openings');
+  assert(mesh.singleLayout&&mesh.hallFloor, 'the full central hall is solid actual stone from the shared spec');
+  assert.equal(clearHall.minZ,west.maxZ);
+  assert.equal(clearHall.maxZ,east.minZ);
+  assert(west.maxZ<gate1.z && gate1.z<east.minZ && east.maxZ<gate2.z,
+    'the original Gate 1 edge meets the hall; the east head remains set back from Gate 2');
+  assert(Math.abs(span(clearHall)/span(west)-2.2)<.02&&Math.abs(span(east)/span(west)-2.2)<.02&&
+    transverse(west)>7&&Math.abs(transverse(east)-transverse(west))<.4,
+    'the broad solid hall and long void both exceed the compact void along the common axis');
   assert(lift.minZ<east.minZ && lift.maxZ>east.minZ && center(lift)<center(east),
     'the lift straddles the west rim, with the door on the solid side');
   assert(Math.abs((lift.minX+lift.maxX)-(east.minX+east.maxX))<.12,
     'EV2 is centered between the long rail sides');
+  assert(Math.hypot((lift.minX+lift.maxX)/2-mesh.lotus.x,center(lift)-mesh.lotus.z)>mesh.lotus.radius,
+    'the EV2 shaft center is outside the circular roof, rather than touching the lotus center');
   assert(mesh.ev2Floor && liftApron.maxZ===east.minZ && transverse(liftApron)===transverse(east),
     'the full granite approach remains solid across both glass wings and the central door');
   assert(feet.east-lift.maxZ>=3 && lift.maxZ<liftBayColumnZ && liftBayColumnZ<feet.east,
@@ -195,6 +207,22 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   assert.match(reported, engine==='Canvas' ? /canvas/i : /webgl/i);
   await checkVistaMesh(page);
   await page.locator('#b1-map summary').click();
+  const readMap = () => page.locator('#b1-map-svg').evaluate(svg => {
+    const widths=Object.fromEntries(['west','clearHall','east'].map(id=>[id,
+      Number(svg.querySelector(`[data-b1-map-area="${id}"]`)?.getAttribute('width'))]));
+    const positions=['west','lotus','ev2','east'].map(id=>
+      Number(svg.querySelector(`[data-b1-map-point="${id}"]`)?.getAttribute('cx')));
+    return {widths,positions};
+  });
+  const map=await readMap();
+  assert(Math.abs(map.widths.clearHall/map.widths.west-2.2)<.02&&Math.abs(map.widths.east/map.widths.west-2.2)<.02);
+  assert(map.positions.every((x,i,a)=>i===0||x>a[i-1]), 'the SVG uses the same west → lotus → EV2 → east axis');
+  await page.locator('#station-mode-cut').click();
+  await page.locator('#cutaway-labels [data-b1-landmark="east"] circle').waitFor();
+  const cut=await page.locator('#cutaway-labels').evaluate(group=>['west','lotus','ev2','east'].map(id=>
+    Number(group.querySelector(`[data-b1-landmark="${id}"] circle`)?.getAttribute('cx'))));
+  assert(cut.every((x,i,a)=>i===0||x>a[i-1]), 'section leader locations have the same orientation as the map');
+  await page.locator('#station-mode-walk').click();
   const action = page.locator('#b1-fare-transition');
   await action.click();
   assert.equal(await app.getAttribute('data-b1-fare'), 'public');
@@ -282,12 +310,11 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   const before = await pose(page);
   const forward = page.locator('#walk-forward');
   for(let i=0;i<8;i++) await forward.click();
-  const reached = await pose(page);
+  const reached = await pose(page), reachedCamera=await rendererCamera(page);
   assert.notEqual(reached, before, 'the walker moves from the guided stop to the stair lip');
   for(let i=0;i<3;i++) await forward.click();
   const rail = await pose(page);
-  const mapY = transform => Number(transform.match(/translate\([^, ]+[, ]+([^ )]+)/)?.[1]);
-  assert(Number.isFinite(mapY(rail))&&Math.abs(mapY(rail)-mapY(reached))<.01,
+  assert(Math.abs((await rendererCamera(page)).z-reachedCamera.z)<.008,
     'the guarded lip prevents forward progress even if the walker slides sideways');
   await atB1(app);
   assert.equal(await descend.isVisible(), true);

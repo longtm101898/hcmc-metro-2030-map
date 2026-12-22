@@ -53,8 +53,9 @@
     // The north public corridor is about one column bay wide between its wall and
     // the Fare Gate 1 line, close to the width of the gate bank itself (MetroVN/UTH
     // B1F plan; photos 411 and 246). northBay widens that side only; illustrative.
-    const W=15.2, northBay=2.5, low=4.06, left=-W-northBay, right=W, near=-31.2, far=42.5;
-    const cz=10.5, R=10.65;
+    const layout=window.MetroStationB1Layout;
+    const {minX:left,maxX:right,minZ:near,maxZ:far}=layout.hall, low=4.06;
+    const {z:cz,radius:R}=layout.lotus,roofScale=R/10.65;
     const circle=(r,a,y)=>[r*Math.sin(a),y,cz+r*Math.cos(a)];
     const sections=48;
     let faces=g.out.faces;
@@ -84,37 +85,28 @@
     // corridor, with the lotus floor straight beyond it (MetroVN/UTH B1F
     // zoning plan, grids 13–14; verified photos 138 and 405). Gate 2 closes
     // the east end. Two side aisles wrap the paid space without entering it.
-    const paidEdgeX=11.75, boundaryZ=-7.8, bank2z=26.5;
-    const paidInterior={minX:-paidEdgeX,maxX:paidEdgeX,minZ:boundaryZ+.39,maxZ:bank2z};
-    const gateX=-.30;
+    const paidInterior=layout.paid, paidEdgeX=paidInterior.maxX, boundaryZ=paidInterior.minZ-.39;
+    const bank2z=layout.gate2.z, gateZ=layout.gate1.z, gateX=-.30;
     // The Gate 1 bank is authored in a local frame (line on z=boundaryZ, entry
     // toward +z) and then turned a quarter onto the north edge, facing the lotus.
-    const quarter=([x,y,z])=>[z-boundaryZ-.39-paidEdgeX,y,cz+gateX-x];
+    const quarter=([x,y,z])=>[z-boundaryZ-.39-paidEdgeX,y,gateZ-x];
     const quarterPose=p=>{const [x,,z]=quarter([p.x,0,p.z]);return {...p,x,z,yaw:p.yaw+Math.PI/2};};
     const publicGate=quarterPose({x:gateX,y:1.64,z:boundaryZ-1.66,yaw:0,pitch:.12,fov:1.02,horizontalFov:1.27,centerY:.49});
     const paidGate={...publicGate,x:quarter([0,0,boundaryZ+2.18])[0],yaw:-Math.PI/2};
-    const lotusStop={...publicGate,x:1.65,z:3.05,yaw:-.15,pitch:.47,fov:1.16,horizontalFov:1.26};
+    // Eye-level: open stone can be read before the user chooses to look up.
+    const lotusStop={...publicGate,x:-4.85,z:cz-2.55,yaw:1.087,pitch:.10,
+      fov:1.16,horizontalFov:1.49,centerY:.49};
     const firstPaid={...paidGate,yaw:Math.PI/2+.04,pitch:.06};
-    const lookBack={...publicGate,x:.75,z:23.35,yaw:Math.PI+.033,pitch:.005,fov:1.07,horizontalFov:1.38};
+    const lookBack={...publicGate,x:1.12,z:cz+3.66,yaw:Math.PI+.15,pitch:.04,fov:1.10,horizontalFov:1.43};
     // The paid-side stair heads have two different local contexts, not two
     // identical holes. MetroVN/UTH B1F zoning and verified ST/ESC pins:
     // west lies shortly west of the Toplight/Gate 1, and east lies between
     // EV2 and Gate 2. Both have the fixed stair south of the paired escalators
     // and descend westward. Pin fractions guide relative placement only.
-    const platformY=-4.67, stairBand={minX:-10.48,maxX:-2.53};
-    const westPit={...stairBand,minZ:1.53,maxZ:6.74};
-    const stairPit={...stairBand,minZ:11.12,maxZ:22.42};
-    const pits=[stairPit,westPit];
-    // Photo 132: the central lift straddles the rim, with the threshold on
-    // solid B1 stone. Its rear opens visually onto the long glazed void.
-    // The lower tiled circulation bay separates that rear from the flight.
-    const liftMidX=(stairPit.minX+stairPit.maxX)*.5;
-    const lift={minX:liftMidX-1.08,maxX:liftMidX+1.08,minZ:10.87,maxZ:12.38};
-    const liftApron={minX:stairPit.minX,maxX:stairPit.maxX,minZ:8.74,maxZ:stairPit.minZ};
-    const risers=29, lead=.12;
-    const stairRun=pit=>pit===stairPit?.204:.245;
-    const stairLanding=pit=>pit===stairPit?.68:.90;
-    const stairFoot=pit=>pit.maxZ-lead-risers*stairRun(pit)-stairLanding(pit);
+    const {platformY,west:westPit,east:stairPit,lift,liftApron,flights}=layout;
+    const pits=[stairPit,westPit],liftMidX=(lift.minX+lift.maxX)*.5;
+    const flightFor=pit=>pit===stairPit?flights.east:flights.west;
+    const stairFoot=pit=>flightFor(pit).foot;
     const liftBayColumnZ=(lift.maxZ+stairFoot(stairPit))*.5;
     const b2Sight={x:-4.32,y:platformY,z:liftBayColumnZ-.73};
     const westSight={x:-3.8,y:platformY,z:stairFoot(westPit)-2.6};
@@ -129,10 +121,12 @@
     const westEntry={...headView(westPit,westSight,.015,2.18),x:-6.34,yaw:Math.PI};
     const ev2Entry={...publicGate,x:liftMidX,z:lift.minZ-2.77,yaw:0,pitch:-.085,
       fov:1.17,horizontalFov:1.39,centerY:.51};
+    const eastApron=stairPit.maxZ+1.75;
     const b1RouteAnchors={
-      'b2-west':[{x:-3.75,z:9.68},{x:westEntry.x,z:9.50}],
-      'b2-stairs':[{x:-.86,z:12.43},{x:-.86,z:20.82},{x:-.86,z:24.17},{x:-3.48,z:24.17}],
-      ev2:[{x:-3.75,z:9.67}],
+      'b2-west':[{x:-3.75,z:westPit.maxZ+3.70},{x:westEntry.x,z:westPit.maxZ+2.75}],
+      'b2-stairs':[{x:-.86,z:stairPit.minZ+.90},{x:-.86,z:stairPit.maxZ-1.60},
+        {x:-.86,z:eastApron},{x:-3.48,z:eastApron}],
+      ev2:[{x:-3.75,z:ev2Entry.z+1.40}],
     };
     const headArea=(pit,maxZ)=>({minX:pit.minX-.18,maxX:pit.maxX+.18,
       minZ:pit.maxZ+.1,maxZ});
@@ -758,7 +752,9 @@
     // Several concentric staggered bands of folded opaque / sky cells.
     // Public diameter / canopy height description: ~21.6m / 6m. Heights
     // in this illustrative room are not real reduced-level measurements.
-    const rings=[[1.02,14.55],[2.21,14.34],[3.72,13.70],[5.16,12.94],[6.92,11.83],[8.64,10.38],[10.42,8.78]];
+    const roofY=y=>8.78+(y-8.78)*.85;
+    const rings=[[1.02,14.55],[2.21,14.34],[3.72,13.70],[5.16,12.94],[6.92,11.83],[8.64,10.38],[10.42,8.78]]
+      .map(([r,y])=>[r*roofScale,roofY(y)]);
     const parts=20, unique=new Set();
     const rp=(i,j)=>circle(rings[j][0],(i+(j%2)*.5)*TAU/parts,rings[j][1]);
     const checksum=p=>p.map(v=>Math.round(v*1000)).join(',');
@@ -801,7 +797,7 @@
     // the join from those broad folds is an illustrative 12-to-20 transition.
     const corePieces=12, coreStep=TAU/corePieces, outerStep=TAU/parts;
     const coreAt=(angle,ring)=>circle(rings[ring][0],angle,rings[ring][1]);
-    const coreSky=angle=>circle(.865,angle,14.83);
+    const coreSky=angle=>circle(.865*roofScale,angle,roofY(14.83));
     const outerJoin=angle=>{
       const sector=Math.floor(angle/outerStep+1e-8), u=Math.max(0,angle/outerStep-sector);
       return vec(rp(sector,2),rp(sector+1,2),u);
@@ -847,8 +843,8 @@
     // Three ordered annuli inspired by the floor in the elevated Nikken #01
     // view. Small feather passes hint at reflected, diffused spill; the
     // directly lit center retains the photographed sharp triangular form.
-    const sunCenter=[-1.02,0,cz+1.22];
-    const ground=(r,a,y)=>[sunCenter[0]+r*Math.sin(a),y,sunCenter[2]+r*Math.cos(a)];
+    const sunCenter=[-1.02*roofScale,0,cz+1.22*roofScale];
+    const ground=(r,a,y)=>[sunCenter[0]+r*roofScale*Math.sin(a),y,sunCenter[2]+r*roofScale*Math.cos(a)];
     const pools=[[1.95,3.10,11,.19,.72],[3.49,5.54,13,.37,1.00],[5.86,8.86,15,-.12,1.06]];
     for(let ring=0;ring<pools.length;ring++){
       const [inner,outer,n,phase,strength]=pools[ring];
@@ -879,7 +875,7 @@
     }
     const tactileRuns=[
       [[-5.05,.013,-23.8],[-5.05,.013,-14.2],[-12.6,.013,-10.6]],
-      [[-paidEdgeX+1.5,.013,cz],[-5.4,.013,cz]],
+      [[-paidEdgeX+1.5,.013,gateZ+.30],[-5.4,.013,gateZ+.30]],
       [[13.1,.013,-5.5],[13.1,.013,21.4],[13.1,.013,37.2],[14.5,.013,39.2]],
     ];
     for(const run of tactileRuns)for(let i=1;i<run.length;i++)tactile(run[i-1],run[i]);
@@ -1054,8 +1050,8 @@
       [-paidEdgeX,boundaryZ+.39,paidEdgeX,boundaryZ+.39],
       // North edge, west to east: ticket machines, fare-adjustment machine, Gate 1 bank,
       // then the ticket and information bays; the rest of the edge is railed.
-      [-paidEdgeX,boundaryZ+.39,-paidEdgeX,cz+gateX-7.5],
-      [-paidEdgeX,cz+gateX+8.74,-paidEdgeX,bank2z],
+      [-paidEdgeX,boundaryZ+.39,-paidEdgeX,gateZ-7.5],
+      [-paidEdgeX,gateZ+8.74,-paidEdgeX,bank2z],
       [paidEdgeX,boundaryZ+.39,paidEdgeX,bank2z],
       [-paidEdgeX,bank2z,-3.12,bank2z],[3.71,bank2z,paidEdgeX,bank2z]
     ]){
@@ -1293,7 +1289,7 @@
     // It carries on east past the gate, where a warning pad marks the junction
     // and a spur turns in to the gate bank (photos 246, 309, 402).
     {
-      const zj=cz+gateX, zb=westBlock.z+1.9, zs=zb-4.3, zw=westBlock.lift.z, w=.14;
+      const zj=gateZ, zb=westBlock.z+1.9, zs=zb-4.3, zw=westBlock.lift.z, w=.14;
       plate(g,exit1X-w,zb,exit1X+w,zj+4.0,.011,'#d4ae45',7);
       poly(g,[[exit1X-w,.0112,zb+.02],[exit1X+w,.0112,zb+.02],[tactileX+w,.0112,zs-.02],[tactileX-w,.0112,zs-.02]],'#d4ae45',7);
       plate(g,tactileX-w,zw-.30,tactileX+w,zs,.011,'#d4ae45',7);
@@ -1350,7 +1346,7 @@
         contact.push([x+.37,z+.96,.5,1.0]);
       };
       drinks(-21.0,true);
-      drinks(cz+gateX+2.6);
+      drinks(gateZ+2.6);
       // Waiting seats and a litter bin against the same wall, between Exit 1 and
       // Fare Gate 1 (photos 246, 309, 402).
       const seats=z=>{
@@ -1364,7 +1360,7 @@
         contact.push([x+.30,z+w*.5,.4,w*.5]);
       };
       seats(-15.4);
-      seats(cz+gateX-7.4);
+      seats(gateZ-7.4);
       const az0=mouths[2].b+1.25, az1=az0+1.9, ad=1.5, amid=(az0+az1)*.5;
       box(g,x,0,az0,ad,.12,az1-az0,['#b9c0bd','#9aa3a0','#d2d6d1'],3);
       box(g,x,2.3,az0,ad,.5,az1-az0,['#1d4f9c','#173f7d','#2c62b3'],2);
@@ -1404,13 +1400,13 @@
     // The full playable B2 scene remains separate from this depth cue.
     const vistaFirst=g.out.faces.length;
     window.MetroStationB2Slice?.(g,{x:liftMidX,y:platformY,z:-9.12,
+      minZ:Math.min(westPit.minZ,stairFoot(westPit))-6.50,maxZ:stairPit.maxZ+5.75,
       decks:[stairFoot(westPit)-1.7,liftBayColumnZ+.39],liftBayColumnZ});
     const hasB2Vista=g.out.faces.length>vistaFirst;
     if(hasB2Vista){
       g.out.b2Apertures=pits.map(({minX,maxX,minZ,maxZ})=>
         [[minX,0,minZ],[maxX,0,minZ],[maxX,0,maxZ],[minX,0,maxZ]]);
-      g.out.b2Layout={west:westPit,east:stairPit,lift,liftApron,liftBayColumnZ,
-        feet:{west:stairFoot(westPit),east:stairFoot(stairPit)},platformY,gate1Z:paidGate.z,gate2Z:bank2z};
+      g.out.b2Layout={...layout,liftBayColumnZ,gate1Z:paidGate.z,gate2Z:bank2z};
       for(const face of g.out.faces.slice(vistaFirst)){
         face.b2Vista=true;
         face.cpuLayer=face.b2SlicePart==='backing'?-4.2:face.b2SlicePart==='deck'?-4.1:-4;
@@ -1475,9 +1471,10 @@
       // the escalators on the north, as the MetroVN/UTH pins and photos 388, 404 show.
       const shaftEnd=g.out.faces.length;
       const stX0=frontTread, stX1=stairRight;
-      const treadCount=hasB2Vista?risers:10, run=hasB2Vista?stairRun(pit):.42;
+      const {risers,lead,run:profileRun,landing}=flightFor(pit);
+      const treadCount=hasB2Vista?risers:10, run=hasB2Vista?profileRun:.42;
       const drop=hasB2Vista?(-platformY/treadCount):.18;
-      const landingLength=hasB2Vista?stairLanding(pit):0, landingIndex=14;
+      const landingLength=hasB2Vista?landing:0, landingIndex=14;
       const treadZ=i=>sz0+lead+i*run+(i>landingIndex?landingLength:0);
       const stairPalette=['#8a9699','#6c7778','#d0d4d0'];
       // Tie the first riser to the slab so no slit of the B2 island appears
@@ -1602,14 +1599,14 @@
       // A photographed low service soffit frames this landing just off the
       // circular Toplight. It remains clear of the lotus center, and
       // keeps this local front view distinct from the large skylight hall.
-      const canopy={minX:-10.82,maxX:-3.9,minZ:8.58,maxZ:13.18}, ceiling=low-.055;
+      const canopy={minX:-10.82,maxX:liftApron.maxX-.12,minZ:ev2Entry.z-.14,maxZ:lift.maxZ+.80}, ceiling=low-.055;
       plate(g,canopy.minX,canopy.minZ,canopy.maxX,canopy.maxZ,ceiling+.012,'#838f8d',2,{cpuLayer:-.57});
       for(let x=canopy.minX,j=0;x<canopy.maxX-.02;x+=1.37,j++){
         for(let z=canopy.minZ,i=0;z<canopy.maxZ-.02;z+=1.12,i++)
           plate(g,x+.007,z+.008,Math.min(x+1.36,canopy.maxX),Math.min(z+1.11,canopy.maxZ),
             ceiling,['#ccd0c7','#d1d4cc','#c6cec7'][(j*7+i*3)%3],2,{cpuLayer:-.54});
       }
-      for(const x of [c-2.12,c+2.05])for(const z of [9.14,12.40]){
+      for(const x of [c-2.12,c+2.05])for(const z of [canopy.minZ+.54,canopy.maxZ-.75]){
         plate(g,x-.188,z-.15,x+.188,z+.15,ceiling-.009,'#becac5',3,{cpuLayer:-.52});
         plate(g,x-.147,z-.112,x+.147,z+.112,ceiling-.018,'#fbf6e8',5,{cpuLayer:-.51});
       }
@@ -1702,11 +1699,11 @@
       walkRegions,canWalk,navPoints,exitStops,home,publicViews,
       // Used only as a simulated wayfinding cue; actual geometry stays untouched.
       exit1Inward:{mouthZ:near+2.6,turn:{x:exit1X,z:boundaryZ},clearZ:near+4.2},
-      b1MapLandmarks:{lift:westBlock.lift,lotus:{x:0,z:cz},gates:{x:-paidEdgeX,z:cz},b2Stairs:{x:b2Entry.x,z:stairPit.maxZ+.6}},
-      paidInterior,b1RouteAnchors,
+      b1MapLandmarks:{lift:westBlock.lift,lotus:layout.lotus,gates:layout.gate1,b2Stairs:{x:b2Entry.x,z:stairPit.maxZ+.6}},
+      layout,paidInterior,b1RouteAnchors,
       fare:{publicGate,paidGate,firstPaid,lotusStop,lookBack,b2Entry,b2Portal,b2Sight,westEntry,westLook,westSight,ev2Entry,exitYaw:Math.PI},
       branchAt:p=>mouths.find(m=>m.end?(q=>near-q.z>-exit1Apron&&q.x>=m.end.minX-.2&&q.x<=m.end.minX+exit1Span)(stairLocal(p)):m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,
-      gateObservationArea:{minX:left,maxX:-paidEdgeX+3.01,minZ:cz+gateX-3.5,maxZ:cz+gateX+4.25},
+      gateObservationArea:{minX:left,maxX:-paidEdgeX+3.01,minZ:gateZ-3.5,maxZ:gateZ+4.25},
       camera:home,
       // Reference poses do not move the walker, and are not recorded as directions.
       b1OverviewPose:{x:-8.24,y:1.64,z:5.32,yaw:1.14,pitch:.15,fov:1.07,horizontalFov:1.49,centerY:.49},

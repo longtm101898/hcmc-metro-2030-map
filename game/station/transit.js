@@ -11,8 +11,8 @@
 
   // One shared scenery-only Line 1 island visible through the two B1
   // openings, separate from the playable B2 space.
-  window.MetroStationB2Slice = (g,{x:ox,y:oy,z:oz,decks,liftBayColumnZ})=>{
-    const left=ISLAND_LEFT,right=ISLAND_RIGHT,z0=-4.7,z1=33.8,tile=.98;
+  window.MetroStationB2Slice = (g,{x:ox,y:oy,z:oz,minZ,maxZ,decks,liftBayColumnZ})=>{
+    const left=ISLAND_LEFT,right=ISLAND_RIGHT,z0=minZ-oz,z1=maxZ-oz,tile=.98;
     const mark=(material,part)=>Object.assign(g.out.faces.at(-1),{mat:material,b2SlicePart:part});
     const floor=(a,b,c,d,y,color,material,part)=>{
       g.xz(ox+a,oz+b,ox+c,oz+d,oy+y,color);mark(material,part);

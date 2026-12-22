@@ -18,34 +18,48 @@
       const walk=zone.walkRegions;
       if(!walk?.length||!zone.b1MapLandmarks||!zone.exitStops)return;
       const ends=walk.flatMap(r=>r.corners||[{x:r.minX,z:r.minZ},{x:r.maxX,z:r.maxZ}]);
-      const x0=Math.min(...ends.map(p=>p.x)),x1=Math.max(...ends.map(p=>p.x));
-      const z0=Math.min(...ends.map(p=>p.z)),z1=Math.max(...ends.map(p=>p.z));
-      const scale=Math.min(312/(x1-x0),156/(z1-z0));
-      project=({x,z})=>[180+(x-(x0+x1)*.5)*scale,99-(z-(z0+z1)*.5)*scale];
-      const rect=(r,cls)=>{
-        if(r.corners)return shape('polygon',{points:r.corners.map(c=>project(c).map(v=>v.toFixed(2)).join(',')).join(' '),class:cls});
-        const [x,y]=project({x:r.minX,z:r.maxZ});
-        return shape('rect',{x,y,width:(r.maxX-r.minX)*scale,height:(r.maxZ-r.minZ)*scale,class:cls});
+      const layout=zone.layout;
+      if(!layout)return;
+      const plan=ends.map(layout.toPlan);
+      const u0=Math.min(...plan.map(p=>p.u)),u1=Math.max(...plan.map(p=>p.u));
+      const v0=Math.min(...plan.map(p=>p.v)),v1=Math.max(...plan.map(p=>p.v));
+      const scale=Math.min(310/(u1-u0),145/(v1-v0));
+      project=p=>{
+        const {u,v}=layout.toPlan(p);
+        return [180+(u-(u0+u1)*.5)*scale,99+(v-(v0+v1)*.5)*scale];
       };
+      const rect=(r,cls,extra={})=>{
+        if(r.corners)return shape('polygon',{points:r.corners.map(c=>project(c).map(v=>v.toFixed(2)).join(',')).join(' '),class:cls,...extra});
+        const [x,y]=project({x:r.minX,z:r.minZ}),[xx,yy]=project({x:r.maxX,z:r.maxZ});
+        return shape('rect',{x,y,width:xx-x,height:yy-y,class:cls,...extra});
+      };
+      const midpoint=r=>({x:(r.minX+r.maxX)*.5,z:(r.minZ+r.maxZ)*.5});
       const layers=document.createDocumentFragment();
       // Edge strokes underneath the full union, so branch mouths have no
       // visually sealed wall. The route is the real guide path, not a map line.
       for(const r of walk)layers.append(rect(r,'b1-map-edge'));
       for(const r of walk)layers.append(rect(r,'b1-map-floor'));
       if(zone.paidInterior)layers.append(rect(zone.paidInterior,'b1-map-paid'));
+      for(const key of ['clearHall','west','east','lift']){
+        layers.append(rect(layout[key],'b1-map-area '+key,{'data-b1-map-area':key}));
+      }
+      const [lx,ly]=project(layout.lotus);
+      layers.append(shape('circle',{cx:lx,cy:ly,r:layout.lotus.radius*scale,class:'b1-map-toplight'}));
       route=shape('polyline',{class:'b1-map-path',fill:'none'});
       layers.append(route);
       const landmarks=[
-        [zone.b1MapLandmarks.lotus,'Giếng trời',0,15],
-        [zone.b1MapLandmarks.gates,'Cổng vé 1',38,-7],
-        ...(zone.b1MapLandmarks.lift?[[zone.b1MapLandmarks.lift,'Thang máy',40,4]]:[]),
-        ...(zone.b1MapLandmarks.b2Stairs?[[zone.b1MapLandmarks.b2Stairs,'Xuống B2',44,6]]:[]),
+        [layout.lotus,'Giếng trời',0,30,'lotus'],
+        [layout.gate1,'Cổng vé 1',0,-24,'gate1'],
+        [midpoint(layout.west),'Ô ngắn',-5,16,'west'],
+        [midpoint(layout.east),'Ô dài',0,31,'east'],
+        [midpoint(layout.lift),'EV2',0,-9,'ev2'],
+        ...(zone.b1MapLandmarks.lift?[[zone.b1MapLandmarks.lift,'Thang máy',0,17,'ev1']]:[]),
       ];
-      for(const [p,label,dx,dy] of landmarks){
+      for(const [p,label,dx,dy,key] of landmarks){
         const [x,y]=project(p);
-        layers.append(shape('circle',{cx:x,cy:y,r:3,class:'b1-map-landmark'}));
-        const text=shape('text',{x:x+dx,y:y+dy,class:'b1-map-label','text-anchor':'middle'});
-        text.textContent=label;layers.append(text);
+        layers.append(shape('circle',{cx:x,cy:y,r:2.7,class:'b1-map-landmark','data-b1-map-point':key}));
+        const node=shape('text',{x:x+dx,y:y+dy,class:'b1-map-label','text-anchor':'middle','data-b1-map-landmark':key});
+        node.textContent=label;layers.append(node);
       }
       const exitRadius=7.8, minGap=exitRadius*2+3.4;
       const exits=Object.entries(zone.exitStops).map(([key,p])=>{
@@ -74,15 +88,11 @@
         const text=shape('text',{x:e.bx.toFixed(2),y:e.by.toFixed(2),class:'b1-map-number','text-anchor':'middle','dominant-baseline':'central'});
         text.textContent=e.key;layers.append(text);
       }
-      // The side cue drops below any exit badge that reaches into its line.
-      const crowding=exits.filter(e=>e.bx-exitRadius<126);
-      const cueY=[54,68,82,40,26].find(y=>crowding.every(e=>Math.abs(e.by-(y-4))>exitRadius+9))??54;
       for(const [label,x,y,anchor] of [
-        ['↑ Hướng Hàm Nghi (Đông)',180,12,'middle'],
-        ['↓ Công viên 23/9 (Tây)',180,196,'middle'],
-        ['← Chợ Bến Thành',8,cueY,'start'],
+        ['← Phía Cổng 1',10,194,'start'],
+        ['Phía Cổng 2 →',350,194,'end'],
       ]){
-        const cue=shape('text',{x,y,class:'b1-map-label','text-anchor':anchor,opacity:'.72'});
+        const cue=shape('text',{x,y,class:'b1-map-label','text-anchor':anchor,opacity:'.82'});
         cue.textContent=label;layers.append(cue);
       }
       destination=shape('circle',{r:10.5,class:'b1-map-destination',fill:'none'});
@@ -99,7 +109,7 @@
       if(source!==zone)build(zone);
       if(!project||!position)return;
       const [x,y]=project(pose);
-      position.setAttribute('transform',`translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${(pose.yaw*180/Math.PI).toFixed(1)})`);
+      position.setAttribute('transform',`translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${((pose.yaw*180/Math.PI+90)%360).toFixed(1)})`);
       details.dataset.position=inspecting?'paused':'live';
       if(routePath!==currentPath){
         currentPath=routePath;
