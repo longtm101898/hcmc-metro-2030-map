@@ -192,7 +192,7 @@
   const enabled = {G:true,B1:true,B2:true,reserve:true};
   const layerText = {G:'G, mặt đất',B1:'B1, sảnh',B2:'B2, ke đảo',reserve:'B3 đến B4, lớp minh họa'};
   const visibleLayer = l => l==='atrium'||l==='liftTop' ? enabled.B1&&enabled.B2 : l==='daylight' ? enabled.G&&enabled.B1 : enabled[l];
-  const opts = {axis:'length',yaw:.49,open:30};
+  const opts = {axis:'length',yaw:.49,open:42};
   const compactMedia=window.matchMedia?.('(max-width:680px)');
   const axisButtons = [...panel.querySelectorAll('[data-cut-direction]')];
   const layers = [...panel.querySelectorAll('[data-cut-layer]')];
@@ -334,7 +334,7 @@
   }));
   depth.addEventListener('input',updateDepth);
   el('cutaway-reset').addEventListener('click',()=>{
-    depth.value=30;updateDepth();direction('length',false);
+    depth.value=42;updateDepth();direction('length',false);
     for(const box of layers){box.checked=true;enabled[box.dataset.cutLayer]=true;}
     status.textContent='Đã đặt lại mặt cắt dọc và hiển thị tất cả các tầng.';
   });

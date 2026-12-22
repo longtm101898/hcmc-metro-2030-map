@@ -11,7 +11,7 @@
   const east=box(-10.48,-2.53,eastEnd-long,eastEnd);
   const west=box(east.minX,east.maxX,east.minZ-hallSpan-short,east.minZ-hallSpan);
   const clearHall=box(paid.minX,paid.maxX,west.maxZ,east.minZ);
-  const lotus=Object.freeze({x:0,z:(clearHall.minZ+clearHall.maxZ)*.5,radius:7.08});
+  const lotus=Object.freeze({x:-2.0,z:(clearHall.minZ+clearHall.maxZ)*.5,radius:7.55});
   const liftX=(east.minX+east.maxX)*.5;
   const lift=box(liftX-1.08,liftX+1.08,east.minZ-.83,east.minZ+.72);
   const liftApron=box(east.minX,east.maxX,lift.minZ-2.33,east.minZ);
@@ -26,7 +26,7 @@
   const feet=Object.freeze({west:flights.west.foot,east:flights.east.foot});
   window.MetroStationB1Layout=Object.freeze({
     hall,paid,clearHall,lotus,west,east,lift,liftApron,flights,feet,platformY:-4.67,
-    gate1:Object.freeze({x:paid.minX,z:10.2}),
+    gate1:Object.freeze({x:paid.minX,z:lotus.z}),
     gate2:Object.freeze({x:0,z:paid.maxZ}),
     // The plan and section read the same opening order left to right.
     toPlan:({x,z})=>({u:z,v:x}),

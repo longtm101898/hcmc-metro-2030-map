@@ -45,16 +45,38 @@
         floor(a,z,b,Math.min(z+.43,end),.016,i%7===3?TACTILE_LIGHT:TACTILE_STONE,8,'tactile');
       }
     }
+    // Curved glazed shoulder bowing into the void above the PSD fascia (photos 132, 404).
+    const canopyEdge=direction=>direction<0?left+.37:right-.37;
+    const canopyPts=[[.075,4.55],[-.787,4.52],[-.853,3.58],[.097,3.38]];
+    const canopyArc=(edge,dir,t,z,proud=0)=>{
+      const u=1-t, w=[u*u*u,3*u*u*t,3*u*t*t,t*t*t];
+      const o=w[0]*canopyPts[0][0]+w[1]*canopyPts[1][0]+w[2]*canopyPts[2][0]+w[3]*canopyPts[3][0];
+      const h=w[0]*canopyPts[0][1]+w[1]*canopyPts[1][1]+w[2]*canopyPts[2][1]+w[3]*canopyPts[3][1];
+      return [ox+edge+dir*(o-proud),oy+h,oz+z];
+    };
     for(const [edge,direction] of [[left,-1],[right,1]]){
+      const shoulderEdge=canopyEdge(direction);
       for(let z=z0,i=0;z<z1-.02;z+=2.75,i++){
         const end=Math.min(z+2.75,z1),front=edge-direction*.018;
         side(.12,z,2.72,end,edge,PSD_GLASS[i%2],3,'doors');
         side(2.70,z,2.89,end,front,'#d7dbd1',3,'doors');
         side(2.93,z,3.19,end,front,PSD_FASCIA,2,'doors');
-        const glassLip=edge-direction*.42;
-        g.face([[ox+edge,oy+3.21,oz+z],
-          [ox+edge,oy+3.21,oz+end],[ox+glassLip,oy+3.55,oz+end],
-          [ox+glassLip,oy+3.55,oz+z]],'#9badb883');mark(4,'doors');
+        side(3.20,z,4.45,end,shoulderEdge+direction*.28,'#566167',2,'doors');
+        for(let j=0;j<5;j++){
+          const a=j/5,b=(j+1)/5;
+          const glass=j<1?'#abbabdad':j<3?'#6c7f85a3':'#65787da9';
+          g.face([canopyArc(shoulderEdge,direction,a,z),canopyArc(shoulderEdge,direction,a,end),
+            canopyArc(shoulderEdge,direction,b,end),canopyArc(shoulderEdge,direction,b,z)],glass);
+          mark(9,'doors');
+          g.face([canopyArc(shoulderEdge,direction,a,z+.015,.020),canopyArc(shoulderEdge,direction,a,z+.095,.020),
+            canopyArc(shoulderEdge,direction,b,z+.095,.020),canopyArc(shoulderEdge,direction,b,z+.015,.020)],'#d3d9d4');
+          mark(3,'doors');
+        }
+        for(const [j,w,c] of [[.04,.04,'#cad0cd'],[.94,.045,'#aebbbf']]){
+          g.face([canopyArc(shoulderEdge,direction,j,z,.023),canopyArc(shoulderEdge,direction,j,end,.023),
+            canopyArc(shoulderEdge,direction,j+w,end,.023),canopyArc(shoulderEdge,direction,j+w,z,.023)],c);
+          mark(3,'doors');
+        }
         side(1.11,z,1.165,end,front,PSD_FRAME,3,'doors');
         side(2.30,z,2.37,end,front,PSD_FRAME,3,'doors');
         for(const post of [z+.05,(z+end)/2,end-.085])
@@ -80,7 +102,7 @@
       const ring=(i,y)=>[ox+x+r*Math.cos(i*TAU/16),oy+y,oz+z+r*Math.sin(i*TAU/16)];
       const tones=['#dce2df','#c4cbca','#a4abac','#bac6c4'];
       for(let i=0;i<16;i++){
-        g.face([ring(i,.02),ring(i+1,.02),ring(i+1,4.60),ring(i,4.60)],tones[Math.floor(i/4)]);
+        g.face([ring(i,.02),ring(i+1,.02),ring(i+1,4.67),ring(i,4.67)],tones[Math.floor(i/4)]);
         mark(3,'column');
       }
     }
