@@ -13,7 +13,7 @@
   // opening, not a second platform or a separate scene. The B1 caller owns
   // its origin and clipping/paint order. The live platform remains unchanged.
   window.MetroStationB2Slice = (g,{x:ox,y:oy,z:oz})=>{
-    const left=ISLAND_LEFT,right=ISLAND_RIGHT,z0=15.5,z1=33.8,tile=.82;
+    const left=ISLAND_LEFT,right=ISLAND_RIGHT,z0=10.7,z1=33.8,tile=.82;
     const mark=(material,part)=>Object.assign(g.out.faces.at(-1),{mat:material,b2SlicePart:part});
     const floor=(a,b,c,d,y,color,material,part)=>{
       g.xz(ox+a,oz+b,ox+c,oz+d,oy+y,color);mark(material,part);
@@ -23,7 +23,12 @@
     };
     // Continue the visual crop beyond the stair foot, under the slab. A set-
     // back matte end panel keeps the edge of the simplified model invisible.
-    g.xy(ox+left,oy,ox+right,oy+4.27,oz+z0,'#a4adab');mark(2,'backdrop');
+    // Keep the visual termination beyond the lit lower landing. A few
+    // pale joints read as far cladding instead of a dark shaft wall.
+    for(let x=left,i=0;x<right-.015;x+=1.55,i++){
+      g.xy(ox+x,oy,ox+Math.min(x+1.535,right),oy+4.27,oz+z0,i%2?'#c4c9c6':'#bbc2bf');
+      mark(2,'backdrop');
+    }
     floor(left,z0,right,z1,-.013,'#9b9d96',1,'backing');
     for(let z=z0,i=0;z<z1-.02;z+=tile,i++){
       for(let x=left,j=0;x<right-.02;x+=tile,j++){
@@ -45,18 +50,35 @@
       for(let z=z0,i=0;z<z1-.02;z+=2.75,i++){
         const end=Math.min(z+2.75,z1),front=edge-direction*.018;
         side(.12,z,2.72,end,edge,PSD_GLASS[i%2],3,'doors');
-        side(2.89,z,3.20,end,front,i%3===1?PSD_FASCIA:'#e1e1d7',2,'doors');
+        side(2.70,z,2.89,end,front,'#d7dbd1',3,'doors');
+        side(2.93,z,3.19,end,front,PSD_FASCIA,2,'doors');
+        const glassLip=edge-direction*.42;
+        g.face([[ox+edge,oy+3.21,oz+z],
+          [ox+edge,oy+3.21,oz+end],[ox+glassLip,oy+3.55,oz+end],
+          [ox+glassLip,oy+3.55,oz+z]],'#9badb883');mark(4,'doors');
         side(1.11,z,1.165,end,front,PSD_FRAME,3,'doors');
         side(2.30,z,2.37,end,front,PSD_FRAME,3,'doors');
         for(const post of [z+.05,(z+end)/2,end-.085])
           side(.12,post,2.72,post+.035,front,'#aeb6ad',3,'doors');
       }
     }
-    for(const x of [-3.75,3.70]){
-      const z=26,r=.46;
-      const ring=(i,y)=>[ox+x+r*Math.cos(i*TAU/12),oy+y,oz+z+r*Math.sin(i*TAU/12)];
-      const tones=['#dce2df','#c4cbca','#a4abac'];
-      for(let i=0;i<12;i++){
+    // The blue crossbar with small yellow ends is the most distinctive
+    // depth cue in the architect's photograph. It is scenery, not live
+    // directions; the position follows the illustrative stair foot.
+    const beamZ=20.6;
+    for(const x of [-4.25,4.25]){
+      g.box(ox+x-.043,oy,oz+beamZ,.086,2.55,.11,['#274782','#17305a','#365b99']);
+      for(const f of g.out.faces.slice(-6))Object.assign(f,{mat:2,b2SlicePart:'beam'});
+    }
+    for(const [a,b,c] of [[-4.42,-3.27,'#e5c04b'],[-3.27,3.27,PSD_FASCIA],[3.27,4.42,'#e5c04b']]){
+      g.xy(ox+a,oy+2.18,ox+b,oy+2.53,oz+beamZ+.09,c);mark(2,'beam');
+      g.xz(ox+a,oz+beamZ,ox+b,oz+beamZ+.09,oy+2.18,'#324467');mark(2,'beam');
+    }
+    for(const z of [16.4,24.55,31.35])for(const x of [-3.75,3.70]){
+      const r=.43;
+      const ring=(i,y)=>[ox+x+r*Math.cos(i*TAU/16),oy+y,oz+z+r*Math.sin(i*TAU/16)];
+      const tones=['#dce2df','#c4cbca','#a4abac','#bac6c4'];
+      for(let i=0;i<16;i++){
         g.face([ring(i,.02),ring(i+1,.02),ring(i+1,4.60),ring(i,4.60)],tones[Math.floor(i/4)]);
         mark(3,'column');
       }

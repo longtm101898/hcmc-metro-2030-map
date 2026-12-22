@@ -47,6 +47,15 @@ async function checkVistaMesh(page) {
     return {
       aperture: room.b2Aperture || [],
       eastEntry: concourse.fare.b2Entry,
+      lotus: concourse.b1MapLandmarks.lotus,
+      floatingAccents: room.faces.filter(face => ['#4f5651','#e9dcba','#fff6df'].includes(face.fill) &&
+        face.p.every(p=>p[1]>=0&&p[1]<.03) &&
+        room.b2Aperture &&
+        [0,2].every(axis=>{
+          const axisExtent=room.b2Aperture.map(p=>p[axis]);
+          return Math.max(...face.p.map(p=>p[axis]))>Math.min(...axisExtent)+.0001 &&
+            Math.min(...face.p.map(p=>p[axis]))<Math.max(...axisExtent)-.0001;
+        })).length,
       sliceMinY: Math.min(...components.flatMap(face => face.p.map(point => point[1]))),
       sliceMaxY: Math.max(...components.flatMap(face => face.p.map(point => point[1]))),
       parts: [...new Set(components.map(face => face.b2SlicePart))],
@@ -59,10 +68,14 @@ async function checkVistaMesh(page) {
   assert(mesh.aperture.every(point =>
     Math.abs(point[0] - mesh.eastEntry.x) < 5 &&
     point[2] < mesh.eastEntry.z &&
-    point[2] > mesh.eastEntry.z - 10
+    point[2] > mesh.eastEntry.z - 12
   ), 'only the east stair opening has a platform vista; the west cut stays scenery-only');
+  const xs=mesh.aperture.map(p=>p[0]), zs=mesh.aperture.map(p=>p[2]);
+  assert(Math.max(...xs)-Math.min(...xs)>7, 'the aperture includes broad fixed stairs, both escalators and the glazed side gaps');
+  assert(mesh.lotus.x>Math.max(...xs)&&mesh.lotus.z<Math.min(...zs), 'the lotus floor stays separate from the void');
+  assert.equal(mesh.floatingAccents,0,'floor accents must stop at the new slab edge');
   assert(mesh.sliceMinY < -2 && mesh.sliceMaxY <= 0, 'the B2 scenery stays below the B1 surface');
-  for(const part of ['deck','doors','tactile']) assert(mesh.parts.includes(part));
+  for(const part of ['deck','doors','tactile','beam']) assert(mesh.parts.includes(part));
   assert.equal(mesh.sameScene, false, 'the playable B2 scene stays separate');
   assert.equal(mesh.islandHasClipping, false, 'the B1 aperture is not applied to live B2');
 }
@@ -87,7 +100,7 @@ async function faceOpeningFromSide(page) {
   await canvas.focus();
   // Move east before coming back alongside the length of the opening. All
   // motion is real keyboard/drag input from the existing guided stop.
-  for(let i=0;i<7;i++) await page.keyboard.press('a');
+  for(let i=0;i<8;i++) await page.keyboard.press('a');
   for(let i=0;i<8;i++) await page.keyboard.press('w');
   const rect = await canvas.boundingBox();
   const x = rect.x + rect.width * .73;
@@ -151,20 +164,41 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   await lookDown(page);
   await atB1(app);
   assert.equal(await pose(page), atLotus);
-  const descend = page.locator('.wf-stair-action');
+  const descend = page.locator('.wf-stair-action'), look = page.locator('#b1-look-down');
   assert.equal(await descend.isVisible(), false);
+  assert.equal(await look.isVisible(), false);
   await grab(page, 'solid-lotus-floor', engine);
 
   await select.selectOption('b2-stairs');
   await go.click();
+  await atB1(app);
+  await grab(page, 'b1-stair-arrival', engine);
+  const arrivalPose=await pose(page), arrivalFrame=await canvasFingerprint(page);
+  const hit=await look.boundingBox();
+  assert(hit?.width>=44 && hit?.height>=44, 'the look button has a 44px target immediately on arrival');
+  await page.locator('#view-canvas').focus();
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'b1-look-down');
+  await page.keyboard.press('Enter');
+  await atB1(app);
+  assert.equal(await pose(page), arrivalPose, 'looking does not move the B1 walker');
+  assert.equal(await look.getAttribute('aria-pressed'), 'true');
+  assert.notEqual(await canvasFingerprint(page), arrivalFrame);
+  await grab(page, 'b1-look-in-place', engine);
+  await page.keyboard.press('Enter');
+  assert.equal(await look.getAttribute('aria-pressed'), 'false');
+  assert.equal(await canvasFingerprint(page), arrivalFrame, 'looking again restores exact original orientation');
   await lookDown(page);
   const before = await pose(page);
   const forward = page.locator('#walk-forward');
   for(let i=0;i<8;i++) await forward.click();
-  const rail = await pose(page);
-  assert.notEqual(rail, before, 'the walker moves from the guided stop to the stair lip');
+  const reached = await pose(page);
+  assert.notEqual(reached, before, 'the walker moves from the guided stop to the stair lip');
   for(let i=0;i<3;i++) await forward.click();
-  assert.equal(await pose(page), rail, 'the existing stairwell boundary stops ordinary walking');
+  const rail = await pose(page);
+  const mapY = transform => Number(transform.match(/translate\([^, ]+[, ]+([^ )]+)/)?.[1]);
+  assert(Number.isFinite(mapY(rail))&&Math.abs(mapY(rail)-mapY(reached))<.01,
+    'the guarded lip prevents forward progress even if the walker slides sideways');
   await atB1(app);
   assert.equal(await descend.isVisible(), true);
   await grab(page, 'b1-stair-lip', engine);

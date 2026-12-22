@@ -9,7 +9,7 @@
   const status = $('guide-status');
   const b1GalleryNote = $('b1-gallery-note');
   const b1PublicView = $('b1-public-view'), b1PublicViewNote = $('b1-public-view-note'),
-    b1ViewReturn = $('b1-view-return');
+    b1ViewReturn = $('b1-view-return'), b1LookDown = $('b1-look-down');
   const publicViewCopy = new Map([
     ['west',{title:'Sảnh ngoài · Cổng soát vé 1',note:'Cổng 1 ở cạnh bắc khu soát vé.'}],
     ['east',{title:'Sảnh ngoài · Cổng soát vé 2',note:'Sảnh đợi và máy bán vé. Chỉ quan sát, không qua cổng 2.'}],
@@ -23,7 +23,7 @@
   const liftNote=$('b1-lift-note'),b1Inward=$('b1-route-inward'),
     b1ExitWalks=$('b1-map-routes'),b1MapFareNote=$('b1-map-fare-note'),exitWalkTo=$('exit-walk-to'),
     b1InwardCue=$('b1-inward-cue');
-  let inwardExit1=false;
+  let inwardExit1=false, b1PriorGaze=null;
   const b1FareTransition=$('b1-fare-transition'),textFareOut=$('b1-text-fare-out');
   let transitResume=null,b1Fare='public',b2Source='separate';
   const b1Names={home:'sảnh ngoài',lotus:'giếng trời hoa sen',gates:'cổng soát vé 1','gate-out':'mặt trong cổng soát vé 1','paid-view':'góc nhìn từ giếng trời','b2-stairs':'lối xuống ke B2',
@@ -108,10 +108,19 @@
     return Boolean(has3d && inB1() && b1Fare==='paid' && !b1OverviewOpen && !animation?.blocking && p &&
       pose.x>=p.minX && pose.x<=p.maxX && pose.z>=p.minZ && pose.z<=p.maxZ);
   }
+  function b1GazeIsActive(){
+    const next=b1PriorGaze?.look;
+    return Boolean(next&&['x','z','yaw','pitch'].every(key=>next[key]===pose[key]));
+  }
   function paintLocalAffordance(){
     const stairs=String(atStairHead()), gates=String(atModeledGates()), b2Portal=String(atB2Portal());
     if(app.dataset.atGates!==gates)app.dataset.atGates=gates;
     if(app.dataset.atB2Portal!==b2Portal)app.dataset.atB2Portal=b2Portal;
+    if(b1LookDown){
+      b1LookDown.hidden=b2Portal!=='true'||!activeZone().fare?.b2Sight;
+      const pressed=String(!b1LookDown.hidden&&b1GazeIsActive());
+      if(b1LookDown.getAttribute('aria-pressed')!==pressed)b1LookDown.setAttribute('aria-pressed',pressed);
+    }
     if(app.dataset.atStairs!==stairs){
       app.dataset.atStairs=stairs;
       if(activeZone().id==='approach'&&st===0&&!bearingText)
@@ -984,8 +993,27 @@
     if([' ','Enter','F4'].includes(event.key)||(event.altKey&&/^Arrow(Up|Down)$/.test(event.key)))viewPickerListOpen=!viewPickerListOpen;
   });
   b1ViewReturn?.addEventListener('click',returnB1View);
+  b1LookDown?.addEventListener('click',()=>{
+    const target=activeZone().fare?.b2Sight;
+    if(!target||!atB2Portal())return;
+    stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;
+    if(b1GazeIsActive()){
+      pose={...pose,yaw:b1PriorGaze.yaw,pitch:b1PriorGaze.pitch};
+      b1PriorGaze=null;render();
+      announce('Đã trở về hướng nhìn trước đó ở B1.');
+      return;
+    }
+    const dx=target.x-pose.x,dz=target.z-pose.z;
+    // Aim at the B2 island from the actual position; never change floors,
+    // advance the route, open the separate gallery, or move the walker.
+    const look={x:pose.x,z:pose.z,yaw:Math.atan2(dx,dz),
+      pitch:clamp(Math.atan2(target.y-pose.y,Math.hypot(dx,dz)),-.62,.83)};
+    b1PriorGaze={yaw:pose.yaw,pitch:pose.pitch,look};
+    pose={...pose,...look};render();
+    announce('Đang nhìn xuống ke B2 từ đầu thang. Bạn vẫn đứng ở B1.');
+  });
   $('reset-button').addEventListener('click', () => {
-    transitResume=null;animation = null; keys.clear();endCanvasCapture();
+    transitResume=null;b1PriorGaze=null;animation = null; keys.clear();endCanvasCapture();
     openZone(0);
   });
   motion.addEventListener('click', () => {
