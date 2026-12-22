@@ -13,7 +13,9 @@
   const clearHall=box(paid.minX,paid.maxX,west.maxZ,east.minZ);
   const lotus=Object.freeze({x:-2.0,z:(clearHall.minZ+clearHall.maxZ)*.5,radius:7.55});
   const liftX=(east.minX+east.maxX)*.5;
-  const lift=box(liftX-1.08,liftX+1.08,east.minZ-.83,east.minZ+.72);
+  // On the B1F zoning plan and Nikken #05/#132, the glazed EV2 shaft projects
+  // into the west end of the long opening with only its west door frame flush on B1.
+  const lift=box(liftX-1.08,liftX+1.08,east.minZ-.22,east.minZ+1.14);
   const liftApron=box(east.minX,east.maxX,lift.minZ-2.33,east.minZ);
   const flight=(pit,direction,run,landing)=>{
     // Local positive Z runs down each flight. The short head opens onto
@@ -22,7 +24,7 @@
     const foot=head+direction*(lead+risers*run+landing);
     return Object.freeze({direction,head,foot,run,landing,risers,lead});
   };
-  const flights=Object.freeze({west:flight(west,-1,.245,.90),east:flight(east,-1,.204,.68)});
+  const flights=Object.freeze({west:flight(west,-1,.206,.58),east:flight(east,-1,.192,.52)});
   const feet=Object.freeze({west:flights.west.foot,east:flights.east.foot});
   window.MetroStationB1Layout=Object.freeze({
     hall,paid,clearHall,lotus,west,east,lift,liftApron,flights,feet,platformY:-4.67,

@@ -102,11 +102,19 @@
         g.xy(ox+a,oy+2.10,ox+b,oy+2.62,oz+beamZ+.09,c);mark(2,'beam');
         g.xz(ox+a,oz+beamZ,ox+b,oz+beamZ+.09,oy+2.10,'#324467');mark(2,'beam');
       }
-      // Readable platform legend on the blue crossbar as seen down the stairs (photos 388, 404).
+      // Readable platform legend on the blue crossbar as seen down the stairs (Nikken #06 / photo 388).
       g.sign(ox,oy+2.36,oz+beamZ+.115,'← 2   đi Bến Xe Suối Tiên   1 →',.26,{
         bg:PSD_FASCIA,color:'#f2f5f2',secondary:'for Suoi Tien Terminal',
         width:6.3,height:.50,yaw:Math.PI,frontOnly:true,minPx:2,maxPx:22,layer:-3.9,b2Vista:true
       });
+      if(deck>eastMinZ-.5){
+        for(const tx of [-3.84,3.84]){
+          g.sign(ox+tx,oy+2.36,oz+beamZ+.115,'↑ Thang máy',.13,{
+            bg:'#e5c04b',color:'#1c2224',secondary:'Elevator',
+            width:1.10,height:.50,yaw:Math.PI,frontOnly:true,minPx:2,maxPx:14,layer:-3.9,b2Vista:true
+          });
+        }
+      }
     }
     for(const z of [.4,9.0,16.4,liftBayColumnZ-oz,31.35])for(const x of [-3.75,3.70]){
       const r=.43;

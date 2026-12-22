@@ -162,11 +162,11 @@
         '#597d7d',{stroke:'#2f5659'});
     }
   }
-  // The shaft meets the central-facing rim of the longer opening; its B1
-  // threshold is on the solid hall, not suspended between the two voids.
+  // The shaft projects into the central-facing rim of the longer opening and
+  // rises from the B2 platform to the B1 ceiling (B1F plan; Nikken #06 / photo 132).
   {
     const ex0=lift.x-lift.rx, ex1=lift.x+lift.rx, ez0=lift.z-lift.rz, ez1=lift.z+lift.rz;
-    const eTop=B1+8.4, eBot=B2+.15;
+    const eTop=-2.55, eBot=B2+.15;
     for(const [a,b] of [[[ex0,ez0],[ex1,ez0]],[[ex1,ez0],[ex1,ez1]],[[ex1,ez1],[ex0,ez1]],[[ex0,ez1],[ex0,ez0]]])
       face('atrium',[[a[0],eBot,a[1]],[b[0],eBot,b[1]],[b[0],eTop,b[1]],[a[0],eTop,a[1]]],'#a9d8de',{opacity:.62,stroke:'#5b8c94'});
     face('liftTop',[[ex0,B1,ez0],[ex0,B1,ez1],[ex0,eTop,ez1],[ex0,eTop,ez0]],'#a8c9ca',{opacity:.88,stroke:'#355d63'});
@@ -274,7 +274,7 @@
       const guides=[
         {key:'west',name:'Ô ngắn',x:217,p:[west.x,B1+.10,west.z],visible:enabled.B1&&enabled.B2},
         {key:'lotus',name:'Giếng trời',x:350,p:[lotus.x,4.32,lotus.z],visible:enabled.G},
-        {key:'ev2',name:'EV2',x:478,p:[lift.x,B1+8.4,lift.z],visible:enabled.B1&&enabled.B2},
+        {key:'ev2',name:'EV2',x:478,p:[lift.x,-2.55,lift.z],visible:enabled.B1&&enabled.B2},
         {key:'east',name:'Ô dài',x:608,p:[east.x,B1+.10,east.z],visible:enabled.B1&&enabled.B2},
       ];
       for(const {key,name,x,p,visible} of guides){
