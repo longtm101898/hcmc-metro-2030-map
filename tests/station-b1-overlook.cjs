@@ -185,11 +185,15 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   await grab(page, 'west-stair-arrival', engine);
   await look.click();
   assert.equal(await look.getAttribute('aria-pressed'), 'true');
-  assert.equal(await pose(page), westPose);
+  const westAimedPose=await pose(page);
+  assert.equal(westAimedPose.split(' rotate(')[0],westPose.split(' rotate(')[0],
+    'aiming the west gaze never changes the walker position');
+  assert.notEqual(westAimedPose,westPose,'the west gaze may turn toward the opening');
   assert.notEqual(await canvasFingerprint(page), westFrame);
   assert.equal(await descend.isVisible(), false);
   await grab(page, 'west-look-in-place', engine);
   await look.click();
+  assert.equal(await pose(page),westPose,'the west gaze restores its prior heading');
   assert.equal(await canvasFingerprint(page), westFrame, 'the west gaze is also reversible');
   const step=page.locator('#walk-forward');
   for(let i=0;i<10;i++) await step.click();
