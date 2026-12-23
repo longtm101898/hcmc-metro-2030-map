@@ -45,6 +45,8 @@ async function open(t, mobile = false) {
   await page.goto(url);
   assert.equal(await page.locator('#station-app').getAttribute('data-scene'), '3d');
   await page.locator('#b1-map summary').click();
+  // The <details> toggle that builds the SVG runs after the click.
+  await page.locator('#b1-map-svg .b1-map-position').waitFor({state:'attached'});
   return {page, errors};
 }
 const pose = page => page.locator('.b1-map-position').getAttribute('transform');

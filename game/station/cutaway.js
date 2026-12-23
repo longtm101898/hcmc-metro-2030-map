@@ -13,10 +13,13 @@
   if(!layout)return;
   const diagram = [], solids = [];
   const W = 124, D = 58, lo = -W/2, hi = W/2, far = -D/2, near = D/2;
-  const G = 0, B1 = -19, B2 = -39, B3 = -54, B4 = -69;
+  const G = 0, B1 = -19;
   const {hall}=layout, {u:u0,v:v0}=layout.toPlan({x:hall.minX,z:hall.minZ});
   const {u:u1,v:v1}=layout.toPlan({x:hall.maxX,z:hall.maxZ});
   const planScale=Math.min((W-6)/(u1-u0),(D-6)/(v1-v0));
+  // Use the same scale along the flight and down to the platform.
+  const B2=B1+layout.platformY*planScale, B3=B2-14, B4=B3-14;
+  const slabDepth=.36*planScale;
   const plan=point=>{
     const {u,v}=layout.toPlan(point);
     return {x:(u-(u0+u1)*.5)*planScale,z:(v-(v0+v1)*.5)*planScale};
@@ -29,7 +32,6 @@
   const lotus={...plan(layout.lotus),rx:radius,rz:radius};
   const west=planRect(layout.west), east=planRect(layout.east), lift=planRect(layout.lift);
   const b1Voids=[west,east];
-  const lowerBayX=(lift.x+lift.rx+plan({x:layout.lift.minX,z:layout.feet.east}).x)*.5;
   const floorEdge = '#273d3d', softEdge = '#466760';
   const points = (a,b,c,d,y) => [[a,y,c],[b,y,c],[b,y,d],[a,y,d]];
   function face(layer, polygon, fill, {stroke='none', opacity=1, dashed=false, bias=0}={}) {
@@ -53,8 +55,8 @@
     slab(layer,x-rx,x+rx,far,z-rz,y,t,palette);
     slab(layer,x-rx,x+rx,z+rz,near,y,t,palette);
   }
-  function column(layer,x,z,y0,y1) {
-    const n=8, r=.95;
+  function column(layer,x,z,y0,y1,r=.95) {
+    const n=8;
     for(let i=0;i<n;i++){
       const a=i*Math.PI*2/n, b=(i+1)*Math.PI*2/n;
       const ax=x+r*Math.cos(a), az=z+r*Math.sin(a), bx=x+r*Math.cos(b), bz=z+r*Math.sin(b);
@@ -97,12 +99,12 @@
   // side as a true hole; the opaque slab remains under the lotus.
   let cursor=lo;
   for(const {x,z,rx,rz} of b1Voids){
-    slab('B1',cursor,x-rx,far,near,B1,1.4,b1skin);
-    slab('B1',x-rx,x+rx,far,z-rz,B1,1.4,b1skin);
-    slab('B1',x-rx,x+rx,z+rz,near,B1,1.4,b1skin);
+    slab('B1',cursor,x-rx,far,near,B1,slabDepth,b1skin);
+    slab('B1',x-rx,x+rx,far,z-rz,B1,slabDepth,b1skin);
+    slab('B1',x-rx,x+rx,z+rz,near,B1,slabDepth,b1skin);
     cursor=x+rx;
   }
-  slab('B1',cursor,hi,far,near,B1,1.4,b1skin);
+  slab('B1',cursor,hi,far,near,B1,slabDepth,b1skin);
   // Straight B1 guards, not fare rails nor the curved lower canopy.
   for(const {x,z,rx,rz} of b1Voids)for(const line of [z-rz,z+rz]){
     face('B1',[[x-rx,B1,line],[x+rx,B1,line],[x+rx,B1+2.5,line],[x-rx,B1+2.5,line]],
@@ -113,7 +115,7 @@
   for(const x of [lo+8,west.x-west.rx-2,west.x+west.rx+2.1,east.x+east.rx+2.2,hi-7]){
     for(const z of [west.z-west.rz-1.75,west.z+west.rz+1.75]){
       // Keep columns outside both the two slots and the actual light well.
-      if(Math.hypot(x-lotus.x,z-lotus.z)>radius+1.05)column('B1',x,z,B1,-2.55);
+      if(Math.hypot(x-lotus.x,z-lotus.z)>radius+1.05)column('B1',x,z,B1,-1.15);
     }
   }
   // One B2 island under both openings. The side walls, rails and aisle
@@ -127,10 +129,16 @@
   }
   for(const z of [deckBack-5,deckBack-3,deckFront+3,deckFront+5])
     slab('B2',lo+2,hi-2,z,z+.28,B2-.7,.18,['#304e56','#27383b','#405d62','#283d43']);
-  for(const x of [lo+13,west.x-west.rx-1.8,lowerBayX,east.x+east.rx+2.3,hi-8]){
+  for(const x of [lo+13,west.x-west.rx-1.8,east.x+east.rx+2.3,hi-8]){
     for(const z of [deckBack+1.65,deckFront-1.65]){
-      column('B2',x,z,B2,B1-1.6);
+      column('B2',x,z,B2,B1-slabDepth);
     }
+  }
+  const {rows,offset,radius:postRadius}=layout.columns;
+  for(const row of rows)for(const side of [-1,1]){
+    const x=plan({x:0,z:row}).x,z=lift.z+side*offset*planScale;
+    column('atrium',x,z,B2,B1,postRadius*planScale);
+    column('B1',x,z,B1,-1.15,postRadius*planScale);
   }
   for(const z of [deckBack,deckFront]){
     const head = B2+4.6;
@@ -148,17 +156,18 @@
     const head=plan({x:pit.minX,z:flight.head+flight.direction*flight.lead}).x;
     const foot=plan({x:pit.minX,z:flight.foot}).x;
     const across=u=>plan({x:flight.direction>0?pit.minX+u:pit.maxX-u,z:flight.head}).z;
-    const fixed=[across(1.18),across(4.44)].sort((a,b)=>a-b), n=12;
+    const fixed=[across(1.18),across(4.44)].sort((a,b)=>a-b), n=flight.risers;
+    const step=i=>head+flight.direction*planScale*(i*flight.run+(i>flight.landingIndex?flight.landing:0));
     for(let i=0;i<n;i++){
-      const a=head+(foot-head)*i/n,b=head+(foot-head)*(i+1)/n,y=B1-(i+1)*(B1-B2)/n;
-      slab('atrium',Math.min(a,b),Math.max(a,b),...fixed,y,1.28,['#d8c79e','#9a8b6f','#bcaf8a','#998b6d']);
+      const a=step(i),b=step(i+1),y=B1-(i+1)*(B1-B2)/n;
+      slab('atrium',Math.min(a,b),Math.max(a,b),...fixed,y,.32,['#d8c79e','#9a8b6f','#bcaf8a','#998b6d']);
     }
     for(const z of fixed)
       face('atrium',[[head,B1,z],[foot,B2,z],[foot,B2+1.64,z],[head,B1+1.64,z]],
         '#7e9599',{stroke:'#4f686d',opacity:.76});
     for(const [a,b] of [[4.58,5.84],[6.02,7.31]]){
       const [za,zb]=[across(a),across(b)].sort((a,b)=>a-b);
-      face('atrium',[[head,B1-.18,za],[foot,B2+.14,za],[foot,B2+.14,zb],[head,B1-.18,zb]],
+      face('atrium',[[head,B1,za],[foot,B2,za],[foot,B2,zb],[head,B1,zb]],
         '#597d7d',{stroke:'#2f5659'});
     }
   }
@@ -166,10 +175,10 @@
   // rises from the B2 platform to the B1 ceiling (B1F plan; Nikken #06 / photo 132).
   {
     const ex0=lift.x-lift.rx, ex1=lift.x+lift.rx, ez0=lift.z-lift.rz, ez1=lift.z+lift.rz;
-    const eTop=-2.55, eBot=B2+.15;
+    const eTop=-1.15, eBot=B2;
     for(const [a,b] of [[[ex0,ez0],[ex1,ez0]],[[ex1,ez0],[ex1,ez1]],[[ex1,ez1],[ex0,ez1]],[[ex0,ez1],[ex0,ez0]]])
-      face('atrium',[[a[0],eBot,a[1]],[b[0],eBot,b[1]],[b[0],eTop,b[1]],[a[0],eTop,a[1]]],'#a9d8de',{opacity:.62,stroke:'#5b8c94'});
-    face('liftTop',[[ex0,B1,ez0],[ex0,B1,ez1],[ex0,eTop,ez1],[ex0,eTop,ez0]],'#a8c9ca',{opacity:.88,stroke:'#355d63'});
+      for(const [band,y0,y1] of [['atrium',eBot,B1],['liftTop',B1,eTop]])
+        face(band,[[a[0],y0,a[1]],[b[0],y0,b[1]],[b[0],y1,b[1]],[a[0],y1,a[1]]],'#a9d8de',{opacity:.62,stroke:'#5b8c94'});
     face('atrium',points(ex0,ex1,ez0,ez1,eTop),'#9eb8b4',{stroke:'#5b8c94',opacity:.78});
   }
   for(const top of [B3,B4]){
@@ -179,7 +188,7 @@
     face('reserve',[[hi,bot,far],[hi,bot,near],[hi,top,near],[hi,top,far]],'#445e5b',attrs);
   }
   // Context envelope, not a drawing of the actual perimeter or foundations.
-  for (const [layer,top,bot] of [['B1',G-1.5,B1-1.55],['B2',B1-1.55,B2-2.52],['reserve',B2-2.52,B4-2]]) {
+  for (const [layer,top,bot] of [['B1',G-1.5,B1-slabDepth],['B2',B1-slabDepth,B2-2.52],['reserve',B2-2.52,B4-2]]) {
     const wall={opacity:.33,stroke:softEdge,dashed:layer==='reserve',bias:-.08};
     face(layer,[[lo,bot,far],[hi,bot,far],[hi,top,far],[lo,top,far]],'#52726c',wall);
     face(layer,[[lo,bot,far],[lo,bot,near],[lo,top,near],[lo,top,far]],'#52726c',wall);
@@ -188,7 +197,7 @@
   // Looking down means a solid upper floor always occludes lower geometry
   // along the same ray. Depth sort only within each group, otherwise the
   // average depth of a long slab lets far column tops poke through it.
-  const paintBand={reserve:0,B2:1,atrium:2,B1:3,liftTop:3.5,daylight:4,G:5};
+  const paintBand={reserve:0,B2:1,atrium:2,B1:3,daylight:4,liftTop:4.5,G:5};
   const enabled = {G:true,B1:true,B2:true,reserve:true};
   const layerText = {G:'G, mặt đất',B1:'B1, sảnh',B2:'B2, ke đảo',reserve:'B3 đến B4, lớp minh họa'};
   const visibleLayer = l => l==='atrium'||l==='liftTop' ? enabled.B1&&enabled.B2 : l==='daylight' ? enabled.G&&enabled.B1 : enabled[l];
@@ -221,7 +230,9 @@
   function draw(){
     queued=false;
     if (panel.hidden) return;
-    const sy=Math.sin(opts.yaw),cy=Math.cos(opts.yaw),sp=.42,cp=Math.sqrt(1-sp*sp);
+    // Lower the camera as the long face turns edge-on. Keep the shaft
+    // visible below the front edge of the street at the default depth.
+    const sy=Math.sin(opts.yaw),cy=Math.cos(opts.yaw),sp=Math.min(.235,cy*.88),cp=Math.sqrt(1-sp*sp);
     const project=p=>projectAt(p,sy,cy,sp,cp);
     const axis=opts.axis==='length'?2:0;
     const edge=axis===2?near-D*opts.open/100:hi-W*opts.open/100;
@@ -247,21 +258,25 @@
       drawn.push({f:{fill,stroke:'#254344',opacity:1},poly,band:paintBand[layer],d:poly.reduce((sum,p)=>sum+p.d,0)/4+.04});
     }
     drawn.sort((a,b)=>a.band-b.band || a.d-b.d);
-    const fragment=document.createDocumentFragment();
-    for(const {f,poly} of drawn){
+    const fragment=document.createDocumentFragment(),street=[];
+    for(const {f,poly,band} of drawn){
       const attrs={points:poly.map(p=>pt(p).map(v=>v.toFixed(2)).join(',')).join(' '),fill:f.fill,stroke:f.stroke,'stroke-width':'.8','stroke-linejoin':'round',opacity:f.opacity};
       if(f.dashed)attrs['stroke-dasharray']='3 3';
-      fragment.append(make('polygon',attrs));
+      const polygon=make('polygon',attrs);
+      if(band===paintBand.G)street.push(polygon);
+      fragment.append(polygon);
     }
     faces.replaceChildren(fragment);
     const labelFrag=document.createDocumentFragment();
     const floorLabels=[['G','G',G,'Mặt đất'],['B1','B1',B1,'Sảnh'],['B2','B2',B2,'Ke đảo'],['reserve','B3',B3,''],['reserve','B4',B4,'']];
+    let nextTop=0;
     for(const [k,label,y,desc] of floorLabels){
       if(!enabled[k])continue;
       const [a,b]=pt(project([lo,y,axis===2?edge:near]));
-      const x=Math.min(Math.max(a-70,14),645), top=b-13;
+      const x=Math.min(Math.max(a-70,14),645), top=Math.max(b-(k==='B1'?23:13),nextTop);
+      nextTop=top+(desc&&axis===2?49:34);
       const group=make('g',{});
-      group.append(make('path',{d:`M ${x+51} ${top+15} H ${a+4}`,stroke:'#acd2c7',fill:'none','stroke-width':'1.3'}));
+      group.append(make('path',{d:`M ${x+51} ${top+15} L ${a+4} ${b}`,stroke:'#acd2c7',fill:'none','stroke-width':'1.3'}));
       group.append(make('rect',{x,y:top,width:51,height:30,rx:7,fill:k==='reserve'?'#adbfbb':'#d7eee6'}));
       const name=make('text',{x:x+25,y:top+22,'text-anchor':'middle'});name.textContent=label;group.append(name);
       // The controls contain the expanded captions; keep the narrow transverse labels clear.
@@ -274,12 +289,14 @@
       const guides=[
         {key:'west',name:'Ô ngắn',x:217,p:[west.x,B1+.10,west.z],visible:enabled.B1&&enabled.B2},
         {key:'lotus',name:'Giếng trời',x:350,p:[lotus.x,4.32,lotus.z],visible:enabled.G},
-        {key:'ev2',name:'EV2',x:478,p:[lift.x,-2.55,lift.z],visible:enabled.B1&&enabled.B2},
+        {key:'ev2',name:'EV2',x:478,p:[lift.x,B1+5,lift.z+lift.rz],visible:enabled.B1&&enabled.B2},
         {key:'east',name:'Ô dài',x:608,p:[east.x,B1+.10,east.z],visible:enabled.B1&&enabled.B2},
       ];
       for(const {key,name,x,p,visible} of guides){
         if(!visible||p[axis]>edge)continue;
         const [a,b]=pt(project(p));
+        // A shallower cut may still put the street in front of a guide.
+        if(key!=='lotus'&&street.some(poly=>poly.isPointInFill(new DOMPoint(a,b))))continue;
         const group=make('g',{'data-b1-landmark':key,'aria-hidden':'true'});
         group.append(make('path',{d:`M ${x} 33 V 44 L ${a.toFixed(1)} ${b.toFixed(1)}`,stroke:'#b7d8cb',fill:'none','stroke-opacity':'.62','stroke-width':'1.2','stroke-dasharray':'3 4'}));
         group.append(make('circle',{cx:a,cy:b,r:'2.5',fill:'#d5eadc'}));

@@ -420,8 +420,8 @@
   const y=1.63;
   const pose=(x,z,yaw=0,pitch=0)=>({x,y,z,yaw,pitch});
   const tools={scene,tiled,column,panelLight,grille,overheadSign,slottedCeiling,busWall,bench,boardingLine};
-  const transit=window.MetroStationTransit?.(tools);
   const b1=window.MetroStationB1?.(tools);
+  const transit=b1&&window.MetroStationTransit?.(tools,b1);
   window.MetroStationWorld={
     ground:()=>window.MetroStationGround?.(tools),
     exit:(variant)=>window.MetroStationExit?.(tools,variant),

@@ -39,9 +39,19 @@
       // visually sealed wall. The route is the real guide path, not a map line.
       for(const r of walk)layers.append(rect(r,'b1-map-edge'));
       for(const r of walk)layers.append(rect(r,'b1-map-floor'));
-      if(zone.paidInterior)layers.append(rect(zone.paidInterior,'b1-map-paid'));
+      const {paid,office}=layout;
+      const outline={corners:[
+        {x:paid.minX,z:paid.minZ},{x:office.minX,z:paid.minZ},
+        {x:office.minX,z:office.maxZ},{x:paid.maxX,z:office.maxZ},
+        {x:paid.maxX,z:paid.maxZ},{x:paid.minX,z:paid.maxZ},
+      ]};
+      layers.append(rect(outline,'b1-map-paid'));
+      const clip=shape('clipPath',{id:'b1-paid-outline'});
+      clip.append(rect(outline,''));
+      layers.append(clip);
       for(const key of ['clearHall','west','east','lift']){
-        layers.append(rect(layout[key],'b1-map-area '+key,{'data-b1-map-area':key}));
+        const area=layout[key];
+        layers.append(rect(area,'b1-map-area '+key,{'data-b1-map-area':key,'clip-path':'url(#b1-paid-outline)'}));
       }
       // The arrows label the direction of descent in the simulated space,
       // not a real sign or a route to follow through the opening.
@@ -49,7 +59,7 @@
         const pit=layout[key],{head,direction}=layout.flights[key];
         const length=pit.maxZ-pit.minZ;
         // Keep the small arrow clear of the landmark dot inside the short void.
-        const [a,y]=project({x:midpoint(pit).x-(key==='west'?1.30:0),z:head+direction*length*.18});
+        const [a,y]=project({x:midpoint(pit).x-1.18,z:head+direction*length*.18});
         const [b]=project({x:midpoint(pit).x,z:head+direction*length*.82});
         const tip=b-direction*3.2;
         layers.append(shape('path',{d:`M ${a} ${y} H ${b} M ${tip} ${y-2.6} L ${b} ${y} L ${tip} ${y+2.6}`,
@@ -59,11 +69,13 @@
       layers.append(shape('circle',{cx:lx,cy:ly,r:layout.lotus.radius*scale,class:'b1-map-toplight'}));
       route=shape('polyline',{class:'b1-map-path',fill:'none'});
       layers.append(route);
+      // Reserve separate lanes for the arrow and its landmark marker.
+      const marker=pit=>({...midpoint(pit),x:midpoint(pit).x+1.18});
       const landmarks=[
         [layout.lotus,'Giếng trời',0,30,'lotus'],
-        [layout.gate1,'Cổng vé 1',0,-24,'gate1'],
-        [midpoint(layout.west),'Ô ngắn',-5,16,'west'],
-        [midpoint(layout.east),'Ô dài',0,31,'east'],
+        [layout.gate1,'Cổng vé 1',0,-29,'gate1'],
+        [marker(layout.west),'Ô ngắn',-7,17,'west'],
+        [marker(layout.east),'Ô dài',0,26,'east'],
         [midpoint(layout.lift),'EV2',0,-9,'ev2'],
         ...(zone.b1MapLandmarks.lift?[[zone.b1MapLandmarks.lift,'Thang máy',0,17,'ev1']]:[]),
       ];

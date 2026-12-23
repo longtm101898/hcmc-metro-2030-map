@@ -97,7 +97,7 @@
   const normalizeAngle = angle => ((angle+Math.PI)%PI2+PI2)%PI2-Math.PI;
   const atStairHead = () => Boolean(has3d && window.MetroStationWorld?.descent?.length &&
     activeZone().id==='approach' && st===0 && !animation?.blocking &&
-    pose.x>=.24 && pose.x<=1.88 && pose.z>=33.10 && pose.z<=33.86);
+    pose.x>=.24 && pose.x<=1.88 && Math.abs(pose.z-activeZone().photoPose.z)<=.54);
   function atModeledGates(beforeGuidedStop=true){
     const zone=activeZone(), area=zone.gateObservationArea;
     return Boolean(has3d && zone.id==='concourse' && (!beforeGuidedStop||st<2) && !animation?.blocking && area &&
@@ -814,7 +814,11 @@
     b2Source='continuous';app.dataset.b2Source='continuous';
     transitResume={pose:{...pose},zoom,st,routeId,routePhase,fare:b1Fare};
     zix=1;zoom=1;routePhase='idle';routeId='';bearingText='';st=0;complete=false;tellB1Overview(false);
-    pose={...CAMERA_DEFAULT,...(activeZone().photoPose||activeZone().camera)};
+    // Preserve the live head view across the change of coordinate frame.
+    const {layout}=window.MetroStationWorld.zones[0];
+    const {flightFootZ}=activeZone().scene.platformLift;
+    pose={...pose,x:pose.x-(layout.east.minX+layout.east.maxX)/2,
+      y:pose.y-layout.platformY,z:pose.z-layout.feet.east+flightFootZ};
     paintUI(false);render();
     descend();
   }

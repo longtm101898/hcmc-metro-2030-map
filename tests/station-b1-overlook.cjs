@@ -58,7 +58,10 @@ async function checkVistaMesh(page) {
       layout: room.b2Layout,
       singleLayout: concourse.layout===shared,
       hallFloor,
-      oldWestFloor: hasSolidB1(-8.33,-6.03),
+      westFloor: hasSolidB1(-8.33,shared.west.minZ-.3),
+      openings: [shared.west,shared.east].map(r=>!hasSolidB1(-8.33,(r.minZ+r.maxZ)/2)),
+      liveTreads:island.faces.filter(f=>['#b4b6b0','#acafa9'].includes(f.fill))
+        .map(f=>({y:f.p[0][1],z:f.p.reduce((sum,p)=>sum+p[2],0)/f.p.length})),
       upperStops:[concourse.fare.westEntry,concourse.fare.b2Entry],
       lowerTargets:[concourse.fare.westSight,concourse.fare.b2Sight],
       landingAreas:[concourse.fare.westLook,concourse.fare.b2Portal],
@@ -89,7 +92,7 @@ async function checkVistaMesh(page) {
   const {west,east,lift,liftApron,liftBayColumnZ,feet,flights,platformY,gate1,gate2,clearHall}=mesh.layout;
   const center=b=>(b.minZ+b.maxZ)/2, span=b=>b.maxZ-b.minZ, transverse=b=>b.maxX-b.minX;
   assert(west.maxZ<mesh.lotus.z && mesh.lotus.z<east.minZ, 'the lotus stays on a solid span between the stair groups');
-  assert(mesh.lotusFloor && mesh.oldWestFloor, 'neither the lotus nor the false old west hole is cut from the B1 slab');
+  assert(mesh.lotusFloor && mesh.westFloor&&mesh.openings.every(Boolean), 'cut the wells and preserve the adjacent floor');
   assert(mesh.singleLayout&&mesh.hallFloor, 'the full central hall is solid actual stone from the shared spec');
   assert.equal(clearHall.minZ,west.maxZ);
   assert.equal(clearHall.maxZ,east.minZ);
@@ -98,7 +101,8 @@ async function checkVistaMesh(page) {
   assert(span(clearHall)>=15.5 && transverse(clearHall)>=25 &&
     mesh.lotus.z-west.maxZ>mesh.lotus.radius && east.minZ-mesh.lotus.z>mesh.lotus.radius,
     'the enlarged solid hall clears the lotus in both directions without increasing the roof diameter');
-  assert(Math.abs(span(east)/span(west)-2.2)<.02 &&
+  assert(feet.west>=west.minZ && Math.abs(span(clearHall)/span(west)-497/225)<.02);
+  assert(Math.abs(span(east)/span(west)-500/225)<.02 &&
     transverse(west)>7 && Math.abs(transverse(east)-transverse(west))<.4,
     'the long and compact openings remain distinct');
   assert.equal(flights.west.head,west.maxZ);
@@ -121,6 +125,20 @@ async function checkVistaMesh(page) {
     assert(treads.slice(1).every((p,j)=>(p.z-treads[j].z)*flight.direction>0),
       'the actual rendered treads descend in the direction shown by the map');
   }
+  const {columns,office}=mesh.layout;
+  assert(office.minX>west.maxX && office.minX-west.maxX<1.2 && office.maxZ>west.maxZ);
+  assert(columns.offset+columns.radius+.35<transverse(east)/2);
+  for(const z of columns.rows)for(const side of [-1,1]){
+    const x=(east.minX+east.maxX)/2+side*columns.offset;
+    assert(mesh.columnCenters.some(([cx,cz])=>Math.hypot(cx-x,cz-z)<.001));
+  }
+  const original=mesh.treadCenters.filter(t=>t.z>east.minZ).sort((a,b)=>b.y-a.y);
+  const live=mesh.liveTreads.sort((a,b)=>b.y-a.y);
+  assert.equal(live.length,original.length);
+  for(const [i,p] of live.entries()){
+    assert(Math.abs(p.y+platformY-original[i].y)<1e-6);
+    assert(Math.abs(p.z-mesh.platformLift.flightFootZ-(original[i].z-feet.east))<1e-6);
+  }
   assert(lift.minZ<east.minZ && lift.maxZ>east.minZ && center(lift)<center(east),
     'the lift straddles the west rim, with the door on the solid side');
   assert(Math.abs((lift.minX+lift.maxX)-(east.minX+east.maxX))<.12,
@@ -137,6 +155,8 @@ async function checkVistaMesh(page) {
     mesh.localApproaches['b2-stairs'].at(-1).z>east.maxZ,
     'the short bank is reached entirely from the solid hall, long bank via its side glazing');
   const playable=mesh.platformLift;
+  assert(Math.abs(playable.flightFootZ-playable.shaftMaxZ-(feet.east-lift.maxZ))<1e-6);
+  assert(Math.abs((feet.east-lift.maxZ)/(east.maxZ-feet.east)-1.3)<.1);
   assert(playable.shaftMinX-playable.islandMinX>2&&playable.islandMaxX-playable.shaftMaxX>2&&
     playable.columnRows.some(z=>z>playable.shaftMaxZ&&z<playable.flightFootZ),
     'the playable B2 lift is also flanked by two aisles and separated by a column bay');
@@ -218,6 +238,7 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
             const render=renderer.render.bind(renderer);
             renderer.render=(scene,camera,options)=>{
               const {x,y,z,yaw,pitch,fov,horizontalFov,centerY}=camera;
+              if(renderer.project)window.__testProject=renderer.project;
               window.__testB1Camera={x,y,z,yaw,pitch,fov,horizontalFov,centerY};
               return render(scene,camera,options);
             };
@@ -237,16 +258,27 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   assert.match(reported, engine==='Canvas' ? /canvas/i : /webgl/i);
   await checkVistaMesh(page);
   await page.locator('#b1-map summary').click();
+  // The <details> toggle that builds the SVG runs after the click.
+  await page.locator('#b1-map-svg .b1-map-position').waitFor({state:'attached'});
+  await page.waitForFunction(()=>['west','clearHall','east'].every(id=>
+    document.querySelector(`[data-b1-map-area="${id}"]`)?.width.baseVal.value>0));
   const readMap = () => page.locator('#b1-map-svg').evaluate(svg => {
     const widths=Object.fromEntries(['west','clearHall','east'].map(id=>[id,
       Number(svg.querySelector(`[data-b1-map-area="${id}"]`)?.getAttribute('width'))]));
     const positions=['west','lotus','ev2','east'].map(id=>
       Number(svg.querySelector(`[data-b1-map-point="${id}"]`)?.getAttribute('cx')));
     const arrows=['west','east'].map(id=>svg.querySelector(`[data-b1-map-flight="${id}"]`)?.getAttribute('d'));
-    return {widths,positions,arrows};
+    const clearance=['west','east'].map(id=>{
+      const dot=svg.querySelector(`[data-b1-map-point="${id}"]`).getBBox();
+      const arrow=svg.querySelector(`[data-b1-map-flight="${id}"]`).getBBox();
+      return dot.y-(arrow.y+arrow.height);
+    });
+    return {widths,positions,arrows,clearance};
   });
   const map=await readMap();
-  assert(map.widths.clearHall/map.widths.west>3.2 && Math.abs(map.widths.east/map.widths.west-2.2)<.02);
+  assert(map.clearance.every(gap=>gap>1),'both dots leave the arrowheads visible');
+  assert(Math.abs(map.widths.clearHall/map.widths.west-497/225)<.02 &&
+    Math.abs(map.widths.east/map.widths.west-500/225)<.02);
   for(const [i,d] of map.arrows.entries()){
     const [,start,end]=d.match(/^M ([\d.-]+) [\d.-]+ H ([\d.-]+)/).map(Number);
     assert(end<start,`layout arrow ${i} agrees with the same-direction slopes`);
@@ -259,6 +291,19 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   const cut=await page.locator('#cutaway-labels').evaluate(group=>['west','lotus','ev2','east'].map(id=>
     Number(group.querySelector(`[data-b1-landmark="${id}"] circle`)?.getAttribute('cx'))));
   assert(cut.every((x,i,a)=>i===0||x>a[i-1]), 'section leader locations have the same orientation as the map');
+  const anchor=page.locator('[data-b1-landmark="ev2"] circle');
+  for(let i=0;i<=4;i++){
+    if(i){
+      const previous=await anchor.getAttribute('cx');
+      await page.locator('[data-cut-orbit="right"]').click();
+      await page.waitForFunction(cx=>document.querySelector('[data-b1-landmark="ev2"] circle')?.getAttribute('cx')!==cx,previous);
+    }
+    const fill=await anchor.evaluate(c=>{
+      const point=new DOMPoint(c.cx.baseVal.value,c.cy.baseVal.value);
+      return [...document.querySelectorAll('#cutaway-faces polygon')].filter(p=>p.isPointInFill(point)).at(-1)?.getAttribute('fill');
+    });
+    assert.equal(fill,'#a9d8de','EV2 guide lands on shaft glass');
+  }
   await page.locator('#station-mode-walk').click();
   const action = page.locator('#b1-fare-transition');
   await action.click();
@@ -317,6 +362,20 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   assert.notDeepEqual(await rendererCamera(page),westCamera);
   assert.equal(await descend.isVisible(), false);
   await grab(page, 'west-look-in-place', engine);
+  if(engine==='Canvas'){
+    // Count exposed granite, not the yellow strip, risers or railings.
+    const fraction=await page.locator('#view-canvas').evaluate(canvas=>{
+      const {width,height}=canvas;
+      const {data}=canvas.getContext('2d').getImageData(0,0,width,height);
+      let count=0;
+      for(let i=0;i<data.length;i+=4){
+        const rgb=data[i]*65536+data[i+1]*256+data[i+2];
+        if(rgb===0xb4b6b0 || rgb===0xacafa9)count++;
+      }
+      return count/(width*height);
+    });
+    assert(fraction>.002,'the west stop exposes the actual treads without taking a step');
+  }
   await look.click();
   assert.equal(await pose(page),westPose,'the west gaze restores its prior heading');
   assert.deepEqual(await rendererCamera(page), westCamera, 'the west gaze is also reversible');
@@ -343,6 +402,28 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   assert.equal(await look.getAttribute('aria-pressed'), 'true');
   assert.notDeepEqual(await rendererCamera(page),arrivalCamera);
   await grab(page, 'b1-look-in-place', engine);
+  if(engine==='Canvas'){
+    // The far lift posts must not cut a vertical gap through the blue band.
+    const gaps=await page.locator('#view-canvas').evaluate(canvas=>{
+      const sign=window.MetroStationWorld.zones[0].scene.signs.find(s=>s.b2Vista&&s.z>0&&s.width>5);
+      const {x,y,scale}=window.__testProject([sign.x,sign.y,sign.z]);
+      const dx=canvas.width/canvas.getBoundingClientRect().width;
+      const dy=canvas.height/canvas.getBoundingClientRect().height;
+      const w=Math.floor(.7*sign.width*scale*dx),h=Math.floor(sign.height*scale*dy);
+      const {data}=canvas.getContext('2d').getImageData(x*dx-w/2,y*dy-h/2,w,h);
+      let missing=0;
+      for(let col=0;col<w;col++){
+        let blue=false;
+        for(let row=0;row<h;row++){
+          const i=(row*w+col)*4;
+          if(data[i+2]-data[i]>60){blue=true;break;}
+        }
+        if(!blue)missing++;
+      }
+      return missing;
+    });
+    assert.equal(gaps,0,'the blue panel stays in front of the EV2 frame');
+  }
   await page.keyboard.press('Enter');
   assert.equal(await look.getAttribute('aria-pressed'), 'false');
   assert.deepEqual(await rendererCamera(page), arrivalCamera, 'looking again restores exact original orientation');
