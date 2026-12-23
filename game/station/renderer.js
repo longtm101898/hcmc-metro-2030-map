@@ -9,6 +9,46 @@
   const numeric = (x, fallback = 0) => Number.isFinite(x) ? x : fallback;
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
+  // One face for decals and projected Canvas panels. Coordinates are relative
+  // to the centre, in units of one hundredth of the panel height.
+  window.MetroStationPanel = (ctx,sign,width,height) => {
+    const w=100*width/height;
+    ctx.save();
+    ctx.scale(height/100,height/100);
+    const lettering=(text,x,y,px,max,color=sign.color)=>{
+      ctx.fillStyle=color;
+      ctx.font='700 '+px+'px Arial, sans-serif';
+      ctx.textAlign='center';
+      ctx.textBaseline='middle';
+      ctx.fillText(text,x,y,max);
+    };
+    if(sign.panel==='restriction'){
+      const x=-w/2+62;
+      for(const [r,c] of [[35,'white'],[31,'#e42a30']]){
+        ctx.fillStyle=c;
+        ctx.beginPath();ctx.arc(x,0,r,0,2*Math.PI);ctx.fill();
+      }
+      ctx.fillStyle='white';
+      ctx.fillRect(x-23,-6,46,12);
+      lettering(sign.text,38,-14,43,w-130);
+      lettering(sign.secondary,38,22,26,w-130);
+    }else if(sign.panel==='platforms'){
+      lettering('2',-w/2+67,0,77,95);
+      lettering('1', w/2-67,0,77,95);
+      lettering(sign.text,0,-14,42,w-260);
+      lettering(sign.secondary,0,23,25,w-260);
+    }else if(sign.panel==='departures'){
+      for(const side of [-1,1]){
+        const x=side*w*.25;
+        lettering(side<0?'1':'2',x-w*.20,0,54,45,'#eef1e9');
+        lettering(sign.text,x+23,-16,34,w*.5-72);
+        lettering(sign.secondary,x+23,21,25,w*.5-72);
+      }
+      ctx.fillStyle='#556064';ctx.fillRect(-1,-41,2,82);
+    }
+    ctx.restore();
+  };
+
   window.MetroStationRenderer = function MetroStationRenderer(canvas) {
     const ctx = canvas.getContext('2d', {alpha: false});
     let width = 0, height = 0, ratio = 1;
@@ -147,7 +187,7 @@
       if (sign.secondary ?? sign.subtext) lines.push(String(sign.secondary ?? sign.subtext));
       if (!lines.some(Boolean)) return;
       const fontPx = (sign.size ?? .3) * view.focal / center[2];
-      if (fontPx < numeric(sign.minPx, 6)) return;
+      if (!sign.panel && fontPx < numeric(sign.minPx, 6)) return;
       const size = Math.min(fontPx, numeric(sign.maxPx, Math.max(95, width * .23)));
       // Fixed wall signs may opt into foreshortening while freestanding gameplay
       // labels default to camera-facing for readability.
@@ -209,6 +249,11 @@
         ctx.lineWidth = Math.max(.6, Math.min(2, size * .05));
         ctx.strokeRect(-displayW / 2, -displayH / 2, displayW, displayH);
       }
+      if(sign.panel){
+        window.MetroStationPanel(ctx,sign,displayW,displayH);
+        ctx.restore();
+        return;
+      }
       const top = -(lines.length - 1) * step * .5;
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'center';
@@ -242,6 +287,7 @@
         .map(quad=>clipNear(quad.map(p=>cameraSpace(p))).map(screen)).filter(poly=>poly.length>=3);
       for (let i = 0; i < lastFaces.length; i++) {
         const face = lastFaces[i];
+        if(face.fareBarrier&&options.fareOpen)continue;
         if(face.b2Vista&&!apertures.length)continue;
         if(face.cpuMinZ!=null&&view.z<face.cpuMinZ)continue;
         if(face.cpuBelow!=null&&view.y>face.cpuBelow)continue;

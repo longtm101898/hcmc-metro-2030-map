@@ -303,6 +303,7 @@
     const lens=angle=>2*Math.atan(Math.tan(angle*.5)/lensScale);
     const camera=lensScale===1?view:{...view,fov:lens(view.fov??CAMERA_DEFAULT.fov),horizontalFov:lens(view.horizontalFov??CAMERA_DEFAULT.horizontalFov)};
     const frame = renderer.render(lookout?.scene||(b1OverviewOpen?inspectionZone.scene:zone.scene), camera, {
+      fareOpen:Boolean(animation?.fareCrossing),
       moving:!b1OverviewOpen&&Boolean(animation||keys.size||pointer||heldForward?.started)
     });
     if(!has3d)return; // graphics loss may switch modes synchronously inside render
@@ -703,10 +704,12 @@
     if(!inB1()||guideBusy())return;
     if(has3d&&!atFareCrossing()){walkB1Route(b1Fare==='paid'?'gate-out':'gates');return;}
     const zone=activeZone(),enter=b1Fare==='public',fare=zone.fare,entry=gatePose(),p=enter?fare?.firstPaid:fare?.publicGate;
-    const direct=Boolean(p&&!segmentBlocked(pose,p,zone.obstacles)&&walkSegment(pose,p,zone.walkRegions));
+    // Only the explicit crossing can retract the centre rail.
+    const fixed=zone.obstacles.filter(o=>o!==fare.barrier);
+    const direct=Boolean(p&&!segmentBlocked(pose,p,fixed)&&walkSegment(pose,p,zone.walkRegions));
     const viaEntry=Boolean(!direct&&entry&&p&&
-      !segmentBlocked(pose,entry,zone.obstacles)&&walkSegment(pose,entry,zone.walkRegions)&&
-      !segmentBlocked(entry,p,zone.obstacles)&&walkSegment(entry,p,zone.walkRegions));
+      !segmentBlocked(pose,entry,fixed)&&walkSegment(pose,entry,zone.walkRegions)&&
+      !segmentBlocked(entry,p,fixed)&&walkSegment(entry,p,zone.walkRegions));
     if(has3d&&!direct&&!viaEntry){
       announce('Hãy đứng ở điểm dừng trước cổng để đi qua.');return;
     }
@@ -729,6 +732,7 @@
         // Leaving, finish facing along the public corridor instead of the wall opposite the gate.
         const turn=!enter&&Number.isFinite(fare.exitYaw);
         animateTo(end,1070,turn?()=>{animateTo({...end,yaw:fare.exitYaw,pitch:.02},320,done,true);render();}:done,true);
+        if(animation)animation.fareCrossing=true;
         render();
       },true);
       render();
