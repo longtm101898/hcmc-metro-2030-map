@@ -309,6 +309,36 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   await action.click();
   assert.equal(await app.getAttribute('data-b1-fare'), 'public');
   assert.match(await action.textContent(), /Qua cổng/);
+  // Read the presented frame in CSS pixels for both rendering paths.
+  await page.setViewportSize({width:390,height:844});
+  const png=await page.locator('#view-canvas').screenshot({scale:'css'});
+  const front=await page.evaluate(async encoded=>{
+    const image=new Image();
+    image.src='data:image/png;base64,'+encoded;
+    await image.decode();
+    const ctx=new OffscreenCanvas(image.width,image.height).getContext('2d');
+    ctx.drawImage(image,0,0);
+    const zone=window.MetroStationWorld.zones[0],signs=zone.scene.signs;
+    const panel=(type,accept)=>{
+      const s=signs.find(b=>b.panel===type&&b.z<zone.layout.east.minZ);
+      const {x,y,scale}=window.__testProject([s.x,s.y,s.z]);
+      const w=Math.floor(s.width*scale),h=Math.floor(s.height*scale);
+      const data=ctx.getImageData(Math.round(x-w/2),Math.round(y-h/2),w,h).data;
+      let count=0;
+      for(let i=0;i<data.length;i+=4)if(accept(data[i],data[i+1],data[i+2]))count++;
+      return count;
+    };
+    return {
+      red:panel('restriction',(r,g,b)=>r>170&&g<100&&b<105),
+      black:panel('departures',(r,g,b)=>r<55&&g<55&&b<55),
+      barrier:zone.obstacles.includes(zone.fare.barrier)&&zone.scene.faces.some(f=>f.fareBarrier),
+      exit:signs.some(b=>b.text==='Lối ra 2, 3'&&b.z>zone.layout.east.maxZ&&b.frontOnly),
+      oldSign:signs.some(b=>b.text.includes('Lối ra 4, 5 đi Nhà hát')),
+    };
+  },png.toString('base64'));
+  assert(front.red>25&&front.black>150,'mobile Gate 1 retains the prohibition disc and the departure display');
+  assert(front.barrier&&front.exit&&!front.oldSign);
+  await page.setViewportSize({width:1440,height:900});
   await action.click();
   await atB1(app);
 
@@ -324,6 +354,18 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   assert.equal(await descend.isVisible(), false);
   assert.equal(await look.isVisible(), false);
   await grab(page, 'solid-lotus-floor', engine);
+
+  await select.selectOption('paid-view');
+  await go.click();
+  const reverse=await rendererCamera(page);
+  const lotus=await page.evaluate(()=>window.MetroStationB1Layout.lotus);
+  assert(reverse.x>lotus.x&&Math.abs(reverse.z-lotus.z)<.1&&Math.abs(reverse.yaw+Math.PI/2)<.01,
+    'the return view faces the dial along the Gate 1 axis');
+  assert(await page.evaluate(()=>{
+    const label=document.querySelector('[data-b1-map-landmark="lotus"]').getBoundingClientRect();
+    const ring=document.querySelector('.b1-map-destination').getBoundingClientRect();
+    return ring.width>0&&ring.bottom<label.top;
+  }),'the return marker clears the lotus caption');
 
   await select.selectOption('ev2');
   await go.click();
@@ -390,6 +432,17 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   await atB1(app);
   assert.equal(await app.getAttribute('data-b1-look-at'), 'east');
   await grab(page, 'b1-stair-arrival', engine);
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForFunction(()=>document.querySelector('#view-canvas').clientWidth<390);
+  await page.waitForFunction(()=>{
+    const canvas=document.querySelector('#view-canvas');
+    return canvas.width<=canvas.clientWidth*2;
+  });
+  assert(await page.evaluate(()=>{
+    const board=window.MetroStationWorld.zones[0].scene.signs.find(s=>s.panel==='platforms'&&s.z>0);
+    return [-1,1].every(side=>window.__testProject([board.x+side*board.width/2,board.y,board.z]).visible);
+  }),'both platform numbers fit on the phone');
+  await page.setViewportSize({width:1440,height:900});
   const arrivalPose=await pose(page), arrivalCamera=await rendererCamera(page);
   const hit=await look.boundingBox();
   assert(hit?.width>=44 && hit?.height>=44, 'the look button has a 44px target immediately on arrival');

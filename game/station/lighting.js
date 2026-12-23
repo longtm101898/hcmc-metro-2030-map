@@ -317,7 +317,7 @@
     function build(scene){
       const cached=cache.find(x=>x.faces===scene.faces);
       if(cached)return cached;
-      const solid=[], wire=[], glass=[];
+      const solid=[], wire=[], glass=[], barrier=[];
       function emit(list,p,n,c,m,b){list.push(...p,...n,...c,m,b);}
       for(const face of scene.faces||[]){
         if(face.gpuSkip)continue;
@@ -336,11 +336,11 @@
         if(face.fill&&p.length>=3&&!face.open){
           const c=[...color(face.fill)];
           c[3]*=face.alpha??1;
-          const data=c[3]<.995?[]:solid;
+          const data=c[3]<.995?[]:face.fareBarrier?barrier:solid;
           for(let i=1;i<p.length-1;i++){
             emit(data,p[0],rounded?.[0]||n,c,mat,zBias);emit(data,p[i],rounded?.[i]||n,c,mat,zBias);emit(data,p[i+1],rounded?.[i+1]||n,c,mat,zBias);
           }
-          if(data!==solid){
+          if(c[3]<.995){
             // CPU-sort the small number of genuinely transparent panes only.
             const c=p.reduce((s,a)=>s.map((v,i)=>v+a[i]),[0,0,0]).map(v=>v/p.length);
             const start=glass.length;
@@ -361,7 +361,11 @@
       const flat=[];
       for(const o of glass){o.start=gp;gp+=o.length;flat.push(...o.data);delete o.data;}
       const indices=gp>0&&gp<65536?new Uint16Array(gp):null;
-      const result={faces:scene.faces,solid:buffer(solid),ns:solid.length/12,wire:buffer(wire),nw:wire.length/12,glass:buffer(flat),transparent:glass,indices};
+      // The short removable rail is the last opaque draw range. Opening it
+      // never rebuilds the concourse or reorders the transparent panes.
+      const openCount=solid.length/12;
+      solid.push(...barrier);
+      const result={faces:scene.faces,solid:buffer(solid),openCount,ns:solid.length/12,wire:buffer(wire),nw:wire.length/12,glass:buffer(flat),transparent:glass,indices};
       cache.push(result);
       if(cache.length>12){
         const prev=cache.shift();gl.deleteBuffer(prev.solid);gl.deleteBuffer(prev.wire);gl.deleteBuffer(prev.glass);
@@ -398,7 +402,8 @@
       cx.translate(512,128);cx.scale(1024/w,256/h);
       cx.textBaseline='middle';cx.textAlign='center';
       const u=s.size??.3,step=u*.80;
-      lines.forEach((line,i)=>{
+      if(s.panel)window.MetroStationPanel(cx,s,w,h);
+      else lines.forEach((line,i)=>{
           const nominal=i===0?u:u*.58;
         // Canvas font metrics are in logical pixels, scale first via a large
         // local font to keep text crisp with world-unit coordinates.
@@ -491,7 +496,7 @@
         for(let i=0;i<Math.min(scene.contact.length,12);i++)contacts.set(scene.contact[i],i*4);
       }
       gl.uniform4fv(mesh.u['uContact[0]'],contacts);
-      bindMesh(b.solid);gl.drawArrays(gl.TRIANGLES,0,b.ns);
+      bindMesh(b.solid);gl.drawArrays(gl.TRIANGLES,0,options.fareOpen?b.openCount:b.ns);
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);
       if(b.nw){bindMesh(b.wire);gl.drawArrays(gl.LINES,0,b.nw);}

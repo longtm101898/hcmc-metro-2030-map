@@ -72,7 +72,7 @@
       // Reserve separate lanes for the arrow and its landmark marker.
       const marker=pit=>({...midpoint(pit),x:midpoint(pit).x+1.18});
       const landmarks=[
-        [layout.lotus,'Giếng trời',0,30,'lotus'],
+        [layout.lotus,'Giếng trời',0,62,'lotus'],
         [layout.gate1,'Cổng vé 1',0,-29,'gate1'],
         [marker(layout.west),'Ô ngắn',-7,17,'west'],
         [marker(layout.east),'Ô dài',0,26,'east'],

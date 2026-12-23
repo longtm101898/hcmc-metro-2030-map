@@ -5,7 +5,7 @@
 (() => {
   'use strict';
 
-  window.MetroStationB1Visual = ({g, poly, plate, facade, low, left, right, near, cz, R, boundaryZ, gateFrame, faceGate, infoBack}) => {
+  window.MetroStationB1Visual = ({g, poly, plate, facade, low, left, right, near, cz, R, boundaryZ, gateLineX, gateFrame, faceGate, infoBack}) => {
     const z0 = near + .07;
     // Stop at the open edge and before the simulated gate boundary. None of
     // the cooler, low public soffit overlaps the lotus aperture.
@@ -56,22 +56,26 @@
       // floor in UTH's wall-side photograph is a local condition, not
       // evidence for striping across this approach or its tactile branch.
     }
-    // The public-hall photograph (#12) shows a continuous low modular
-    // ceiling and repeated square diffusers. Stage these over the existing
-    // outer aisle only, leaving the lotus aperture and equipment untouched.
-    const aisleA=left+.035,aisleB=Math.min(left+2.66,-12.52),soffit=low-.061;
-    for(let z=-7.78,i=0;z<8.96;z+=1.12,i++){
-      const end=Math.min(z+1.12,8.96);
-      for(let x=aisleA,j=0;x<aisleB;x+=.85,j++){
-        const rightEdge=Math.min(x+.85,aisleB);
-        plate(g,x+.009,z+.012,rightEdge-.009,end-.011,soffit,
-          ['#dfe1df','#e2e5e3','#d6dbd9'][(i+j*5)%3],2,{layer:.32});
+    // North public corridor (#138, #246, #411). Short bays of aluminium
+    // slats span the aisle, with recessed light strips and a smooth return
+    // over Gate 1. The west hall treatment above is a different ceiling.
+    const soffit=low-.13, end=gateLineX+.51, start=left+.12;
+    const strip=(a,b,c,d,y,color,mat,layer)=>plate(g,a,b,c,d,y,color,mat,{cpuLayer:layer});
+    for(let z=cz-14.4;z<cz+7;z+=2.4){
+      strip(start,z,end,z+2.4,soffit+.018,'#454c50',2,-.40);
+      for(let k=0;k<15;k++){
+        const a=z+.16+k*.149;
+        strip(start,a,end,a+.129,soffit,k%2?'#d6d7d2':'#e2e1dc',2,-.38);
       }
-      if(i%3===1){
-        const x=aisleA+1.07, mid=(z+end)*.5;
-        plate(g,x-.29,mid-.31,x+.29,mid+.31,soffit-.014,'#bfc6c4',3,{layer:.34});
-        plate(g,x-.255,mid-.27,x+.255,mid+.27,soffit-.019,'#f8fcfb',5,{layer:.35});
+      for(let x=start+.35;x<end-.9;x+=1.96){
+        strip(x,z+.018,x+1.48,z+.133,soffit-.006,'#f7fcff',5,-.36);
       }
+    }
+    strip(end,cz-4.8,end+1.25,cz+4.8,soffit-.015,'#d6d8d5',2,-.35);
+    for(let i=-3;i<=3;i++){
+      const z=cz+i*1.4;
+      strip(end,z,end+1.25,z+.015,soffit-.022,'#727777',3,-.34);
+      strip(end+.42,z+.62,end+.56,z+.76,soffit-.029,'#fffdf4',5,-.33);
     }
 
     // The verified paid-side view has an information frontage across the
