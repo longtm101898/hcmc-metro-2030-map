@@ -420,8 +420,8 @@
   const y=1.63;
   const pose=(x,z,yaw=0,pitch=0)=>({x,y,z,yaw,pitch});
   const tools={scene,tiled,column,panelLight,grille,overheadSign,slottedCeiling,busWall,bench,boardingLine};
-  const transit=window.MetroStationTransit?.(tools);
   const b1=window.MetroStationB1?.(tools);
+  const transit=b1&&window.MetroStationTransit?.(tools,b1);
   window.MetroStationWorld={
     ground:()=>window.MetroStationGround?.(tools),
     exit:(variant)=>window.MetroStationExit?.(tools,variant),
@@ -429,7 +429,7 @@
     zones:[
       {
         id:'concourse',level:'B1',title:'Sảnh ga Bến Thành',
-        desc:'Bắt đầu ở sảnh ngoài. Giếng trời nằm trong khu soát vé; góc nhìn xuống B2 là tham chiếu riêng.',
+        desc:'Bắt đầu ở sảnh ngoài. Giếng trời nằm trong khu soát vé. Sàn liền dưới giếng trời nằm giữa hai cụm thang. Từ mỗi cụm có thể nhìn xuống một phần ke B2.',
         b1Gallery:transit?.lookout&&{pose:transit.lookout,scene:transit.scene},
         scene:b1?.scene||makeConcourse(), bounds:{minX:-5.65,maxX:5.65,minZ:-3,maxZ:20.9}, camera:pose(0,-1.18,0,.11),
         checkpoints:[

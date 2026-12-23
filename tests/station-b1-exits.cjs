@@ -45,9 +45,13 @@ async function open(t, mobile = false) {
   await page.goto(url);
   assert.equal(await page.locator('#station-app').getAttribute('data-scene'), '3d');
   await page.locator('#b1-map summary').click();
+  // The <details> toggle that builds the SVG runs after the click.
+  await page.locator('#b1-map-svg .b1-map-position').waitFor({state:'attached'});
   return {page, errors};
 }
 const pose = page => page.locator('.b1-map-position').getAttribute('transform');
+// Across the station axis is now the map's vertical component.
+const transverse = p => p.match(/translate\(\S+ (\S+)\)/)[1];
 const selected = page => page.locator('#b1-exit-route').inputValue();
 const branch = page => page.locator('#station-app').getAttribute('data-b1-branch');
 
@@ -172,7 +176,7 @@ test('a diagonal step at the north wall beside Exit 1 slides along it', {timeout
   const seen = [];
   for(let i=0;i<8;i++){ await page.keyboard.press('w'); seen.push(await pose(page)); }
   assert.equal(new Set(seen).size, seen.length, 'each step keeps moving along the wall');
-  assert.equal(new Set(seen.slice(-4).map(p => p.match(/translate\((\S+) \S+\)/)[1])).size, 1, 'the wall still stops the walker');
+  assert.equal(new Set(seen.slice(-4).map(transverse)).size, 1, 'the wall still stops the walker');
   assert.equal(await branch(page),'');
 
   // The same diagonal slides on into the corner of the recess beside the escalator, which
@@ -191,7 +195,7 @@ test('a diagonal step at the north wall beside Exit 1 slides along it', {timeout
   const inside = [];
   for(let i=0;i<7;i++){ await page.keyboard.press('w'); inside.push(await pose(page)); }
   assert.equal(new Set(inside).size, inside.length);
-  assert.notEqual(inside[4].match(/translate\((\S+) /)[1], inside[6].match(/translate\((\S+) /)[1], 'the walker is carried along the skewed flight');
+  assert.notEqual(transverse(inside[4]), transverse(inside[6]), 'the walker is carried along the skewed flight');
   assert.equal(await branch(page),'1');
   assert.deepEqual(errors, []);
 });
@@ -317,7 +321,7 @@ for (const mobile of [false, true]) test(`B1 map direction cues stay clear of th
   await page.locator('#b1-map-svg .b1-map-exit').first().waitFor();
   const crossed = await page.evaluate(() => {
     const badges = [...document.querySelectorAll('#b1-map-svg .b1-map-exit')].map(el => el.getBoundingClientRect());
-    return [...document.querySelectorAll('#b1-map-svg .b1-map-label')].filter(el => /^[←↑↓]/.test(el.textContent)).filter(el => {
+    return [...document.querySelectorAll('#b1-map-svg .b1-map-label')].filter(el => /^[←↑↓]|→$/.test(el.textContent)).filter(el => {
       const r = el.getBoundingClientRect();
       return badges.some(b => !(r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom));
     }).map(el => el.textContent);

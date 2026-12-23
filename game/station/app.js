@@ -9,7 +9,7 @@
   const status = $('guide-status');
   const b1GalleryNote = $('b1-gallery-note');
   const b1PublicView = $('b1-public-view'), b1PublicViewNote = $('b1-public-view-note'),
-    b1ViewReturn = $('b1-view-return');
+    b1ViewReturn = $('b1-view-return'), b1LookDown = $('b1-look-down');
   const publicViewCopy = new Map([
     ['west',{title:'Sảnh ngoài · Cổng soát vé 1',note:'Cổng 1 ở cạnh bắc khu soát vé.'}],
     ['east',{title:'Sảnh ngoài · Cổng soát vé 2',note:'Sảnh đợi và máy bán vé. Chỉ quan sát, không qua cổng 2.'}],
@@ -23,10 +23,10 @@
   const liftNote=$('b1-lift-note'),b1Inward=$('b1-route-inward'),
     b1ExitWalks=$('b1-map-routes'),b1MapFareNote=$('b1-map-fare-note'),exitWalkTo=$('exit-walk-to'),
     b1InwardCue=$('b1-inward-cue');
-  let inwardExit1=false;
+  let inwardExit1=false, b1PriorGaze=null;
   const b1FareTransition=$('b1-fare-transition'),textFareOut=$('b1-text-fare-out');
   let transitResume=null,b1Fare='public',b2Source='separate';
-  const b1Names={home:'sảnh ngoài',lotus:'giếng trời hoa sen',gates:'cổng soát vé 1','gate-out':'mặt trong cổng soát vé 1','paid-view':'góc nhìn từ giếng trời','b2-stairs':'lối xuống ke B2',
+  const b1Names={home:'sảnh ngoài',lotus:'giếng trời hoa sen',gates:'cổng soát vé 1','gate-out':'mặt trong cổng soát vé 1','paid-view':'góc nhìn từ giếng trời','b2-stairs':'cụm thang B2 gần Cổng soát vé 2','b2-west':'cụm thang B2 gần Cổng soát vé 1',ev2:'sảnh trước thang máy EV2',
     1:'lối 1',2:'lối 2',3:'lối 3',6:'lối 6'};
   const isExit=id=>/^[1236]$/.test(id);
   const fallback = [
@@ -97,21 +97,42 @@
   const normalizeAngle = angle => ((angle+Math.PI)%PI2+PI2)%PI2-Math.PI;
   const atStairHead = () => Boolean(has3d && window.MetroStationWorld?.descent?.length &&
     activeZone().id==='approach' && st===0 && !animation?.blocking &&
-    pose.x>=.24 && pose.x<=1.88 && pose.z>=33.10 && pose.z<=33.86);
+    pose.x>=.24 && pose.x<=1.88 && Math.abs(pose.z-activeZone().photoPose.z)<=.54);
   function atModeledGates(beforeGuidedStop=true){
     const zone=activeZone(), area=zone.gateObservationArea;
     return Boolean(has3d && zone.id==='concourse' && (!beforeGuidedStop||st<2) && !animation?.blocking && area &&
       pose.x>=area.minX && pose.x<=area.maxX && pose.z>=area.minZ && pose.z<=area.maxZ);
   }
-  function atB2Portal(){
-    const p=activeZone().fare?.b2Portal;
+  function atB1LookArea(p){
     return Boolean(has3d && inB1() && b1Fare==='paid' && !b1OverviewOpen && !animation?.blocking && p &&
       pose.x>=p.minX && pose.x<=p.maxX && pose.z>=p.minZ && pose.z<=p.maxZ);
+  }
+  const atB2Portal=()=>atB1LookArea(activeZone().fare?.b2Portal);
+  function facingEV2(){
+    const ev2=activeZone().fare?.ev2Entry;
+    // The west head and EV2 approach share the solid apron, but face
+    // opposite ways. Never offer "Cúi nhìn" while at the EV2 front.
+    return Boolean(ev2&&has3d&&inB1()&&b1Fare==='paid'&&!b1OverviewOpen&&!animation?.blocking&&
+      Math.abs(pose.x-ev2.x)<1.62&&pose.z>=ev2.z-.42&&pose.z<=ev2.z+2.65&&
+      Math.abs(normalizeAngle(pose.yaw-ev2.yaw))<1.10);
+  }
+  const atWestB2=()=>atB1LookArea(activeZone().fare?.westLook)&&!facingEV2();
+  const b1B2View=()=>atB2Portal()?'east':atWestB2()?'west':'';
+  function b1GazeIsActive(){
+    const next=b1PriorGaze?.look;
+    return Boolean(next&&['x','z','yaw','pitch'].every(key=>next[key]===pose[key]));
   }
   function paintLocalAffordance(){
     const stairs=String(atStairHead()), gates=String(atModeledGates()), b2Portal=String(atB2Portal());
     if(app.dataset.atGates!==gates)app.dataset.atGates=gates;
     if(app.dataset.atB2Portal!==b2Portal)app.dataset.atB2Portal=b2Portal;
+    if(b1LookDown){
+      const localLook=b1B2View();
+      if(app.dataset.b1LookAt!==localLook)app.dataset.b1LookAt=localLook;
+      b1LookDown.hidden=!localLook;
+      const pressed=String(!b1LookDown.hidden&&b1GazeIsActive());
+      if(b1LookDown.getAttribute('aria-pressed')!==pressed)b1LookDown.setAttribute('aria-pressed',pressed);
+    }
     if(app.dataset.atStairs!==stairs){
       app.dataset.atStairs=stairs;
       if(activeZone().id==='approach'&&st===0&&!bearingText)
@@ -166,6 +187,8 @@
     if(id==='lotus')return paid?zone.fare?.lotusStop:null;
     if(id==='paid-view')return paid?zone.fare?.lookBack:null;
     if(id==='b2-stairs')return paid?zone.fare?.b2Entry:null;
+    if(id==='b2-west')return paid?zone.fare?.westEntry:null;
+    if(id==='ev2')return paid?zone.fare?.ev2Entry:null;
     if(id==='home')return paid?gatePose():zone.home;
     return paid?null:zone.exitStops?.[id];
   }
@@ -201,18 +224,22 @@
     const walking=routePhase==='walking',branch=zone.branchAt?.(pose)||'';
     const lotus=zone.b1MapLandmarks?.lotus;
     const nearGates=atModeledGates(false),nearLotus=lotus&&Math.hypot(pose.x-lotus.x,pose.z-lotus.z)<8.3;
+    const nearEV2=facingEV2();
     const paid=b1Fare==='paid';
-    const place=paid?(atB2Portal()?'đầu lối xuống ke B2 · trong khu soát vé':nearGates?'phía trong cổng soát vé 1':nearLotus?'góc ngắm giếng trời · trong khu soát vé':'sảnh trong khu soát vé'):
+    const place=paid?(nearEV2?'sảnh trước thang máy EV2 · chỉ quan sát':
+      atB2Portal()?'cụm thang B2 gần Cổng soát vé 2':atWestB2()?'cụm thang B2 gần Cổng soát vé 1 · chỉ quan sát':nearGates?'phía trong cổng soát vé 1':nearLotus?'góc ngắm giếng trời · trong khu soát vé':'sảnh trong khu soát vé'):
       branch?'nhánh lối ra '+branch:nearGates?'trước cổng soát vé 1':'sảnh ngoài · chưa qua cổng';
     app.dataset.b1Fare=b1Fare;
     for(const choice of b1RouteSelect.options){
-      const paidOnly=['lotus','paid-view','b2-stairs','gate-out'].includes(choice.value);
+      const paidOnly=['lotus','paid-view','b2-stairs','b2-west','ev2','gate-out'].includes(choice.value);
       choice.disabled=choice.hidden=paidOnly!==paid;
     }
     if(!b1RouteSelect.selectedOptions[0]||b1RouteSelect.selectedOptions[0].disabled)b1RouteSelect.value=paid?'lotus':'gates';
     const atGate=atFareCrossing();
     const scope=$('b1-route-scope');
-    if(scope){scope.hidden=!paid;scope.textContent=paid?'Muốn tới lối 1, 2, 3 hoặc 6, hãy ra lại cổng soát vé 1.':'';}
+    if(scope){scope.hidden=!paid;scope.textContent=paid?(nearEV2
+      ?'Chỉ quan sát sảnh EV2. Mô phỏng không mở cửa hay vận hành thang máy.'
+      :'Muốn tới lối 1, 2, 3 hoặc 6, hãy ra lại cổng soát vé 1.') : '';}
     b1FareTransition.textContent=atGate?(paid?'Ra sảnh ngoài (mô phỏng)':'Qua cổng (mô phỏng)'):'Tới cổng soát vé 1';
     b1FareTransition.setAttribute('aria-disabled',String(guideBusy()));
     b1FareTransition.title=atGate?'Đổi phía cổng trong mô phỏng; không cần vé thật.':
@@ -326,6 +353,7 @@
     $('objective').textContent = b1 ? 'Khám phá sảnh B1' : complete ? 'Bạn đã đến ke ga Metro số 1' : 'Tìm ke ga Metro số 1';
     $('zone-desc').textContent = b1?(b1Fare==='paid'
       ?'Bạn đã qua cổng mô phỏng. Giếng trời và đồng hồ gốm ở sảnh này.'
+        +(walkB1?' Tới lối xuống ke B2 rồi kéo lên trong khung cảnh để nhìn xuống, vẫn đứng ở B1.':'')
       :'Chọn điểm đến hoặc tự đi. Qua cổng soát vé 1 để xem giếng trời.')
       :complete?'Bạn có thể nhìn quanh ke ga B2 hoặc trở lại sảnh B1.':zone.desc;
     paintSeparateScope();
@@ -588,6 +616,35 @@
     return rounded;
   }
 
+  // Preserve the two distinct approaches as real floor routes: a short
+  // curve-side approach near Gate 1 and a walk along the glass near Gate 2.
+  // Every optional waypoint still goes through the existing collision planner;
+  // if the visitor approaches unusually, fall back to a reachable short path.
+  function b1DestinationDetour(from,to,zone,id){
+    const detour=(a,b)=>guidedFloorDetour(a,b,zone,{fareSide:b1Fare});
+    const direct=()=>detour(from,to);
+    const anchors=zone.b1RouteAnchors?.[id];
+    if(b1Fare!=='paid'||!anchors?.length||Math.hypot(from.x-to.x,from.z-to.z)<2.65)return direct();
+    // Waypoints describe the visitor's path before the landing, not the
+    // slope below it. Skip passed waypoints along either approach.
+    const stair=id==='b2-west'||id==='b2-stairs';
+    const approach=Math.sign(anchors.at(-1).z-anchors[0].z);
+    const via=stair?anchors.filter(p=>(p.z-from.z)*approach>=-.75):anchors;
+    const {ev2Entry}=zone.fare;
+    if(id==='ev2'&&from.x<=-4.1&&from.z>=zone.layout.clearHall.minZ&&from.z<=ev2Entry.z+3.2)return direct();
+    const result=[];
+    let prev=from;
+    for(const next of [...via,to]){
+      if(Math.hypot(next.x-prev.x,next.z-prev.z)<.015)continue;
+      const route=detour(prev,next);
+      if(route&&!route.length)return direct();
+      if(route)result.push(...route);
+      if(next!==to)result.push(next);
+      prev=next;
+    }
+    return result.length?result:null;
+  }
+
   function stopB1Route(speak=true){
     if(!animation?.b1Route)return false;
     animation=null; routePhase='paused';
@@ -604,7 +661,7 @@
     if(!to){announce('Hãy qua cổng mô phỏng trước khi chọn điểm ở phía bên kia.');return;}
     const targetName=b1Names[id]||'điểm đến';
     stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;tellB1Overview(false);
-    const from={...pose},detour=guidedFloorDetour(from,to,zone,{fareSide:b1Fare});
+    const from={...pose},detour=b1DestinationDetour(from,to,zone,id);
     if(detour&&!detour.length){
       announce('Chưa tìm được lối đi trong mô phỏng từ vị trí này. Hãy thử lùi ra sảnh.');render();return;
     }
@@ -757,7 +814,11 @@
     b2Source='continuous';app.dataset.b2Source='continuous';
     transitResume={pose:{...pose},zoom,st,routeId,routePhase,fare:b1Fare};
     zix=1;zoom=1;routePhase='idle';routeId='';bearingText='';st=0;complete=false;tellB1Overview(false);
-    pose={...CAMERA_DEFAULT,...(activeZone().photoPose||activeZone().camera)};
+    // Preserve the live head view across the change of coordinate frame.
+    const {layout}=window.MetroStationWorld.zones[0];
+    const {flightFootZ}=activeZone().scene.platformLift;
+    pose={...pose,x:pose.x-(layout.east.minX+layout.east.maxX)/2,
+      y:pose.y-layout.platformY,z:pose.z-layout.feet.east+flightFootZ};
     paintUI(false);render();
     descend();
   }
@@ -983,8 +1044,28 @@
     if([' ','Enter','F4'].includes(event.key)||(event.altKey&&/^Arrow(Up|Down)$/.test(event.key)))viewPickerListOpen=!viewPickerListOpen;
   });
   b1ViewReturn?.addEventListener('click',returnB1View);
+  b1LookDown?.addEventListener('click',()=>{
+    const view=b1B2View(), fare=activeZone().fare;
+    const target=view==='east'?fare?.b2Sight:view==='west'?fare?.westSight:null;
+    if(!target)return;
+    stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();animation=null;
+    if(b1GazeIsActive()){
+      pose={...pose,yaw:b1PriorGaze.yaw,pitch:b1PriorGaze.pitch};
+      b1PriorGaze=null;render();
+      announce('Đã trở về hướng nhìn trước đó ở B1.');
+      return;
+    }
+    const dx=target.x-pose.x,dz=target.z-pose.z;
+    // Aim at the B2 island from the actual position; never change floors,
+    // advance the route, open the separate gallery, or move the walker.
+    const look={x:pose.x,z:pose.z,yaw:Math.atan2(dx,dz),
+      pitch:clamp(Math.atan2(target.y-pose.y,Math.hypot(dx,dz)),-.62,.83)};
+    b1PriorGaze={yaw:pose.yaw,pitch:pose.pitch,look};
+    pose={...pose,...look};render();
+    announce('Đang nhìn xuống ke B2 từ đầu thang. Bạn vẫn đứng ở B1.');
+  });
   $('reset-button').addEventListener('click', () => {
-    transitResume=null;animation = null; keys.clear();endCanvasCapture();
+    transitResume=null;b1PriorGaze=null;animation = null; keys.clear();endCanvasCapture();
     openZone(0);
   });
   motion.addEventListener('click', () => {

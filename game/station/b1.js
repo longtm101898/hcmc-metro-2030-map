@@ -53,9 +53,10 @@
     // The north public corridor is about one column bay wide between its wall and
     // the Fare Gate 1 line, close to the width of the gate bank itself (MetroVN/UTH
     // B1F plan; photos 411 and 246). northBay widens that side only; illustrative.
-    const W=15.2, northBay=2.5, low=4.06, left=-W-northBay, right=W, near=-31.2, far=42.5;
-    const cz=10.5, R=10.65;
-    const circle=(r,a,y)=>[r*Math.sin(a),y,cz+r*Math.cos(a)];
+    const layout=window.MetroStationB1Layout;
+    const {minX:left,maxX:right,minZ:near,maxZ:far}=layout.hall, low=4.06;
+    const {x:cx,z:cz,radius:R}=layout.lotus,roofScale=R/10.65;
+    const circle=(r,a,y)=>[cx+r*Math.sin(a),y,cz+r*Math.cos(a)];
     const sections=48;
     let faces=g.out.faces;
     const slice=(r,i,y)=>circle(r,i*TAU/sections,y);
@@ -67,7 +68,7 @@
     const hallStone=['#c4bcb0','#c8c0b5','#c2baaf','#c5beb2','#c2bcb2','#c7c0b4'];
     // Approximate one photographed daylight condition, not measured lux.
     const canopyShade=(x,z)=>{
-      const rr=Math.hypot(x,z-cz);
+      const rr=Math.hypot(x-cx,z-cz);
       const penetration=smooth((rr-(R-.13))/1.9);
       const lobby=smooth((z-(cz+R+5.2))/4.0);
       return penetration*(1-.75*lobby);
@@ -76,40 +77,95 @@
     g.out.light={room:1,height:4.55,pitch:2.62,offset:2.58,phase:.7};
     const contact = [];
     const obstacles = [];
-    // The public floor is continuous in this staged view. The separate
-    // B1/B2 lookout lives in the transit mesh, with no inferred floor-plan
-    // alignment to this lotus/gate hall.
+    // The central floor under the lotus stays intact. The two adjoining
+    // stair voids expose the same B2 island; the gallery remains separate.
     // Schematic simulation topology, not surveyed positions or distances.
     // Model x runs north (−) to south (+) and z west (−) to east (+).
     // Gate 1 is on the north edge of the paid area, off the north public
     // corridor, with the lotus floor straight beyond it (MetroVN/UTH B1F
     // zoning plan, grids 13–14; verified photos 138 and 405). Gate 2 closes
     // the east end. Two side aisles wrap the paid space without entering it.
-    const paidEdgeX=11.75, boundaryZ=-7.8, bank2z=26.5;
-    const paidInterior={minX:-paidEdgeX,maxX:paidEdgeX,minZ:boundaryZ+.39,maxZ:bank2z};
-    const gateX=-.30;
+    const {office}=layout;
+    const paidInterior=layout.paid, paidEdgeX=paidInterior.maxX, boundaryZ=paidInterior.minZ-.39;
+    const bank2z=layout.gate2.z, gateZ=layout.gate1.z, gateX=-.30;
     // The Gate 1 bank is authored in a local frame (line on z=boundaryZ, entry
     // toward +z) and then turned a quarter onto the north edge, facing the lotus.
-    const quarter=([x,y,z])=>[z-boundaryZ-.39-paidEdgeX,y,cz+gateX-x];
+    const quarter=([x,y,z])=>[z-boundaryZ-.39-paidEdgeX,y,gateZ-x];
     const quarterPose=p=>{const [x,,z]=quarter([p.x,0,p.z]);return {...p,x,z,yaw:p.yaw+Math.PI/2};};
-    const publicGate=quarterPose({x:gateX,y:1.64,z:boundaryZ-1.66,yaw:0,pitch:.12,fov:1.02,horizontalFov:1.27,centerY:.49});
+    const publicGate=quarterPose({x:gateX,y:1.64,z:boundaryZ-3.65,yaw:0,pitch:.015,fov:1.08,horizontalFov:1.56,centerY:.49});
     const paidGate={...publicGate,x:quarter([0,0,boundaryZ+2.18])[0],yaw:-Math.PI/2};
-    const lotusStop={...publicGate,x:1.65,z:3.05,yaw:-.15,pitch:.47,fov:1.16,horizontalFov:1.26};
+    // Eye-level and still under the rim; leave some open stone between the
+    // visitor and clock rather than starting tight on the same ornament.
+    const lotusStop={...publicGate,x:cx-5.90,z:cz-3.10,yaw:1.087,pitch:.10,
+      fov:1.16,horizontalFov:1.49,centerY:.49};
     const firstPaid={...paidGate,yaw:Math.PI/2+.04,pitch:.06};
-    const lookBack={...publicGate,x:.75,z:23.35,yaw:Math.PI+.033,pitch:.005,fov:1.07,horizontalFov:1.38};
-    // Both B1/B2 groups run down westwards, their heads facing east: the MetroVN/UTH
-    // pins put each B2 foot west of its B1 head, and its photo 375 steps off the east
-    // escalator looking straight at Gate 2. The east group sits in the north half of
-    // the paid area, across the hall from the restrooms: the B1F plan pins ESC2/ST2
-    // there, and photo 346 walks east with the glazed void on its left and the
-    // toilet arrow pointing right.
-    const stairPit={minX:-9.6,maxX:-5.4,minZ:16.9,maxZ:22.3};
-    const b2Entry={...publicGate,x:-7.5,z:stairPit.maxZ+2.9,yaw:Math.PI,pitch:.04,fov:1.02,horizontalFov:1.32};
-    const b2Portal={minX:-10.6,maxX:-4.4,minZ:stairPit.maxZ+.1,maxZ:stairPit.maxZ+3.9};
-    // Second B1/B2 descent at the west end of the paid area: the B1F plan and the
-    // MetroVN/UTH station data draw a separate west escalator and stair group there.
-    const westPit={minX:-10.4,maxX:-6.2,minZ:-6.7,maxZ:-1.3};
-    const pits=[stairPit,westPit];
+    const lookBack={...publicGate,x:cx+1.12,z:cz+3.66,yaw:Math.PI+.15,pitch:.04,fov:1.10,horizontalFov:1.43};
+    // The short head opens onto the lotus hall; the long head is beyond
+    // EV2 and the long glass rim beside Gate 2. Both descend in the same
+    // longitudinal direction, as shown in MetroVN/UTH B1F, B2F and its 3D
+    // mesh; exact bearings and distances are not surveyed. Each approach
+    // keeps the fixed stair to the visitor's left of the escalators.
+    const {platformY,west:westPit,east:stairPit,lift,liftApron,flights}=layout;
+    const pits=[stairPit,westPit],liftMidX=(lift.minX+lift.maxX)*.5;
+    const flightFor=pit=>pit===stairPit?flights.east:flights.west;
+    const stairFoot=pit=>flightFor(pit).foot;
+    const atApproach=(pit,distance)=>{
+      const {head,direction}=flightFor(pit);
+      return head-direction*distance;
+    };
+    const {columns,beamZ}=layout, liftBayColumnZ=columns.rows[0];
+    const b2Sight={x:-5.7,y:platformY,z:stairFoot(stairPit)-1.35};
+    const westSight={x:-5.10,y:platformY,z:stairFoot(westPit)-.65};
+    const headView=(pit,target,pitch,setback=1.48,x=-5.7)=>{
+      const z=atApproach(pit,setback);
+      return {...publicGate,x,z,yaw:Math.atan2(target.x-x,target.z-z),
+        pitch,fov:1.16,horizontalFov:1.45,centerY:.47};
+    };
+    const b2Entry={...headView(stairPit,b2Sight,-.115,1.10),fov:1.28,horizontalFov:1.55,centerY:.51};
+    // Walk straight from the lotus hall to the short upper landing. At the
+    // long opening, walk along the glass before turning back from Gate 2.
+    const westEntry={...headView(westPit,westSight,-.095,1.12,liftMidX),yaw:Math.PI,fov:1.29,horizontalFov:1.63};
+    const ev2Entry={...publicGate,x:liftMidX,z:lift.minZ-2.77,yaw:0,pitch:-.085,
+      fov:1.17,horizontalFov:1.39,centerY:.51};
+    const eastApron=atApproach(stairPit,1.75);
+    const b1RouteAnchors={
+      'b2-west':[{x:-3.75,z:atApproach(westPit,3.70)},{x:westEntry.x,z:atApproach(westPit,2.75)}],
+      'b2-stairs':[{x:-.86,z:stairPit.minZ+.90},{x:-.86,z:stairPit.maxZ-1.60},
+        {x:-.86,z:eastApron},{x:-3.48,z:eastApron}],
+      ev2:[{x:-3.75,z:ev2Entry.z+1.40}],
+    };
+    const headArea=(pit,distance)=>{
+      const a=atApproach(pit,.1),b=atApproach(pit,distance);
+      return {minX:pit.minX-.18,maxX:pit.maxX+.18,minZ:Math.min(a,b),maxZ:Math.max(a,b)};
+    };
+    const b2Portal=headArea(stairPit,2.85),westLook=headArea(westPit,2.95);
+
+    // Floor-only stone inlays and daylight must terminate at either opening.
+    function floorAccent(points,color,material,options){
+      const clip=(vertices,axis,edge,side)=>{
+        if(!vertices.length)return vertices;
+        const clipped=[];
+        let before=vertices.at(-1), inside=(before[axis]-edge)*side>=0;
+        for(const next of vertices){
+          const nextInside=(next[axis]-edge)*side>=0;
+          if(inside!==nextInside)clipped.push(vec(before,next,(edge-before[axis])/(next[axis]-before[axis])));
+          if(nextInside)clipped.push(next);
+          before=next;inside=nextInside;
+        }
+        return clipped;
+      };
+      let pieces=[points];
+      for(const {minX,maxX,minZ,maxZ} of pits)pieces=pieces.flatMap(piece=>{
+        if(piece.every(p=>p[0]<=minX)||piece.every(p=>p[0]>=maxX)||
+           piece.every(p=>p[2]<=minZ)||piece.every(p=>p[2]>=maxZ))return [piece];
+        const centre=clip(clip(piece,0,minX,1),0,maxX,-1);
+        return [clip(piece,0,minX,-1),clip(piece,0,maxX,1),clip(centre,2,minZ,-1),clip(centre,2,maxZ,1)]
+          .filter(vertices=>vertices.length>=3&&Math.abs(vertices.reduce((sum,p,i)=>{
+            const q=vertices[(i+1)%vertices.length];return sum+p[0]*q[2]-p[2]*q[0];
+          },0))>1e-6);
+      });
+      for(const piece of pieces)poly(g,piece,color,material,options);
+    }
     const quarterTurn=build=>turned(quarter,Math.PI/2,build);
     function turned(quarter,yaw,build){
       const f0=g.out.faces.length,s0=g.out.signs.length,o0=obstacles.length,c0=contact.length;
@@ -154,7 +210,7 @@
     for(let z=near,i=0;z<far;z+=1.28,i++) {
       for(let x=left,j=0;x<right;x+=1.28,j++) {
         const xx=Math.min(x+1.28,right),zz=Math.min(far,z+1.28);
-        const radial=Math.hypot(x+.64,z+.64-cz);
+        const radial=Math.hypot(x+.64-cx,z+.64-cz);
         const idx=(i*7+j*3)%tile.length;
         // Beneath the overhang the same stone has less daylight; concentrate
         // the shadow in the annulus only, then ease back to the outer lobby.
@@ -200,7 +256,7 @@
     // Its clock face is turned to Gate 1 and the south side, as seen through the
     // gate line in MetroVN/UTH photos 138 and 405.
     const clockFaces=g.out.faces.length;
-    const faceGate=([x,y,z])=>[z-cz,y,cz-x];
+    const faceGate=([x,y,z])=>[cx+z-cz,y,cz-x];
     const clockZ=cz, clockY=2.11;
     box(g,-.49,.006,clockZ-.32,.98,.854,.64,
       ['#3d4145','#2e3235','#565e61'],6);
@@ -235,7 +291,7 @@
     // Constrain movement throughout the thin starburst envelope. The
     // collision-aware planner can choose either public side around it.
     for(const face of g.out.faces.slice(clockFaces))face.p=face.p.map(faceGate);
-    obstacles.push({minX:-.48,maxX:.48,minZ:cz-1.4,maxZ:cz+1.4});
+    obstacles.push({minX:cx-.48,maxX:cx+.48,minZ:cz-1.4,maxZ:cz+1.4});
 
     // Relative exit placement and landmark names: the Exit 1 stair/escalator closes
     // the west end of the north public corridor, in the north-west corner, so its
@@ -250,7 +306,7 @@
       {number:1,side:-1,a:-19.80,b:-14.90,dmax:3.20,H:3.90,kind:'escalator',place:'Công viên 23/9 · Phạm Ngũ Lão'},
       {number:2,side:-1,a:28.00,b:31.80,dmax:10.84,H:3.23,kind:'corridor',place:'Lê Lai · Trương Định'},
       {number:3,side:-1,a:33.00,b:37.00,dmax:7.81,H:3.26,kind:'corner',place:'Chợ Bến Thành · Phan Chu Trinh'},
-      {number:6,side:1,a:35.80,b:39.80,dmax:8.28,H:3.37,kind:'steps',place:'Lê Lai · Lê Lợi · Huỳnh Thúc Kháng'}
+      {number:6,side:1,a:bank2z+5.8,b:bank2z+9.8,dmax:8.28,H:3.37,kind:'steps',place:'Lê Lai · Lê Lợi · Huỳnh Thúc Kháng'}
     ].map(m=>({...m,wall:m.side<0?left:right}));
     // Exit 1 is authored like the side-wall branches (mouth a..b on
     // the north wall) and then turned a quarter onto the west end wall. The stair
@@ -296,7 +352,10 @@
     const walkRegions=[
       {minX:left+.18,maxX:westBlock.x-.23,minZ:near+.23,maxZ:far-.23},
       {minX:westBay.x+.23,maxX:westBlock.x-.23,minZ:westBay.z+.23,maxZ:near+1},
-      {minX:left+.18,maxX:right-.18,minZ:westBlock.z+.23,maxZ:far-.23}
+      {minX:left+.18,maxX:right-.18,minZ:westBlock.z+.23,maxZ:paidInterior.minZ+.15},
+      {minX:left+.18,maxX:office.minX-.02,minZ:paidInterior.minZ-.15,maxZ:office.maxZ+.15},
+      {minX:left+.18,maxX:paidEdgeX-.02,minZ:office.maxZ,maxZ:paidInterior.maxZ+.15},
+      {minX:left+.18,maxX:right-.18,minZ:paidInterior.maxZ-.15,maxZ:far-.23}
     ];
     const exitStops={};
     const navPoints=[];
@@ -309,7 +368,7 @@
       // An oblique gate-and-ticket-machine view can stay close without
       // compressing the separate staffed frontage into the same phone frame.
       west:{...home,x:-14.9,z:.5,yaw:.62,pitch:.03,fov:.97,horizontalFov:1.37},
-      east:{...home,x:3.2,z:37.9,yaw:Math.PI-.11,pitch:.018,fov:.94,horizontalFov:1.37},
+      east:{...home,x:3.2,z:bank2z+7.9,yaw:Math.PI-.11,pitch:.018,fov:.94,horizontalFov:1.37},
       exits:{...home,x:exit1X+1.1,z:near+12.4,yaw:Math.PI+.09,pitch:.06,fov:.96,horizontalFov:1.34},
       aisle:{...home,x:-13.65,z:-3.30,yaw:.048,pitch:.035,fov:.97,horizontalFov:1.28}
     };
@@ -556,12 +615,24 @@
         contact.push([x,z,.54,.48]);
       }
     }
+    // Round white columns framing the lotus skylight bay (B1F plan grids 12–15; photo 138).
+    for(const [x,z] of [
+      [-10.85,3.10],[-10.85,11.86],
+      [6.95,3.50],[6.95,11.46],[6.95,16.50]
+    ]){
+      const n=faces.length;standingColumn(x,z,.46,true);
+      for(let j=n;j<faces.length;j++){
+        faces[j].mat=3;
+        faces[j].fill=shade(faces[j].fill,x,z,.20);
+      }
+      contact.push([x,z,.49,.45]);
+    }
 
     // Ceiling with circular, genuine open aperture. A concentric polygonal
     // trim runs to each room edge rather than covering the opening with a grid.
     const outer = a => {
       const vx=Math.sin(a), vz=Math.cos(a);
-      const kl=Math.abs(vx)>.00001 ? (vx<0?-left:right)/Math.abs(vx) : 1e6;
+      const kl=Math.abs(vx)>.00001 ? (vx<0?cx-left:right-cx)/Math.abs(vx) : 1e6;
       const kz=vz>.00001?(far-cz)/vz:vz<-.00001?(near-cz)/vz:1e6;
       return circle(Math.min(kl,kz),a,low);
     };
@@ -581,16 +652,16 @@
     }
     // Finish the narrow corner spaces not met by a radial segment.
     for(const x of [left,right]) for(const z of [near,far]) {
-      const a=Math.atan2(x,z-cz),i=Math.floor((a+TAU)*sections/TAU) % sections;
+      const a=Math.atan2(x-cx,z-cz),i=Math.floor((a+TAU)*sections/TAU) % sections;
       poly(g,[outer(i*TAU/sections),[x,low,z],outer((i+1)*TAU/sections)],'#c6c7c0',2,{cpuLayer:-.6});
     }
     // A rolled lower return makes the high drum and the low perimeter
     // ceiling two actual planes in the walking view. Keep the clear span
     // and the original headroom/collision profile untouched.
     const soffit=[
-      [R-.066,low-.196,'#999a92'],[R+.038,low-.216,'#b9b9ad'],
-      [R+.278,low-.184,'#a6ada3'],[R+.67,low-.094,'#98a299'],
-      [R+1.16,low-.017,'#909a92']
+      [R-.066,low-.196,'#c8cdc8'],[R+.038,low-.216,'#e3e5df'],
+      [R+.278,low-.184,'#d8dcd7'],[R+.67,low-.094,'#cdd3ce'],
+      [R+1.16,low-.017,'#bec5c0']
     ];
     for(let i=0;i<sections;i++){
       for(let b=0;b<soffit.length-1;b++){
@@ -600,7 +671,7 @@
       // A thin curved construction seam in the existing stone, underneath
       // the separate ochre guidance strip. It does not signify a route.
       const joint=R+.46;
-      poly(g,[slice(joint,i,.0036),slice(joint,i+1,.0036),slice(joint+.011,i+1,.0036),slice(joint+.011,i,.0036)],
+      floorAccent([slice(joint,i,.0036),slice(joint,i+1,.0036),slice(joint+.011,i+1,.0036),slice(joint+.011,i,.0036)],
         '#4f5651',2,{layer:-.91});
     }
     // The large pale ceiling modules sit on the existing flat lower plane.
@@ -609,7 +680,7 @@
       const zz=Math.min(z+1.58,25.28);
       for(let x=left+.12,j=0;x<right-.12;x+=1.73,j++){
         const xx=Math.min(x+1.73,right-.12);
-        const dx=Math.max(x,0,-xx),dz=Math.max(z-cz,0,cz-zz);
+        const dx=Math.max(x-cx,0,cx-xx),dz=Math.max(z-cz,0,cz-zz);
         const nearR=Math.hypot(dx,dz);
         if(nearR<R+1.23||nearR>R+7.3||xx-x<.14||zz-z<.14)continue;
         const midx=(x+xx)*.5,midz=(z+zz)*.5;
@@ -621,7 +692,7 @@
     // Perimeter downlights + subtle ceiling panel joints; none crosses the skylight.
     for(let z=near+1.5,zi=0;z<far-1;z+=2.76,zi++){
       for(const [xi,x] of [-16.4,-12.3,-8.1,-4.1,.9,5.3,10.15].entries()){
-        const r0=Math.hypot(x+.45,z+.35-cz);
+        const r0=Math.hypot(x+.45-cx,z+.35-cz);
         if(r0<R+1.2)continue;
         // Direct daylight dominates the concourse. Keep isolated recessed
         // points under the lip; keep the dedicated gate rows lively.
@@ -634,23 +705,20 @@
       }
     }
 
-    // The smooth blue-gray collar and round vents sit below the daylight dome.
-    // Báo Đầu Tư photo 1 shows the angular lattice above, not on this fascia.
+    // The bright vertically fluted silver-white collar sits below the daylight dome
+    // (photos 123, 138). Báo Đầu Tư photo 1 shows the angular lattice above, not on this fascia.
     for(let i=0;i<sections;i++) {
       const a=i*TAU/sections,b=(i+1)*TAU/sections;
       const at=(r,u,y)=>circle(r,lerp(a,b,u),y);
       const wallR=R-.075;
-      const grey=i%4===0?'#929da2':i%3===0?'#949ea2':'#909ba1';
+      const grey=i%4===0?'#cdd4d6':i%3===0?'#d5dbdc':'#c7cfd1';
       poly(g,[at(wallR,0,low-.16),at(wallR,1,low-.16),at(wallR,1,7.45),at(wallR,0,7.45)],grey);
-      poly(g,[at(wallR-.04,0,low-.21),at(wallR-.04,1,low-.21),at(wallR-.04,1,low+.02),at(wallR-.04,0,low+.02)],'#98998d');
-      if(i%2===0){
-        const a0=lerp(a,b,.46),p=circle(wallR-.033,a0,low+.43);
-        const tx=Math.cos(a0),tz=-Math.sin(a0), rr=.099;
-        const vent=(r,y)=>Array.from({length:10},(_,j)=>[p[0]+r*Math.cos(j*TAU/10)*tx,p[1]+r*Math.sin(j*TAU/10),p[2]+r*Math.cos(j*TAU/10)*tz+y]);
-        poly(g,vent(rr,0),'#cbd0cb',3);
-        const inner=vent(rr*.51,0).map(q=>[q[0]-.007*Math.sin(a0),q[1],q[2]-.007*Math.cos(a0)]);
-        poly(g,inner,'#26353a',6);
+      // Subtle vertical fluting ribs matching the corrugated aluminum cladding in photo 123.
+      for(const u of [.18,.52,.84]){
+        poly(g,[at(wallR-.012,u,low-.12),at(wallR-.012,u+.06,low-.12),at(wallR-.012,u+.06,7.42),at(wallR-.012,u,7.42)],
+          '#aeb8bc',3,{alpha:.42});
       }
+      poly(g,[at(wallR-.04,0,low-.21),at(wallR-.04,1,low-.21),at(wallR-.04,1,low+.02),at(wallR-.04,0,low+.02)],'#d6d8d1');
       // Read the lower glazed ring as a real light well with distant sky
       // and a trace of pale sunlit masonry instead of a solid blue stripe.
       const backdrop=wallR+.29;
@@ -685,7 +753,7 @@
         const plateRing=Array.from({length:14},(_,j)=>[center[0]+.101*Math.cos(j*TAU/14),center[1],center[2]+.101*Math.sin(j*TAU/14)]);
         poly(g,plateRing,'#f5ead3',5);
         const spool=Array.from({length:16},(_,j)=>[center[0]+1.12*Math.cos(j*TAU/16),.009,center[2]+.98*Math.sin(j*TAU/16)]);
-        poly(g,spool,'#e9dcba',5,{alpha:.040,layer:-.63});
+        floorAccent(spool,'#e9dcba',5,{alpha:.040,layer:-.63});
       }
       poly(g,[at(wallR,0,8.61),at(wallR,1,8.61),at(R-.25,1,8.79),at(R-.25,0,8.79)],'#d8d6ca');
       // AIJ Fig. 6 shows directional sunlight here; the photo essay shows
@@ -704,7 +772,9 @@
     // Several concentric staggered bands of folded opaque / sky cells.
     // Public diameter / canopy height description: ~21.6m / 6m. Heights
     // in this illustrative room are not real reduced-level measurements.
-    const rings=[[1.02,14.55],[2.21,14.34],[3.72,13.70],[5.16,12.94],[6.92,11.83],[8.64,10.38],[10.42,8.78]];
+    const roofY=y=>8.78+(y-8.78)*.85;
+    const rings=[[1.02,14.55],[2.21,14.34],[3.72,13.70],[5.16,12.94],[6.92,11.83],[8.64,10.38],[10.42,8.78]]
+      .map(([r,y])=>[r*roofScale,roofY(y)]);
     const parts=20, unique=new Set();
     const rp=(i,j)=>circle(rings[j][0],(i+(j%2)*.5)*TAU/parts,rings[j][1]);
     const checksum=p=>p.map(v=>Math.round(v*1000)).join(',');
@@ -738,7 +808,7 @@
       }else{
         const ridge=add(center,[0,-.118,0]);
         poly(g,[a,b,ridge],color,2);
-        poly(g,[b,c,ridge],center[0]>0?'#c7bcaa':'#dfd5c2',2);
+        poly(g,[b,c,ridge],center[0]>cx?'#c7bcaa':'#dfd5c2',2);
         poly(g,[c,a,ridge],center[2]>cz?'#e9e2d4':'#ede8dd',2);
       }
     }
@@ -747,7 +817,7 @@
     // the join from those broad folds is an illustrative 12-to-20 transition.
     const corePieces=12, coreStep=TAU/corePieces, outerStep=TAU/parts;
     const coreAt=(angle,ring)=>circle(rings[ring][0],angle,rings[ring][1]);
-    const coreSky=angle=>circle(.865,angle,14.83);
+    const coreSky=angle=>circle(.865*roofScale,angle,roofY(14.83));
     const outerJoin=angle=>{
       const sector=Math.floor(angle/outerStep+1e-8), u=Math.max(0,angle/outerStep-sector);
       return vec(rp(sector,2),rp(sector+1,2),u);
@@ -793,8 +863,8 @@
     // Three ordered annuli inspired by the floor in the elevated Nikken #01
     // view. Small feather passes hint at reflected, diffused spill; the
     // directly lit center retains the photographed sharp triangular form.
-    const sunCenter=[-1.02,0,cz+1.22];
-    const ground=(r,a,y)=>[sunCenter[0]+r*Math.sin(a),y,sunCenter[2]+r*Math.cos(a)];
+    const sunCenter=[cx-1.02*roofScale,0,cz+1.22*roofScale];
+    const ground=(r,a,y)=>[sunCenter[0]+r*roofScale*Math.sin(a),y,sunCenter[2]+r*roofScale*Math.cos(a)];
     const pools=[[1.95,3.10,11,.19,.72],[3.49,5.54,13,.37,1.00],[5.86,8.86,15,-.12,1.06]];
     for(let ring=0;ring<pools.length;ring++){
       const [inner,outer,n,phase,strength]=pools[ring];
@@ -805,7 +875,7 @@
           ground(outer-(i%3)*.14,a+step*.075,.006)];
         const c=avg(tri), passes=[[1.129,.055],[1.039,.113],[.95,.606]];
         passes.forEach(([scale,opacity],j)=>{
-          poly(g,tri.map(p=>{const k=vec(c,p,scale);return [k[0],.006+j*.0015,k[2]];}),'#fff6df',5,
+          floorAccent(tri.map(p=>{const k=vec(c,p,scale);return [k[0],.006+j*.0015,k[2]];}),'#fff6df',5,
             {alpha:opacity*strength,layer:-.71+j*.008,depthBias:-.036-j*.008});
         });
       }
@@ -825,15 +895,15 @@
     }
     const tactileRuns=[
       [[-5.05,.013,-23.8],[-5.05,.013,-14.2],[-12.6,.013,-10.6]],
-      [[-paidEdgeX+1.5,.013,cz],[-5.4,.013,cz]],
-      [[13.1,.013,-5.5],[13.1,.013,21.4],[13.1,.013,37.2],[14.5,.013,39.2]],
+      [[-paidEdgeX+1.5,.013,gateZ+.30],[-5.4,.013,gateZ+.30]],
+      [[13.1,.013,bank2z+.6],[13.1,.013,bank2z+7.2],[14.5,.013,bank2z+9.2]],
     ];
     for(const run of tactileRuns)for(let i=1;i<run.length;i++)tactile(run[i-1],run[i]);
 
     // The B1 corridor and gate footage show broad flush ceiling modules, not
     // louvers. Shallow gray joints, two recessed lines and separate round
     // gate lights are illustrative; no fixture spacing is claimed.
-    const ceilingStart=25.6, ceilingEnd=41.96, seam=.008;
+    const ceilingStart=stairPit.maxZ+.34, ceilingEnd=far-.54, seam=.008;
     const panelX=[left+.03,-17.04,-15.30,-13.56,-11.82,-10.08,-8.34,-6.6,-4.86,-3.12,-1.38,.36,2.10,3.84,5.58,7.32,9.06,10.80,12.54,14.28,right-.03];
     const panelY=low-.045;
     for(let z=ceilingStart,i=0;z<ceilingEnd;z+=1.62,i++){
@@ -846,33 +916,37 @@
         plate(g,x+inset,z+seam,endX-seam,endZ-seam,panelY,tint,2);
       }
     }
+    const eastShift=bank2z-30;
     for(const x of [-4.86,2.10]){
-      plate(g,x-.026,26.18,x+.026,34.48,panelY-.007,'#8c8d83',6);
-      plate(g,x-.018,26.18,x-.011,34.48,panelY-.013,'#bab9ad',3);
+      plate(g,x-.026,26.18+eastShift,x+.026,34.48+eastShift,panelY-.007,'#8c8d83',6);
+      plate(g,x-.018,26.18+eastShift,x-.011,34.48+eastShift,panelY-.013,'#bab9ad',3);
     }
-    for(const z of [26.74,29.99,33.24,36.49,39.73]){
+    for(const z of [26.74,29.99,33.24,36.49,39.73].map(z=>z+eastShift)){
       for(const x of [-11.14,-7.68,6.53,9.76]){
         plate(g,x-.349,z-.349,x+.349,z+.349,panelY-.009,'#b8bab1',3);
         plate(g,x-.318,z-.318,x+.318,z+.318,panelY-.017,'#fffaf0',5);
       }
     }
-    for(const [x,z] of [[-8.77,28.18],[8.64,29.97],[-9.11,34.40],[10.33,38.08]]){
+    for(const [x,z] of [[-8.77,28.18],[8.64,29.97],[-9.11,34.40],[10.33,38.08]].map(([x,z])=>[x,z+eastShift])){
       plate(g,x-.29,z-.24,x+.29,z+.24,panelY-.015,'#b5b2a6',2);
       for(let i=0;i<6;i++)plate(g,x-.25,z-.172+i*.063,x+.25,z-.151+i*.063,panelY-.019,'#84857b',3);
     }
     const puck=(x,z,r,y,tone,mat)=>poly(g,Array.from({length:20},(_,i)=>{
       const t=i*TAU/20;return [x+r*Math.cos(t),y,z+r*Math.sin(t)];
     }),tone,mat);
-    for(const [x,z] of [[-3.62,29.37],[.96,29.14],[3.30,31.60],[-2.2,34.82],[1.54,36.42]]){
+    for(const [x,z] of [[-3.62,29.37],[.96,29.14],[3.30,31.60],[-2.2,34.82],[1.54,36.42]].map(([x,z])=>[x,z+eastShift])){
       puck(x,z,.168,panelY-.013,'#a0aaa4',3);
       puck(x,z,.141,panelY-.021,'#fffdf3',5);
     }
-    for(const [x,z] of [[-.85,30.42],[-2.3,27.15],[4.88,35.44]]){
+    for(const [x,z] of [[-.85,30.42],[-2.3,27.15],[4.88,35.44]].map(([x,z])=>[x,z+eastShift])){
       puck(x,z,.104,panelY-.011,'#9ea7a1',3);
       puck(x,z,.081,panelY-.019,'#87938d',2);
     }
     for(const x of [-5.85,5.85]){
-      for(const z of [26.2,36.6]){
+      // The row sits behind the upper arrival, not on the head landing.
+      // Keep it ahead of the Gate 2 rails without moving a visitor around
+      // a column left at the old absolute coordinate.
+      for(const z of [bank2z-1.05,bank2z+6.6]){
         const n=faces.length;standingColumn(x,z,.365,true);
         for(let j=n;j<faces.length;j++)faces[j].mat=3;
         contact.push([x,z,.4,.45]);
@@ -947,28 +1021,25 @@
       contact.push([-x-.15,bank2z-.08,.34,.41]);
     }
     quarterTurn(()=>{
-    // The photographed Gate 1 bank features a shallow black split
-    // passenger-information display on slim hangers. This is a static
-    // illustration, not a timetable, platform assignment or live advice.
-    const displayZ=boundaryZ-.17;
-    for(const x of [-1.53,1.50])
-      box(g,x,3.38,displayZ,.027,low-3.38,.034,['#646967','#484f51','#9ca19e'],3);
-    box(g,-1.87,2.92,displayZ-.009,3.73,.51,.125,['#333735','#1c2427','#686e68'],3);
-    facade(g,-1.796,2.965,-.033,3.389,displayZ-.017,'#252924',6);
-    facade(g,.033,2.965,1.786,3.389,displayZ-.017,'#252924',6);
-    for(const x of [-.915,.915])
-      facade(g,x-.78,3.035,x+.78,3.050,displayZ-.021,'#886e40',5);
-    g.sign(-.915,3.205,displayZ-.026,'Tuyến 1',.162,{color:'#ffdc86',width:1.55,height:.230,yaw:0,frontOnly:true,maxPx:17});
-    g.sign(.915,3.205,displayZ-.026,'Suối Tiên',.164,{color:'#ffdc86',width:1.55,height:.230,yaw:0,frontOnly:true,maxPx:17});
+    // A single PIDS at the skylight rim is visible between the two boards.
     // Small localized recessed grille: visible at a photographed gate
     // angle, not the default treatment of the public hall ceiling.
     for(let i=0;i<9;i++)
       plate(g,-2.16,boundaryZ+.07+i*.085,2.14,boundaryZ+.095+i*.085,panelY-.008,i%3===0?'#888a81':'#74796f',6);
-    // Overhead gate signs use the wording photographed at the station
-    // ("Cửa 1 / Gate 1", white on blue); the page UI keeps "Cổng soát vé 1"
-    // so the fare gate is not confused with street Exit 1.
-    overheadSign(g,-.54,2.69,boundaryZ+.75,'Cửa 1',.26,'Gate 1',{top:low,span:.97,
-      bg:'#0f6fc4',color:'#f6f8f4',width:2.22,height:.49,maxPx:22,yaw:0,frontOnly:true});
+    // Overhead gate signs follow photo 138: paired blue boards flanking the center
+    // aisle — "Cấm vào / No Entry" over the left exit-only lanes and "Cửa 1 / Gate 1"
+    // over the right entry lanes, leaving a clear center sightline to the PIDS and clock.
+    overheadSign(g,1.83,2.69,boundaryZ+.75,'Cửa 1',.24,'Gate 1',{top:low,span:.88,
+      bg:'#0f6fc4',color:'#f6f8f4',width:1.86,height:.47,maxPx:21,yaw:0,frontOnly:true});
+    overheadSign(g,-2.43,2.69,boundaryZ+.75,'   Cấm vào',.23,'   No Entry',{top:low,span:.88,
+      bg:'#0f6fc4',color:'#f6f8f4',width:1.96,height:.47,maxPx:21,yaw:0,frontOnly:true});
+    // Vector No-Entry disc on the left end of the "Cấm vào" board (no emoji font needed).
+    {
+      const nx=-3.13, ny=2.69, nz=boundaryZ+.738;
+      oval(g,nx,ny,nz,.140,.140,'#f4f6f2',5,{depthBias:-.04});
+      oval(g,nx,ny,nz-.004,.124,.124,'#cf2e2a',5,{depthBias:-.06});
+      facade(g,nx-.082,ny-.022,nx+.082,ny+.022,nz-.008,'#f6f8f4',5,{depthBias:-.08});
+    }
     g.sign(1.58,2.83,boundaryZ+1.06,'Cửa 1',.24,{bg:'#0f6fc4',color:'#f6f8f4',secondary:'Gate 1',width:2.22,height:.38,yaw:Math.PI,frontOnly:true,maxPx:19});
     });
     // Photographed on the paid side one bay before Gate 2: a wide yellow
@@ -996,18 +1067,72 @@
       rod(g,[ax,.106,az],[bx,.106,bz],.038,.029,polished,3);
     }
     // Slim steel boundaries at both gates frame the paid/public separation.
+    // On the B1F zoning plan, the south edge of the paid hall is a solid
+    // architectural wall (office/WC/future stair frontage), not an open public aisle.
     for(const [ax,az,bx,bz] of [
-      [-paidEdgeX,boundaryZ+.39,paidEdgeX,boundaryZ+.39],
+      [-paidEdgeX,office.minZ,office.minX,office.minZ],
       // North edge, west to east: ticket machines, fare-adjustment machine, Gate 1 bank,
       // then the ticket and information bays; the rest of the edge is railed.
-      [-paidEdgeX,boundaryZ+.39,-paidEdgeX,cz+gateX-7.5],
-      [-paidEdgeX,cz+gateX+8.74,-paidEdgeX,bank2z],
-      [paidEdgeX,boundaryZ+.39,paidEdgeX,bank2z],
+      [-paidEdgeX,boundaryZ+.39,-paidEdgeX,gateZ-7.5],
+      [-paidEdgeX,gateZ+8.74,-paidEdgeX,bank2z],
       [-paidEdgeX,bank2z,-3.12,bank2z],[3.71,bank2z,paidEdgeX,bank2z]
     ]){
       rail(ax,az,bx,bz);
       obstacles.push({minX:Math.min(ax,bx)-.17,maxX:Math.max(ax,bx)+.17,
         minZ:Math.min(az,bz)-.17,maxZ:Math.max(az,bz)+.17});
+    }
+    // South wall of the paid concourse (B1F plan line L1A; photo 138): pale modular
+    // cladding, geometric blue-gold accent panel behind the lotus clock, and WC sign.
+    {
+      const swX=paidEdgeX, zStart=boundaryZ+.39, zEnd=bank2z;
+      for(let z=zStart,i=0;z<zEnd-.01;z+=2.25,i++){
+        const zz=Math.min(zEnd,z+2.25);
+        g.yz(0,z,.14,zz,swX,'#747b7c');last(g,3);
+        g.yz(.14,z,2.05,zz,swX,i%3===0?'#d5d7d1':'#d0d3cd','#8a939030');last(g,2);
+        g.yz(2.05,z,low,zz,swX,'#dfe0d9','#8a939030');last(g,2);
+      }
+      // Return walls sealing the south ancillary block at west and east ends.
+      facade(g,swX,0,right,low,zStart,'#cfd1cb',2);
+      facade(g,swX,0,right,low,zEnd,'#cfd1cb',2);
+      // Original geometric decorative wall panel on the south-west lotus bay (photo 138).
+      const mz0=1.2, mz1=5.4, mx=swX-.04;
+      g.yz(.18,mz0,3.25,mz1,mx,'#2a4468');last(g,2,{depthBias:-.12});
+      for(let k=0;k<4;k++){
+        const za=mz0+.18+k*1.0, zb=za+.88;
+        g.yz(.32,za,3.10,zb,mx-.012,k%2?'#365780':'#233b5c');last(g,2,{depthBias:-.18});
+        poly(g,[[mx-.022,1.72,za+.12],[mx-.022,2.62,(za+zb)/2],[mx-.022,1.72,zb-.12],[mx-.022,.82,(za+zb)/2]],
+          k%2?'#8ea8bd':'#c4b07e',2,{depthBias:-.24});
+      }
+      // Blue restroom wayfinding sign east of the lotus on the south wall (photo 138).
+      g.sign(swX-.08,2.85,15.0,'← Nhà vệ sinh',.18,{bg:'#174174',color:'#f4f6f0',
+        secondary:'Toilets',width:1.95,height:.40,yaw:Math.PI/2,frontOnly:true,maxPx:18});
+      obstacles.push({minX:swX-.17,maxX:right,minZ:zStart-.17,maxZ:zEnd+.17});
+    }
+    // South-west station office frontage closing the west edge south of the short void
+    // (B1F plan grids 10–12; photo 123). Keeps the north-west sightline from home open.
+    {
+      const {minX:x0,maxX:x1,minZ:z0,maxZ:z1}=office;
+      // The projecting office closes the southern side of the short bank.
+      // Tile both faces, including the public side visible from home.
+      for(const z of [z0,z1])for(let x=x0,i=0;x<x1-.01;x+=2.25,i++){
+        const xx=Math.min(x1,x+2.25);
+        facade(g,x,0,xx,.14,z,'#747b7c',3);
+        facade(g,x,.14,xx,2.05,z,i%2?'#d4d6d0':'#cfd2cc',2);
+        facade(g,x,2.05,xx,low,z,'#dedfd8',2);
+      }
+      for(let z=z0;z<z1;z+=1.5){
+        const end=Math.min(z1,z+1.5);
+        g.yz(0,z,.14,end,x0,'#747b7c');last(g,3);
+        g.yz(.14,z,low,end,x0,'#d4d6d0','#969e9e42');last(g,2);
+      }
+      // A one-sided shutter must never show through its opaque backing.
+      const shutterFront={cpuMinZ:z1,depthBias:-.10};
+      facade(g,x0+.1,.14,x0+4.3,2.65,z1+.025,'#9ea5a4',3,shutterFront);
+      for(let y=.26;y<2.58;y+=.14)
+        facade(g,x0+.15,y,x0+4.25,y+.025,z1+.032,'#828a89',3,{...shutterFront,depthBias:-.15});
+      facade(g,-paidEdgeX,1.12,x0,2.55,z0,'#8fa6ad32',4);
+      rod(g,[-paidEdgeX,2.55,z0],[x0,2.55,z0],.045,.04,['#aeb7b4','#808c8b','#d5dad6'],3);
+      obstacles.push({minX:x0-.17,maxX:x1+.17,minZ:z0-.17,maxZ:z1+.17});
     }
     // Original shallow wall-integrated service elevations. Thanh Niên's
     // Gate 1 view shows recessed machines; UTH shows a ticket window and a
@@ -1166,7 +1291,7 @@
     // across the open view. Keep its original safety footprint represented
     // by a low thin rail, and a modest freestanding insert to one side.
     // The abstract graphic carries no station plan, arrows or text.
-    const boardZ=40.08,boardX=.48;
+    const boardZ=bank2z+10.08,boardX=.48;
     obstacles.push({minX:boardX-3.31,maxX:boardX+3.31,minZ:boardZ-.17,maxZ:boardZ+.48});
     rail(boardX-3.16,boardZ,boardX+3.16,boardZ,.96);
     const bx=boardX+1.66;
@@ -1239,7 +1364,7 @@
     // It carries on east past the gate, where a warning pad marks the junction
     // and a spur turns in to the gate bank (photos 246, 309, 402).
     {
-      const zj=cz+gateX, zb=westBlock.z+1.9, zs=zb-4.3, zw=westBlock.lift.z, w=.14;
+      const zj=gateZ, zb=westBlock.z+1.9, zs=zb-4.3, zw=westBlock.lift.z, w=.14;
       plate(g,exit1X-w,zb,exit1X+w,zj+4.0,.011,'#d4ae45',7);
       poly(g,[[exit1X-w,.0112,zb+.02],[exit1X+w,.0112,zb+.02],[tactileX+w,.0112,zs-.02],[tactileX-w,.0112,zs-.02]],'#d4ae45',7);
       plate(g,tactileX-w,zw-.30,tactileX+w,zs,.011,'#d4ae45',7);
@@ -1296,7 +1421,7 @@
         contact.push([x+.37,z+.96,.5,1.0]);
       };
       drinks(-21.0,true);
-      drinks(cz+gateX+2.6);
+      drinks(gateZ+2.6);
       // Waiting seats and a litter bin against the same wall, between Exit 1 and
       // Fare Gate 1 (photos 246, 309, 402).
       const seats=z=>{
@@ -1310,7 +1435,7 @@
         contact.push([x+.30,z+w*.5,.4,w*.5]);
       };
       seats(-15.4);
-      seats(cz+gateX-7.4);
+      seats(gateZ-7.4);
       const az0=mouths[2].b+1.25, az1=az0+1.9, ad=1.5, amid=(az0+az1)*.5;
       box(g,x,0,az0,ad,.12,az1-az0,['#b9c0bd','#9aa3a0','#d2d6d1'],3);
       box(g,x,2.3,az0,ad,.5,az1-az0,['#1d4f9c','#173f7d','#2c62b3'],2);
@@ -1328,7 +1453,7 @@
     // Restroom (WC) frontage inside the paid concourse beside Fare Gate 2: the MetroVN/UTH
     // data and plan put the accessible and men's/women's rooms on the paid side, not in the public hall.
     {
-      const wz0=21.2, wz1=25.8, wx=paidEdgeX-.14;
+      const wz0=bank2z-8.8, wz1=bank2z-4.2, wx=paidEdgeX-.14;
       box(g,wx,0,wz0,.5,2.5,wz1-wz0,['#c2c7c0','#aab0aa','#d3d7d0'],2);
       g.yz(.04,wz0+.45,2.26,wz0+1.95,wx-.02,'#7e8b8a');last(g,3);
       g.yz(.04,wz1-1.95,2.26,wz1-.45,wx-.02,'#7e8b8a');last(g,3);
@@ -1337,45 +1462,172 @@
     }
     // Paired yellow + blue HURC overhead corridor sign along the west public concourse (per baodautu-corridor.jpg).
     overheadSign(g,-7.6,2.78,-11.0,'← Lối ra 1 · Công viên 23/9',.20,'Exit 1 · 23/9 Park',{top:low,span:1.4,
-      bg:'#edd247',color:'#1b2220',width:2.85,height:.46,maxPx:18,yaw:-Math.PI*.35});
-    overheadSign(g,-5.3,2.78,-10.0,'↑ L1 Tuyến 1',.20,'Line 1 · Cổng soát vé 1',{top:low,span:.95,
-      bg:'#14438e',color:'#f6f8f4',width:1.95,height:.46,maxPx:18,yaw:-Math.PI*.35});
+      bg:'#edd247',color:'#1b2220',width:2.85,height:.46,maxPx:18,yaw:-Math.PI*.35,projectPanel:true});
+    overheadSign(g,-5.3,2.78,-11.2,'↑ L1 Tuyến 1',.20,'Line 1 · Cổng soát vé 1',{top:low,span:.95,
+      bg:'#14438e',color:'#f6f8f4',width:1.95,height:.46,maxPx:18,yaw:-Math.PI*.35,projectPanel:true});
     // Overhead wayfinding cue in the east public gallery pointing toward Exits 2, 3 and 6.
-    overheadSign(g,-1.5,2.82,31.5,'← Lối ra 2, 3 · Chợ Bến Thành',.20,'Exit 2, 3 · Lối ra 6 → Hàm Nghi',{top:low,span:1.5,
+    overheadSign(g,-1.5,2.82,bank2z+1.5,'← Lối ra 2, 3 · Chợ Bến Thành',.20,'Exit 2, 3 · Lối ra 6 → Hàm Nghi',{top:low,span:1.5,
       bg:'#edd247',color:'#1b2220',width:3.25,height:.48,maxPx:18,minPx:3.5,yaw:-Math.PI*.22,frontOnly:true});
     // Blank back, so the Gate 2 view does not show bare hangers or a reversed arrow.
-    g.sign(-1.5,2.82,31.5,'\u00a0',.20,{bg:'#8d9396',width:3.25,height:.48,yaw:Math.PI*.78,frontOnly:true,minPx:0});
+    g.sign(-1.5,2.82,bank2z+1.5,'\u00a0',.20,{bg:'#8d9396',width:3.25,height:.48,yaw:Math.PI*.78,frontOnly:true,minPx:0});
 
-    // Modeled B1→B2 descent entrance inside the paid concourse so visitors can
-    // walk continuously from Fare Gate 1 past the lotus skylight down to B2.
-    function descent(pit){
-      const {minX:sx0,maxX:sx1,minZ:sz0,maxZ:sz1}=pit, scx=(sx0+sx1)*.5, pitDepth=-2.2, first=g.out.faces.length, firstSign=g.out.signs.length;
-      // Yellow tactile strip before the stair head.
-      plate(g,sx0+.25,sz0-.56,sx1-.25,sz0-.14,.014,'#d9b347',7);
-      // Deep recessed stairwell shaft walls and B2-tinted lower opening floor.
-      plate(g,sx0,sz0,sx1,sz1,pitDepth,'#31484f',2);
-      poly(g,[[sx0,pitDepth,sz0],[sx0,pitDepth,sz1],[sx0,0,sz1],[sx0,0,sz0]],'#4a5b5f',2);
-      poly(g,[[sx1,pitDepth,sz1],[sx1,pitDepth,sz0],[sx1,0,sz0],[sx1,0,sz1]],'#4a5b5f',2);
-      poly(g,[[sx0,pitDepth,sz1],[sx1,pitDepth,sz1],[sx1,0,sz1],[sx0,0,sz1]],'#3d4d52',2);
-      // Granite stair treads + risers, with two escalator runs alongside. Built head
-      // at sz0 and turned half a turn below, the stair ends up on the south side and
-      // the escalators on the north, as the MetroVN/UTH pins and photos 388, 404 show.
-      const shaftEnd=g.out.faces.length;
-      const stX0=sx0+.1, stX1=sx0+2.0;
-      for(let i=0;i<10;i++){
-        const zA=sz0+.12+i*.50, zB=zA+.50, yTop=-.16-i*.18, yBot=yTop-.18;
-        plate(g,stX0,zA,stX1,zB,yTop,i%2?'#999f98':'#8a9089',1);
-        poly(g,[[stX0,yBot,zA],[stX1,yBot,zA],[stX1,yTop,zA],[stX0,yTop,zA]],'#666d6a',2);
+    // One scenic island under B1, not two miniature independent wells.
+    // The playable scene reuses the stair and EV2 in its own coordinate frame.
+    const vistaFirst=g.out.faces.length;
+    window.MetroStationB2Slice?.(g,{x:liftMidX,y:platformY,z:-9.12,
+      minZ:Math.min(westPit.minZ,stairFoot(westPit))-6.50,maxZ:stairPit.maxZ+5.75,
+      decks:[stairFoot(westPit)+flights.west.direction*1.7,beamZ],columns,
+      eastMinZ:stairPit.minZ});
+    const hasB2Vista=g.out.faces.length>vistaFirst;
+    if(hasB2Vista){
+      g.out.b2Apertures=pits.map(({minX,maxX,minZ,maxZ})=>
+        [[minX,0,minZ],[maxX,0,minZ],[maxX,0,maxZ],[minX,0,maxZ]]);
+      g.out.b2Layout={...layout,liftBayColumnZ,gate1Z:paidGate.z,gate2Z:bank2z};
+      for(const face of g.out.faces.slice(vistaFirst)){
+        face.b2Vista=true;
+        face.cpuLayer=face.b2SlicePart==='backing'?-4.2:face.b2SlicePart==='deck'?-4.1:
+          face.b2SlicePart==='column'?-3.7:face.b2SlicePart==='beam'?-3.6:-4;
       }
-      for(const [ex0,ex1] of [[stX1+.12,stX1+1.06],[stX1+1.16,sx1-.08]]){
-        poly(g,[[ex0,-.04,sz0+.08],[ex1,-.04,sz0+.08],[ex1,pitDepth+.25,sz1-.18],[ex0,pitDepth+.25,sz1-.18]],'#566163',3);
+    }
+    // Reuse the physical bank and lift in the playable scene. Do not copy
+    // B1-only slab clipping or Canvas paint layers into the reverse view.
+    const eastAssembly={faces:[],signs:[]};
+    // Split long sloping trim at the slab so the Canvas painter can't
+    // draw its below-floor half over the solid EV2 approach. WebGL uses
+    // the same surface and depth; nothing about the stair or a rail moves.
+    function splitEscalatorTrim(first){
+      const clip=(points,side)=>{
+        let a=points.at(-1), answer=[];
+        for(const b of points){
+          const wasInside=a[1]*side>=0, isInside=b[1]*side>=0;
+          if(wasInside!==isInside){
+            const p=vec(a,b,a[1]/(a[1]-b[1]));p[1]=0;answer.push(p);
+          }
+          if(isInside)answer.push(b);
+          a=b;
+        }
+        return answer;
+      };
+      const list=g.out.faces;
+      for(const face of list.splice(first)){
+        if(face.p.some(p=>p[1]<0)&&face.p.some(p=>p[1]>0)){
+          for(const side of [1,-1]){
+            const points=clip(face.p,side);
+            if(points.length>=3)list.push({...face,p:points,escalatorTrim:true,
+              ...(side<0?{cpuLayer:-3,b2Vista:hasB2Vista}:{})});
+          }
+        }else list.push(face);
+      }
+    }
+    function descent(pit){
+      const {minX:sx0,maxX:sx1,minZ:sz0,maxZ:sz1}=pit, scx=(sx0+sx1)*.5, first=g.out.faces.length, firstSign=g.out.signs.length;
+      const east=pit===stairPit, {direction}=flightFor(pit), fallbackDepth=-2.2;
+      const frontTread=sx0+1.18, stairRight=frontTread+3.26;
+      // The near warning strip serves the actual flight, not the side gaps.
+      plate(g,frontTread+.05,sz0-.56,sx1-.25,sz0-.14,.014,'#d9b347',7);
+      if(!hasB2Vista)plate(g,sx0,sz0,sx1,sz1,fallbackDepth,'#31484f',2);
+      const fascia=hasB2Vista?-.25:fallbackDepth;
+      poly(g,[[sx0,fascia,sz0],[sx0,fascia,sz1],[sx0,0,sz1],[sx0,0,sz0]],'#59676a',2);
+      poly(g,[[sx1,fascia,sz1],[sx1,fascia,sz0],[sx1,0,sz0],[sx1,0,sz1]],'#59676a',2);
+      if(!east){
+        // The compact west well has a much deeper transverse fascia than
+        // the east gallery (#123 / #388). It blocks the long axis up high,
+        // while tiles, tactile and screen doors remain visible underneath.
+        const apronFascia=hasB2Vista?-1.10:fallbackDepth;
+        facade(g,sx0,apronFascia,sx1,0,sz1,'#929b9d',3);
+        for(let x=sx0,i=0;x<sx1-.002;x+=.24,i++)
+          facade(g,x,apronFascia+.009,Math.min(x+.236,sx1),-.012,sz1-.006,i%2?'#919a9c':'#969fa1',3);
+        // Clean brushed metallic bottom and top edge trim on the deep transverse fascia (photo 388).
+        facade(g,sx0,apronFascia,sx1,apronFascia+.048,sz1-.012,'#bac2c3',3);
+        facade(g,sx0,-.045,sx1,0,sz1-.012,'#b8c0c1',3);
+      }else{
+        // The EV2 shaft occupies part of the western lip of the east void.
+        const lx0=sx0+sx1-lift.maxX,lx1=sx0+sx1-lift.minX;
+        // A visible fascia edge supports the broad landing; unlike the
+        // west deep drop, it leaves the long east look-through open.
+        const lip=hasB2Vista?-.57:fascia;
+        facade(g,sx0,lip,lx0,0,sz1,'#869295',2);
+        facade(g,lx1,lip,sx1,0,sz1,'#869295',2);
+      }
+      // Build in the visitor's local frame: granite on the left and parallel
+      // escalators on the right. Rotate the entire assembly only when the
+      // head is at maxZ. The photographed EV2 rim stays at minZ independently.
+      const shaftEnd=g.out.faces.length;
+      const stX0=frontTread, stX1=stairRight;
+      const {risers,lead,run:profileRun,landing,landingIndex}=flightFor(pit);
+      const treadCount=hasB2Vista?risers:10, run=hasB2Vista?profileRun:.42;
+      const drop=hasB2Vista?(-platformY/treadCount):.18;
+      const landingLength=hasB2Vista?landing:0;
+      const treadZ=i=>sz0+lead+i*run+(i>landingIndex?landingLength:0);
+      const stairPalette=['#8a9699','#6c7778','#d0d4d0'];
+      // Tie the first riser to the slab so no slit of the B2 island appears
+      // between the head landing and the fixed stair when walking up close.
+      plate(g,stX0,sz0-.009,stX1,treadZ(0),.005,'#b6b8b0',1);
+      facade(g,stX0,-drop,stX1,.005,treadZ(0),'#787e78',2);
+      for(let i=0;i<treadCount;i++){
+        const zA=treadZ(i), zB=treadZ(i+1), yTop=-drop*(i+1);
+        plate(g,stX0,zA,stX1,zB,yTop,
+          i%4?'#b4b6b0':'#acafa9',1);
+        if(i>0)poly(g,[[stX0,yTop,zA],[stX1,yTop,zA],[stX1,yTop+drop,zA],[stX0,yTop+drop,zA]],'#656b68',2);
+        // Contrasting granite + dark anti-slip nosing strips so individual treads read cleanly (photos 388, 404).
+        plate(g,stX0+.025,zA+.010,stX1-.025,zA+.036,yTop+.006,'#e1dfd7',3,{nosing:true});
+        plate(g,stX0+.025,zA+.038,stX1-.025,zA+.066,yTop+.007,'#474f53',3,{nosing:true});
+        for(const x of [stX0+.09,stX1-.09]){
+          if(i%3===0||i===landingIndex+1)box(g,x-.025,yTop,zA+.11,.05,.86,.053,stairPalette,3);
+          for(const h of [.42,.65,.86])
+            rod(g,[x,yTop+h,zA],[x,yTop+h-(i===landingIndex?0:drop),zB],.047,.030,stairPalette,3);
+        }
+      }
+      const rampEndZ=treadZ(treadCount);
+      const rampEndY=hasB2Vista?platformY+.027:fallbackDepth+.25;
+      const lanes=[[stX1+.14,stX1+1.40],[stX1+1.58,stX1+2.87]];
+      for(const [ex0,ex1] of lanes){
+        {
+          const a=sz0+.08,b=rampEndZ;
+          plate(g,ex0,sz0-.29,ex1,a,.009,'#5e686a',3);
+          for(let j=0;j<6;j++){
+            const z=sz0-.25+j*.046;
+            plate(g,ex0+.029,z,ex1-.029,z+.014,.014,'#b4bcb9',3);
+          }
+          for(let i=0;i<treadCount;i++){
+            const k=i/treadCount,v=(i+1)/treadCount,z=lerp(a,b,k),end=lerp(a,b,v);
+            const y=lerp(-.045,rampEndY,v);
+            plate(g,ex0+.015,z,ex1-.015,end,y,i%4===0?'#333e43':'#424d51',3);
+            plate(g,ex0+.042,z+.022,ex1-.042,z+.068,y+.007,'#efc943',7);
+            poly(g,[[ex0+.015,y,z],[ex1-.015,y,z],[ex1-.015,lerp(-.045,rampEndY,k),z],
+              [ex0+.015,lerp(-.045,rampEndY,k),z]],'#313a3f',3);
+            for(let j=1;j<=3;j++){
+              const zz=lerp(z,end,.22+j*.17);
+              plate(g,ex0+.056,zz,ex1-.056,zz+.010,y+.004,'#687276',3);
+            }
+          }
+          for(const edge of [ex0,ex1]){
+            const side=edge===ex0?-1:1;
+            const body=g.out.faces.length;
+            poly(g,[[edge,-.07,a],[edge,rampEndY,b],[edge,rampEndY+.73,b],[edge,.72,a]],'#8eafb637',4);
+            poly(g,[[edge,-.17,a],[edge,rampEndY-.15,b],[edge,rampEndY+.12,b],[edge,.10,a]],'#959e9e',3);
+            splitEscalatorTrim(body);
+            const turnover=(z,y,dir)=>{
+              const profile=i=>[edge,y+.18+.68*Math.cos(i*Math.PI/22),z+dir*.43*Math.sin(i*Math.PI/22)];
+              for(let i=0;i<11;i++)rod(g,profile(i),profile(i+1),.056,.042,['#383e40','#22292c','#535c61'],3);
+              box(g,edge-.061,y+.005,dir<0?z-.47:z,.122,.15,.49,['#919ea1','#656f73','#b5bebc'],3);
+            };
+            turnover(a,0,-1);turnover(b,rampEndY,1);
+            // Sloped steel trim against each dark rubber cap, not bare bars.
+            const trim=g.out.faces.length;
+            rod(g,[edge+side*.018,.82,a],[edge+side*.018,rampEndY+.84,b],.032,.027,stairPalette,3);
+            splitEscalatorTrim(trim);
+          }
+        }
         // Each handrail is split where it passes the slab, so the canvas fallback can
         // paint the lower run before the floor and the upper run after it.
-        const y0=.88,y1=pitDepth+1.15,za=sz0+.08,zb=sz1-.18,zs=za+(zb-za)*(y0+.07)/(y0-y1);
+        const y0=.88,y1=rampEndY+.90,za=sz0+.08,zb=rampEndZ,zs=za+(zb-za)*(y0+.07)/(y0-y1);
         for(const rx of [ex0+.06,ex1-.06]){
-          rod(g,[rx,y0,za],[rx,-.07,zs],.06,.05,['#2c3336','#1d2326','#434b4e'],3);
+          const cap=['#343d40','#2a3134','#6b7478'];
+          const capWidth=.057,capHeight=.040;
+          rod(g,[rx,y0,za],[rx,-.07,zs],capWidth,capHeight,cap,3);
           const low=g.out.faces.length;
-          rod(g,[rx,-.07,zs],[rx,y1,zb],.06,.05,['#2c3336','#1d2326','#434b4e'],3);
+          rod(g,[rx,-.07,zs],[rx,y1,zb],capWidth,capHeight,cap,3);
           for(const face of g.out.faces.slice(low))face.layer=-3;
         }
       }
@@ -1385,8 +1637,17 @@
       g.out.faces.slice(first).forEach((face,i)=>{
         if(face.p.every(v=>v[1]<=.001))face.layer=first+i<shaftEnd?-3.2:-3;
       });
+      const bankEnd=faces.length;
       // Three-sided glass balustrade around the stair-well opening.
-      const glassEdges=[[sx0,sz0,sx0,sz1],[sx1,sz0,sx1,sz1],[sx0,sz1,sx1,sz1]];
+      const glassEdges=[[sx0,sz0,sx0,sz1],[sx1,sz0,sx1,sz1]];
+      if(east){
+        const lx0=sx0+sx1-lift.maxX,lx1=sx0+sx1-lift.minX;
+        // Both rim guards meet the shaft at the same rail line. Its door
+        // faces the flat landing, so no rail or false bridge blocks it.
+        glassEdges.push([sx0,sz1,lx0,sz1],[lx1,sz1,sx1,sz1]);
+      }else glassEdges.push([sx0,sz1,sx1,sz1]);
+      // The clear pockets next to the flights are guarded, not walk lanes.
+      glassEdges.push([sx0,sz0,stX0-.02,sz0],[lanes.at(-1)[1]+.05,sz0,sx1,sz0]);
       for(const [ax,az,bx,bz] of glassEdges){
         poly(g,[[ax,.10,az],[bx,.10,bz],[bx,1.06,bz],[ax,1.06,az]],'#8fb4be55',4);
         rod(g,[ax,1.08,az],[bx,1.08,bz],.045,.036,['#b4bdb9','#83908f','#dbe0dc'],3);
@@ -1397,46 +1658,187 @@
           box(g,px-.026,.02,pz-.026,.052,1.06,.052,['#9ea7a5','#737f7e','#cfd4d0'],3);
         }
       }
-      // Wording of the installed board over both stair heads (MetroVN/UTH photos 130, 123).
-      overheadSign(g,scx,2.68,sz0+.2,'2 · đi Bến Xe Suối Tiên · 1',.21,'for Suoi Tien Terminal',{top:low,span:1.5,
-        bg:'#163d7a',width:2.75,height:.46,maxPx:19,yaw:0,frontOnly:true,layer:.4});
+      // Both stair heads carry the photographed blue Line 1 platform board (photos 123, 404).
+      const boardZ=sz0+(east?2.55:3.35);
+      overheadSign(g,scx,2.68,boardZ,'2 · đi Bến Xe Suối Tiên · 1',.25,
+        'for Suoi Tien Terminal',{top:low,span:2.75,
+          bg:'#163d7a',width:4.18,height:.46,maxPx:19,yaw:0,frontOnly:true,layer:.4});
       // Blank back, so the board is not just two rods from the lotus side.
-      g.sign(scx,2.68,sz0+.2,'\u00a0',.21,{bg:'#8d9396',width:2.75,height:.46,yaw:Math.PI,frontOnly:true,minPx:0,layer:.4});
-      const half=([x,y,z])=>[sx0+sx1-x,y,sz0+sz1-z];
-      for(const face of g.out.faces.slice(first))face.p=face.p.map(half);
-      for(const sign of g.out.signs.slice(firstSign)){[sign.x,sign.y,sign.z]=half([sign.x,sign.y,sign.z]);sign.yaw+=Math.PI;}
-      obstacles.push({minX:sx0-.16,maxX:sx1+.16,minZ:sz0-.16,maxZ:sz1+.12});
+      g.sign(scx,2.68,boardZ,'\u00a0',.21,{bg:'#8d9396',width:4.18,height:.46,yaw:Math.PI,frontOnly:true,minPx:0});
+      if(direction<0){
+        const half=([x,y,z])=>[sx0+sx1-x,y,sz0+sz1-z];
+        for(const face of g.out.faces.slice(first))face.p=face.p.map(half);
+        for(const sign of g.out.signs.slice(firstSign)){[sign.x,sign.y,sign.z]=half([sign.x,sign.y,sign.z]);sign.yaw+=Math.PI;}
+      }
+      if(east){
+        // Include the stair and escalators but leave the balcony to the
+        // platform scene, which also needs its underside and reverse rail.
+        eastAssembly.faces.push(...faces.slice(shaftEnd,bankEnd));
+      }
+      obstacles.push({minX:sx0-.16,maxX:sx1+.16,minZ:sz0-.16,maxZ:sz1+.16});
     }
     descent(stairPit);
-    // The west group is scenery only; the walkable descent stays at the east group.
+    // West is an in-place look, not a second transition to the playable B2.
     descent(westPit);
-    {
-      // Glass elevator shaft EV2 at the west end of the B1→B2 opening, in line with it
-      // and on the Gate 1 side, with the stairs and escalators at the far end (Báo Đầu Tư
-      // metro_8.jpg & metro_9.jpg, MetroVN/UTH EV2 pin): brushed stainless twin doors
-      // with dual vision windows flanked by glass shaft piers + blue sign.
-      const vx0=-8.6, vx1=-6.4, vz0=14.3, vz1=16.3, vmx=(vx0+vx1)*.5;
-      for(const [ax,az,bx,bz] of [[vx0,vz0,vx0,vz1],[vx1,vz0,vx1,vz1],[vx0,vz1,vx1,vz1]])
-        poly(g,[[ax,.04,az],[bx,.04,bz],[bx,low-.04,bz],[ax,low-.04,az]],'#8ab4bc50',4);
-      for(const px of [vx0,vx1]) for(const pz of [vz0,vz1])
-        box(g,px-.06,0,pz-.06,.12,low,.12,['#cfd5d1','#9ea7a3','#e4e8e4'],3);
-      // Front face (facing -z toward the lotus concourse): stainless doors + glass side piers.
-      facade(g,vx0+.06,.04,vx0+.46,low-.04,vz0,'#8ab4bc55',4);
-      facade(g,vx1-.46,.04,vx1-.06,low-.04,vz0,'#8ab4bc55',4);
-      facade(g,vx0+.48,.04,vx1-.48,2.28,vz0,'#a6aeac',3);
-      facade(g,vmx-.018,.04,vmx+.018,2.28,vz0-.015,'#384447',3);
-      facade(g,vmx-.32,.68,vmx-.14,1.94,vz0-.015,'#2f3b3e',4);
-      facade(g,vmx+.14,.68,vmx+.32,1.94,vz0-.015,'#2f3b3e',4);
-      plate(g,vmx-.55,vz0-.72,vmx+.55,vz0-.18,.013,'#d9b347',7);
-      overheadSign(g,vmx,2.68,vz0-.15,'Thang máy · EV2',.19,'Elevator',{top:low,span:1.05,
-        bg:'#14438e',color:'#f6f8f4',width:2.05,height:.44,maxPx:17,yaw:0,frontOnly:true});
-      obstacles.push({minX:vx0-.12,maxX:vx1+.12,minZ:vz0-.12,maxZ:vz1+.12});
+    // The tight west approach is flanked by round clad columns in photo 123,
+    // each carrying a vertical Line 1 station-diagram plaque facing the lotus hall.
+    for(const [x,plat] of [[westPit.minX-.46,'1'],[westPit.maxX+.46,'2']]){
+      const z=westPit.maxZ-3.98;
+      standingColumn(x,z,.38,true);
+      contact.push([x,z,.4,.43]);
+      const pz=z+.398, pw=.52, y0=.92, y1=2.04;
+      facade(g,x-pw/2,y0,x+pw/2,y1,pz,'#eef0ec',2,{depthBias:-.08});
+      facade(g,x-pw/2,y1-.22,x+pw/2,y1,pz+.005,'#1555a3',2,{depthBias:-.12});
+      // Vertical Line 1 schematic line + station dots inside the white body.
+      facade(g,x-.13,y0+.08,x-.105,y1-.26,pz+.007,'#1d63b8',5,{depthBias:-.15});
+      for(let k=0;k<9;k++){
+        const sy=y0+.12+k*((y1-.38-y0)/.85/10);
+        facade(g,x-.145,sy,x-.09,sy+.032,pz+.010,k===8?'#e6b83c':'#2c6ec0',5,{depthBias:-.18});
+        facade(g,x-.05,sy+.008,x+.21-(k%3)*.04,sy+.022,pz+.010,'#5d6870',2,{depthBias:-.18});
+      }
+      g.sign(x,y1-.11,pz+.014,'L1 · '+plat,.09,{bg:'#1555a3',color:'#f6f8f4',
+        secondary:'Suối Tiên',width:pw-.02,height:.20,yaw:Math.PI,frontOnly:true,maxPx:13,minPx:3});
     }
-    // Real-world lotus skylight drum details (per metro.jpg & metro_1.jpg):
-    // clusters of white-rimmed circular HVAC jet nozzles around the lower drum wall + amber LED PIDS board.
-    for(const deg of [-152,-142,-132,-122,-58,-48,-38,-28,28,38,48,58,122,132,142,152]){
-      const a=deg*Math.PI/180, nr=R-.075, nx=Math.sin(a)*nr, nz=cz+Math.cos(a)*nr, ny=low+.56;
-      const tx=Math.cos(a), tz=-Math.sin(a), rOut=.17, rIn=.085;
+    // Matching pair of round columns on the far (west) edge of the short void (B1F grid 10; photo 123).
+    for(const x of [westPit.minX-.38,westPit.maxX+.43]){
+      const z=westPit.minZ-.35;
+      standingColumn(x,z,.38,true);
+      contact.push([x,z,.4,.43]);
+    }
+    // Recessed dark transverse service slots with round downlights across the
+    // ceiling above the long east stair opening (photo 404; matches transit.js).
+    {
+      const cY=low-.048, slotL=stairPit.minX+.35, slotR=stairPit.maxX-.35;
+      for(let z=stairPit.minZ+1.35;z<ceilingStart-.46;z+=2.55){
+        plate(g,slotL,z,slotR,z+.46,cY,'#1d2226',6,{cpuLayer:-.52});
+        for(const x of [liftMidX-2.35,liftMidX,liftMidX+2.35]){
+          puck(x,z+.23,.16,cY-.008,'#bfc6c3',3);
+          puck(x,z+.23,.118,cY-.014,'#fffcf0',5);
+        }
+      }
+    }
+    // Continue the B2 platform round columns inside the long east opening straight up
+    // to the B1 ceiling (photos 132, 404). Split at y=0 so b2Vista stays strictly <= 0.
+    for(const z of columns.rows){
+      for(const x of [liftMidX-columns.offset,liftMidX+columns.offset]){
+        const r=columns.radius, strips=24;
+        const rim=(a,y)=>[x+r*Math.cos(a),y,z+r*Math.sin(a)];
+        for(let j=0;j<strips;j++){
+          const a=j*TAU/strips, b=(j+1)*TAU/strips;
+          const sheen=.52+.38*Math.cos((a+b)*.5-.64);
+          const tint=rgbMix('#a8b1b2','#d4dad8',sheen);
+          poly(g,[rim(a,0),rim(b,0),rim(b,low-.003),rim(a,low-.003)],tint,3,{smoothRadial:[x,z]});
+          if(j%2===0)poly(g,[rim(a,.01),rim(a+.016,.01),rim(a+.016,low-.012),rim(a,low-.012)],'#7f8b8c',3,{alpha:.32});
+        }
+      }
+    }
+    {
+      // A full, flush landing, not a narrow catwalk to a dangling lift.
+      // The actual floor mesh ends at the rail; these inset joints and
+      // finish panels just distinguish the approach in photo 132.
+      const {minX:vx0,maxX:vx1,minZ:vz0,maxZ:vz1}=lift, c=liftMidX;
+      // A photographed low service soffit frames this landing just off the
+      // circular Toplight. It remains clear of the lotus center, and
+      // keeps this local front view distinct from the large skylight hall.
+      const canopy={minX:-10.82,maxX:liftApron.maxX-.12,minZ:ev2Entry.z-.14,maxZ:lift.maxZ+.80}, ceiling=low-.055;
+      const clearOfLotus=(x0,z0,x1,z1)=>{
+        const dx=Math.max(x0-cx,0,cx-x1), dz=Math.max(z0-cz,0,cz-z1);
+        return Math.hypot(dx,dz)>=R+.22;
+      };
+      for(let x=canopy.minX,j=0;x<canopy.maxX-.02;x+=1.37,j++){
+        for(let z=canopy.minZ,i=0;z<canopy.maxZ-.02;z+=1.12,i++){
+          const xx=Math.min(x+1.36,canopy.maxX), zz=Math.min(z+1.11,canopy.maxZ);
+          if(!clearOfLotus(x,z,xx,zz))continue;
+          plate(g,x,z,xx,zz,ceiling+.012,'#838f8d',2,{cpuLayer:-.57});
+          plate(g,x+.007,z+.008,xx,zz,
+            ceiling,['#ccd0c7','#d1d4cc','#c6cec7'][(j*7+i*3)%3],2,{cpuLayer:-.54});
+        }
+      }
+      for(const x of [c-2.12,c+2.05])for(const z of [canopy.minZ+.54,canopy.maxZ-.75]){
+        if(!clearOfLotus(x-.2,z-.2,x+.2,z+.2))continue;
+        plate(g,x-.188,z-.15,x+.188,z+.15,ceiling-.009,'#becac5',3,{cpuLayer:-.52});
+        plate(g,x-.147,z-.112,x+.147,z+.112,ceiling-.018,'#fbf6e8',5,{cpuLayer:-.51});
+      }
+      const stone=['#a3a6a1','#abaea8','#a5a6a2','#adafa9'];
+      for(let x=liftApron.minX,j=0;x<liftApron.maxX-.01;x+=.72,j++){
+        for(let z=liftApron.minZ,i=0;z<liftApron.maxZ-.01;z+=.68,i++){
+          plate(g,x+.006,z+.006,Math.min(x+.713,liftApron.maxX),Math.min(z+.674,liftApron.maxZ),
+            .003,stone[(i*7+j*3)%stone.length],1,{layer:-.96});
+        }
+      }
+      const shaftStart=faces.length, shaftSigns=g.out.signs.length;
+      const steel=['#a6afae','#859494','#c7cdca'];
+      // One grounded shaft, visible from above and below, with a light
+      // frame and modest glass wings; rear panels never expose B1 door
+      // trim through the shaft. No lift movement/controls are modeled.
+      const skins=[[vx0,vz0,vx0,vz1],[vx1,vz0,vx1,vz1],[vx0,vz1,vx1,vz1]];
+      for(const [ax,az,bx,bz] of skins){
+        poly(g,[[ax,.02,az],[bx,.02,bz],[bx,low-.04,bz],[ax,low-.04,az]],'#9bb8bb3c',4);
+        poly(g,[[ax,platformY+.06,az],[bx,platformY+.06,bz],[bx,-.025,bz],[ax,-.025,az]],'#8ca9ae39',4,{layer:-3.84,b2Vista:true});
+      }
+      for(const x of [vx0,vx1])for(const z of [vz0,vz1]){
+        box(g,x-.033,.01,z-.036,.066,low-.035,.072,steel,3);
+        box(g,x-.034,platformY,z-.036,.068,-platformY,.072,steel,3,{layer:-3.83,b2Vista:true});
+      }
+      const plinth={layer:-3.82,b2Vista:true};
+      for(const x of [vx0,vx1-.065])
+        box(g,x,platformY+.001,vz0,.065,.115,vz1-vz0,steel,3,plinth);
+      box(g,vx0,platformY+.001,vz1-.065,vx1-vx0,.115,.065,steel,3,plinth);
+      // Platform-facing doors behind the single yellow elevator sign.
+      const door={layer:-3.81,b2Vista:true};
+      for(const side of [-1,1]){
+        const x=c+side*.26;
+        facade(g,x-.25,platformY+.02,x+.25,platformY+2.29,vz1+.01,'#627577',3,door);
+      }
+      g.sign(c,platformY+2.62,vz1+.045,'Thang máy',.16,{secondary:'Elevator',
+        bg:'#f2cc5e',color:'#242d31',width:1.56,height:.42,yaw:Math.PI,frontOnly:true,
+        projectPanel:true,b2Vista:true,layer:-3.80,minPx:2});
+      for(const y of [.12,2.39,3.48,low-.16]){
+        for(const z of [vz0+.016,vz1-.067])box(g,vx0,y,z,vx1-vx0,.053,.051,steel,3);
+        for(const x of [vx0,vx1-.049])box(g,x,y,vz0+.067,.049,.053,vz1-vz0-.134,steel,3);
+      }
+      facade(g,c-.56,.02,c+.56,2.61,vz1-.095,'#a8b3b4',3);
+      facade(g,c-.48,.24,c+.48,2.26,vz1-.078,'#929e9f',3);
+      // Gate-1-side B1 front: silver center leaves, separate transparent
+      // flanks, and a small tactile spur on the side (not through the door).
+      for(const [a,b] of [[vx0+.052,c-.46],[c+.46,vx1-.052]]){
+        facade(g,a,.067,b,low-.05,vz0-.006,'#9fb9bc41',4);
+        facade(g,a,2.78,b,3.03,vz0+.01,'#b8c4c1',3);
+      }
+      facade(g,c-.45,.015,c+.45,2.51,vz0-.018,'#858f90',3);
+      facade(g,c-.39,.08,c-.012,2.33,vz0-.032,'#a7b0af',3);
+      facade(g,c+.012,.08,c+.39,2.33,vz0-.032,'#a1abaa',3);
+      for(const x of [c-.239,c+.167])
+        facade(g,x,.86,x+.072,1.83,vz0-.039,'#425158',3);
+      facade(g,c-.43,2.36,c+.43,2.78,vz0-.027,'#bec4c1',3);
+      // White vertical interior steel guide beams + call-button strip with glowing
+      // red B1 floor indicator inside the glass wings of EV2 (photo 132).
+      const beamWhite=['#e5e8e4','#c8ceca','#f1f3ef'];
+      for(const bx of [vx0+.26,vx1-.38]){
+        box(g,bx,.02,vz0+.28,.12,low-.08,.12,beamWhite,3);
+        box(g,bx,platformY+.06,vz0+.28,.12,-platformY-.08,.12,beamWhite,3,{layer:-3.82,b2Vista:true});
+      }
+      box(g,vx0+.38,2.52,vz0+.28,vx1-vx0-.76,.14,.10,beamWhite,3);
+      facade(g,c+.55,.88,c+.73,1.72,vz0-.014,'#bcc2c0',3);
+      facade(g,c+.57,1.44,c+.71,1.68,vz0-.020,'#1c2226',6);
+      facade(g,c+.61,1.52,c+.67,1.60,vz0-.024,'#e0583e',5);
+      plate(g,c-.58,vz0-.38,c+.58,vz0-.009,.012,'#485253',3);
+      plate(g,c+.74,vz0-1.49,c+1.04,vz0-.25,.015,'#d8b54b',7);
+      plate(g,c+.60,vz0-.47,c+1.28,vz0-.24,.016,'#dfbd50',7);
+      // Blade perpendicular to the door, readable from either aisle.
+      box(g,c-.035,2.88,vz0-1.47,.07,low-2.88,1.40,['#17386b','#14438e','#194983'],2);
+      for(const side of [-1,1])g.sign(c+side*.042,3.36,vz0-.77,'EV2',.23,{
+        bg:'#14438e',secondary:'Thang máy',width:1.36,height:.78,
+        yaw:-side*Math.PI/2,frontOnly:true});
+      eastAssembly.faces.push(...faces.slice(shaftStart));
+      eastAssembly.signs.push(...g.out.signs.slice(shaftSigns));
+      obstacles.push({minX:vx0-.13,maxX:vx1+.13,minZ:vz0-.13,maxZ:vz1+.13});
+    }
+    // Real-world lotus skylight drum details (per photo 138 & metro_1.jpg):
+    // single uniform row of white-rimmed circular HVAC jet nozzles + amber LED PIDS board facing Gate 1.
+    for(let deg=0;deg<360;deg+=18){
+      const a=deg*Math.PI/180, nr=R-.075, nx=cx+Math.sin(a)*nr, nz=cz+Math.cos(a)*nr, ny=low+.52;
+      const tx=Math.cos(a), tz=-Math.sin(a), rOut=.155, rIn=.078;
       const ring=(rad,col,off)=>{
         const pts=[];
         for(let k=0;k<8;k++){
@@ -1448,8 +1850,14 @@
       ring(rOut,'#d9ded9',0);
       ring(rIn,'#2a3235',.012);
     }
-    overheadSign(g,6.1,2.92,cz+R-1.15,'1  Bến Xe Suối Tiên  ·  2  Bến Xe Suối Tiên',.165,'Tuyến Metro số 1 · Giờ tàu mô phỏng',{top:low,span:1.5,
-      bg:'#15181a',color:'#f4a938',width:3.25,height:.44,maxPx:15,yaw:0,frontOnly:true});
+    // Split amber LED departure board mounted to the ceiling soffit at the north
+    // rim of the skylight, centered on Gate 1 → clock axis (photo 138).
+    {
+      const pidsX=cx-R-.15, pidsY=2.98, pidsZ=cz;
+      overheadSign(g,pidsX,pidsY,pidsZ,'1  Bến Xe Suối Tiên  ·  2  Bến Xe Suối Tiên',.165,'Tuyến Metro số 1 · Giờ tàu mô phỏng',{top:low,span:1.5,
+        bg:'#15181a',color:'#f4a938',width:3.45,height:.44,maxPx:15,yaw:Math.PI/2,frontOnly:true});
+      g.sign(pidsX+.018,pidsY,pidsZ,'\u00a0',.165,{bg:'#2b3033',width:3.45,height:.44,yaw:-Math.PI/2,frontOnly:true,minPx:0});
+    }
 
     window.MetroStationB1Visual?.({g,poly,plate,box,facade,low,left,right,near,far,cz,R,boundaryZ,
       gateFrame:quarterTurn,faceGate,infoBack:{x0:-6.42,x1:-4.12,z:boundaryZ+.39+1.1+.075}});
@@ -1461,24 +1869,25 @@
       if(face.cpuLayer!=null)continue;
       let top=-1e9,base=1e9,mx=0,mz=0;
       for(const q of face.p){top=Math.max(top,q[1]);base=Math.min(base,q[1]);mx+=q[0];mz+=q[2];}
-      if(base>=low-.17&&top>low+.3&&Math.hypot(mx/face.p.length,mz/face.p.length-cz)<R+1)face.cpuLayer=-.8;
+      if(base>=low-.17&&top>low+.3&&Math.hypot(mx/face.p.length-cx,mz/face.p.length-cz)<R+1)face.cpuLayer=-.8;
       // Modules lying on the backing stay under the lower public-hall plates.
       else if(base>=low-.03&&top<=low+.001)face.cpuLayer=-.55;
     }
     return {
-      scene:g.out, floorY:0,
+      scene:g.out, eastAssembly, floorY:0,
       bounds:{minX:-35,maxX:32,minZ:Math.min(near-mouths[0].dmax-exit1Span*skS-1,westBay.z-.5),maxZ:far-.23},
       walkRegions,canWalk,navPoints,exitStops,home,publicViews,
       // Used only as a simulated wayfinding cue; actual geometry stays untouched.
       exit1Inward:{mouthZ:near+2.6,turn:{x:exit1X,z:boundaryZ},clearZ:near+4.2},
-      b1MapLandmarks:{lift:westBlock.lift,lotus:{x:0,z:cz},gates:{x:-paidEdgeX,z:cz},b2Stairs:{x:-7.5,z:stairPit.maxZ+.6}},
-      paidInterior, fare:{publicGate,paidGate,firstPaid,lotusStop,lookBack,b2Entry,b2Portal,exitYaw:Math.PI},
+      b1MapLandmarks:{lift:westBlock.lift,lotus:layout.lotus,gates:layout.gate1,b2Stairs:{x:b2Entry.x,z:atApproach(stairPit,.6)}},
+      layout,paidInterior,b1RouteAnchors,
+      fare:{publicGate,paidGate,firstPaid,lotusStop,lookBack,b2Entry,b2Portal,b2Sight,westEntry,westLook,westSight,ev2Entry,exitYaw:Math.PI},
       branchAt:p=>mouths.find(m=>m.end?(q=>near-q.z>-exit1Apron&&q.x>=m.end.minX-.2&&q.x<=m.end.minX+exit1Span)(stairLocal(p)):m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,
-      gateObservationArea:{minX:left,maxX:-paidEdgeX+3.01,minZ:cz+gateX-3.5,maxZ:cz+gateX+4.25},
+      gateObservationArea:{minX:left,maxX:-paidEdgeX+3.01,minZ:gateZ-3.5,maxZ:gateZ+4.25},
       camera:home,
       // Reference poses do not move the walker, and are not recorded as directions.
-      b1OverviewPose:{x:-8.24,y:1.64,z:5.32,yaw:1.14,pitch:.15,fov:1.07,horizontalFov:1.49,centerY:.49},
-      b1BranchesPose:{x:4.0,y:1.67,z:30.8,yaw:-1.5,pitch:.05,fov:.98,horizontalFov:1.50,centerY:.49},
+      b1OverviewPose:{x:cx-8.24,y:1.64,z:5.32,yaw:1.24,pitch:.15,fov:1.07,horizontalFov:1.49,centerY:.49},
+      b1BranchesPose:{x:4.0,y:1.67,z:bank2z+.8,yaw:-1.5,pitch:.05,fov:.98,horizontalFov:1.50,centerY:.49},
       checkpoints:[
         {id:'gates',label:'Tới cổng soát vé',pose:publicGate},
         {id:'lotus',label:'Nhìn giếng trời',pose:lotusStop}

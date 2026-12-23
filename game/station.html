@@ -13,6 +13,7 @@
   <script defer src="station/lighting.js"></script>
   <script defer src="station/branch-mesh.js"></script>
   <script defer src="station/b1-visual.js"></script>
+  <script defer src="station/b1-layout.js"></script>
   <script defer src="station/b1.js"></script>
   <script defer src="station/transit.js"></script>
   <script defer src="station/ground.js"></script>
@@ -61,6 +62,7 @@
           <p id="b1-gallery-note" class="b1-gallery-note" hidden>Góc nhìn riêng · Chưa mô phỏng đường nối từ sảnh B1</p>
         </div>
         <div class="b1-view-controls">
+          <button type="button" id="b1-look-down" class="b1-overview" aria-pressed="false" hidden title="Chỉ đổi hướng nhìn, vẫn đứng ở B1">Cúi nhìn ke B2</button>
           <select id="b1-public-view" class="b1-overview" aria-label="Góc nhìn sảnh B1" hidden>
             <option value="">Xem góc khác</option>
             <option value="layout">Bố cục B1</option>
@@ -90,7 +92,7 @@
             <g id="cutaway-faces" aria-hidden="true"></g>
             <g id="cutaway-labels" aria-hidden="true"></g>
           </svg>
-          <figcaption id="cutaway-help">Kéo ngang hoặc nhấn ← → để xoay. Giếng trời lấy sáng cho B1, khác với hai ô thông tầng B1–B2.</figcaption>
+          <figcaption id="cutaway-help">Kéo ngang hoặc nhấn ← → để xoay. Sàn dưới giếng trời nối hai ô thông tầng. Vào đầu thang ô ngắn từ sảnh giếng trời; vào đầu thang ô dài từ phía Cổng soát vé 2. Cả hai xuống B2 cùng chiều dọc ga.</figcaption>
           <p id="cutaway-unavailable" hidden>Mô hình đồ họa không khả dụng. Xem mô tả tầng bên cạnh.</p>
         </figure>
         <div class="cutaway-controls">
@@ -100,8 +102,8 @@
               <button type="button" data-cut-direction="length" aria-pressed="true">Dọc</button>
               <button type="button" data-cut-direction="width" aria-pressed="false">Ngang</button>
             </div>
-            <label class="cutaway-range" for="cutaway-depth">Độ mở mặt cắt <output id="cutaway-depth-value" for="cutaway-depth">30%</output></label>
-            <input id="cutaway-depth" type="range" min="0" max="64" step="1" value="30">
+            <label class="cutaway-range" for="cutaway-depth">Độ mở mặt cắt <output id="cutaway-depth-value" for="cutaway-depth">42%</output></label>
+            <input id="cutaway-depth" type="range" min="0" max="64" step="1" value="42">
             <div class="cutaway-chips" role="group" aria-label="Xoay mặt cắt">
               <button type="button" data-cut-orbit="left">↶ Xoay trái</button>
               <button type="button" data-cut-orbit="right">↷ Xoay phải</button>
@@ -120,7 +122,7 @@
       <p id="cutaway-status" class="sr-only" role="status"></p>
       <details class="cutaway-evidence">
         <summary>Cách đọc và nguồn tham chiếu</summary>
-        <p>Mái kính hoa sen lấy sáng từ mặt đất xuống sảnh B1. Sơ đồ chụp tại ga đánh dấu hai ô thông tầng từ B1 xuống B2, khác với giếng trời. Mặt cắt minh họa cả hai; chuyến đi bộ chỉ có một góc nhìn xuống ke, không nối sang ô còn lại. Không dùng hình này để suy ra vị trí hay khoảng cách thực.</p>
+        <p>Mái kính hoa sen lấy sáng từ mặt đất xuống sảnh B1. Sơ đồ chụp tại ga đánh dấu hai ô thông tầng từ B1 xuống B2, khác với giếng trời. Mặt cắt minh họa cả hai. Trong chuyến đi bộ, bạn có thể nhìn từ hai cụm thang, nhưng chỉ cụm gần Cổng soát vé 2 nối sang cảnh ke B2 mô phỏng. Không dùng hình này để suy ra vị trí hay khoảng cách thực.</p>
         <p>Giếng trời được công bố Ø21,6 m × 6 m. Kích thước toàn ga được báo cáo khác nhau: 235 × 45 × khoảng 30 m hoặc 236 × 60 × khoảng 32 m. Không dùng các số này để suy ra cao độ từng tầng. B3–B4 chỉ là lớp minh họa, không thể hiện bố trí bên trong.</p>
         <ul>
           <li><a href="https://baodautu.vn/nguoi-dan-tphcm-hao-huc-kham-pha-khong-gian-ngam-hien-dai-cua-tuyen-metro-so-1-d232552.html" target="_blank" rel="noopener noreferrer">Sơ đồ chụp tại ga và ảnh sảnh · Báo Đầu Tư</a></li>
@@ -149,7 +151,9 @@
           <option value="gates">Trước cổng soát vé 1</option>
           <option value="lotus" hidden disabled>Giếng trời hoa sen</option>
           <option value="paid-view" hidden disabled>Nhìn lại từ giếng trời</option>
-          <option value="b2-stairs" hidden disabled>Lối xuống ke B2</option>
+          <option value="b2-west" hidden disabled>Cụm thang B2 gần Cổng 1 · Chỉ nhìn</option>
+          <option value="ev2" hidden disabled>Sảnh trước thang máy EV2 · Chỉ nhìn</option>
+          <option value="b2-stairs" hidden disabled>Cụm thang B2 gần Cổng 2 · Có thể xuống</option>
           <option value="gate-out" hidden disabled>Phía trong cổng soát vé 1</option>
           <option value="1">Lối ra 1 · Công viên 23/9</option>
           <option value="2">Lối ra 2 · Lê Lai – Trương Định</option>
@@ -170,6 +174,7 @@
           <svg id="b1-map-svg" viewBox="0 0 360 200" aria-hidden="true"></svg>
           <div>
             <p><span class="b1-map-key" aria-hidden="true"></span><strong>Vị trí của bạn</strong> · Vùng tô: đã soát vé.</p>
+            <p>Mũi tên chỉ hướng xuống B2. Đầu thang ô ngắn ở phía giếng trời; đầu thang ô dài ở phía Cổng soát vé 2.</p>
           </div>
         </div>
         <div id="b1-map-routes" class="b1-map-routes" role="group" aria-label="Đi bộ đến các lối ra từ vị trí hiện tại" hidden>
@@ -209,12 +214,12 @@
       <button id="motion-toggle" class="motion-toggle" type="button" aria-pressed="false">Giảm chuyển động</button>
       <details class="b1-sources">
         <summary>Nguồn bố cục B1</summary>
-        <p>Giếng trời và đồng hồ gốm nằm trong sảnh đã soát vé, gần cổng soát vé 1 (khác lối ra 1), theo <a href="https://metrovn.ut.edu.vn/locations" target="_blank" rel="noopener noreferrer">MetroVN/UTH</a> và <a href="https://thanhnien.vn/sau-ngay-metro-so-1-luong-khach-dong-ky-luc-dong-nguoi-xep-hang-dai-trai-nghiem-18524122912404273.htm" target="_blank" rel="noopener noreferrer">ghi nhận hành khách sau khai trương</a>. Hai cụm cổng vé phân khu công cộng và khu đã soát vé, tham chiếu <a href="https://img.cnt.traveloka.com/tvlk/blog/2024/12/metro-so-1-11-1024x724.jpg" target="_blank" rel="noopener noreferrer">sơ đồ hành khách tại ga, 20/12/2024</a> và <a href="https://www.nikken.co.jp/en/projects/hochiminh_ben_thanh_station.html" target="_blank" rel="noopener noreferrer">ảnh công trình của Nikken Sekkei</a>. Giếng trời lấy sáng cho B1; khoảng thông tầng nhìn xuống ke B2 được dựng ở góc riêng theo <a href="https://www.jstage.jst.go.jp/article/aijt/32/80/32_362/_pdf/-char/ja#page=5" target="_blank" rel="noopener noreferrer">ảnh và bài của nhóm thiết kế, mục 4.5</a>. Không suy ra vị trí hoặc đường nối giữa hai khu. Chất liệu sảnh theo <a href="https://drfc-ob.com/wp/archives/158129" target="_blank" rel="noopener noreferrer">ảnh hành khách DRFC</a>, dấu hiệu cổng theo <a href="https://www.jpvn.org/movies/2025/202501-HCM/IMG_0671-TH.webp" target="_blank" rel="noopener noreferrer">ảnh Cửa 2 tháng 1/2025</a>. Không dùng mô phỏng để tìm lối đi tại ga.</p>
+        <p>Giếng trời và đồng hồ gốm nằm trong sảnh đã soát vé, gần cổng soát vé 1 (khác lối ra 1), theo <a href="https://metrovn.ut.edu.vn/locations" target="_blank" rel="noopener noreferrer">MetroVN/UTH</a> và <a href="https://thanhnien.vn/sau-ngay-metro-so-1-luong-khach-dong-ky-luc-dong-nguoi-xep-hang-dai-trai-nghiem-18524122912404273.htm" target="_blank" rel="noopener noreferrer">ghi nhận hành khách sau khai trương</a>. Hai cụm cổng vé phân khu công cộng và khu đã soát vé, tham chiếu <a href="https://img.cnt.traveloka.com/tvlk/blog/2024/12/metro-so-1-11-1024x724.jpg" target="_blank" rel="noopener noreferrer">sơ đồ hành khách tại ga, 20/12/2024</a> và <a href="https://www.nikken.co.jp/en/projects/hochiminh_ben_thanh_station.html" target="_blank" rel="noopener noreferrer">ảnh công trình của Nikken Sekkei</a>. Giếng trời lấy sáng cho B1. Từ hai cụm thang trong sảnh đã soát vé, có thể nhìn xuống B2 qua các khoảng thông tầng riêng. Bố cục tương đối tham khảo <a href="https://metrovn.ut.edu.vn/ben-thanh-3d/assets/b1f.png" target="_blank" rel="noopener noreferrer">sơ đồ phân khu B1 MetroVN/UTH</a>, <a href="https://metrovn.ut.edu.vn/api/v1/guidance-images/388/file" target="_blank" rel="noopener noreferrer">ảnh phía Cổng 1</a>, <a href="https://metrovn.ut.edu.vn/api/v1/guidance-images/404/file" target="_blank" rel="noopener noreferrer">ảnh phía Cổng 2</a> và <a href="https://www.jstage.jst.go.jp/article/aijt/32/80/32_362/_pdf/-char/ja#page=5" target="_blank" rel="noopener noreferrer">bài của nhóm thiết kế, mục 4.5</a>. Vị trí quan sát thang máy EV2 đối chiếu <a href="https://metrovn.ut.edu.vn/api/v1/guidance-images/132/file" target="_blank" rel="noopener noreferrer">ảnh mặt thang ở B1</a> và <a href="https://metrovn.ut.edu.vn/api/v1/guidance-images/399/file" target="_blank" rel="noopener noreferrer">ảnh lối bên thân thang ở B2</a>. Vị trí đầu thang B1 và chiều dốc tham khảo <a href="https://metrovn.ut.edu.vn/ben-thanh-3d/" target="_blank" rel="noopener noreferrer">mô hình 3D MetroVN/UTH</a> và <a href="https://metrovn.ut.edu.vn/ben-thanh-3d/assets/b2f.png" target="_blank" rel="noopener noreferrer">sơ đồ B2</a>. Sảnh rộng được điều chỉnh theo góp ý; kích thước và góc trong mô phỏng không phải số đo thực địa. Chất liệu sảnh theo <a href="https://drfc-ob.com/wp/archives/158129" target="_blank" rel="noopener noreferrer">ảnh hành khách DRFC</a>, dấu hiệu cổng theo <a href="https://www.jpvn.org/movies/2025/202501-HCM/IMG_0671-TH.webp" target="_blank" rel="noopener noreferrer">ảnh Cửa 2 tháng 1/2025</a>. Không dùng mô phỏng để tìm lối đi tại ga.</p>
         <p>Đồng hồ gốm Đông Sơn dưới giếng trời được diễn giải từ <a href="https://ttbc-hcm.gov.vn/dua-nghe-thuat-cong-cong-den-metro-ben-thanh-1021772.html" target="_blank" rel="noopener noreferrer">lễ khánh thành tháng 7/2026</a>. Tác giả công trình: Nguyễn Thu Thủy. Hình khối và hướng đặt trong cảnh chỉ mang tính minh họa.</p>
       </details>
       <details id="control-help">
         <summary>Cách điều khiển</summary>
-        <p>Chọn điểm đến để tự đi tới, hoặc dùng nút mũi tên; kéo cảnh để nhìn quanh. Trên máy tính: bấm vào cảnh, W A S D để đi, ← → để xoay.</p>
+        <p>Chọn điểm đến để tự đi tới, hoặc dùng nút mũi tên; kéo cảnh để nhìn quanh. Tại đầu thang, nút Cúi nhìn ke B2 chỉ đổi hướng nhìn, không xuống tầng. Trên máy tính: bấm vào cảnh, W A S D để đi, ← → để xoay.</p>
       </details>
     </footer>
     <p id="key-description" class="sr-only">Khi chọn khung cảnh, dùng W A S D để đi, phím trái phải để xoay. Cuộn chuột hoặc nhấn cộng, trừ để thu phóng, phím 0 để trở về mặc định. Nhấn Tab để sang nút điều khiển.</p>

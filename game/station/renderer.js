@@ -156,7 +156,7 @@
         const x=Math.cos(sign.yaw), z=-Math.sin(sign.yaw);
         if(sign.frontOnly&&x*(sign.z-view.z)-z*(sign.x-view.x)<0)return;
         squeeze = Math.abs(x*view.cy-z*view.sy);
-        if (squeeze < .15) return;
+        if (squeeze < .15 && !sign.projectPanel) return;
       }
       const lineWidths = [];
       const isSub = i => i !== 0;
@@ -178,10 +178,29 @@
       if (pos[0] + displayW < 0 || pos[1] + displayH < 0 || pos[0] - displayW > width || pos[1] - displayH > height) return;
 
       ctx.save();
-      ctx.translate(pos[0], pos[1]);
-      ctx.scale(squeeze, 1);
       ctx.globalAlpha = clamp(numeric(sign.alpha, 1), 0, 1);
-      if (sign.bg || sign.background) {
+      if(sign.projectPanel){
+        // Match the physical panel even on an oblique look through the glass.
+        // Clip to the perspective outline and align glyphs to its tangent at
+        // the centre. The old horizontal rectangle floated off the crossbar.
+        const dx=Math.cos(sign.yaw),dz=-Math.sin(sign.yaw);
+        const local=(u,v)=>cameraSpace([sign.x+u*dx,sign.y-v,sign.z+u*dz]);
+        const w=sign.width/2,h=sign.height/2;
+        const outline=clipNear([local(-w,-h),local(w,-h),local(w,h),local(-w,h)]).map(screen);
+        ctx.beginPath();
+        outline.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+        ctx.closePath();
+        ctx.clip();
+        ctx.fillStyle=sign.bg;
+        ctx.fill();
+        const tangent=point=>[point[0]-center[0]*point[2]/center[2],
+          -point[1]+center[1]*point[2]/center[2]];
+        ctx.transform(...tangent(local(1,0)),...tangent(local(0,1)),...pos);
+      }else{
+        ctx.translate(pos[0], pos[1]);
+        ctx.scale(squeeze, 1);
+      }
+      if (!sign.projectPanel && (sign.bg || sign.background)) {
         ctx.fillStyle = sign.bg || sign.background;
         ctx.fillRect(-displayW / 2, -displayH / 2, displayW, displayH);
       }
@@ -218,8 +237,13 @@
 
       for (let i = 0; i < points.length; i++) cameraSpace(points[i], localPoints[i]);
       queue.length = 0;
+      const apertureSources=scene.b2Apertures??(scene.b2Aperture?[scene.b2Aperture]:[]);
+      const apertures=apertureSources.filter(p=>p.length>=3)
+        .map(quad=>clipNear(quad.map(p=>cameraSpace(p))).map(screen)).filter(poly=>poly.length>=3);
       for (let i = 0; i < lastFaces.length; i++) {
         const face = lastFaces[i];
+        if(face.b2Vista&&!apertures.length)continue;
+        if(face.cpuMinZ!=null&&view.z<face.cpuMinZ)continue;
         if(face.cpuBelow!=null&&view.y>face.cpuBelow)continue;
         let verts = byFace[i].map(idx => localPoints[idx]);
         // Open faces are for small floor details; all filled geometry uses near clipping.
@@ -240,24 +264,42 @@
           }
           if ((hiX-loX)*(hiY-loY)<.48) continue;
         }
-        const depth = verts.reduce((n, p) => n + p[2], 0) / verts.length + numeric(face.depthBias);
+        const depth = verts.reduce((n, p) => n + p[2], 0) / verts.length + numeric(face.cpuBias, numeric(face.depthBias));
         queue.push({face, poly, depth, layer: numeric(face.cpuLayer, numeric(face.layer)), order: i});
       }
 
       for (let i = 0; i < lastSigns.length; i++) {
         const sign = lastSigns[i];
+        if (sign.b2Vista && !apertures.length) continue;
         const center = cameraSpace([sign.x, sign.y, sign.z]);
         if (!Number.isFinite(center[2]) || center[2] < NEAR || center[2] > numeric(sign.maxDistance, 80)) continue;
         queue.push({sign, center, pos: screen(center), depth: center[2] + numeric(sign.depthBias, -.02), layer: numeric(sign.layer), order: lastFaces.length + i});
       }
       queue.sort((a, b) => a.layer - b.layer || b.depth - a.depth || a.order - b.order);
+      let clipped=false;
       for (const entry of queue) {
+        // These faces paint first, behind the existing slab and rails. Keep
+        // them in the projected hole wherever depth-sorting is approximate.
+        if(Boolean((entry.face||entry.sign)?.b2Vista)!==clipped){
+          clipped=!clipped;
+          if(clipped){
+            ctx.save();
+            ctx.beginPath();
+            // Clip once to the union: separate clip() calls would intersect.
+            for(const aperture of apertures){
+              aperture.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+              ctx.closePath();
+            }
+            ctx.clip();
+          }else ctx.restore();
+        }
         if (entry.face) drawFace(entry);
         else {
           ctx.globalAlpha = 1;
           drawSign(entry);
         }
       }
+      if(clipped)ctx.restore();
       ctx.globalAlpha = 1;
       return {width, height, ratio, count: queue.length};
     }

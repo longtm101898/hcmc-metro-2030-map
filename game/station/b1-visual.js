@@ -107,21 +107,23 @@
     shell([.93,.44,.82],[.91,.426,.86],['#bcced3','#a0b9ca','#b2c6d0']);
     poly(g,Array.from({length:24},(_,i)=>ring(i,.91,.426,.862)),'#e9e8db',2);
     for(const side of [-1,1]) {
+      // Small inlays sit on a curved shell. Compensate for the depth
+      // average of its wider facets only in the Canvas painter.
       const p=(x,y,depth=.014)=>[x,y,cz+side*(depth+.429*Math.sqrt(1-(x/.90)**2))];
       const halfHeight=x=>.142+.141*Math.sqrt(1-Math.pow(Math.max(0,Math.abs(x)-.545)/.183,2));
       for(let i=0;i<14;i++) {
         const x=-.726+i*.1037, next=x+.1037;
         const points=(a,b,ys,ds)=>[p(a,.423-ys(a),ds),p(b,.423-ys(b),ds),
           p(b,.423+ys(b),ds),p(a,.423+ys(a),ds)];
-        poly(g,points(x,next,halfHeight,.014),'#a9b8b6',2);
-        poly(g,points(x*.955,next*.955,k=>halfHeight(k)*.879,.019),'#eae8db',2);
+        poly(g,points(x,next,halfHeight,.014),'#a9b8b6',2,{cpuBias:-.13});
+        poly(g,points(x*.955,next*.955,k=>halfHeight(k)*.879,.019),'#eae8db',2,{cpuBias:-.18});
       }
       // A few original, abstract tapered arcs, not the actual train logo.
       for(const [y,s,w] of [[.31,.029,.044],[.43,.074,.031],[.54,.043,.025]])
         for(let i=0;i<9;i++) {
           const x=-.52+i*.095,b=x+.095;
           const f=t=>y+s*Math.sin((t+.58)*4.18);
-          poly(g,[p(x,f(x),.024),p(b,f(b),.024),p(b,f(b)+w,.024),p(x,f(x)+w,.024)],'#4d779a',2);
+          poly(g,[p(x,f(x),.024),p(b,f(b),.024),p(b,f(b)+w,.024),p(x,f(x)+w,.024)],'#4d779a',2,{cpuBias:-.24});
         }
     }
     if (faceGate) for (const face of g.out.faces.slice(pedestal)) face.p = face.p.map(faceGate);
