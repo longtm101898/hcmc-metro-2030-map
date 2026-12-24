@@ -156,3 +156,31 @@ test('the view picker clears the Exit 3 directory at close range', async t=>{
   assert.equal(pixels.covered,0);
   assert.deepEqual(errors,[]);
 });
+
+for(const [width,height] of [[1280,800],[390,844]])test(`Canvas keeps the Exit 3 directory visible from the right at ${width}px`,async t=>{
+  const {page,errors}=await open(t,width,height);
+  await page.locator('#b1-exit-route').selectOption('3');
+  await page.locator('#b1-route-go').click();
+  const canvas=page.locator('#view-canvas');
+  await canvas.focus();
+  for(const key of 'wwwwddd')await page.keyboard.press(key);
+  const r=await canvas.boundingBox();
+  const x=r.x+r.width*.35,y=r.y+r.height/2;
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x+111,y+13,{steps:2});
+  await page.mouse.up();
+  const visible=await canvas.evaluate(c=>{
+    // Exclude the hanging lightbox in the upper left of the frame.
+    const {width:w,height:h}=c;
+    const pixels=c.getContext('2d').getImageData(w*.5,h*.32,w*.48,h*.56).data;
+    let yellow=0,ink=0;
+    for(let i=0;i<pixels.length;i+=4){
+      if(pixels[i]>210&&pixels[i+1]>160&&pixels[i+2]<90)yellow++;
+      if(pixels[i]<90&&pixels[i+1]<90&&pixels[i+2]<90)ink++;
+    }
+    return yellow>w*h*.035&&ink>w*h*.001;
+  });
+  assert(visible,'both the yellow directory and its lettering must survive wall sorting');
+  assert.deepEqual(errors,[]);
+});

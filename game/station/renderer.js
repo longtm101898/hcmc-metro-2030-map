@@ -261,6 +261,13 @@
         const tangent=point=>[point[0]-center[0]*point[2]/center[2],
           -point[1]+center[1]*point[2]/center[2]];
         ctx.transform(...tangent(local(1,0)),...tangent(local(0,1)),...pos);
+        if(sign.panel==='directory'){
+          // At oblique angles the far edge is smaller than the centre
+          // tangent. Fit the lettering inside that edge before clipping.
+          const far=Math.max(...[-w,w].flatMap(u=>[-h,h].map(v=>local(u,v)[2])));
+          const fit=center[2]/far;
+          ctx.scale(fit,fit);
+        }
       }else{
         ctx.translate(pos[0], pos[1]);
         ctx.scale(squeeze, 1);

@@ -46,6 +46,14 @@
             face([[x,H,z],[X,H,Z],[X,ceiling(Z),Z],[x,ceiling(z),z]],'#dedbd3');
           const panel=(a,h,c)=>face([[x,a,z],[X,a,Z],[X,h,Z],[x,h,z]],c);
           panel(0,.12,'#868b87');
+          if(point===two.point&&t===u&&z>=6.5){
+            for(let k=0;k<6;k++){
+              const f=(k+.4)/6,y=.025+.023*((i+k*3)%4);
+              const chip=(q,h)=>[x+(X-x)*q-Math.sign(x)*.003,h,z+(Z-z)*q];
+              face([chip(f,y),chip(f+.04,y),chip(f+.04,y+.017),chip(f,y+.017)],
+                k%2?'#b3b2ac':'#6d726e',2,-.15);
+            }
+          }
           for(let j=0;j<5;j++){
             const y=.12+(H-.12)*j/5;
             const color=['#dedbd3','#dbd8d1','#dfdcd5','#d8d7d0'][(i+3*j)%4];
@@ -70,7 +78,8 @@
             for(let q=z+.12;q<Z-.016;q+=.155)
               face([[l,H-.006,q],[r,H-.006,q],[r,H-.006,q+.012],[l,H-.006,q+.012]],'#d0cfc9',12,-.48);
           }
-          if(i%2===0&&Z-z>.55)for(const t of [(l+r)/2-.86,(l+r)/2+.86]){
+          const mid=(l+r)/2,lights=r-l<2.1?[mid]:[mid-.86,mid+.86];
+          if(i%2===0&&Z-z>.55)for(const t of lights){
             const ring=rad=>Array.from({length:12},(_,k)=>[t+rad*Math.cos(k*Math.PI/6),ceiling(z+.39+rad*Math.sin(k*Math.PI/6))-.015,z+.39+rad*Math.sin(k*Math.PI/6)]);
             face(ring(.132),'#989992',3,-.2);
             face(ring(.108).map(([x,y,d])=>[x,y-.008,d]),'#fffef5',5,-.24);
@@ -85,7 +94,8 @@
     for(const y of [0,H])face([[-half,y,3.4],[half,y,3.4],[half,y,depth],[-.2,y,depth]],
       y?'#e5e3dd':'#b7b5ad',y?12:1);
     const near=axisD-linkHalf,far=axisD+linkHalf;
-    deck(half,inner,near,far);
+    // Subdivide the ceiling along the viewing axis of the connector too.
+    shell((d,t)=>at(t,d)).deck(near,far,half,inner);
     deck(inner,outer,base,depth);
     wall(-half,0,-half,3.4);
     wall(half,0,half,near);
@@ -117,7 +127,10 @@
     board(1.05,4.08,2.63,north,2.02,{text:'Lối ra 3  →',secondary:'Chợ Bến Thành'});
     board(elbow,depth-.32,2.65,north,2.24,{text:'↑  Lối ra 3',secondary:'Exit 3'},
       returning('Sảnh B1  →','Lối ra 2'));
-    board(4,axisD,2.66,Math.PI,1.32,returning('Sảnh B1','Cổng 2'));
+    board(4,axisD,2.66,Math.PI,1.32,returning('Sảnh B1','Cổng 2'),
+      {text:'Lối ra 3',secondary:'Exit 3'});
+    // Looking along +t, the turn into the final arm is on the left.
+    board(elbow+radius-.16,axisD,2.59,0,1.98,{text:'←  Lối ra 3',secondary:'Exit 3'});
     for(const arm of [two,three]){
       const {point,width,length,number}=arm,w=width/2;
       // Keep the headroom of the lower passage up the entire scenic flight.
@@ -126,7 +139,15 @@
         (d-flight.foot+lead)/(flight.top-flight.foot))):H;
       const wing=shell(point,ceiling,true);
       // Both surfaces break at the same depths to seal the sloping edges.
-      const cuts=flight?[0,flight.foot-lead,flight.top-lead,length]:[0,length];
+      const {end,width:runWidth}=arm.approach,halfRun=runWidth/2;
+      wing.deck(-halfRun,halfRun,0,end);
+      for(const side of [-1,1]){
+        const outer=side*w,edge=side*halfRun;
+        wing.wall(outer,0,edge,0);
+        wing.wall(edge,0,edge,end);
+        wing.wall(edge,end,outer,end);
+      }
+      const cuts=flight?[end,flight.foot-lead,flight.top-lead,length]:[end,length];
       for(let i=1;i<cuts.length;i++){
         const a=cuts[i-1],b=cuts[i];
         wing.deck(-w,w,a,b);
@@ -153,6 +174,7 @@
     function beam(a,b,tint,shine='#aeb8b5',r=.035){
       const A=[a[0]-r,a[1]+r,a[2]], B=[b[0]-r,b[1]+r,b[2]];
       const C=[b[0]+r,b[1]+r,b[2]], D=[a[0]+r,a[1]+r,a[2]];
+      if(number===2)face([A,B,C,D].map(([x,y,z])=>[x,y-r*2,z]),tint,3);
       face([A,B,C,D],shine,3);
       face([A,B,[B[0],B[1]-r*2,B[2]],[A[0],A[1]-r*2,A[2]]],tint,3);
       face([C,D,[D[0],D[1]-r*2,D[2]],[C[0],C[1]-r*2,C[2]]],tint,3);
@@ -244,7 +266,10 @@
       along(corner,faceDepth,d,y,top,'#a5b3a8',2);
       // The far patch is a wall catching light from above, not a
       // self-emissive doorway and not a sightline to the surface.
-      const colors=['#b4c1b5','#c2cdc1','#cedacf','#dde6dc'];
+      const colors=number===2?Array.from({length:28},(_,i)=>{
+        const f=i/27;
+        return '#'+[181+44*f,194+39*f,183+40*f].map(c=>Math.round(c).toString(16)).join('');
+      }):['#b4c1b5','#c2cdc1','#cedacf','#dde6dc'];
       for(let i=0;i<colors.length;i++){
         const Y=y+(top-y)*i/colors.length;
         across(brightL,brightR,Y,y+(top-y)*(i+1)/colors.length,d,colors[i],12);
@@ -281,7 +306,14 @@
           face([[t,base+.1,d],[t,base+rise+.052,D],[t,y1,D],[t,y0,d]],'#9eaaa952',4);
           beam([t,y0,d],[t,y1,D],'#151d20','#253136',.051);
         } else {
-          beam([t,y0,d],[t,y1,D],'#65716f','#bfc8c4',.029);
+          // Match the tread intervals rather than sorting a whole handrail
+          // at its midpoint behind the nearest wall panels in Canvas.
+          const parts=number===2?n:1;
+          const grip=i=>[t,y0+rise*i/parts,d+(D-d)*i/parts];
+          for(let i=0;i<parts;i++){
+            const end=i+1<parts?i+1.035:parts;
+            beam(grip(i),grip(end),'#65716f',number===2?'#727f7c':'#bfc8c4',.029);
+          }
         }
         for(let i=0;i<=3;i++){
           const k=i/3,z=d+(D-d)*k;
@@ -388,6 +420,10 @@
       }
       face(Array.from({length:14},(_,i)=>ring(R,i,h+.006)),'#c6cac0',3);
       flat(t-.062,t+.062,d-.045,d+.045,h+.009,'#66736c',6);
+      // Neutral label and geometric emblem on the front of each drum.
+      across(t-.07,t+.07,.19,.36,d-R-.003,'#e0e4df',2);
+      across(t-.046,t+.046,.216,.234,d-R-.008,'#527076',2);
+      face([[t-.043,.275,d-R-.01],[t,.334,d-R-.01],[t+.043,.275,d-R-.01]],'#326579',2);
     }
     if(branch.project){
       // Small ceiling-mounted camera beside the lightbox.
@@ -437,19 +473,36 @@
         ['Đ. Lê Lai','Le Lai Street'],['Đ. Trương Định','Truong Dinh Street'],
         ['Đ. Phạm Hồng Thái','Pham Hong Thai Street']]);
       overhead(.62,2.57,pier+.07,'↑  Lối ra 2','Exit 2',1.76);
+      // Flush wall details from the landing photograph. Keep each inset
+      // with its frame when viewed almost parallel to the wall in Canvas.
+      function inset(d,width,y,height,fill){
+        const start=g.out.faces.length;
+        along(w-.012,d,d+width,y,y+height,'#838984',3);
+        along(w-.021,d+.025,d+width-.025,y+.025,y+height-.025,fill);
+        along(w-.03,d+.073,d+.108,y+height*.41,y+height*.59,'#626760',3);
+        for(const f of g.out.faces.slice(start))
+          Object.assign(f,{cpuAnchor:P([w,y+height/2,d+width/2]),cpuBias:-.49});
+      }
+      inset(12.07,.6,.32,1.35,'#bb3933');
+      for(const d of [8.75,10.96])inset(d,.42,.15,.38,'#e9e9df');
       for(const [i,z] of [6.68,8.51,10.34].entries())
         landscape((x,y,b)=>[w-b,y,z+1.35*(1-x)],i);
     } else if(number===3){
       // The right-hand pier hides the continuation. No visible stairs
       // are inferred from the terminal photo.
       const front=7.55,corner=.02;
-      across(corner,w,0,H,front,'#cccac2');
       along(corner,front,end,0,H,'#afb3af');
+      // Sort only the directory's backing and grout with its decal.
+      // The corner, metal trim and other occluders keep their own depths.
+      const backing=g.out.faces.length;
+      across(corner,1.08,0,H,front,'#cccac2');
       for(let i=1;i<6;i++){
         const y=i*H/6;
-        across(corner,w,y,y+.012,front-.008,'#8e928e');
+        across(corner,1.08,y,y+.012,front-.008,'#8e928e');
       }
-      for(let t=.57;t<w;t+=.55)across(t,t+.012,0,H,front-.011,'#94968e');
+      across(.57,.582,0,H,front-.011,'#94968e');
+      const anchor=P([.51,1.59,front-.034]);
+      for(const f of g.out.faces.slice(backing))f.cpuAnchor=anchor;
       const trim=g.out.faces.length;
       across(1.08,w,0,H,front-.025,'#797f7c',3);
       for(let t=1.12;t<w-.01;t+=.044)across(t,t+.021,.05,H-.04,front-.045,'#b1b6b3',3);
@@ -460,7 +513,18 @@
         ['Đ. Lê Thánh Tôn','Le Thanh Ton Street']]);
       overhead(-.78,2.54,front-.72,'↑  Lối ra 3','Exit 3',1.52);
       for(let i=0;i<3;i++)bins(-w+.28+i*.32,8.42);
-      landscape((x,y,b)=>[-1.52+1.33*x,y,end-b],2);
+      landscape((x,y,b)=>[-1.25+1.03*x,.92+(y-1.05)*1.47,end-b],2);
+      // Small prohibition symbol on the left return, behind the bins.
+      const plaque=g.out.faces.length;
+      along(-w+.016,9.02,9.35,1.36,1.85,'#f6f6ee');
+      for(const [r,c,x] of [[.122,'#bf3835',.022],[.098,'#f6f6ee',.026]])
+        face(Array.from({length:20},(_,k)=>[-w+x,1.63+r*Math.sin(k*Math.PI/10),
+          9.185+r*Math.cos(k*Math.PI/10)]),c);
+      along(-w+.031,9.115,9.245,1.602,1.63,'#414c49');
+      face([[-w+.035,1.545,9.11],[-w+.035,1.56,9.09],
+        [-w+.035,1.72,9.26],[-w+.035,1.70,9.28]],'#bf3835');
+      for(const f of g.out.faces.slice(plaque))
+        Object.assign(f,{cpuAnchor:P([-w,1.6,9.18]),cpuBias:-.51});
     } else if(number===6){
       const w2=Math.min(w-.20,1.04),l=-w2+.29,r=w2+.34;
       const d=start+.31,D=end-.425,rise=Math.min(1.48,h-1.79);
