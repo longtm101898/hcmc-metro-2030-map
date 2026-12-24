@@ -74,6 +74,7 @@
       const landmarks=[
         [layout.lotus,'Giếng trời',0,62,'lotus'],
         [layout.gate1,'Cổng vé 1',0,-29,'gate1'],
+        [layout.gate2,'Cổng vé 2',62,-2,'gate2'],
         [marker(layout.west),'Ô ngắn',-7,17,'west'],
         [marker(layout.east),'Ô dài',0,26,'east'],
         [midpoint(layout.lift),'EV2',0,-9,'ev2'],
@@ -83,7 +84,15 @@
         const [x,y]=project(p);
         layers.append(shape('circle',{cx:x,cy:y,r:2.7,class:'b1-map-landmark','data-b1-map-point':key}));
         const node=shape('text',{x:x+dx,y:y+dy,class:'b1-map-label','text-anchor':'middle','data-b1-map-landmark':key});
-        node.textContent=label;layers.append(node);
+        if(key==='gate2'){
+          // Leave the walkable east gallery clear for the live route and arrow.
+          layers.append(shape('line',{x1:x+5,y1:y,x2:x+dx-18,y2:y,stroke:'#b8d4d5'}));
+          for(const [text,offset] of [['Cổng ',0],['vé 2',12]]){
+            const line=shape('tspan',{x:x+dx,dy:offset});
+            line.textContent=text;node.append(line);
+          }
+        }else node.textContent=label;
+        layers.append(node);
       }
       const exitRadius=7.8, minGap=exitRadius*2+3.4;
       const exits=Object.entries(zone.exitStops).map(([key,p])=>{

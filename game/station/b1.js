@@ -58,7 +58,7 @@
     const steel=['#a8abad','#777d7e','#c4c6c4'];
     const beamPaint=['#fffbed','#b0a99a','#f0e8d9'];
     const glass=['#92b1ca','#aeccdf','#bfd3e8','#9fbfd9'];
-    const tile=['#737776','#777b77','#82847b','#7d807b','#7b807a'];
+    const tile=['#989995','#9b9c98','#a1a19c','#9e9f9b','#9a9c98'];
     const warmTile=['#b5b7ae','#b9bab0','#b4b6ac','#bdbeb5'];
     const hallStone=['#c4bcb0','#c8c0b5','#c2baaf','#c5beb2','#c2bcb2','#c7c0b4'];
     // Approximate one photographed daylight condition, not measured lux.
@@ -69,7 +69,7 @@
       return penetration*(1-.75*lobby);
     };
     const shade=(tone,x,z,n=1)=>rgbMix(tone,'#1f2729',canopyShade(x,z)*n);
-    g.out.light={room:1,height:4.55,pitch:2.62,offset:2.58,phase:.7};
+    g.out.light={room:1,height:4.55,pitch:2.62,offset:2.58,phase:.7,toplight:[cx,cz,R,low]};
     const contact = [];
     const obstacles = [];
     // The central floor under the lotus stays intact. The two adjoining
@@ -212,7 +212,7 @@
         // the shadow in the annulus only, then ease back to the outer lobby.
         const innerToShade=smooth((radial-(R-.95))/.98);
         const shadeToLobby=smooth((radial-(R+1.8))/6.00);
-        const slate=rgbMix(tile[idx],'#3d423f',innerToShade*(.68+(i+j)%3*.034));
+        const slate=rgbMix(tile[idx],'#585f60',innerToShade*(.51+(i+j)%3*.018));
         const floor=rgbMix(slate,warmTile[(i*7+j*3)%warmTile.length],shadeToLobby*.95);
         // Work with the same floor material; barely warmer tiles identify
         // the simulated paid area without painting passenger-map legend colors onto it.
@@ -724,7 +724,9 @@
     for(let z=near+1.5,zi=0;z<far-1;z+=2.76,zi++){
       for(const [xi,x] of [-16.4,-12.3,-8.1,-4.1,.9,5.3,10.15].entries()){
         const r0=Math.hypot(x+.45-cx,z+.35-cz);
-        if(r0<R+1.2)continue;
+        // The long well has its own transverse slots, including its head.
+        if(r0<R+1.2 || (x+.9>stairPit.minX && x<stairPit.maxX &&
+          z+1.42>stairPit.minZ && z<stairPit.maxZ+.34))continue;
         // Direct daylight dominates the concourse. Keep isolated recessed
         // points under the lip; keep the dedicated gate rows lively.
         if(r0<R+6.3&&(zi+xi*2)%3===0)continue;
@@ -763,24 +765,23 @@
         poly(g,[at(rim,.49+lean,level),at(rim,.12,7.4),at(rim,.9,7.4)],
           '#fff9e9',5,{alpha:.47+.23*exposure,cpuBias:-.12});
       }
-      // Read the lower glazed ring as a real light well with distant sky
-      // and a trace of pale sunlit masonry instead of a solid blue stripe.
-      const backdrop=wallR+.29;
-      poly(g,[at(backdrop,0,7.55),at(backdrop,1,7.55),at(backdrop,1,8.73),at(backdrop,0,8.73)],i%3===0?'#9fb8cc':'#b4c9d7',5);
-      // One uninterrupted reflection behind each real bay of our existing
-      // glazing: warm high up, cool sky below. No tiles or copied textures.
-      const reflectionR=backdrop-.018,reflectionTop=8.51;
-      const sunSide=.39+.32*Math.cos((a+b)*.5+.63)+.09*Math.sin((a+b)*1.5);
-      const reflected=rgbMix('#daced0','#d39d87',smooth(sunSide));
-      poly(g,[at(reflectionR,0,reflectionTop-.43),at(reflectionR,1,reflectionTop-.43),
-        at(reflectionR,1,reflectionTop),at(reflectionR,0,reflectionTop)],reflected,5,{alpha:.80});
-      const diffuse=rgbMix('#bbbacc',reflected,.42);
-      poly(g,[at(reflectionR,0,reflectionTop-.56),at(reflectionR,1,reflectionTop-.56),
-        at(reflectionR,1,reflectionTop-.43),at(reflectionR,0,reflectionTop-.43)],diffuse,5,{alpha:.54});
-      const cool=rgbMix('#91b4d1','#bdcfdf',smooth(.46+.33*Math.sin((a+b)*.5-.8)));
-      poly(g,[at(reflectionR,0,7.57),at(reflectionR,1,7.57),
-        at(reflectionR,1,reflectionTop-.56),at(reflectionR,0,reflectionTop-.56)],cool,5,{alpha:.53});
-      poly(g,[at(wallR,0,7.45),at(wallR,1,7.45),at(wallR-.05,1,8.6),at(wallR-.05,0,8.6)], i%3===0?'#c0b0a4':'#b4c3ca',4,{alpha:.30});
+      // Nikken #01/#02: keep the distant glow separate from the glass.
+      // Extend the sky above the opening for steep views from the B1 floor.
+      const sky=wallR+2.65;
+      const bay=(r,u,v,y,h,tone,mat,opts)=>poly(g,
+        [at(r,u,y),at(r,v,y),at(r,v,h),at(r,u,h)],tone,mat,opts);
+      bay(sky,0,1,7.39,12.92,rgbMix('#76acd1','#e9f6ff',.48+.37*exposure),5,{cpuLayer:-.86});
+      // Distant sunlit parapet, then an inset reveal and a glazed pane.
+      const parapet=9.15+.48*Math.sin(a*4)+.34*Math.cos(a*7);
+      bay(sky-.32,0,1,7.39,parapet,i%4?'#9cacc0':'#839aae',2,{cpuLayer:-.85});
+      bay(sky-.33,0,1,parapet,parapet+.09,'#f1e6cf',5,{cpuLayer:-.85});
+      const tint=rgbMix('#7ea5ca','#c2d8e8',.53+.43*exposure);
+      bay(wallR,0,1,7.45,8.61,tint,4,{alpha:.29});
+      bay(wallR-.013,0,1,8.18,8.59,rgbMix('#dba58b','#ffe8cb',.5+.41*exposure),5,{alpha:.49});
+      poly(g,[at(wallR,0,7.45),at(wallR+.14,0,7.45),at(wallR+.14,0,8.61),at(wallR,0,8.61)],
+        '#718296',3);
+      poly(g,[at(wallR-.02,.02,7.52),at(wallR-.02,.23,7.52),at(wallR-.02,.71,8.55),at(wallR-.02,.50,8.55)],
+        '#f6fcff',5,{alpha:i%3===1?.27:.12});
       for (const y of [7.49,8.4,8.64]) rod(g,at(wallR-.05,0,y),at(wallR-.05,1,y),.055,.055,steel);
       rod(g,at(wallR-.05,0,7.47),at(wallR-.05,0,8.52),.046,.026,steel);
       // Public upper guard is a separate plane in front of the glazing;
@@ -923,6 +924,23 @@
         });
       }
     }
+
+    // Soft static highlights on Canvas. Clip with the floor mesh and
+    // leave the tactile strips above the light. WebGL reflects the lights.
+    function floorGlint(x,z){
+      for(const [size,alpha] of [[.38,.055],[.21,.095],[.09,.25]]){
+        const points=Array.from({length:12},(_,k)=>{
+          const t=k*TAU/12;
+          return [x+size*Math.cos(t),.008,z+.78*size*Math.sin(t)];
+        });
+        floorAccent(points,'#fff9e8',5,{alpha,layer:-.61,gpuSkip:true});
+      }
+    }
+    for(const x of [liftMidX-1.88,liftMidX+1.88]){
+      floorGlint(x,lift.minZ-1.37);
+      floorGlint(x,westPit.maxZ+1.17);
+    }
+    for(const z of [cz-3.6,cz-1.62,cz+1.62,cz+3.6])floorGlint(cx+3.32,z);
 
     // Directional band in ochre (schematic wayfinding, not an accessibility plan).
     function tactile(a,b) {
@@ -1119,6 +1137,9 @@
       rod(g,[ax,H,az],[bx,H,bz],.047,.038,polished,3);
       rod(g,[ax,.106,az],[bx,.106,bz],.038,.029,polished,3);
     }
+    // UTH #127 and POIs 96/97/122: the customer side lines up with Gate 2.
+    // The short return, staffed bay and south wall close the paid boundary.
+    const eastCounter={x:paidEdgeX,z:bank2z,depth:2.34,width:7.89,back:-1};
     // Slim steel boundaries at both gates frame the paid/public separation.
     // On the B1F zoning plan, the south edge of the paid hall is a solid
     // architectural wall (office/WC/future stair frontage), not an open public aisle.
@@ -1128,7 +1149,7 @@
       // then the ticket and information bays; the rest of the edge is railed.
       [-paidEdgeX,boundaryZ+.39,-paidEdgeX,gateZ-7.5],
       [-paidEdgeX,gateZ+8.74,-paidEdgeX,bank2z],
-      [-paidEdgeX,bank2z,-3.12,bank2z],[3.71,bank2z,paidEdgeX,bank2z]
+      [-paidEdgeX,bank2z,-3.12,bank2z],[3.71,bank2z,eastCounter.x-eastCounter.width,bank2z]
     ]){
       rail(ax,az,bx,bz);
       obstacles.push({minX:Math.min(ax,bx)-.17,maxX:Math.max(ax,bx)+.17,
@@ -1197,13 +1218,26 @@
       const solid=['#d1d6d2','#afb7b5','#e1e4df'];
       const steel=['#a8b1b2','#8d989a','#c4cecc'];
       const face=(a,y,b,h,d,tone,mat=2,opts)=>facade(g,a,y,b,h,d,tone,mat,opts);
-      const volume=(a,y,d,w,h,t,pal=solid,mat=2)=>box(g,a,y,d,w,h,t,pal,mat);
+      // Split only the broad faces of the shell. A single back wall sorted by
+      // its centre can otherwise overpaint the far machines in oblique Canvas views.
+      const volume=(a,y,d,w,h,t,pal=solid,mat=2)=>{
+        if(w<.85)return box(g,a,y,d,w,h,t,pal,mat);
+        const count=Math.ceil(w/.45);
+        for(let i=0;i<count;i++){
+          const u=a+w*i/count,v=a+w*(i+1)/count;
+          face(u,y,v,y+h,d,pal[0],mat);
+          face(u,y,v,y+h,d+t,pal[0],mat);
+        }
+        for(const u of [a,a+w]){g.yz(y,d,y+h,d+t,u,pal[1]);last(g,mat);}
+        plate(g,a,d,a+w,d+t,y+h,pal[2],mat);
+        plate(g,a,d,a+w,d+t,y,pal[1],mat);
+      };
       const label=(u,y,d,vi,en,w=.92,h=.32)=>{
         g.sign(u,y,d,vi,.206,{bg:'#174174',color:'#fcfbf7',secondary:en,
-          width:w,height:h,frontOnly:true,yaw:0,maxPx:19,minPx:4});
+          width:w,height:h,frontOnly:true,projectPanel:true,depthBias:-.27,yaw:0,maxPx:25,minPx:4});
       };
       const narrowRib=(a,y,b,h,d)=>{
-        face(a,y,b,h,d,'#a8b1b2',3);
+        for(let u=a;u<b;u+=.30)face(u,y,Math.min(b,u+.30),h,d,'#a8b1b2',3);
         for(let u=a+.014,i=0;u<b-.015;u+=.06,i++)
           face(u,y,u+.012,h,d-.005,i%4===0?'#b7bfbd':'#969fa0',3);
       };
@@ -1215,6 +1249,7 @@
       volume(.18,2.97,.008,width-.36,low-2.97,depth-.005,solid);
       volume(.18,.007,.027,width-.36,.108,depth-.02,silver,3);
       face(.19,2.948,width-.19,2.979,-.003,'#a6afad',3);
+      const fittings=faces.length;
       let end=.18;
       for(const [kind,l,r,count=0] of parts){
         if(l>end+.03){
@@ -1232,6 +1267,7 @@
           const stride=(r-l-.28)/count;
           for(let i=0;i<count;i++){
             const a=l+.144+i*stride,b=a+stride-.037;
+            const panel=faces.length;
             face(a,.41,b,2.215,.148,'#bdc8cb',3);
             face(a+.022,1.65,b-.022,2.176,.142,'#24466a',2);
             face(a+.052,1.694,b-.052,1.73,.134,'#668d9b',5);
@@ -1240,6 +1276,8 @@
             face(c-sw,1.168,c+sw,1.545,.132,i%2===0?'#d1e9f2':'#b7d6e4',5);
             face(c-.145,.815,c+.145,.888,.13,'#42545c',6);
             face(c-.104,.573,c+.104,.615,.132,'#717d7d',3);
+            // Recess, bezel, glass and slots share the same cabinet.
+            for(let j=panel;j<faces.length;j++)faces[j].cpuBias=-.24-(j-panel)*.045;
           }
           label((l+r)/2,2.67,.015,'Máy bán vé','Ticket machines',2.12,.425);
           // Báo Đầu Tư photo 10: a bright map panel above flush machines.
@@ -1265,13 +1303,25 @@
           volume(l,2.407,.033,r-l,.311,depth-.045,solid);
           narrowRib(l+.024,2.42,r-.025,2.706,.026);
           for(const x of [l,r-.091])volume(x,y,.041,.091,2.41-y,depth-.065,silver,3);
-          // A thin glazing plane has an original reflected band; the
-          // information face remains a closed scenic surface, not a portal.
-          face(u+.021,y+.017,v-.021,2.384,.152,info?'#9caeb1':'#b9c7c8',3);
-          face(u+.037,info?.68:1.20,v-.036,1.91,.145,info?'#728a91':'#8b9c9e',2);
-          face(u+.043,2.14,v-.043,2.311,.137,'#d9e2e0',3);
-          for(const x of info?[u+.016,(u+v)/2,v-.018]:[u+.016,v-.018])
-            face(x,y+.027,x+.026,2.401,.123,'#d1d8d5',3);
+          // UTH #126/#129: suggest a lit room, desk and reflections in the
+          // glazing. Everything stays inside the closed, shallow service bay.
+          const mid=(u+v)*.5;
+          for(const a of [u,mid]){
+            const b=a+(v-u)*.5;
+            face(a,y+.017,b,2.384,.23,'#e3e4d9',5,{cpuBias:-.12});
+            face(a,y+.017,b,1.31,.21,'#829091',2,{cpuBias:-.18});
+            face(a,2.22,b,2.31,.20,'#fffdf0',5,{cpuBias:-.24});
+            face(a,1.30,b,1.35,.19,'#48585d',3,{cpuBias:-.25});
+            face(a+.07,1.35,a+.34,1.55,.17,'#32414a',6,{cpuBias:-.38});
+            face(a+.43,1.35,a+.54,1.54,.17,'#faf8ee',5,{cpuBias:-.38});
+            face(a,y+.017,b,2.384,.13,'#87b2c34d',4,{cpuBias:-.42});
+            poly(g,[[a,1.61,.12],[b,1.95,.12],[b,2.09,.12],[a,1.75,.12]],
+              '#f4ffff36',4,{cpuBias:-.45});
+          }
+          for(const x of info?[u+.016,mid,v-.018]:[u+.016,v-.018])
+            face(x,y+.027,x+.033,2.401,.099,'#dae1dc',3,{cpuBias:-.56});
+          if(info)for(const x of [mid-.065,mid+.065])
+            face(x,.87,x+.023,1.26,.08,'#384447',3,{cpuBias:-.59});
           if(!info){
             volume(l+.068,1.01,.005,r-l-.14,.077,.30,steel,3);
             face((u+v)/2-.22,1.081,(u+v)/2+.22,1.182,.116,'#394c54',6);
@@ -1288,7 +1338,11 @@
       // The rear solid ties each integrated bay to the existing wall-scale
       // hall elements without narrowing or closing the outer public aisles.
       const place=([u,y,v])=>[x+back*u,y,z+back*v];
-      for(let i=start;i<faces.length;i++)faces[i].p=faces[i].p.map(place);
+      for(let i=start;i<faces.length;i++){
+        faces[i].p=faces[i].p.map(place);
+        // From inside Gate 2 the entire shop interior is behind the rear wall.
+        if(back===-1 && i>=fittings)faces[i].cpuMinZ=z;
+      }
       for(const sign of g.out.signs.slice(firstSign)){
         [sign.x,sign.y,sign.z]=place([sign.x,sign.y,sign.z]);
         if(back===-1)sign.yaw=Math.PI;
@@ -1299,9 +1353,10 @@
     }
     // Gate 1's ticket and information bays stand in the gate line itself, east of the
     // gates and facing the north corridor (B1F plan; MetroVN/UTH photos 126, 129, 214).
-    quarterTurn(()=>publicFrontage({x:-8.6,z:boundaryZ+.39,depth:1.1,width:4.6,parts:[
+    const westCounter={x:-8.6,z:boundaryZ+.39,depth:1.1,width:4.6,parts:[
       ['ticket',.3,2.35],['info',2.48,4.34]
-    ]}));
+    ]};
+    quarterTurn(()=>publicFrontage(westCounter));
     // Gate 1's ticket machines stand in the same line west of the gates, facing the north
     // corridor: the MetroVN/UTH pins put them there, and its routed photo 246 turns right
     // off the corridor to reach them before the gates. An earlier revision set them in the west hall.
@@ -1309,25 +1364,35 @@
     // Gate 2's information and ticket frontage is on the south (Exit 5/6) side
     // of the gate line: the MetroVN/UTH B1F zoning plan draws the station office
     // there, and its verified photos show the counters left of the gates from outside.
-    publicFrontage({x:12.15,z:29.39,depth:2.79,width:7.89,back:-1,parts:[
+    publicFrontage({...eastCounter,parts:[
       ['tvm',.28,3.44,3],['ticket',3.58,5.55],['info',5.69,7.63]
     ]});
-    // Paid-side fare-adjustment machine. Press photos show it set into the wall
-    // immediately beside the Gate 1 line, facing the paid concourse.
-    function machine(x,z,txt,en){
+    // Both fare-adjustment machines face the paid concourse. The two gate
+    // frames use opposite local normals.
+    function machine(x,z,reverse){
       const w=.78,h=1.94,d=.62,start=faces.length;
-      const place=([X,Y,Z])=>[2*x+w-X,Y,2*z+d-Z];
+      const place=([X,Y,Z])=>reverse?[2*x+w-X,Y,2*z+d-Z]:[X,Y,Z];
       box(g,x,.01,z,w,h,d,['#888f8e','#64767a','#c5cbc6'],3);
       facade(g,x+.037,.24,x+w-.037,h-.06,z-.005,'#7d939c',3);
       facade(g,x+.087,.99,x+w-.087,1.52,z-.009,'#1f3647',6);
       facade(g,x+.123,1.026,x+w-.123,1.475,z-.014,'#bddae1',5);
       facade(g,x+.19,.68,x+w-.19,.77,z-.016,'#3d4e55',7);
       for(let i=start;i<faces.length;i++)faces[i].p=faces[i].p.map(place);
-      g.sign(...place([x+w*.5,1.77,z-.025]),txt,.16,{bg:'#183360',color:'#f1f1e8',
-        secondary:en,width:.75,height:.22,frontOnly:true,yaw:Math.PI,maxPx:15,minPx:3});
+      g.sign(...place([x+w*.5,1.77,z-.025]),'Điều chỉnh giá vé',.16,{bg:'#183360',color:'#f1f1e8',
+        secondary:'Fare adjustment',width:.75,height:.22,projectPanel:true,frontOnly:true,
+        yaw:reverse?Math.PI:0,maxPx:15,minPx:3});
       obstacles.push({minX:x-.17,maxX:x+w+.17,minZ:z-.17,maxZ:z+d+.17});
     }
-    quarterTurn(()=>machine(3.34,boundaryZ+.08,'Điều chỉnh giá vé','Fare adjustment'));
+    quarterTurn(()=>machine(3.34,boundaryZ+.08,true));
+    // UTH POI 92 is inside the fare line, on the reverse of the public office.
+    const rearZ=eastCounter.z-eastCounter.depth-.06;
+    const adjustX=eastCounter.x-6.0;
+    machine(adjustX-.39,rearZ-.62,false);
+    g.sign(adjustX,2.39,rearZ-.02,'Điều chỉnh giá vé 2',.18,{
+      bg:'#174174',secondary:'Fare adjustment',width:1.86,height:.38,
+      projectPanel:true,frontOnly:true,yaw:0,maxPx:22,minPx:3,depthBias:-.17});
+    for(let x=eastCounter.x-eastCounter.width+.04;x<eastCounter.x;x+=1.12)
+      facade(g,x,.045,Math.min(x+1.10,eastCounter.x),2.13,rearZ-.01,'#adb6b4',2);
     // Local public decision cue, mounted beside the existing branch,
     // separate from fares and not an arrow or surveyed directory.
     const decisionX=left+.044, decisionZ=-4.01;
@@ -1418,7 +1483,15 @@
     // and a spur turns in to the gate bank (photos 246, 309, 402).
     {
       const zj=gateZ, zb=westBlock.z+1.9, zs=zb-4.3, zw=westBlock.lift.z, w=.14;
-      plate(g,exit1X-w,zb,exit1X+w,zj+4.0,.011,'#d4ae45',7);
+      // End each short spur in front of its actual window (#126, #129).
+      const serviceStops=westCounter.parts.map(([,a,b])=>gateZ-westCounter.x-(a+b)/2);
+      plate(g,exit1X-w,zb,exit1X+w,Math.max(...serviceStops),.011,'#d4ae45',7);
+      for(const z of serviceStops){
+        const end=-paidEdgeX-.41;
+        tactile([exit1X,.013,z],[end,.013,z]);
+        for(const [x,w,h] of [[exit1X,.25,.25],[end,.17,.39]])
+          plate(g,x-w,z-h,x+w,z+h,.019,'#e6bf58',7,{layer:-.52});
+      }
       poly(g,[[exit1X-w,.0112,zb+.02],[exit1X+w,.0112,zb+.02],[tactileX+w,.0112,zs-.02],[tactileX-w,.0112,zs-.02]],'#d4ae45',7);
       plate(g,tactileX-w,zw-.30,tactileX+w,zs,.011,'#d4ae45',7);
       plate(g,tactileX-.30,zw-.30,tactileX+.30,zw+.30,.013,'#d9b347',7);
@@ -1437,12 +1510,18 @@
       // only on the approach to it: Line 1 from the Exit 1 side, Line 1 and
       // Information from the east (photos 246, 309). Wording and spacing are
       // illustrative; the backs are blank so no arrow points past the gate.
-      const mid=(left-paidEdgeX)*.5, blue={top:low,span:1.3,bg:'#0f6fc4',color:'#f6f8f4',width:2.5,height:.46,frontOnly:true,maxPx:19};
+      const mid=(left-paidEdgeX)*.5, blue={top:low,span:1.3,bg:'#0f6fc4',color:'#f6f8f4',width:2.5,height:.46,frontOnly:true,minPx:2,maxPx:19};
       const blank={bg:'#8d9396',width:2.5,height:.46,frontOnly:true,minPx:0};
       overheadSign(g,mid,2.78,zj-3.4,'L1 Tuyến 1 →',.20,'Line 1 · Cửa 1',{...blue,yaw:0});
       g.sign(mid,2.78,zj-3.4+.012,'\u00a0',.20,{...blank,yaw:Math.PI});
-      overheadSign(g,mid,2.78,zj+5.2,'← L1 Tuyến 1 · Thông tin',.20,'Line 1 · Information',{...blue,yaw:Math.PI});
-      g.sign(mid,2.78,zj+5.2-.024,'\u00a0',.20,{...blank,yaw:0});
+      // Looking west, a smaller information blade precedes the line arrow (#309).
+      for(const [x,z,width,text,sub] of [
+        [mid,zj+2.4,2.5,'← L1 Tuyến 1','Line 1 · Cửa 1'],
+        [mid+1.02,zj+6.5,1.88,'?  Thông tin','Information']
+      ]){
+        overheadSign(g,x,2.78,z,text,.20,sub,{...blue,width,projectPanel:true,yaw:Math.PI});
+        g.sign(x,2.78,z-.024,'\u00a0',.20,{...blank,width,projectPanel:true,yaw:0});
+      }
     }
     quarterTurn(()=>plate(g,gateX-.60,boundaryZ-1.05,gateX+.60,boundaryZ-.62,.013,'#d9b347',7));
     // Public-hall conveniences against the north wall (MetroVN/UTH station data and
@@ -1506,11 +1585,16 @@
     // Restroom (WC) frontage inside the paid concourse beside Fare Gate 2: the MetroVN/UTH
     // data and plan put the accessible and men's/women's rooms on the paid side, not in the public hall.
     {
-      const wz0=bank2z-8.8, wz1=bank2z-4.2, wx=paidEdgeX-.14;
+      // Keep the doors in the clear bay between the round column and
+      // the back of the ticket office. Leave a reveal at either end.
+      const wz1=rearZ-.29, wz0=wz1-3.72, wx=paidEdgeX-.14;
       box(g,wx,0,wz0,.5,2.5,wz1-wz0,['#c2c7c0','#aab0aa','#d3d7d0'],2);
-      g.yz(.04,wz0+.45,2.26,wz0+1.95,wx-.02,'#7e8b8a');last(g,3);
-      g.yz(.04,wz1-1.95,2.26,wz1-.45,wx-.02,'#7e8b8a');last(g,3);
-      g.sign(wx-.05,2.74,(wz0+wz1)*.5,'Nhà vệ sinh · WC',.21,{bg:'#1b457d',color:'#f4f6f0',secondary:'Restroom · Trong khu soát vé',width:2.35,height:.44,yaw:Math.PI/2,frontOnly:true,maxPx:17});
+      for(const z of [wz0+.92,wz1-.92]){
+        g.yz(.04,z-.69,2.29,z+.69,wx-.02,'#526267');last(g,3,{cpuBias:-.23});
+        g.yz(.04,z-.63,2.23,z+.63,wx-.03,'#899897');last(g,3,{cpuBias:-.29});
+        g.yz(.84,z+.42,1.14,z+.46,wx-.04,'#e6e5dc');last(g,3,{cpuBias:-.56});
+      }
+      g.sign(wx-.05,2.74,(wz0+wz1)*.5,'Nhà vệ sinh · WC',.21,{bg:'#1b457d',color:'#f4f6f0',secondary:'Restroom',width:2.35,height:.44,projectPanel:true,yaw:Math.PI/2,frontOnly:true,maxPx:17});
       obstacles.push({minX:wx-.12,maxX:wx+.62,minZ:wz0-.12,maxZ:wz1+.12});
     }
     // Paired yellow + blue HURC overhead corridor sign along the west public concourse (per baodautu-corridor.jpg).
@@ -1571,6 +1655,17 @@
           }
         }else list.push(face);
       }
+    }
+    // Short, original route motif on the far glass only (#132 and #388).
+    // Draw separate decals between posts so the uncovered glass stays clear.
+    function railBand(a,b,z,side){
+      const mid=(a+b)*.5;
+      facade(g,a,.72,b,.99,z,'#184366',2,{cpuBias:-.055});
+      poly(g,[[a,.73,z+side*.004],[a,.81,z+side*.004],[mid,.94,z+side*.004],
+        [b,.91,z+side*.004],[b,.73,z+side*.004]],'#318e99',2,{cpuBias:-.08});
+      facade(g,a+.04,.81,b-.04,.87,z+side*.009,'#eff7ea',5,{cpuBias:-.11});
+      for(const x of [a+.17,mid,b-.17])
+        facade(g,x-.035,.78,x+.035,.90,z+side*.013,'#edd382',5,{cpuBias:-.16});
     }
     function descent(pit){
       const {minX:sx0,maxX:sx1,minZ:sz0,maxZ:sz1}=pit, scx=(sx0+sx1)*.5, first=g.out.faces.length, firstSign=g.out.signs.length;
@@ -1716,6 +1811,11 @@
         for(let i=0;i<=posts;i++){
           const t=i/posts, px=lerp(ax,bx,t), pz=lerp(az,bz,t);
           box(g,px-.026,.02,pz-.026,.052,1.06,.052,['#9ea7a5','#737f7e','#cfd4d0'],3);
+          if(az===sz1&&bz===sz1&&i<posts){
+            const a=Math.max(px+.04,east&&ax>scx?ax+.48:ax);
+            const b=Math.min(px+len/posts-.04,east&&bx<scx?bx-.48:bx);
+            railBand(a,b,az+(east?.016:-.016),east?1:-1);
+          }
         }
       }
       // Both stair heads carry the photographed blue Line 1 platform board (photos 123, 404).
@@ -1764,15 +1864,25 @@
       standingColumn(x,z,.38,true);
       contact.push([x,z,.4,.43]);
     }
+    const liftCanopyEnd=lift.maxZ+.80;
     // Recessed dark transverse service slots with round downlights across the
     // ceiling above the long east stair opening (photo 404; matches transit.js).
     {
-      const cY=low-.048, slotL=stairPit.minX+.35, slotR=stairPit.maxX-.35;
-      for(let z=stairPit.minZ+1.35;z<ceilingStart-.46;z+=2.55){
-        plate(g,slotL,z,slotR,z+.46,cY,'#1d2226',6,{cpuLayer:-.52});
-        for(const x of [liftMidX-2.35,liftMidX,liftMidX+2.35]){
-          puck(x,z+.23,.16,cY-.008,'#bfc6c3',3);
-          puck(x,z+.23,.118,cY-.014,'#fffcf0',5);
+      const cY=low-.048, start=liftCanopyEnd, pitch=(ceilingStart-start)/6;
+      const {minX,maxX}=stairPit;
+      // Continue the lift canopy up to the tiled ceiling at Gate 2.
+      for(let i=0;i<6;i++){
+        const z=start+i*pitch;
+        for(let j=0;j<6;j++){
+          const x=lerp(minX,maxX,j/6),end=lerp(minX,maxX,(j+1)/6);
+          plate(g,x+.009,z+.009,end-.009,z+pitch-.009,cY+.012,
+            (i+j)%2?'#d7d6cf':'#d2d1cb',2,{cpuLayer:-.53});
+        }
+        const mid=z+pitch*.5;
+        plate(g,minX+.73,mid-.16,maxX-.73,mid+.16,cY,'#1d2226',6,{cpuLayer:-.52});
+        for(const dx of [-3.65,-2.35,0,2.35,3.65]){
+          puck(liftMidX+dx,mid,.128,cY-.008,'#899192',3);
+          puck(liftMidX+dx,mid,.097,cY-.014,'#fffcf0',5);
         }
       }
     }
@@ -1799,7 +1909,7 @@
       // A photographed low service soffit frames this landing just off the
       // circular Toplight. It remains clear of the lotus center, and
       // keeps this local front view distinct from the large skylight hall.
-      const canopy={minX:-10.82,maxX:liftApron.maxX-.12,minZ:ev2Entry.z-.14,maxZ:lift.maxZ+.80}, ceiling=low-.055;
+      const canopy={minX:-10.82,maxX:liftApron.maxX-.12,minZ:ev2Entry.z-.14,maxZ:liftCanopyEnd}, ceiling=low-.055;
       const clearOfLotus=(x0,z0,x1,z1)=>{
         const dx=Math.max(x0-cx,0,cx-x1), dz=Math.max(z0-cz,0,cz-z1);
         return Math.hypot(dx,dz)>=R+.22;
@@ -1894,6 +2004,8 @@
       facade(g,c+.55,.88,c+.73,1.72,vz0-.014,'#bcc2c0',3);
       facade(g,c+.57,1.44,c+.71,1.68,vz0-.020,'#1c2226',6,{cpuBias:-.1});
       facade(g,c+.61,1.52,c+.67,1.60,vz0-.024,'#e0583e',5,{cpuBias:-.15});
+      g.sign(c+.68,1.19,vz0-.036,'B1',.082,{bg:'#eef3eb',color:'#173656',
+        secondary:'EV2',width:.23,height:.18,yaw:0,projectPanel:true,frontOnly:true,minPx:2,depthBias:-.17});
       plate(g,c-.58,vz0-.38,c+.58,vz0-.009,.012,'#485253',3);
       plate(g,c+.74,vz0-1.49,c+1.04,vz0-.25,.015,'#d8b54b',7);
       plate(g,c+.60,vz0-.47,c+1.28,vz0-.24,.016,'#dfbd50',7);
