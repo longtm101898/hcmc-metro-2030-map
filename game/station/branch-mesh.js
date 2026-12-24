@@ -3,12 +3,105 @@
    state. Flat surface markings decorate the walkable floor; solid geometry does not alter the walk boundaries. */
 (() => {
   'use strict';
+  window.MetroStationEastPassage=(g,passage,low)=>{
+    const {at,half,depth,elbow,radius,two,three}=passage;
+    const H=3.28,base=depth-2*radius,outer=elbow+radius,inner=elbow-radius;
+    const vertex=point=>([t,y,d])=>{const p=point(t,d);return [p.x,y,p.z];};
+    // Short panels limit painter-order errors at the turns in Canvas 2D.
+    function shell(point){
+      const P=vertex(point);
+      const face=(ps,color,mat=2,bias=0)=>{
+        g.face(ps.map(P),color);
+        Object.assign(g.out.faces.at(-1),{mat,cpuBias:bias,cpuLayer:mat===1?-1:0});
+      };
+      function wall(t,d,u,b){
+        const count=Math.ceil(Math.hypot(u-t,b-d)/.74);
+        for(let i=0;i<count;i++){
+          const x=t+(u-t)*i/count,z=d+(b-d)*i/count;
+          const X=t+(u-t)*(i+1)/count,Z=d+(b-d)*(i+1)/count;
+          const panel=(a,h,c)=>face([[x,a,z],[X,a,Z],[X,h,Z],[x,h,z]],c);
+          panel(0,.12,'#868b87');
+          for(let j=0;j<5;j++){
+            const y=.12+(H-.12)*j/5;
+            panel(y,y+(H-.12)/5,['#dedbd3','#dbd8d1','#dfdcd5','#d8d7d0'][(i+3*j)%4]);
+            panel(y,y+.008,'#a29f98');
+          }
+          face([[x,.12,z],[x+(X-x)*.013,.12,z+(Z-z)*.013],[x+(X-x)*.013,H,z+(Z-z)*.013],[x,H,z]],'#a39e95');
+        }
+      }
+      const deck=(l,r,a,b)=>{
+        for(let z=a,i=0;z<b-.001;z+=.94,i++){
+          const Z=Math.min(z+.94,b);
+          for(let x=l,j=0;x<r-.001;x+=1.03,j++){
+            const X=Math.min(x+1.03,r);
+            face([[x,0,z],[X,0,z],[X,0,Z],[x,0,Z]],['#b3b1a9','#b9b6ae','#b6b4ac'][(i+j)%3],1);
+          }
+          face([[l,H,z],[r,H,z],[r,H,Z],[l,H,Z]],i%2?'#e4e1db':'#e8e6df',12);
+          if(i%2===0&&Z-z>.55)for(const t of [(l+r)/2-.86,(l+r)/2+.86]){
+            const ring=rad=>Array.from({length:12},(_,k)=>[t+rad*Math.cos(k*Math.PI/6),H-.015,z+.39+rad*Math.sin(k*Math.PI/6)]);
+            face(ring(.132),'#989992',3,-.2);
+            face(ring(.108).map(([x,y,d])=>[x,y-.008,d]),'#fffef5',5,-.24);
+          }
+        }
+      };
+      return {wall,deck,face};
+    }
+    const {wall,deck,face}=shell(at);
+    deck(-half,half,0,3.4);
+    // Clip the landing to the oblique arm, with no overlapping floor planes.
+    for(const y of [0,H])face([[-half,y,3.4],[half,y,3.4],[half,y,depth],[-.2,y,depth]],
+      y?'#e5e3dd':'#b7b5ad',y?12:1);
+    deck(half,outer,base,depth);
+    wall(-half,0,-half,3.4);
+    wall(half,0,half,base);
+    wall(-.2,depth,inner,depth);
+    wall(half,base,outer,base);
+    wall(outer,base,outer,depth);
+    face([[-half,H,0],[half,H,0],[half,low,0],[-half,low,0]],'#d4d2ca');
+    function board(t,d,y,yaw,width,label,sub,back=false){
+      const {x,z}=at(t,d);
+      const bg=back?'#25484b':'#fbd545';
+      g.sign(x,y,z,label,.215,{width,height:.49,color:back?'#ffffff':'#202322',
+        bg,secondary:sub,yaw,frontOnly:true,projectPanel:true,minPx:2,maxPx:22});
+      for(const offset of [-1,1]){
+        const a=offset*width*.36;
+        const u=t-a*Math.sin(yaw),v=d-a*Math.cos(yaw);
+        face([[u-.012,y+.24,v-.012],[u+.012,y+.24,v+.012],[u+.012,H,v+.012],[u-.012,H,v-.012]],'#50585a',3);
+      }
+    }
+    // Bring the tactile strip to the inclined corridor without a gap.
+    for(const [offset,r,tone] of [[0,.17,'#c5a04b'],...[-2,-1,0,1,2].map(i=>[i*.061,.016,'#e0bc63'])]){
+      const edge=(q,y)=>[[-1.736+.6*q,y,4.552+.8*q],[-.62+q,y,3.715+.5*q],[-.62+q,y,0]];
+      const y=r>.1?.011:.017;
+      const l=edge(offset-r,y),h=edge(offset+r,y);
+      for(let i=0;i<2;i++)face([l[i],h[i],h[i+1],l[i+1]],tone,7,r>.1?0:-.04);
+    }
+    const north=-Math.PI/2;
+    board(0,.06,2.81,north,3.72,'Lối ra 2, 3','Exits 2, 3');
+    board(-1.03,4.08,2.63,north,2.02,'↖  Lối ra 2','Lê Lai · Trương Định');
+    board(1.03,4.08,2.63,north,2.02,'Lối ra 3  →','Chợ Bến Thành');
+    board(0,.13,2.81,-north,3.72,'Sảnh ngoài B1','Cổng soát vé 2',true);
+    board(elbow,depth-.35,2.65,north,2.24,'↑  Lối ra 3','Exit 3');
+    board(elbow,depth-.28,2.65,-north,2.24,'Sảnh B1  →','Lối ra 2',true);
+    board(4,4.8,2.66,Math.PI,2.2,'Sảnh ngoài B1','Cổng soát vé 2',true);
+    for(const arm of [two,three]){
+      const {point,width,length,number}=arm,w=width/2;
+      const wing=shell(point);
+      wing.deck(-w,w,0,length);
+      wing.wall(-w,0,-w,length);
+      wing.wall(w,0,w,length);
+      wing.wall(-w,length,w,length);
+      window.MetroStationBranchMesh(g,{number,side:-1,a:-w,b:w,H,dmax:length,
+        project:vertex(point),signYaw:arm.signYaw});
+    }
+  };
   window.MetroStationBranchMesh = (g, branch) => {
-    const {side,a,b,dmax,H,wall}=branch, number=Number(branch.number), w=(b-a)/2;
+    const {side,a,b,dmax,H,wall=0}=branch, number=Number(branch.number), w=(b-a)/2;
     if (![1,2,3,6].includes(number) || ![side,a,b,dmax,H,wall].every(Number.isFinite) || Math.abs(side)!==1 || w<.85 || dmax<3.15 || H<2.7) return;
     const start=dmax-2.8, end=dmax-.064;
     // Local horizontal axis follows the screen-right of an approaching walker.
-    const P=([t,y,d])=>[wall+side*d,y,a+w-side*t];
+    const P=branch.project||(([t,y,d])=>[wall+side*d,y,a+w-side*t]);
+    const yaw=branch.signYaw??side*Math.PI/2;
     const face=(ps,fill,mat=2)=>{
       g.face(ps.map(P),fill); Object.assign(g.out.faces.at(-1),{mat});
     };
@@ -24,11 +117,18 @@
     }
     function overhead(t,y,d,label,sub,width){
       const l=t-width/2-.08,r=t+width/2+.08;
+      if(branch.project){
+        for(const q of [l+.16,r-.16])across(q-.01,q+.01,y+.21,H,d,'#555b58',3);
+        const [x,Y,z]=P([t,y,d]);
+        g.sign(x,Y,z,label,.178,{width,height:.436,color:'#1b2323',bg:'#ffda32',
+          border:'#484b42',frontOnly:true,yaw,secondary:sub,projectPanel:true,maxPx:22,minPx:2,depthBias:-.1});
+        return;
+      }
       across(l,r,y-.216,y+.216,d,'#323d3b',3);
       across(l+.018,r-.018,y-.196,y+.196,d-.012,'#edcf40',5);
       for(const t of [l+.14,r-.14]) across(t-.009,t+.009,y+.21,H-.07,d+.014,'#545e5d',3);
       const [x,Y,z]=P([t,y,d-.022]);
-      g.sign(x,Y,z,label,.165,{width,height:.375,color:'#182120',frontOnly:true,yaw:side*Math.PI/2,secondary:sub,maxPx:19,minPx:4});
+      g.sign(x,Y,z,label,.165,{width,height:.375,color:'#182120',frontOnly:true,yaw,secondary:sub,maxPx:19,minPx:4});
     }
     function tiledEnd(subtle=false){
       const l=-w+.08,r=w-.08,y=.023;
@@ -148,6 +248,39 @@
         }
       }
     }
+    function directory(t,y,d,streets){
+      const [x,Y,z]=P([t,y,d]);
+      g.sign(x,Y,z,'Lối ra '+number,.14,{panel:'directory',streets,number,
+        width:.68,height:1.27,bg:'#f2cd35',border:'#ae9434',color:'#252318',
+        frontOnly:true,projectPanel:true,yaw,minPx:2,maxPx:24,depthBias:-.12});
+    }
+    // Original miniature landscapes. Keep each frame and its artwork
+    // together in the Canvas painter even when looking along the wall.
+    function landscape(place,i){
+      const anchor=P(place(.5,1.55,.04));
+      let offset=.032;
+      function paint(color,points){
+        offset+=.0015;
+        face(points.map(([u,v])=>place(u,1.05+v,offset)),color,2);
+        Object.assign(g.out.faces.at(-1),{cpuAnchor:anchor,cpuBias:-1.14});
+      }
+      const rect=(x,y,r,h,c)=>paint(c,[[x,y],[r,y],[r,h],[x,h]]);
+      rect(0,0,1,1,'#606764');
+      rect(.012,.015,.988,.985,'#eef1e9');
+      rect(.034,.052,.966,.95,['#8ec9df','#f7ce93','#98bfce'][i]);
+      paint('#ffedb5',Array.from({length:18},(_,k)=>[.74+.091*Math.cos(k*Math.PI/9),.76+.123*Math.sin(k*Math.PI/9)]));
+      for(let j=0;j<7;j++){
+        const x=.05+j*.129;
+        rect(x,.31,x+.108,.43+((j+2*i)*3%7)*.058,j%2?'#667f91':'#789bad');
+      }
+      rect(.034,.05,.966,.39,i===1?'#739a83':'#599599');
+      paint('#dce6d8',[[.09,.05],[.86,.05],[.51,.44],[.45,.44]]);
+      paint('#475860',[[.25,.05],[.71,.05],[.5,.44],[.47,.44]]);
+      for(let j=0;j<3;j++){
+        const y=.1+j*.11,w=.18-j*.055;
+        rect(.48-w,y,.48+w,y+.024,'#e1d8c8');
+      }
+    }
     function plaque(t,y,d,n,wide=.59){
       const l=t-wide/2,r=t+wide/2;
       across(l-.018,r+.018,y-.48,y+.48,d,'#777b64',3);
@@ -161,7 +294,7 @@
       ]){
         const [x,Y,z]=P([u,y+dy,d-.020]);
         g.sign(x,Y,z,label,size,{width,height,color:'#28251b',
-          frontOnly:true,yaw:side*Math.PI/2,maxPx:22,minPx:3});
+          frontOnly:true,yaw,maxPx:22,minPx:3});
       }
     }
     function pier(t,d,r,h){
@@ -204,33 +337,42 @@
       polishedStart(escL-.025,d+.027,D,rise,-1);
       polishedStart(escR+.025,d+.027,D,rise,1);
     } else if(number===2){
-      const throat=Math.min(w-.14,1.23),d=start+.95,D=end-.37;
-      tiledEnd(true);
-      tactileGuide(-.57,Math.max(.25,start-4.53),d-.30,.162);
-      warningPad(-throat+.02,throat-.02,d-.305,d-.014);
-      stairs(-throat,throat,d,D,7,1.03);
-      upperCut(-throat,throat,D,1.03,{edge:-1});
-      plaque(-w+.34,1.68,start+.11,2,.51);
-      overhead(.55,Math.min(h-.20,2.54),start+.40,'Lối ra 2','Exit 2',1.42);
-      // The wall has framed panels in the actual photo. These neutral
-      // motifs are original simplified artwork, never source imagery.
-      for(const z of [start-2.30,start-.84,start+.53]){
-        along(w-.020,z,z+1.04,1.02,1.81,'#8f9b95',3);
-        along(w-.027,z+.025,z+1.015,1.054,1.776,'#d9ddd1',5);
-        face([[w-.032,1.12,z+.08],[w-.032,1.47,z+.37],[w-.032,1.15,z+.94],[w-.032,1.09,z+.94]],'#7f9291',4);
-        face([[w-.036,1.25,z+.13],[w-.036,1.63,z+.66],[w-.036,1.19,z+.91],[w-.036,1.17,z+.82]],'#929ea5',3);
-      }
+      // The long tiled run and offset flight are visible together in the
+      // Tuổi Trẻ landing photo. Only the floor before the warning pad is public.
+      const foot=11.95,top=end-.64;
+      tactileGuide(-.56,0,foot-.31);
+      warningPad(-1.45,1.10,foot-.32,foot-.014);
+      stairs(-1.45,1.10,foot,top,16,2.31);
+      upperCut(-1.45,1.10,top,2.31,{edge:-1});
+      // Tiled return carrying the yellow directory.
+      const pier=6.26;
+      across(-w,-1.15,0,H,pier,'#cccac3');
+      across(-w,-1.15,0,H,pier+.34,'#c6c6c0');
+      along(-1.15,pier,pier+.34,0,H,'#b8b9b3');
+      directory(-1.565,1.59,pier-.025,['Lê Lai','Trương Định','Phạm Hồng Thái']);
+      overhead(.62,2.57,pier+.07,'↑  Lối ra 2','Exit 2',1.76);
+      for(const [i,z] of [6.68,8.51,10.34].entries())
+        landscape((x,y,b)=>[w-b,y,z+1.35*(1-x)],i);
     } else if(number===3){
-      tiledEnd(true);
-      // Local elbow, right-sided flutes, separate sign and low bins. No
-      // implied stair or direction continuing behind the photographed corner.
-      const l=Math.max(.88,w-.66),r=w-.095,front=end-.185;
-      across(l,r,.033,h-.22,front,'#a4adaa',3);
-      for(let t=l;t<r-.015;t+=.041)across(t,t+.013,.18,h-.28,front-.012,'#697876',3);
-      across(l-.07,l+.035,.03,h-.22,front-.021,'#c8ceca',3);
-      plaque(Math.min(.56,l-.40),1.63,end-.20,3,.67);
-      overhead(-.53,Math.min(h-.20,2.64),end-.64,'Lối ra 3','Exit 3',1.39);
-      for(let i=0;i<3;i++)bins(-w+.31+i*.31,end-.32);
+      // The right-hand pier hides the continuation. No visible stairs
+      // are inferred from the terminal photo.
+      const front=7.55,corner=.02;
+      across(corner,w,0,H,front,'#cccac2');
+      along(corner,front,end,0,H,'#afb3af');
+      for(let i=1;i<6;i++){
+        const y=i*H/6;
+        across(corner,w,y,y+.012,front-.008,'#8e928e');
+      }
+      for(let t=.57;t<w;t+=.55)across(t,t+.012,0,H,front-.011,'#94968e');
+      const trim=g.out.faces.length;
+      across(1.08,w,0,H,front-.025,'#797f7c',3);
+      for(let t=1.12;t<w-.01;t+=.044)across(t,t+.021,.05,H-.04,front-.045,'#b1b6b3',3);
+      across(.97,1.08,0,H,front-.056,'#dce1dc',3);
+      for(const f of g.out.faces.slice(trim))Object.assign(f,{cpuAnchor:P([1.42,1.6,front]),cpuBias:-.29});
+      directory(.51,1.59,front-.034,['Chợ Bến Thành','Phan Chu Trinh','Lê Thánh Tôn']);
+      overhead(-.78,2.54,front-.72,'↑  Lối ra 3','Exit 3',1.52);
+      for(let i=0;i<3;i++)bins(-w+.28+i*.32,8.42);
+      landscape((x,y,b)=>[-1.52+1.33*x,y,end-b],2);
     } else if(number===6){
       const w2=Math.min(w-.20,1.04),l=-w2+.29,r=w2+.34;
       const d=start+.31,D=end-.425,rise=Math.min(1.48,h-1.79);
@@ -261,7 +403,7 @@
       flat(t-span/2,t+span/2,q,q+.21,y-.329,'#545f5d',3);
       for(const [dy,label,size,maxPx,height] of [[.200,'Lối ra',.117,15,.12],[.095,'Exit',.101,13,.11],[-.125,'6',.30,33,.36]]){
         const [x,Y,z]=P([t,y+dy,q-.025]);
-        g.sign(x,Y,z,label,size,{width:.58,height,color:'#222523',yaw:side*Math.PI/2,
+        g.sign(x,Y,z,label,size,{width:.58,height,color:'#222523',yaw,
           frontOnly:true,maxPx,minPx:3});
       }
     }

@@ -333,10 +333,10 @@
     // south wall of the west hall, on the left as approached (B1F plan, photos 245 and 99).
     // Exits 2 & 3 on the north-east gallery past the lotus; Exit 6 at the far east/Hàm Nghi end.
     // Place names follow the yellow exit plaques photographed by Tuổi Trẻ (11/2026).
+    const passage=layout.eastPassage;
     const mouths=[
       {number:1,side:-1,a:-19.80,b:-14.90,dmax:3.20,H:3.90,kind:'escalator',place:'Công viên 23/9 · Phạm Ngũ Lão'},
-      {number:2,side:-1,a:28.00,b:31.80,dmax:10.84,H:3.23,kind:'corridor',place:'Lê Lai · Trương Định'},
-      {number:3,side:-1,a:33.00,b:37.00,dmax:7.81,H:3.26,kind:'corner',place:'Chợ Bến Thành · Phan Chu Trinh'},
+      {shared:true,side:-1,a:passage.center-passage.half,b:passage.center+passage.half},
       {number:6,side:1,a:bank2z+5.8,b:bank2z+9.8,dmax:8.28,H:3.37,kind:'steps',place:'Lê Lai · Lê Lợi · Huỳnh Thúc Kháng'}
     ].map(m=>({...m,wall:m.side<0?left:right}));
     // Exit 1 is authored like the side-wall branches (mouth a..b on
@@ -452,6 +452,14 @@
       poly(g,[[x+.015,.858,z+.19],[x+.015,.858,z+.50],[x+.015,2.175,z+w-.15],[x+.015,2.175,z+w-.35]],shadeTone,2);
     }
     for(const branch of mouths){
+      if(branch.shared){
+        walkRegions.push(...passage.regions);
+        navPoints.push(...passage.nodes);
+        exitStops[2]=passage.two.stop;
+        exitStops[3]=passage.three.stop;
+        window.MetroStationEastPassage(g,passage,low);
+        continue;
+      }
       if(!branch.end){buildBranch(branch);continue;}
       const w0=walkRegions.length,n0=navPoints.length;
       turned(stairEnd,exit1Skew-Math.PI/2,()=>buildBranch(branch));
@@ -518,11 +526,11 @@
       // Picture-taking stop on the original continuous branch floor.
       // Backing off the steps improves 390px framing; the physical end,
       // path topology and collision boundaries are unaffected.
-      const lookBack={1:2.53,2:3.66,3:.31,6:2.25}[number];
-      const lookSide={1:-.09,2:.22,3:0,6:.19}[number];
+      const lookBack={1:2.53,6:2.25}[number];
+      const lookSide={1:-.09,6:.19}[number];
       exitStops[number]={
         ...node(endWalk-lookBack,span/2+lookSide),
-        y:1.64,yaw:side*Math.PI/2,pitch:number===3?.025:.049,fov:number===3?1.03:1.04,horizontalFov:number===3?1.30:1.43,centerY:.5
+        y:1.64,yaw:side*Math.PI/2,pitch:.049,fov:1.04,horizontalFov:1.43,centerY:.5
       };
       quad(0,H,span,low,0,'#a4aba4');
       const sideTone=['#d1d0c8','#d7d6cd','#cccac1','#d9d7cd'];
@@ -548,7 +556,7 @@
       // The distant Exit 1 approach marking is only scenery. Near the
       // photographed mouths, branch-mesh owns the appropriate gờ/dots.
       // In particular, don't substitute dots down the centre of Exit 2.
-      quad(0,0,span,H,dmax,number===3?'#aebbb0':'#708a83');
+      quad(0,0,span,H,dmax,'#708a83');
       window.MetroStationBranchMesh?.(g,branch);
       // Double-sided junction: a local, illustrative return marker is
       // readable on the inland walk. It labels existing floor, not a new exit.
@@ -1568,7 +1576,7 @@
       };
       seats(-15.4);
       seats(gateZ-7.4);
-      const az0=mouths[2].b+1.25, az1=az0+1.9, ad=1.5, amid=(az0+az1)*.5;
+      const az0=passage.center-passage.half-3.15, az1=az0+1.9, ad=1.5, amid=(az0+az1)*.5;
       box(g,x,0,az0,ad,.12,az1-az0,['#b9c0bd','#9aa3a0','#d2d6d1'],3);
       box(g,x,2.3,az0,ad,.5,az1-az0,['#1d4f9c','#173f7d','#2c62b3'],2);
       box(g,x+.04,.12,amid-.33,.5,1.7,.66,['#d9dedc','#b4bcba','#e8ebe7'],3);
@@ -1603,10 +1611,10 @@
     overheadSign(g,-5.3,2.78,-11.2,'↑ L1 Tuyến 1',.20,'Line 1 · Cổng soát vé 1',{top:low,span:.95,
       bg:'#14438e',color:'#f6f8f4',width:1.95,height:.46,maxPx:18,yaw:-Math.PI*.35,projectPanel:true});
     // Overhead wayfinding cue in the east public gallery pointing toward Exits 2, 3 and 6.
-    overheadSign(g,-1.5,2.82,bank2z+1.5,'← Lối ra 2, 3 · Chợ Bến Thành',.20,'Exit 2, 3 · Lối ra 6 → Hàm Nghi',{top:low,span:1.5,
-      bg:'#edd247',color:'#1b2220',width:3.25,height:.48,maxPx:18,minPx:3.5,yaw:-Math.PI*.22,frontOnly:true});
+    overheadSign(g,-6.87,2.82,bank2z+3.95,'← Lối ra 2, 3 · Chợ Bến Thành',.20,'Exit 2, 3 · Lối ra 6 → Hàm Nghi',{top:low,span:1.5,
+      bg:'#edd247',color:'#1b2220',width:3.25,height:.48,maxPx:18,minPx:3.5,yaw:-Math.PI*.12,frontOnly:true,projectPanel:true});
     // Blank back, so the Gate 2 view does not show bare hangers or a reversed arrow.
-    g.sign(-1.5,2.82,bank2z+1.5,'\u00a0',.20,{bg:'#8d9396',width:3.25,height:.48,yaw:Math.PI*.78,frontOnly:true,minPx:0});
+    g.sign(-6.87,2.82,bank2z+3.95,'\u00a0',.20,{bg:'#8d9396',width:3.25,height:.48,yaw:Math.PI*.88,frontOnly:true,projectPanel:true,minPx:0});
 
     // One scenic island under B1, not two miniature independent wells.
     // The playable scene reuses the stair and EV2 in its own coordinate frame.
@@ -1974,12 +1982,12 @@
       for(const side of [-1,1]){
         const edge=c+side*jamb;
         const a=side<0?edge:c+.46, b=side<0?c-.46:edge;
-        facade(g,a,.067,b,low-.05,vz0-.006,'#6096a15e',4);
+        facade(g,a,.067,b,low-.05,vz0-.006,'#849e9f40',4);
         facade(g,a,2.78,b,3.03,vz0-.014,'#b8c4c1',3);
         box(g,edge-.026,.01,vz0-.028,.052,low-.07,.06,steel,3);
         box(g,a,.014,vz0-.026,b-a,.065,.048,steel,3);
         const outer=side<0?vx0:vx1;
-        poly(g,[[edge,.06,vz0],[outer,.06,vz0+.16],[outer,low-.05,vz0+.16],[edge,low-.05,vz0]],'#87aeb657',4);
+        poly(g,[[edge,.06,vz0],[outer,.06,vz0+.16],[outer,low-.05,vz0+.16],[edge,low-.05,vz0]],'#a4b6b650',4);
       }
       facade(g,c-.45,.015,c+.45,2.51,vz0-.018,'#687375',3);
       // Layer the shallow details ahead of their own leaves in the Canvas
@@ -2001,6 +2009,11 @@
         box(g,bx,platformY+.06,vz0+.28,.12,-platformY-.08,.12,beamWhite,3,{layer:-3.82,b2Vista:true});
       }
       box(g,vx0+.38,2.52,vz0+.28,vx1-vx0-.76,.14,.10,beamWhite,3);
+      // #132: brushed rectangular plate fixed to the left glazed sidelight.
+      for(const [i,tint] of ['#969996','#aaada8','#bdbfb9','#ced0c9','#b9bab4','#a6aaa7'].entries()){
+        const x=c-1.06+i*.067;
+        facade(g,x,.73,x+.067,1.67,vz0-.04,tint,3,{cpuBias:-.18});
+      }
       facade(g,c+.55,.88,c+.73,1.72,vz0-.014,'#bcc2c0',3);
       facade(g,c+.57,1.44,c+.71,1.68,vz0-.020,'#1c2226',6,{cpuBias:-.1});
       facade(g,c+.61,1.52,c+.67,1.60,vz0-.024,'#e0583e',5,{cpuBias:-.15});
@@ -2060,19 +2073,19 @@
     }
     return {
       scene:g.out, eastAssembly, floorY:0,
-      bounds:{minX:-35,maxX:32,minZ:Math.min(near-mouths[0].dmax-exit1Span*skS-1,westBay.z-.5),maxZ:far-.23},
+      bounds:{minX:-35,maxX:32,minZ:Math.min(near-mouths[0].dmax-exit1Span*skS-1,westBay.z-.5),maxZ:Math.max(far-.23,passage.maxZ)},
       walkRegions,canWalk,navPoints,exitStops,home,publicViews,
       // Used only as a simulated wayfinding cue; actual geometry stays untouched.
       exit1Inward:{mouthZ:near+2.6,turn:{x:exit1X,z:boundaryZ},clearZ:near+4.2},
       b1MapLandmarks:{lift:westBlock.lift,lotus:layout.lotus,gates:layout.gate1,b2Stairs:{x:b2Entry.x,z:atApproach(stairPit,.6)}},
       layout,paidInterior,b1RouteAnchors,
       fare:{barrier,publicGate,paidGate,firstPaid,lotusStop,lookBack,b2Entry,b2Portal,b2Sight,westEntry,westLook,westSight,ev2Entry,exitYaw:Math.PI},
-      branchAt:p=>mouths.find(m=>m.end?(q=>near-q.z>-exit1Apron&&q.x>=m.end.minX-.2&&q.x<=m.end.minX+exit1Span)(stairLocal(p)):m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,
+      branchAt:p=>passage.branchAt(p)||mouths.find(m=>m.end?(q=>near-q.z>-exit1Apron&&q.x>=m.end.minX-.2&&q.x<=m.end.minX+exit1Span)(stairLocal(p)):!m.shared&&m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,
       gateObservationArea:{minX:left,maxX:-paidEdgeX+3.01,minZ:gateZ-3.5,maxZ:gateZ+4.25},
       camera:home,
       // Reference poses do not move the walker, and are not recorded as directions.
       b1OverviewPose:{x:cx-8.24,y:1.64,z:5.32,yaw:1.24,pitch:.15,fov:1.07,horizontalFov:1.49,centerY:.49},
-      b1BranchesPose:{x:4.0,y:1.67,z:bank2z+.8,yaw:-1.5,pitch:.05,fov:.98,horizontalFov:1.50,centerY:.49},
+      b1BranchesPose:{x:left+.92,y:1.64,z:passage.center,yaw:-Math.PI/2,pitch:.015,fov:1.05,horizontalFov:1.62,centerY:.5},
       checkpoints:[
         {id:'gates',label:'Tới cổng soát vé',pose:publicGate},
         {id:'lotus',label:'Nhìn giếng trời',pose:lotusStop}

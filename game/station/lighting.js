@@ -400,7 +400,11 @@
     }
     function makeSign(s){
       if(signCache.has(s))return signCache.get(s);
-      const surface=document.createElement('canvas');surface.width=1024;surface.height=256;
+      const surface=document.createElement('canvas');
+      // Match the portrait directories to their physical aspect. A wide
+      // texture forces an overly coarse mip level for the small lettering.
+      const [tw,th]=s.panel==='directory'?[512,1024]:[1024,256];
+      surface.width=tw;surface.height=th;
       const cx=surface.getContext('2d');
       if(!cx)return null;
       const lines=(Array.isArray(s.text)?s.text:String(s.text??'').split('\n')).map(String);
@@ -409,12 +413,12 @@
       const w=s.width||Math.max(.47,Math.max(...lines.map((x,i)=>x.length*(i ? .43 : .55)),1)*(s.size??.3)+.30);
       const h=s.height||Math.max(.24,(s.size??.3)*(1.56+Math.max(0,lines.length-1)*.81));
       if(s.bg||s.background){
-        cx.fillStyle=s.bg||s.background;cx.fillRect(0,0,1024,256);
-        cx.fillStyle='#ffffff17';cx.fillRect(0,0,1024,5);
+        cx.fillStyle=s.bg||s.background;cx.fillRect(0,0,tw,th);
+        cx.fillStyle='#ffffff17';cx.fillRect(0,0,tw,5);
       }
-      if(s.border){cx.lineWidth=5;cx.strokeStyle=s.border;cx.strokeRect(2,2,1020,252);}
+      if(s.border){cx.lineWidth=5;cx.strokeStyle=s.border;cx.strokeRect(2,2,tw-4,th-4);}
       cx.save();
-      cx.translate(512,128);cx.scale(1024/w,256/h);
+      cx.translate(tw/2,th/2);cx.scale(tw/w,th/h);
       cx.textBaseline='middle';cx.textAlign='center';
       const u=s.size??.3,step=u*.80;
       if(s.panel)window.MetroStationPanel(cx,s,w,h);

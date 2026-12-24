@@ -751,7 +751,8 @@
     const stop=zone.exitStops?.[branch];
     if(!stop)return;
     stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();
-    pose={...pose,yaw:normalizeAngle(stop.yaw+Math.PI),pitch:.025};
+    const inward=branch===3?zone.layout.eastPassage.inward(pose):stop.yaw+Math.PI;
+    pose={...pose,yaw:normalizeAngle(inward),pitch:.025};
     routePhase='idle';routeId='';
     inwardExit1=branch===1;
     if(inwardExit1&&b1RouteSelect.value==='1')b1RouteSelect.value='gates';

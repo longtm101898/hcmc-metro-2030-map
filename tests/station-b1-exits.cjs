@@ -408,3 +408,63 @@ for (const mobile of [false,true]) test(`Canvas retains the three visible screen
   assert.equal(screens,3);
   assert.deepEqual(errors, []);
 });
+
+test('B1F has a single public opening beyond Gate 2, a diagonal flight and a dogleg', async t => {
+  const {page, errors} = await open(t);
+  const layout = await page.evaluate(() => {
+    const {layout, canWalk, branchAt, obstacles, exitStops, bounds} = window.MetroStationWorld.zones[0];
+    const {hall, gate2, eastPassage: passage} = layout;
+    const {at, two, three, elbow, depth} = passage;
+    const openings = [];
+    let open = false;
+    for(let z=gate2.z-14;z<hall.maxZ;z+=.05){
+      const next=canWalk({x:hall.minX-.5,z});
+      if(next&&!open)openings.push(z);
+      open=next;
+    }
+    const line=(a,b)=>Array.from({length:101},(_,i)=>({
+      x:a.x+(b.x-a.x)*i/100,z:a.z+(b.z-a.z)*i/100
+    }));
+    const fork=at(0,depth-passage.radius),turn=at(elbow,depth-passage.radius);
+    const clear=p=>canWalk(p)&&p.z<=bounds.maxZ&&p.x>=bounds.minX&&!obstacles.some(o=>
+      p.x>=o.minX&&p.x<=o.maxX&&p.z>=o.minZ&&p.z<=o.maxZ);
+    return {
+      openings:openings.map(z=>z-gate2.z),
+      branches:[at(0,1),fork,exitStops[2],turn,exitStops[3]].map(branchAt),
+      clear:[...line(at(0,-1),fork),...line(fork,exitStops[2]),...line(fork,turn),
+        ...line(turn,exitStops[3])].every(clear),
+      diagonal:exitStops[2].z<fork.z&&exitStops[2].x<fork.x,
+      dogleg:turn.z>fork.z&&exitStops[3].x<turn.x,
+      solid:[two.point(-1.5,6.4),two.point(0,12),three.point(0,7.6),at(6,1)].map(canWalk)
+    };
+  });
+  assert.equal(layout.openings.length,1);
+  assert(layout.openings[0]>0);
+  assert.deepEqual(layout.branches,[null,null,2,3,3]);
+  assert(layout.clear&&layout.diagonal&&layout.dogleg);
+  assert.deepEqual(layout.solid,[false,false,false,false]);
+  assert.deepEqual(errors,[]);
+});
+
+test('the live route between exits 2 and 3 stays inside the fork in both directions', {timeout:45000}, async t => {
+  const {page, errors}=await open(t,true);
+  const walk=id=>page.locator(`#b1-map-routes [data-b1-exit-walk="${id}"]`).click();
+  await walk('2');
+  await page.locator('#motion-toggle').click();
+  for(const id of ['3','2']){
+    await walk(id);
+    const inside=await page.evaluate(()=>{
+      const svg=document.querySelector('#b1-map-svg');
+      const path=[...svg.querySelector('.b1-map-path').points];
+      // Horizontal hall strips are rectangles. The widest spans the north wall.
+      const hall=[...svg.querySelectorAll('rect.b1-map-floor')].map(r=>r.getBBox())
+        .sort((a,b)=>b.width-a.width)[0];
+      return path.length>2&&path.every(p=>p.y<hall.y);
+    });
+    assert(inside,'the route must not loop back to the hall');
+    await page.waitForFunction(()=>document.querySelector('#station-app').dataset.b1RouteStop==='arrived');
+    assert.equal(await branch(page),id);
+    assert.equal(await page.locator('#station-app').getAttribute('data-b1-fare'),'public');
+  }
+  assert.deepEqual(errors,[]);
+});
