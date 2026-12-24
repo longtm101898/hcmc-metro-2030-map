@@ -1076,12 +1076,19 @@
       facade(g,x+.073,.34,x+w-.073,.51,z-.008,'#26343b',6);
       const zz=z-.023,c=x+w/2,y=.42;
       if(secondBank){
-        // Neutral indicators on the scenic bank, including the paid side.
+        // UTH #375, paid side. The half-turn puts the first group on
+        // screen right. These static symbols do not open the fare boundary.
         const rear=z+d;
         facade(g,c-.052,y-.012,c+.052,y+.012,zz,'#ffbc58',5);
         facade(g,x+.021,.12,x+w-.021,.82,rear+.004,'#a6b1af',3);
-        facade(g,c-.099,.36,c+.099,.57,rear+.01,'#2c393e',6);
-        facade(g,c-.065,.45,c+.065,.479,rear+.016,'#94e4fa',5);
+        facade(g,c-.099,.36,c+.099,.57,rear+.01,'#192930',6,{cpuBias:-.07});
+        const led=(points,color)=>poly(g,points.map(([u,v])=>[c-u,.465+v,rear+.019]),color,5,{cpuBias:-.12});
+        if(hasArrow){
+          led([[-.078,-.018],[.015,-.018],[.015,.018],[-.078,.018]],'#52f4a8');
+          led([[0,-.065],[.078,0],[0,.065]],'#52f4a8');
+        }else{
+          for(const k of [-1,1])led([[-.068,-.044*k],[.044,.068*k],[.068,.044*k],[-.044,-.068*k]],'#ff4353');
+        }
         const reader=(u,v,h)=>[x+u,.84+(d-v)*.07/(d-.57)+h,z+v];
         for(const [a,b,h,color] of [[.038,.032,.006,'#233037'],[.076,.077,.012,'#a5d9e6']])
           poly(g,[reader(a,.57+b,h),reader(w-a,.57+b,h),reader(w-a,d-b,h),reader(a,d-b,h)],color,3);
@@ -1130,7 +1137,7 @@
     }
     for(let i=0;i<bank2.length;i++){
       const x=bank2[i], start=faces.length;
-      obstacles.push(markSide(housing(x,0,false,true)));
+      obstacles.push(markSide(housing(x,0,i<3,true)));
       if(i===2){
         // Photo 375: steel divider between the two groups of readers.
         // Retain the former collision footprint and the closed fare boundary.
@@ -1153,16 +1160,17 @@
     });
     // UTH #375: distinct signs towards the paid side and a black display
     // above the approach. No live times or unverified onward directions.
-    const departures=(x,y,z,yaw,width)=>overheadSign(g,x,y,z,'Bến Xe Suối Tiên',.165,
-      'Giờ tàu mô phỏng',{top:low,span:width*.58,bg:'#10151a',color:'#ffb745',
-        width,height:.46,yaw,frontOnly:true,projectPanel:true,panel:'departures'});
+    // Use a solid housing as the back of each sign. Its faces project
+    // even at grazing angles where the Canvas text renderer culls labels.
+    const suspended=(x,y,z,yaw,w,h,text,secondary,bg,extra={})=>
+      window.MetroStationLightbox(g,x,y,z,yaw,w,h,low,
+        {text,secondary,bg,color:'#f6f8f4',...extra});
+    const departures=(x,y,z,yaw,width)=>suspended(x,y,z,yaw,width,.46,
+      'Bến Xe Suối Tiên','Giờ tàu mô phỏng','#10151a',{color:'#ffb745',panel:'departures'});
     departures(-4.75,3.04,bank2z-3.50,0,4.05);
-    overheadSign(g,-1.94,2.65,bank2z-.55,'Cấm ra',.22,'No Exit',{top:low,span:.95,
-      bg:'#135095',width:1.97,height:.46,yaw:0,frontOnly:true,panel:'restriction',projectPanel:true});
-    overheadSign(g,1.26,2.65,bank2z-.55,'Lối ra 2, 3',.22,'Exits 2, 3',{top:low,span:1.42,
-      bg:'#f7d342',color:'#192324',width:2.46,height:.46,yaw:0,frontOnly:true,projectPanel:true,minPx:2});
-    overheadSign(g,1.6,2.82,bank2z+.66,'Cửa 2',.24,'Gate 2',{top:low,span:1.32,
-      bg:'#0f6fc4',width:2.26,height:.48,maxPx:19,yaw:Math.PI,frontOnly:true,projectPanel:true});
+    suspended(-1.94,2.65,bank2z-.55,0,1.97,.46,'Cấm ra','No Exit','#135095',{panel:'restriction'});
+    suspended(1.26,2.65,bank2z-.55,0,2.46,.46,'Lối ra 2, 3','Exits 2, 3','#f7d342',{color:'#192324'});
+    suspended(1.6,2.82,bank2z+.66,Math.PI,2.26,.48,'Cửa 2','Gate 2','#0f6fc4',{maxPx:19});
 
     // These low straight boundaries partition the paid area. The real-like
     // platform overlook and its own gallery railing are in transit.js.
@@ -2064,11 +2072,21 @@
         const x=c-1.06+i*.067;
         facade(g,x,.73,x+.067,1.67,vz0-.04,tint,3,{cpuBias:-.18});
       }
-      facade(g,c+.55,.88,c+.73,1.72,vz0-.014,'#bcc2c0',3);
-      facade(g,c+.57,1.44,c+.71,1.68,vz0-.020,'#1c2226',6,{cpuBias:-.1});
-      facade(g,c+.61,1.52,c+.67,1.60,vz0-.024,'#e0583e',5,{cpuBias:-.15});
-      g.sign(c+.68,1.19,vz0-.036,'B1',.082,{bg:'#eef3eb',color:'#173656',
-        secondary:'EV2',width:.23,height:.18,yaw:0,projectPanel:true,frontOnly:true,minPx:2,depthBias:-.17});
+      // Static call station on the right sidelight. Keep the instruction
+      // card beside the controls and the metal details in front of the glass.
+      const callX=c+.64;
+      facade(g,c+.55,.84,c+.73,1.72,vz0-.021,'#bcc2c0',3,{cpuBias:-.12});
+      facade(g,c+.57,1.44,c+.71,1.68,vz0-.03,'#1c2226',6,{cpuBias:-.19});
+      g.sign(callX,1.56,vz0-.04,'B1',.075,{bg:'#1c2226',color:'#ff844e',
+        width:.13,height:.13,yaw:0,projectPanel:true,frontOnly:true,minPx:1,depthBias:-.25});
+      for(const y of [1.29,1.10,.93]){
+        for(const [r,d,tone] of [[.039,.033,'#485556'],[.03,.039,'#e2e6de'],[.021,.045,'#859293']]){
+          poly(g,Array.from({length:16},(_,i)=>[callX+r*Math.cos(i*TAU/16),
+            y+r*Math.sin(i*TAU/16),vz0-d]),tone,3,{cpuBias:-.2-d*2});
+        }
+      }
+      g.sign(c+.93,1.51,vz0-.036,'EV2',.082,{bg:'#eef3eb',color:'#173656',
+        secondary:'Thang máy',width:.30,height:.21,yaw:0,projectPanel:true,frontOnly:true,minPx:2,depthBias:-.25});
       plate(g,c-.58,vz0-.38,c+.58,vz0-.009,.012,'#485253',3);
       plate(g,c+.74,vz0-1.49,c+1.04,vz0-.25,.015,'#d8b54b',7);
       plate(g,c+.60,vz0-.47,c+1.28,vz0-.24,.016,'#dfbd50',7);
@@ -2104,7 +2122,6 @@
     {
       const pidsX=cx-R-.15, pidsY=2.88, pidsZ=cz-gateX;
       departures(pidsX,pidsY,pidsZ,Math.PI/2,3.45);
-      g.sign(pidsX+.018,pidsY,pidsZ,'\u00a0',.165,{bg:'#2b3033',width:3.45,height:.46,yaw:-Math.PI/2,frontOnly:true,minPx:0});
     }
 
     window.MetroStationB1Visual?.({g,poly,plate,box,facade,low,left,right,near,far,cz,R,boundaryZ,gateLineX:layout.gate1.x,

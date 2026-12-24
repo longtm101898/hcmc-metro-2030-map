@@ -197,17 +197,34 @@
     if(!rect)return true;
     return b1Fare==='paid'?walkSegment(a,b,[rect]):!segmentBlocked(a,b,[rect]);
   }
+  function exit3TurnCue(passage){
+    if(!passage?.inCommon(pose))return '';
+    const {link}=passage;
+    const aligned=pose.x>=link.minX&&pose.x<=link.maxX;
+    // Reuse the actual opening, including the wall clearance used by walking.
+    if(Math.abs(normalizeAngle(pose.yaw+Math.PI/2))<.5){
+      if(aligned)return 'Lối 3 · Rẽ phải tại đây';
+      return pose.x>link.maxX?'Lối 3 · Đi thêm rồi rẽ phải':'Lối 3 · Lùi lại rồi rẽ phải';
+    }
+    if(Math.abs(normalizeAngle(pose.yaw))<.5){
+      if(aligned)return 'Lối 3 · Đi thẳng';
+      return pose.x>link.maxX?'Lối 3 · Chếch trái rồi tiến':'Lối 3 · Chếch phải rồi tiến';
+    }
+    return '';
+  }
   function paintInwardCue(zone,ready){
     if(!b1InwardCue)return;
     const t=zone.exit1Inward;
     if(ready&&inwardExit1&&t&&(t.clearX!=null?pose.x>t.clearX:pose.z>t.clearZ))inwardExit1=false;
     const passage=zone.layout?.eastPassage;
     if(inwardEast&&!(passage?.branchAt(pose)||passage?.inCommon(pose)))inwardEast=false;
-    const show=ready&&(inwardEast||(inwardExit1&&t))&&b1Fare==='public'&&!b1OverviewOpen&&!guideBusy();
+    const outbound=ready&&!inwardEast&&!inwardExit1&&exit3TurnCue(passage);
+    const show=ready&&(outbound||inwardEast||(inwardExit1&&t))&&b1Fare==='public'&&!b1OverviewOpen&&!guideBusy();
     b1InwardCue.hidden=!show;
     if(!show)return;
     let copy='Mô phỏng · Đi tiếp tới miệng hành lang';
-    if(inwardEast){
+    if(outbound)copy=outbound;
+    else if(inwardEast){
       const angle=normalizeAngle(passage.inward(pose)-pose.yaw);
       const direction=Math.abs(angle)<.25?'Đi tiếp':Math.abs(angle)>2.6?'Quay lại':
         'Rẽ '+(angle>0?'phải':'trái');

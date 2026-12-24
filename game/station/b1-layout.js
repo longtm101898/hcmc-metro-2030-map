@@ -39,7 +39,10 @@
   // Dimensions are illustrative. For each arm the same affine frame maps
   // its walls, SVG footprint, route nodes and collision boundaries.
   function eastPassage(){
-    const center=paid.maxZ+7.1, half=2.6, depth=6.6, elbow=10.6, radius=1.8;
+    // B1F, straight distances from the midpoint of the 112 px doorway:
+    // ~339 px to the Exit 3 bend, ~292 px to the centre of Exit 2's first
+    // riser. Extend the link and shorten the approach, keeping both axes.
+    const center=paid.maxZ+7.1, half=2.6, depth=6.6, elbow=15, radius=1.8;
     const at=(t,d)=>({x:hall.minX-d,z:center+t});
     const rect=(l,r,a,b)=>box(hall.minX-b,hall.minX-a,center+l,center+r);
     function arm(number,origin,across,forward,width,length,limit,stop,approach){
@@ -81,8 +84,9 @@
     // Keep the original junction corners at (-2.6,3.4) and (-.2,6.6).
     // Relative to the 5.2 opening, B1F suggests ~47% and ~28%.
     // For Exit 3, convert the perpendicular width into the skewed frame.
-    const two=arm(2,[-1.4,5],[.6,.8],[-.8,.6],4,16.9,11.45,3.45,{width:2.45,end:2.55});
-    two.flight={foot:11.95,top:two.length-.064-.64,rise:2.31};
+    const foot=9.1;
+    const two=arm(2,[-1.4,5],[.6,.8],[-.8,.6],4,foot+4.95,foot-.5,3.45,{width:2.45,end:2.55});
+    two.flight={foot,top:two.length-.064-.64,rise:2.31};
     const skew=.18;
     const three=arm(3,[elbow,depth],[1,0],[skew,1],2*radius,10,6.75,4.12,
       {width:1.5*Math.hypot(1,skew),end:3.3});
@@ -118,7 +122,7 @@
       return Math.PI;
     }
     const maxZ=Math.max(...regions.flatMap(r=>r.corners?.map(p=>p.z)??[r.maxZ]));
-    return {center,half,depth,elbow,radius,linkHalf,axisD,at,two,three,regions,nodes,
+    return {center,half,depth,elbow,radius,linkHalf,axisD,link,at,two,three,regions,nodes,
       branchAt,inCommon,inward,maxZ};
   }
   window.MetroStationB1Layout=Object.freeze({

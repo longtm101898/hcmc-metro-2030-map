@@ -184,3 +184,42 @@ for(const [width,height] of [[1280,800],[390,844]])test(`Canvas keeps the Exit 3
   assert(visible,'both the yellow directory and its lettering must survive wall sorting');
   assert.deepEqual(errors,[]);
 });
+
+test('desktop title clears the Exit 2 street names on approach',async t=>{
+  const {page,errors}=await open(t,1280,800);
+  await page.locator('#b1-exit-route').selectOption('2');
+  await page.locator('#b1-route-go').click();
+  const canvas=page.locator('#view-canvas');
+  await canvas.focus();
+  await page.keyboard.press('w');
+  await page.keyboard.press('w');
+  const r=await canvas.boundingBox(),x=r.x+r.width/2,y=r.y+r.height/2;
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x+32,y+16,{steps:2});
+  await page.mouse.up();
+  const heading=await box(page,'.zone-heading > :first-child');
+  assert(heading.x>r.x+r.width/2,'title stays on the opposite side of the left pier');
+  assert.deepEqual(errors,[]);
+});
+
+test('both departure boards and the Gate 2 signs have physical backs',async t=>{
+  const {page,errors}=await open(t,1280,800);
+  const backs=await page.evaluate(()=>{
+    const {layout,scene}=window.MetroStationWorld.zones[0];
+    const panels=scene.signs.filter(s=>s.panel==='departures'||
+      (Math.abs(s.z-layout.gate2.z)<1&&['Cấm ra','Cửa 2','Lối ra 2, 3'].includes(s.text)));
+    return panels.map(s=>scene.faces.some(({p})=>{
+      if(p.length!==4)return false;
+      // A full-width metal face behind the text, parallel to it. It should
+      // survive a grazing view even when the front-only lettering is culled.
+      const sin=Math.sin(s.yaw),cos=Math.cos(s.yaw);
+      const depth=p.map(([x,,z])=>(x-s.x)*sin+(z-s.z)*cos);
+      const u=p.map(([x,,z])=>(x-s.x)*cos-(z-s.z)*sin);
+      return depth.every(d=>d>.05&&d<.2)&&Math.min(...u)<=-s.width/2&&Math.max(...u)>=s.width/2&&
+        p.some(([,y])=>y<=s.y-s.height/2)&&p.some(([,y])=>y>=s.y+s.height/2);
+    }));
+  });
+  assert.deepEqual(backs,[true,true,true,true,true]);
+  assert.deepEqual(errors,[]);
+});

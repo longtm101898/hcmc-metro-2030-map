@@ -484,7 +484,7 @@ test('the directory only blocks its pier, and the raised soffit clears the last 
     const soffit=Math.min(...horizontal.filter(f=>f.mat===12&&f.p[0][1]>tread+.1).map(f=>f.p[0][1]));
     return {
       clearance:soffit-tread,
-      sides:[-1.8,1.8].map(x=>canWalk(two.point(x,8.95))),
+      sides:[-1.8,1.8].map(x=>canWalk(two.point(x,two.flight.foot-.70))),
       pier:[5.7,6.4,7.1].map(d=>canWalk(two.point(-1.5,d))),
       width:linkHalf/half,
       link:[-.9,0,.9].map(offset=>canWalk(at(6,axisD+offset))),
@@ -523,7 +523,8 @@ for(const mobile of [false,true])test(`return guidance survives the shared fork 
       assert.match(await cue.innerText(),/Rẽ phải/);
       await turn();
       assert.match(await cue.innerText(),/Đi tiếp/);
-      await advance(mobile?12:16);
+      // Cross the longer B1F link and clear the inner corner before turning.
+      await advance(mobile?18:24);
     }else await advance(mobile?6:8);
     assert.equal(await branch(page),'');
     assert.match(await page.locator('#b1-route-readout').innerText(),/hành lang chung/);
@@ -591,5 +592,52 @@ test('narrow exit approaches preserve the landing, elbow and closed Gate 2',asyn
   const narrow=[[false,true,false],[false,true,false]];
   assert.deepEqual(result,{opening:5.2,two:narrow,three:narrow,
     clear:true,closed:true,outward:true});
+  assert.deepEqual(errors,[]);
+});
+
+test('B1F distances from the unchanged doorway to the first riser and Exit 3 turn',async t=>{
+  const {page,errors}=await open(t);
+  const m=await page.evaluate(()=>{
+    const {layout,scene,canWalk}=window.MetroStationWorld.zones[0];
+    const {at,half,two,three,axisD,elbow}=layout.eastPassage;
+    const origin=at(0,0);
+    const ratio=p=>Math.hypot(p.x-origin.x,p.z-origin.z)/(2*half);
+    // Read the first riser from the rendered geometry as well as the layout.
+    const riser=scene.faces.find(f=>f.mat===14&&f.p.every(([x,y,z])=>
+      Math.abs(two.local({x,z}).z-two.flight.foot)<1e-6));
+    const mid=riser.p.reduce((p,[x,,z])=>({x:p.x+x/4,z:p.z+z/4}),{x:0,z:0});
+    return {width:2*half,offset:origin.z-layout.gate2.z,angles:[two.yaw,three.yaw],
+      foot:ratio(mid),turn:ratio(at(elbow,axisD)),
+      stop:[-.6,-.15,.1].map(d=>canWalk(two.point(0,two.flight.foot+d)))};
+  });
+  assert.equal(m.width,5.2);
+  assert(Math.abs(m.offset-7.1)<1e-6);
+  assert.deepEqual(m.angles,[Math.atan2(-.6,-.8),Math.atan2(-1,.18)]);
+  assert(Math.abs(m.foot-292/112)<.01);
+  assert(Math.abs(m.turn-339/112)<.01);
+  assert.deepEqual(m.stop,[true,false,false]);
+  assert.deepEqual(errors,[]);
+});
+
+test('Exit 3 guidance distinguishes turning early from facing the open link',async t=>{
+  const {page,errors}=await open(t);
+  await page.locator('#b1-map-routes [data-b1-exit-walk="2"]').click();
+  await page.locator('#b1-route-inward').press('Enter');
+  const cue=page.locator('#b1-inward-cue');
+  const step=async(k,n)=>{for(let i=0;i<n;i++)await page.keyboard.press(k)};
+  await step('w',8);
+  await page.locator('#b1-route-inward').press('Enter');
+  await step('w',10);
+  assert(await cue.isHidden());
+  await step('ArrowLeft',11);
+  await step('w',7);
+  assert.match(await cue.innerText(),/Đi thêm/);
+  await step('ArrowRight',5);
+  assert.match(await cue.innerText(),/Chếch trái/);
+  await step('a',4);
+  assert.match(await cue.innerText(),/Đi thẳng/);
+  await step('w',8);
+  assert.equal(await branch(page),'3');
+  assert(await cue.isHidden());
   assert.deepEqual(errors,[]);
 });
