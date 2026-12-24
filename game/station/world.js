@@ -424,7 +424,7 @@
   const transit=b1&&window.MetroStationTransit?.(tools,b1);
   window.MetroStationWorld={
     ground:()=>window.MetroStationGround?.(tools),
-    exit:(variant)=>window.MetroStationExit?.(tools,variant),
+    exit:(variant)=>window.MetroStationExit?.(tools,variant,b1),
     descent:transit?.descent,
     zones:[
       {

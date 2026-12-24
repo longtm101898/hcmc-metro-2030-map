@@ -38,14 +38,27 @@
       lettering(sign.text,0,-14,42,w-260);
       lettering(sign.secondary,0,23,25,w-260);
     }else if(sign.panel==='directory'){
-      lettering('Lối ra',-10,-35,8.4,24);
-      lettering('Exit',-12,-27,6.4,19);
-      lettering(sign.number,12,-31,20,17);
-      sign.streets.forEach((street,i)=>{
-        lettering(street,0,-10+i*18,6.3,w-6);
-        ctx.fillStyle='#aa8b36';
-        ctx.fillRect(-w/2+4,-4+i*18,w-8,.42);
+      lettering('Lối ra',-10,-39,8.5,25);
+      lettering('Exit',-15,-30,6.5,16);
+      lettering(sign.number,11,-34,24,18);
+      ctx.textAlign='left';
+      sign.streets.forEach(([street,english],i)=>{
+        const y=-15+i*20;
+        ctx.font='700 6.5px Arial, sans-serif';
+        ctx.fillText(street,-w/2+3,y,w-6);
+        ctx.font='500 4.7px Arial, sans-serif';
+        ctx.fillText(english,-w/2+3,y+7,w-6);
       });
+    }else if(sign.panel==='exit-arrow'){
+      const x=-w*.19;
+      ctx.beginPath();
+      for(const [u,v] of [[0,-36],[29,-7],[22,0],[5,-17],[5,35],[-5,35],[-5,-17],[-22,0],[-29,-7]])
+        ctx.lineTo(x+u,v);
+      ctx.closePath();
+      ctx.fillStyle=sign.color;
+      ctx.fill();
+      lettering('Lối ra '+sign.number,w*.09,-14,42,w*.37);
+      lettering(sign.secondary,w*.025,22,26,w*.23);
     }else if(sign.panel==='departures'){
       for(const side of [-1,1]){
         const x=side*w*.25;
