@@ -34,8 +34,54 @@
   const columns=Object.freeze({offset:3.12,radius:.38,
     rows:Object.freeze([(lift.maxZ+feet.east)*.5,feet.east-2.54])});
   const beamZ=feet.east-1.90;
+  // B1F, above grid 20. One public opening beyond Gate 2. In this frame
+  // t increases to the right on the plan, d measures depth from the hall.
+  // Dimensions are illustrative. For each arm the same affine frame maps
+  // its walls, SVG footprint, route nodes and collision boundaries.
+  function eastPassage(){
+    const center=paid.maxZ+7.1, half=2.6, depth=6.6, elbow=10.6, radius=1.8;
+    const at=(t,d)=>({x:hall.minX-d,z:center+t});
+    const rect=(l,r,a,b)=>box(hall.minX-b,hall.minX-a,center+l,center+r);
+    function arm(number,origin,across,forward,width,length,limit,stop){
+      const [u,v]=across,[s,c]=forward,det=u*c-s*v;
+      const point=(t,d)=>at(origin[0]+u*t+s*d,origin[1]+v*t+c*d);
+      const local=p=>{
+        const t=p.z-center-origin[0],d=hall.minX-p.x-origin[1];
+        return {x:(c*t-s*d)/det,z:(u*d-v*t)/det};
+      };
+      const yaw=Math.atan2(-c,s),signYaw=Math.atan2(-u,-v);
+      const region=(l,r,a,b)=>({
+        minX:l,maxX:r,minZ:a,maxZ:b,local,
+        axis:{x:Math.sin(yaw),z:Math.cos(yaw)},
+        corners:[point(l,a),point(r,a),point(r,b),point(l,b)]
+      });
+      const w=width/2-.2;
+      // Keep the projecting directory pier outside the walkable strip.
+      const regions=number===2?[region(-w,w,-.35,5.98),region(-1.02,w,5.8,limit)]
+        :[region(-w,w,-.42,limit)];
+      return {number,point,local,yaw,signYaw,width,length,regions,
+        stop:{...point(0,stop),y:1.64,yaw,pitch:.022,fov:1.03,horizontalFov:1.39,centerY:.50}};
+    }
+    // The two corners of the inclined opening are (-2.6,3.4) and (-.2,6.6).
+    const two=arm(2,[-1.4,5],[.6,.8],[-.8,.6],4,16.9,11.45,3.45);
+    const three=arm(3,[elbow,depth],[1,0],[.18,1],2*radius,10,6.75,4.12);
+    const trunk=rect(-half+.2,half-.2,-.34,depth-.2);
+    const link=rect(half-.42,elbow+radius-.2,depth-2*radius+.2,depth-.2);
+    const regions=[trunk,link,...two.regions,...three.regions];
+    const nodes=[at(0,-.7),at(0,.45),at(0,4.8),two.point(0,.45),two.point(0,6.5),
+      at(half,4.8),at(elbow,4.8),three.point(0,.55),three.point(0,6)];
+    const branchAt=p=>{
+      const a=two.local(p);
+      if(a.z>.08&&a.z<=two.length&&Math.abs(a.x)<two.width/2)return 2;
+      if(p.z>center+half&&p.x<=link.maxX)return 3;
+      return null;
+    };
+    const maxZ=Math.max(...regions.flatMap(r=>r.corners?.map(p=>p.z)??[r.maxZ]));
+    return {center,half,depth,elbow,radius,at,two,three,regions,nodes,branchAt,maxZ,
+      inward:p=>p.x>hall.minX-depth&&p.z>center+half?Math.PI:three.yaw+Math.PI};
+  }
   window.MetroStationB1Layout=Object.freeze({
-    hall,paid,office,clearHall,columns,beamZ,lotus,west,east,lift,liftApron,flights,feet,platformY:-4.67,
+    eastPassage:eastPassage(),hall,paid,office,clearHall,columns,beamZ,lotus,west,east,lift,liftApron,flights,feet,platformY:-4.67,
     gate1:Object.freeze({x:paid.minX,z:lotus.z}),
     gate2:Object.freeze({x:0,z:paid.maxZ}),
     // The plan and section read the same opening order left to right.

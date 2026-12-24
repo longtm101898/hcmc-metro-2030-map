@@ -37,12 +37,24 @@
       lettering('1', w/2-67,0,77,95);
       lettering(sign.text,0,-14,42,w-260);
       lettering(sign.secondary,0,23,25,w-260);
+    }else if(sign.panel==='directory'){
+      lettering('Lối ra',-10,-35,8.4,24);
+      lettering('Exit',-12,-27,6.4,19);
+      lettering(sign.number,12,-31,20,17);
+      sign.streets.forEach((street,i)=>{
+        lettering(street,0,-10+i*18,6.3,w-6);
+        ctx.fillStyle='#aa8b36';
+        ctx.fillRect(-w/2+4,-4+i*18,w-8,.42);
+      });
     }else if(sign.panel==='departures'){
       for(const side of [-1,1]){
         const x=side*w*.25;
-        lettering(side<0?'1':'2',x-w*.20,0,54,45,'#eef1e9');
-        lettering(sign.text,x+23,-16,34,w*.5-72);
-        lettering(sign.secondary,x+23,21,25,w*.5-72);
+        lettering(side<0?'1':'2',x-w*.216,0,47,39,'#eef1e9');
+        for(const y of [-23,11]){
+          lettering(sign.text,x-24,y,29,w*.5-166);
+          lettering('––:––',x+w*.181,y,29,88);
+        }
+        lettering(sign.secondary,x,37,15,w*.42,'#d7d7c9');
       }
       ctx.fillStyle='#556064';ctx.fillRect(-1,-41,2,82);
     }
@@ -310,7 +322,9 @@
           }
           if ((hiX-loX)*(hiY-loY)<.48) continue;
         }
-        const depth = verts.reduce((n, p) => n + p[2], 0) / verts.length + numeric(face.cpuBias, numeric(face.depthBias));
+        const centerDepth = face.cpuAnchor ? cameraSpace(face.cpuAnchor)[2]
+          : verts.reduce((n, p) => n + p[2], 0) / verts.length;
+        const depth = centerDepth + numeric(face.cpuBias, numeric(face.depthBias));
         queue.push({face, poly, depth, layer: numeric(face.cpuLayer, numeric(face.layer)), order: i});
       }
 

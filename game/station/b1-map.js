@@ -99,6 +99,12 @@
         const [ax,ay]=project(p);
         return {key,ax,ay,bx:ax,by:ay,side:ax>=180?1:-1};
       });
+      // Keep the two arm labels off the route and clear of the live
+      // position disc. Their leader dots remain at the indoor stops.
+      for(const e of exits){
+        if(e.key==='2'){e.bx=e.ax-22;e.by=e.ay-13;}
+        if(e.key==='3'){e.bx=e.ax+22;e.by=e.ay-6;}
+      }
       // Fan clustered exit badges outward with short leader lines while
       // keeping anchor dots at the true projected branch stops.
       for(const side of [-1,1]){
