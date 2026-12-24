@@ -319,6 +319,19 @@ for (const mobile of [false, true]) test(`B1 map destination ring clears the gat
 for (const mobile of [false, true]) test(`B1 map direction cues stay clear of the exit badges on ${mobile?'mobile':'desktop'}`, {timeout:45000}, async t => {
   const {page, errors} = await open(t, mobile);
   await page.locator('#b1-map-svg .b1-map-exit').first().waitFor();
+  const gate2=page.locator('[data-b1-map-landmark="gate2"]');
+  assert.equal(await gate2.textContent(),'Cổng vé 2');
+  const label=await gate2.boundingBox(), box=await page.locator('#b1-map-svg').boundingBox();
+  // The SVG polygon's stroke extends past the actual fare boundary.
+  const onBoundary=await page.locator('#b1-map-svg').evaluate(svg=>{
+    const paid=svg.querySelector('.b1-map-paid').getBBox();
+    const gate=svg.querySelector('[data-b1-map-point="gate2"]');
+    return Math.abs(gate.cx.baseVal.value-paid.x-paid.width)<.01 &&
+      Math.abs(gate.cy.baseVal.value-paid.y-paid.height/2)<.01;
+  });
+  const dot=await page.locator('[data-b1-map-point="gate2"]').boundingBox();
+  assert(onBoundary);
+  assert(label.x>dot.x+dot.width && label.x+label.width<box.x+box.width);
   const crossed = await page.evaluate(() => {
     const badges = [...document.querySelectorAll('#b1-map-svg .b1-map-exit')].map(el => el.getBoundingClientRect());
     return [...document.querySelectorAll('#b1-map-svg .b1-map-label')].filter(el => /^[←↑↓]|→$/.test(el.textContent)).filter(el => {
@@ -327,5 +340,71 @@ for (const mobile of [false, true]) test(`B1 map direction cues stay clear of th
     }).map(el => el.textContent);
   });
   assert.deepEqual(crossed, []);
+  assert.deepEqual(errors, []);
+});
+
+test('the three Gate 2 services can be approached from Exit 6 without crossing the fare line', {timeout:45000}, async t => {
+  const {page, errors} = await open(t);
+  const bank = await page.evaluate(() => {
+    const {scene,layout} = window.MetroStationWorld.zones[0];
+    const front = scene.signs.filter(s => s.x > 0 && ['Máy bán vé','Quầy vé','Thông tin'].includes(s.text));
+    const adjustment = scene.signs.find(s => s.text === 'Điều chỉnh giá vé' && s.x > 0);
+    return {front:front.map(s => [s.text,s.z-layout.gate2.z,s.yaw]), inside:adjustment?.z < layout.gate2.z};
+  });
+  assert.deepEqual(bank.front.map(s => s[0]), ['Máy bán vé','Quầy vé','Thông tin']);
+  assert(bank.front.every(([,offset,yaw]) => Math.abs(offset)<.05 && yaw===Math.PI));
+  assert(bank.inside);
+  await page.locator('[data-b1-exit-walk="6"]').click();
+  await page.locator('#view-canvas').focus();
+  const walk = async (key,n) => {
+    for(let i=0;i<n;i++) await page.keyboard.press(key);
+  };
+  // Back out of the branch, move up to the public face, then along the windows.
+  await walk('s',17);
+  await walk('d',15);
+  for(const [steps,index] of [[0,0],[5,1],[4,2]]){
+    await walk('s',steps);
+    const {gap,offset} = await page.evaluate(service => {
+      const dot=document.querySelector('[data-b1-map-point="gate2"]');
+      const pos=document.querySelector('.b1-map-position').transform.baseVal.getItem(0).matrix;
+      const {scene,layout}=window.MetroStationWorld.zones[0];
+      const target=scene.signs.find(s=>s.x>0 && s.text===service);
+      const scale=document.querySelector('.b1-map-paid').getBBox().height/(layout.paid.maxX-layout.paid.minX);
+      return {gap:(pos.e-dot.cx.baseVal.value)/scale,offset:(pos.f-dot.cy.baseVal.value)/scale-target.x};
+    },bank.front[index][0]);
+    assert(gap>0 && gap<1.5, 'close to the public face of the counter');
+    assert(Math.abs(offset)<.55, 'reached the next service along the bank');
+  }
+  await walk('d',4);
+  const stopped=await pose(page);
+  await walk('d',2);
+  assert.equal(await pose(page),stopped);
+  assert.equal(await page.locator('#station-app').getAttribute('data-b1-fare'),'public');
+  assert.deepEqual(errors, []);
+});
+
+for (const mobile of [false,true]) test(`Canvas retains the three visible screens at Gate 1 on ${mobile?'mobile':'desktop'}`, async t => {
+  const {page, errors}=await open(t,mobile);
+  if(!mobile)await page.setViewportSize({width:1280,height:800});
+  await page.locator('#b1-public-view').selectOption('west');
+  await page.locator('#b1-view-return').waitFor();
+  const screens=await page.locator('#view-canvas').evaluate(canvas=>{
+    // At an oblique angle the screens have different projected heights.
+    // Count runs of columns with a patch of pale blue, ignoring thin edges.
+    const {width,height}=canvas, h=Math.floor(height*.16);
+    const pixels=canvas.getContext('2d').getImageData(0,Math.floor(height*.49),width,h).data;
+    let count=0,len=0;
+    for(let x=Math.floor(width*.6);x<width;x++){
+      let blue=0;
+      for(let y=0;y<h;y++){
+        const i=(y*width+x)*4;
+        if(pixels[i+2]>210 && pixels[i+2]-pixels[i]>16)blue++;
+      }
+      len=blue>height*.025 ? len+1 : 0;
+      if(len===Math.ceil(.035*width))count++;
+    }
+    return count;
+  });
+  assert.equal(screens,3);
   assert.deepEqual(errors, []);
 });

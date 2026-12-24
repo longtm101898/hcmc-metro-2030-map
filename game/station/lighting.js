@@ -26,7 +26,7 @@
   const FRAG = `
     precision highp float;
     uniform vec3 uEye;
-    uniform vec4 uRoom;
+    uniform vec4 uRoom, uToplight;
     uniform float uPulse;
     uniform float uFine;
     uniform vec4 uContact[12];
@@ -165,7 +165,22 @@
       }
       if(room>0.5 && room<1.5){
         // The concourse roof introduces noticeably cooler daylight into the warm room.
-        float day=exp(-0.031*dot(p.xz-vec2(0.0,8.7),p.xz-vec2(0.0,8.7)));
+        vec2 atrium=p.xz-uToplight.xy;
+        float day=exp(-0.031*dot(atrium,atrium));
+        if(material>.5 && material<1.5 && n.y>.95 && abs(p.y)<.01){
+          // Mirror the ring of 16 recessed lights in lightly honed stone.
+          // A broad shoulder fades at grazing angles and a soft core follows the eye.
+          vec2 hit=atrium+reflectRay.xz*(uToplight.w/max(.06,reflectRay.y));
+          float radius=length(hit);
+          float delta=radius-uToplight.z-.57;
+          float sky=1.0-smoothstep(.0,uToplight.z+1.2,radius);
+          shine+=sky*.115;
+          if(abs(delta)<1.35){
+            float arc=fract(atan(hit.x,hit.y)*2.5464791+.38)-.5;
+            float r2=delta*delta+arc*arc*10.0;
+            shine+=(.28*exp(-r2*17.0)+.105*exp(-r2*2.3))*smoothstep(.04,.27,reflectRay.y);
+          }
+        }
         base=mix(base,base*vec3(0.958,1.015,1.046),day*0.7);
         ambience+=day*0.24;
         if(n.y<0.0)ambience-=day*0.10;
@@ -284,7 +299,7 @@
     let mesh, decals, signBuffer, indexBuffer;
     try{
       const cameras=['uEye','uRight','uUp','uForward','uLens'];
-      mesh=program(gl,VERT,FRAG,['aPoint','aNormal','aColor','aStyle'],[...cameras,'uRoom','uPulse','uFine','uContact[0]','uEscalatorDelta']);
+      mesh=program(gl,VERT,FRAG,['aPoint','aNormal','aColor','aStyle'],[...cameras,'uRoom','uToplight','uPulse','uFine','uContact[0]','uEscalatorDelta']);
       decals=program(gl,SIGN_VERT,SIGN_FRAG,['aPoint','aUV'],[...cameras,'uGraphic']);
       signBuffer=gl.createBuffer();
       indexBuffer=gl.createBuffer();
@@ -486,6 +501,7 @@
       gl.useProgram(mesh.p);setCamera(mesh,c);
       const light=scene.light||{};
       gl.uniform4fv(mesh.u.uRoom,[light.room||0,light.height||4.7,light.pitch||2.7,light.offset||1.4]);
+      gl.uniform4fv(mesh.u.uToplight,light.toplight||[0,0,0,0]);
       gl.uniform1f(mesh.u.uPulse,light.phase||0);
       gl.uniform1f(mesh.u.uFine,options.moving?0:1);
       const step=scene.escalator, f=step?clamp(options.stepPhase||0,0,1):0;
