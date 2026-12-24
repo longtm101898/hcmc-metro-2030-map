@@ -42,13 +42,27 @@
       lettering('Exit',-15,-30,6.5,16);
       lettering(sign.number,11,-34,24,18);
       ctx.textAlign='left';
+      const bus=sign.number===2;
       sign.streets.forEach(([street,english],i)=>{
-        const y=-15+i*20;
-        ctx.font='700 6.5px Arial, sans-serif';
+        const y=bus?-20+i*15:-15+i*20;
+        ctx.font=bus?'700 6px Arial, sans-serif':'700 6.5px Arial, sans-serif';
         ctx.fillText(street,-w/2+3,y,w-6);
         ctx.font='500 4.7px Arial, sans-serif';
         ctx.fillText(english,-w/2+3,y+7,w-6);
       });
+      if(bus){
+        // The photographed route numbers and the station feed disagree.
+        // Show the interchange without claiming a current service list.
+        ctx.fillRect(-w/2+3,23,w-6,.6);
+        ctx.fillRect(-22,28,10,10);
+        ctx.fillRect(-21,38,2,2);
+        ctx.fillRect(-15,38,2,2);
+        ctx.fillStyle=sign.bg;
+        ctx.fillRect(-21,29,8,5);
+        for(const x of [-21,-15])ctx.fillRect(x,35,2,1.5);
+        lettering('Buýt · Bus',7,30,5.5,30);
+        lettering('Bến xe buýt Sài Gòn',7,38,4.6,32);
+      }
     }else if(sign.panel==='exit-arrow'){
       const x=-w*.19;
       ctx.beginPath();

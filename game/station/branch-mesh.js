@@ -26,6 +26,7 @@
     }
   }
 
+  window.MetroStationLightbox=lightbox;
   window.MetroStationEastPassage=(g,passage,low)=>{
     const {at,half,depth,elbow,radius,linkHalf,axisD,two,three}=passage;
     const H=3.28,base=depth-2*radius,outer=elbow+radius,inner=elbow-radius;
@@ -182,7 +183,7 @@
     function overhead(t,y,d,label,sub,width){
       const l=t-width/2-.08,r=t+width/2+.08;
       if(branch.project){
-        for(const [radius,a,c] of [[.38,.016,'#efe7c8'],[.21,.022,'#f5e6ae']])
+        for(const [radius,a,c] of [[.45,.016,'#f0e6c4'],[.30,.022,'#f6e3a2'],[.16,.028,'#ffe67c']])
           flat(l,r,d-radius,d+radius,H-a,c,12);
         lightbox(g,...P([t,y,d]),yaw,width,.436,H,{text:label,secondary:sub,panel:'exit-arrow',number});
         return;
@@ -472,7 +473,7 @@
       directory(-1.565,1.59,pier-.025,[
         ['Đ. Lê Lai','Le Lai Street'],['Đ. Trương Định','Truong Dinh Street'],
         ['Đ. Phạm Hồng Thái','Pham Hong Thai Street']]);
-      overhead(.62,2.57,pier+.07,'↑  Lối ra 2','Exit 2',1.76);
+      overhead(.62,2.87,pier+.46,'↑  Lối ra 2','Exit 2',1.76);
       // Flush wall details from the landing photograph. Keep each inset
       // with its frame when viewed almost parallel to the wall in Canvas.
       function inset(d,width,y,height,fill){
@@ -483,10 +484,10 @@
         for(const f of g.out.faces.slice(start))
           Object.assign(f,{cpuAnchor:P([w,y+height/2,d+width/2]),cpuBias:-.49});
       }
-      inset(12.07,.6,.32,1.35,'#bb3933');
-      for(const d of [8.75,10.96])inset(d,.42,.15,.38,'#e9e9df');
-      for(const [i,z] of [6.68,8.51,10.34].entries())
-        landscape((x,y,b)=>[w-b,y,z+1.35*(1-x)],i);
+      inset(foot+.12,.6,.32,1.35,'#bb3933');
+      for(const d of [foot-2.65,foot-1.15])inset(d,.42,.15,.38,'#e9e9df');
+      for(const [i,z] of [foot-4.45,foot-2.95,foot-1.45].entries())
+        landscape((x,y,b)=>[w-b,y,z+1.18*(1-x)],i);
     } else if(number===3){
       // The right-hand pier hides the continuation. No visible stairs
       // are inferred from the terminal photo.
@@ -511,7 +512,7 @@
       directory(.51,1.59,front-.034,[
         ['Chợ Bến Thành','Ben Thanh Market'],['Đ. Phan Chu Trinh','Phan Chu Trinh Street'],
         ['Đ. Lê Thánh Tôn','Le Thanh Ton Street']]);
-      overhead(-.78,2.54,front-.72,'↑  Lối ra 3','Exit 3',1.52);
+      overhead(-.78,2.87,front-.37,'↑  Lối ra 3','Exit 3',1.52);
       for(let i=0;i<3;i++)bins(-w+.28+i*.32,8.42);
       landscape((x,y,b)=>[-1.25+1.03*x,.92+(y-1.05)*1.47,end-b],2);
       // Small prohibition symbol on the left return, behind the bins.
