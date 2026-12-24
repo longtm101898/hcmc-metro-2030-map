@@ -57,28 +57,51 @@
       });
       const w=width/2-.2;
       // Keep the projecting directory pier outside the walkable strip.
-      const regions=number===2?[region(-w,w,-.35,5.98),region(-1.02,w,5.8,limit)]
+      const regions=number===2?[region(-w,w,-.35,5.98),
+        region(-1.02,w,5.8,6.98),region(-w,w,6.8,limit)]
         :[region(-w,w,-.42,limit)];
       return {number,point,local,yaw,signYaw,width,length,regions,
         stop:{...point(0,stop),y:1.64,yaw,pitch:.022,fov:1.03,horizontalFov:1.39,centerY:.50}};
     }
     // The two corners of the inclined opening are (-2.6,3.4) and (-.2,6.6).
     const two=arm(2,[-1.4,5],[.6,.8],[-.8,.6],4,16.9,11.45,3.45);
+    two.flight={foot:11.95,top:two.length-.064-.64,rise:2.31};
     const three=arm(3,[elbow,depth],[1,0],[.18,1],2*radius,10,6.75,4.12);
     const trunk=rect(-half+.2,half-.2,-.34,depth-.2);
-    const link=rect(half-.42,elbow+radius-.2,depth-2*radius+.2,depth-.2);
-    const regions=[trunk,link,...two.regions,...three.regions];
-    const nodes=[at(0,-.7),at(0,.45),at(0,4.8),two.point(0,.45),two.point(0,6.5),
-      at(half,4.8),at(elbow,4.8),three.point(0,.55),three.point(0,6)];
+    // B1F: the connector is roughly 28% of the common opening.
+    // The full-width turning bay and the centre lines stay in place.
+    const linkHalf=.75,axisD=depth-radius,inner=elbow-radius;
+    const link=rect(half-.42,inner+.42,axisD-linkHalf+.2,axisD+linkHalf-.2);
+    const bend=rect(inner+.2,elbow+radius-.2,depth-2*radius+.2,depth-.2);
+    const regions=[trunk,link,bend,...two.regions,...three.regions];
+    const nodes=[at(0,-.7),at(0,.45),at(0,axisD),two.point(0,.45),
+      two.point(-.8,5.7),two.point(-.8,7.1),at(half-.3,axisD),
+      at(inner+.3,axisD),at(elbow,axisD),three.point(0,.55),three.point(0,6)];
     const branchAt=p=>{
       const a=two.local(p);
       if(a.z>.08&&a.z<=two.length&&Math.abs(a.x)<two.width/2)return 2;
-      if(p.z>center+half&&p.x<=link.maxX)return 3;
+      if(p.z>center+half&&p.x<=bend.maxX)return 3;
       return null;
     };
+    const inCommon=p=>p.x<hall.minX&&p.x>=hall.minX-depth&&
+      Math.abs(p.z-center)<=half&&!branchAt(p);
+    function inward(p){
+      if(branchAt(p)===2){
+        // Rejoin the clear strip first when standing beside the stair.
+        const t=two.local(p).x;
+        if(Math.abs(t)>1)return two.yaw+Math.sign(t)*Math.PI/2;
+        return two.yaw+Math.PI;
+      }
+      if(p.z<=trunk.maxZ)return Math.PI/2;
+      if(p.x<=hall.minX-depth)return three.yaw+Math.PI;
+      // Line up with the narrow opening before turning across the bay.
+      if(p.z>center+inner&&(p.x<link.minX||p.x>link.maxX))
+        return p.x<link.minX?Math.PI/2:-Math.PI/2;
+      return Math.PI;
+    }
     const maxZ=Math.max(...regions.flatMap(r=>r.corners?.map(p=>p.z)??[r.maxZ]));
-    return {center,half,depth,elbow,radius,at,two,three,regions,nodes,branchAt,maxZ,
-      inward:p=>p.x>hall.minX-depth&&p.z>center+half?Math.PI:three.yaw+Math.PI};
+    return {center,half,depth,elbow,radius,linkHalf,axisD,at,two,three,regions,nodes,
+      branchAt,inCommon,inward,maxZ};
   }
   window.MetroStationB1Layout=Object.freeze({
     eastPassage:eastPassage(),hall,paid,office,clearHall,columns,beamZ,lotus,west,east,lift,liftApron,flights,feet,platformY:-4.67,

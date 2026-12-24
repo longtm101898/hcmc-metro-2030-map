@@ -41,6 +41,8 @@
      keep the title and view chips off the overhead signs there. */
   [data-b1-view=walk][data-b1-branch]:not([data-b1-branch=""]) .zone-overlay{flex-direction:column;flex-wrap:nowrap;justify-content:flex-end;align-items:stretch}
   [data-b1-view=walk][data-b1-branch]:not([data-b1-branch=""]) .b1-view-controls{margin:0 0 54px}
+  /* The directory is on the right-hand pier at Exit 3. */
+  [data-b1-view=walk][data-b1-branch="3"] .b1-view-controls{justify-content:flex-start}
   .station-side .b1-route-panel{grid-template-columns:minmax(0,1fr) auto}
   .station-side .b1-map-body{grid-template-columns:1fr;gap:6px}
   .station-side .mission{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}

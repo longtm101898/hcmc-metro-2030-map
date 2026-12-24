@@ -23,7 +23,7 @@
   const liftNote=$('b1-lift-note'),b1Inward=$('b1-route-inward'),
     b1ExitWalks=$('b1-map-routes'),b1MapFareNote=$('b1-map-fare-note'),exitWalkTo=$('exit-walk-to'),
     b1InwardCue=$('b1-inward-cue');
-  let inwardExit1=false, b1PriorGaze=null;
+  let inwardExit1=false, inwardEast=false, b1PriorGaze=null;
   const b1FareTransition=$('b1-fare-transition'),textFareOut=$('b1-text-fare-out');
   let transitResume=null,b1Fare='public',b2Source='separate';
   const b1Names={home:'sảnh ngoài',lotus:'giếng trời hoa sen',gates:'cổng soát vé 1','gate-out':'mặt trong cổng soát vé 1','paid-view':'góc nhìn từ giếng trời','b2-stairs':'cụm thang B2 gần Cổng soát vé 2','b2-west':'cụm thang B2 gần Cổng soát vé 1',ev2:'sảnh trước thang máy EV2',
@@ -201,11 +201,18 @@
     if(!b1InwardCue)return;
     const t=zone.exit1Inward;
     if(ready&&inwardExit1&&t&&(t.clearX!=null?pose.x>t.clearX:pose.z>t.clearZ))inwardExit1=false;
-    const show=ready&&inwardExit1&&t&&b1Fare==='public'&&!b1OverviewOpen&&!guideBusy();
+    const passage=zone.layout?.eastPassage;
+    if(inwardEast&&!(passage?.branchAt(pose)||passage?.inCommon(pose)))inwardEast=false;
+    const show=ready&&(inwardEast||(inwardExit1&&t))&&b1Fare==='public'&&!b1OverviewOpen&&!guideBusy();
     b1InwardCue.hidden=!show;
     if(!show)return;
     let copy='Mô phỏng · Đi tiếp tới miệng hành lang';
-    if(t.mouthZ!=null?pose.z>=t.mouthZ-.94:pose.x>=t.mouthX-.94){
+    if(inwardEast){
+      const angle=normalizeAngle(passage.inward(pose)-pose.yaw);
+      const direction=Math.abs(angle)<.25?'Đi tiếp':Math.abs(angle)>2.6?'Quay lại':
+        'Rẽ '+(angle>0?'phải':'trái');
+      copy='Mô phỏng · '+direction+' về sảnh ngoài';
+    }else if(t.mouthZ!=null?pose.z>=t.mouthZ-.94:pose.x>=t.mouthX-.94){
       // Relative to the walker's view, not a compass bearing or an as-built arrow.
       const angle=normalizeAngle(Math.atan2(t.turn.x-pose.x,t.turn.z-pose.z)-pose.yaw);
       copy=Math.abs(angle)<.40?'Mô phỏng · Đi tiếp theo sảnh ngoài':
@@ -222,13 +229,14 @@
     paintInwardCue(zone,ready);
     if(!ready)return;
     const walking=routePhase==='walking',branch=zone.branchAt?.(pose)||'';
+    const common=zone.layout.eastPassage.inCommon(pose);
     const lotus=zone.b1MapLandmarks?.lotus;
     const nearGates=atModeledGates(false),nearLotus=lotus&&Math.hypot(pose.x-lotus.x,pose.z-lotus.z)<8.3;
     const nearEV2=facingEV2();
     const paid=b1Fare==='paid';
     const place=paid?(nearEV2?'sảnh trước thang máy EV2 · chỉ quan sát':
       atB2Portal()?'cụm thang B2 gần Cổng soát vé 2':atWestB2()?'cụm thang B2 gần Cổng soát vé 1 · chỉ quan sát':nearGates?'phía trong cổng soát vé 1':nearLotus?'góc ngắm giếng trời · trong khu soát vé':'sảnh trong khu soát vé'):
-      branch?'nhánh lối ra '+branch:nearGates?'trước cổng soát vé 1':'sảnh ngoài · chưa qua cổng';
+      branch?'nhánh lối ra '+branch:common?'hành lang chung lối 2–3':nearGates?'trước cổng soát vé 1':'sảnh ngoài · chưa qua cổng';
     app.dataset.b1Fare=b1Fare;
     for(const choice of b1RouteSelect.options){
       const paidOnly=['lotus','paid-view','b2-stairs','b2-west','ev2','gate-out'].includes(choice.value);
@@ -249,7 +257,7 @@
     const arrived=routePhase==='arrived'&&isExit(routeId)&&branch===Number(routeId)&&
       Math.hypot(pose.x-zone.exitStops[routeId].x,pose.z-zone.exitStops[routeId].z)<.55;
     if(b1Inward){
-      b1Inward.hidden=paid||!branch||Boolean(b1OverviewOpen);
+      b1Inward.hidden=paid||(!branch&&!common)||Boolean(b1OverviewOpen);
       b1Inward.disabled=guideBusy();
     }
     if(b1ExitWalks){
@@ -514,7 +522,7 @@
     zix = index;
     if(index===0){b1Fare='public';if(b1RouteSelect)b1RouteSelect.value='gates';}
     zoom = 1;
-    routePhase='idle';routeId='';manualBranch='';inwardExit1=false;
+    routePhase='idle';routeId='';manualBranch='';inwardExit1=inwardEast=false;
     app.dataset.b1Route='';app.dataset.b1RouteStop='idle';app.dataset.b1Branch='';
     tellB1Overview(false);
     bearingText = '';
@@ -666,7 +674,7 @@
     if(detour&&!detour.length){
       announce('Chưa tìm được lối đi trong mô phỏng từ vị trí này. Hãy thử lùi ra sảnh.');render();return;
     }
-    inwardExit1=false;
+    inwardExit1=inwardEast=false;
     if([...b1RouteSelect.options].some(option=>option.value===String(id)&&!option.disabled))
       b1RouteSelect.value=String(id);
     routeId=String(id);routePhase='walking';
@@ -748,10 +756,11 @@
   b1Inward?.addEventListener('click',()=>{
     if(!inB1()||guideBusy()||b1OverviewOpen||b1Fare!=='public')return;
     const zone=activeZone(),branch=zone.branchAt?.(pose);
-    const stop=zone.exitStops?.[branch];
-    if(!stop)return;
+    const stop=zone.exitStops?.[branch],passage=zone.layout.eastPassage;
+    if(!stop&&!passage.inCommon(pose))return;
     stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();
-    const inward=branch===3?zone.layout.eastPassage.inward(pose):stop.yaw+Math.PI;
+    inwardEast=!branch||branch===2||branch===3;
+    const inward=inwardEast?passage.inward(pose):stop.yaw+Math.PI;
     pose={...pose,yaw:normalizeAngle(inward),pitch:.025};
     routePhase='idle';routeId='';
     inwardExit1=branch===1;

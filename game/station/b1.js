@@ -1027,7 +1027,7 @@
     const barrier={minX:-paidEdgeX-.16,maxX:-paidEdgeX+.16,minZ:gateZ-.66,maxZ:gateZ+1.26};
     obstacles.push(barrier);
     const gates=[-3.66,-2.62,-1.57,.66,1.7,2.74];
-    function housing(x,z=boundaryZ,hasArrow=false){
+    function housing(x,z=boundaryZ,hasArrow=false,secondBank=false){
       const w=.31,d=.94;
       box(g,x,.02,z,w,.82,d,['#717775','#a0a7a3','#414a4a'],3);
       // Opening-day steel turnstiles have sloped shoulders with dark,
@@ -1055,7 +1055,17 @@
       facade(g,x+.023,.092,x+w-.023,.106,z-.006,'#545c5c',3);
       facade(g,x+.073,.34,x+w-.073,.51,z-.008,'#26343b',6);
       const zz=z-.023,c=x+w/2,y=.42;
-      if(hasArrow){
+      if(secondBank){
+        // Neutral indicators on the scenic bank, including the paid side.
+        const rear=z+d;
+        facade(g,c-.052,y-.012,c+.052,y+.012,zz,'#ffbc58',5);
+        facade(g,x+.021,.12,x+w-.021,.82,rear+.004,'#a6b1af',3);
+        facade(g,c-.099,.36,c+.099,.57,rear+.01,'#2c393e',6);
+        facade(g,c-.065,.45,c+.065,.479,rear+.016,'#94e4fa',5);
+        const reader=(u,v,h)=>[x+u,.84+(d-v)*.07/(d-.57)+h,z+v];
+        for(const [a,b,h,color] of [[.038,.032,.006,'#233037'],[.076,.077,.012,'#a5d9e6']])
+          poly(g,[reader(a,.57+b,h),reader(w-a,.57+b,h),reader(w-a,d-b,h),reader(a,d-b,h)],color,3);
+      }else if(hasArrow){
         const arrow=[[.005,-.054],[.067,0],[.005,.054]];
         facade(g,c-.062,y-.013,c+.006,y+.013,zz,'#61edb0',5);
         poly(g,arrow.map(([u,v])=>[c+u,y+v,zz]),'#61edb0',5);
@@ -1068,10 +1078,10 @@
 
       return {minX:x-.16,maxX:x+w+.16,minZ:z-.18,maxZ:z+d+.18};
     }
-    const shutter=(a,b,z)=>{
+    const shutter=(a,b,z,red=false)=>{
       const mid=(a+.31+b)/2;
-      poly(g,[[a+.311,.35,z+.41],[mid-.015,.42,z+.52],[mid-.015,.69,z+.52],[a+.311,.75,z+.41]],'#2785bf',5);
-      poly(g,[[b-.002,.35,z+.41],[mid+.015,.42,z+.52],[mid+.015,.69,z+.52],[b-.002,.75,z+.41]],'#338dc7',5);
+      poly(g,[[a+.311,.35,z+.41],[mid-.015,.42,z+.52],[mid-.015,.69,z+.52],[a+.311,.75,z+.41]],red?'#b84a54':'#2785bf',5);
+      poly(g,[[b-.002,.35,z+.41],[mid+.015,.42,z+.52],[mid+.015,.69,z+.52],[b-.002,.75,z+.41]],red?'#cf515a':'#338dc7',5);
       return {minX:a+.3,maxX:b+.01,minZ:z+.31,maxZ:z+.65};
     };
     quarterTurn(()=>{
@@ -1100,8 +1110,8 @@
     }
     for(let i=0;i<bank2.length;i++){
       const x=bank2[i], start=faces.length;
-      obstacles.push(markSide(housing(x,0)));
-      if(i<bank2.length-1)obstacles.push(markSide(shutter(x,bank2[i+1],0)));
+      obstacles.push(markSide(housing(x,0,false,true)));
+      if(i<bank2.length-1)obstacles.push(markSide(shutter(x,bank2[i+1],0,i===2)));
       for(let j=start;j<faces.length;j++)faces[j].p=faces[j].p.map(turn);
       contact.push([-x-.15,bank2z-.08,.34,.41]);
     }
@@ -1420,6 +1430,20 @@
     const boardZ=bank2z+10.08,boardX=.48;
     obstacles.push({minX:boardX-3.31,maxX:boardX+3.31,minZ:boardZ-.17,maxZ:boardZ+.48});
     rail(boardX-3.16,boardZ,boardX+3.16,boardZ,.96);
+    // Abstract information panels mounted on the existing barrier.
+    for(const [i,accent] of ['#367ba8','#319e95','#42689a'].entries()){
+      const x=boardX-2.97+i*1.25,z=boardZ+.12;
+      box(g,x+.53,.88,z,.084,.63,.06,['#707877','#858f8d','#cacec8'],3);
+      box(g,x,1.17,z,1.16,.82,.09,['#263636','#4d615f','#718181'],3);
+      for(const side of [-1,1]){
+        const front=z+.045+side*.05;
+        facade(g,x+.05,1.22,x+1.11,1.94,front,'#e6f4f6',5);
+        facade(g,x+.05,1.75,x+1.11,1.94,front+side*.005,accent,5);
+        facade(g,x+.11,1.29,x+.5,1.68,front+side*.005,i===1?'#e7b65c':'#7accc6',5);
+        for(let j=0;j<3;j++)
+          facade(g,x+.55,1.58-j*.115,x+1.04-j*.055,1.63-j*.115,front+side*.005,accent,5);
+      }
+    }
     const bx=boardX+1.66;
     for(const x of [bx-.64,bx+.59])
       box(g,x,.032,boardZ-.028,.063,1.77,.115,['#a8afad','#797f7c','#d4d6ce'],3);

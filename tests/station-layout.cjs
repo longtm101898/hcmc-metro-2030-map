@@ -123,3 +123,36 @@ test('phone keeps the single B1 view picker and route actions inside the screen'
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(errors, []);
 });
+
+test('the view picker clears the Exit 3 directory at close range', async t=>{
+  const {page, errors}=await open(t,1280,800);
+  await page.locator('#b1-exit-route').selectOption('3');
+  await page.locator('#b1-route-go').click();
+  const canvas=page.locator('#view-canvas');
+  await canvas.focus();
+  for(let i=0;i<4;i++)await page.keyboard.press('w');
+  const r=await canvas.boundingBox();
+  const x=r.x+r.width/2,y=r.y+r.height/2;
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x+13,y+18,{steps:2});
+  await page.mouse.up();
+  const pixels=await canvas.evaluate(canvas=>{
+    // Test against the rendered directory, including pixels behind the DOM.
+    const {width,height}=canvas,rect=canvas.getBoundingClientRect();
+    const picker=document.querySelector('#b1-public-view').getBoundingClientRect();
+    const data=canvas.getContext('2d').getImageData(0,0,width,height).data;
+    let yellow=0,covered=0;
+    for(let y=height>>1;y<height;y++)for(let x=width>>1;x<width;x++){
+      const i=(y*width+x)*4;
+      if(data[i]<220||data[i+1]<180||data[i+2]>90)continue;
+      yellow++;
+      const u=rect.left+x*rect.width/width,v=rect.top+y*rect.height/height;
+      if(u>=picker.left&&u<picker.right&&v>=picker.top&&v<picker.bottom)covered++;
+    }
+    return {yellow,covered};
+  });
+  assert(pixels.yellow>1000);
+  assert.equal(pixels.covered,0);
+  assert.deepEqual(errors,[]);
+});

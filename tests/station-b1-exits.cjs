@@ -468,3 +468,71 @@ test('the live route between exits 2 and 3 stays inside the fork in both directi
   }
   assert.deepEqual(errors,[]);
 });
+
+test('the directory only blocks its pier, and the raised soffit clears the last tread', async t => {
+  const {page, errors}=await open(t);
+  const check=await page.evaluate(()=>{
+    const world=window.MetroStationWorld;
+    const {scene,layout,canWalk,exitStops}=world.zones[0];
+    const {two,at,axisD,linkHalf,half}=layout.eastPassage;
+    // Measure the actual mesh in the axis of the inclined branch.
+    const horizontal=scene.faces.filter(f=>f.p.every(([x,y,z])=>{
+      const p=two.local({x,z});
+      return Math.abs(y-f.p[0][1])<1e-6&&Math.abs(p.x)<1.6&&p.z>two.flight.top-.3&&p.z<two.length;
+    }));
+    const tread=Math.max(...horizontal.filter(f=>f.mat===14).map(f=>f.p[0][1]));
+    const soffit=Math.min(...horizontal.filter(f=>f.mat===12&&f.p[0][1]>tread+.1).map(f=>f.p[0][1]));
+    return {
+      clearance:soffit-tread,
+      sides:[-1.8,1.8].map(x=>canWalk(two.point(x,8.95))),
+      pier:[5.7,6.4,7.1].map(d=>canWalk(two.point(-1.5,d))),
+      width:linkHalf/half,
+      link:[-.9,0,.9].map(offset=>canWalk(at(6,axisD+offset))),
+      views:['2','3'].every(id=>{
+        const view=world.exit(id);
+        return view.scene===scene&&view.camera!==exitStops[id]&&view.camera.x===exitStops[id].x;
+      })
+    };
+  });
+  assert(check.clearance>2.8&&check.clearance<3.3);
+  assert.deepEqual(check.sides,[true,true]);
+  assert.deepEqual(check.pier,[true,false,true]);
+  assert(check.width>=.27&&check.width<=.30);
+  assert.deepEqual(check.link,[false,true,false]);
+  assert(check.views);
+  assert.deepEqual(errors,[]);
+});
+
+for(const mobile of [false,true])test(`return guidance survives the shared fork by ${mobile?'touch':'keyboard'}`,{timeout:45000},async t=>{
+  const {page, errors}=await open(t,mobile);
+  const inward=page.locator('#b1-route-inward'),cue=page.locator('#b1-inward-cue');
+  const advance=async count=>{
+    for(let i=0;i<count;i++){
+      if(mobile)await page.locator('#walk-forward').tap();
+      else await page.keyboard.press('w');
+    }
+  };
+  for(const id of ['2','3']){
+    await page.locator('#b1-exit-route').selectOption(id);
+    await page.locator('#b1-route-go').click();
+    assert.equal(await branch(page),id);
+    const turn=()=>mobile?inward.tap():inward.press('Enter');
+    await turn();
+    if(id==='3'){
+      await advance(mobile?8:11);
+      assert.match(await cue.innerText(),/Rẽ phải/);
+      await turn();
+      assert.match(await cue.innerText(),/Đi tiếp/);
+      await advance(mobile?12:16);
+    }else await advance(mobile?6:8);
+    assert.equal(await branch(page),'');
+    assert.match(await page.locator('#b1-route-readout').innerText(),/hành lang chung/);
+    assert(await inward.isVisible()&&await cue.isVisible());
+    assert.match(await cue.innerText(),id==='3'?/Rẽ trái/:/Rẽ phải/);
+    await turn();
+    await advance(mobile?7:9);
+    assert(await inward.isHidden()&&await cue.isHidden());
+    assert.match(await page.locator('#b1-route-readout').innerText(),/sảnh ngoài/);
+  }
+  assert.deepEqual(errors,[]);
+});
