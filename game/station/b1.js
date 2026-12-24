@@ -950,6 +950,26 @@
     }
     for(const z of [cz-3.6,cz-1.62,cz+1.62,cz+3.6])floorGlint(cx+3.32,z);
 
+    // Soft contact and reflected light on the polished stone, local to
+    // the clock plinth and EV2. Keep them below the raised guidance ribs.
+    function stoneSheen(x,z,rx,rz,color,opacity){
+      for(let j=0;j<4;j++){
+        const radius=1-j*.21;
+        const ring=Array.from({length:20},(_,k)=>{
+          const angle=k*TAU/20;
+          return [x+rx*radius*Math.cos(angle),.009,z+rz*radius*Math.sin(angle)];
+        });
+        floorAccent(ring,color,5,{alpha:opacity*(1+j*.38),layer:-.60});
+      }
+    }
+    stoneSheen(cx,cz,.93,1.25,'#1d292e',.083);
+    for(const side of [-1,1]){
+      stoneSheen(cx+side*.81,cz,.57,.61,'#536c81',.048);
+      stoneSheen(cx+side*1.85,cz-1.77,.65,.19,'#fff8e5',.054);
+      stoneSheen(liftMidX+side*.86,lift.minZ-.09,.55,.33,'#182728',.072);
+      stoneSheen(liftMidX+side*1.48,lift.minZ-.84,.17,.78,'#fcfbf1',.063);
+    }
+
     // Directional band in ochre (schematic wayfinding, not an accessibility plan).
     function tactile(a,b) {
       const delta=d(b,a), len=length3(delta), side=mul([delta[2],0,-delta[0]],.143/len);
@@ -1078,10 +1098,10 @@
 
       return {minX:x-.16,maxX:x+w+.16,minZ:z-.18,maxZ:z+d+.18};
     }
-    const shutter=(a,b,z,red=false)=>{
+    const shutter=(a,b,z)=>{
       const mid=(a+.31+b)/2;
-      poly(g,[[a+.311,.35,z+.41],[mid-.015,.42,z+.52],[mid-.015,.69,z+.52],[a+.311,.75,z+.41]],red?'#b84a54':'#2785bf',5);
-      poly(g,[[b-.002,.35,z+.41],[mid+.015,.42,z+.52],[mid+.015,.69,z+.52],[b-.002,.75,z+.41]],red?'#cf515a':'#338dc7',5);
+      poly(g,[[a+.311,.35,z+.41],[mid-.015,.42,z+.52],[mid-.015,.69,z+.52],[a+.311,.75,z+.41]],'#2785bf',5);
+      poly(g,[[b-.002,.35,z+.41],[mid+.015,.42,z+.52],[mid+.015,.69,z+.52],[b-.002,.75,z+.41]],'#338dc7',5);
       return {minX:a+.3,maxX:b+.01,minZ:z+.31,maxZ:z+.65};
     };
     quarterTurn(()=>{
@@ -1111,7 +1131,13 @@
     for(let i=0;i<bank2.length;i++){
       const x=bank2[i], start=faces.length;
       obstacles.push(markSide(housing(x,0,false,true)));
-      if(i<bank2.length-1)obstacles.push(markSide(shutter(x,bank2[i+1],0,i===2)));
+      if(i===2){
+        // Photo 375: steel divider between the two groups of readers.
+        // Retain the former collision footprint and the closed fare boundary.
+        const next=bank2[i+1];
+        rail(x+.31,.46,next,.46,1.04);
+        obstacles.push(markSide({minX:x+.3,maxX:next+.01,minZ:.31,maxZ:.65}));
+      }else if(i<bank2.length-1)obstacles.push(markSide(shutter(x,bank2[i+1],0)));
       for(let j=start;j<faces.length;j++)faces[j].p=faces[j].p.map(turn);
       contact.push([-x-.15,bank2z-.08,.34,.41]);
     }

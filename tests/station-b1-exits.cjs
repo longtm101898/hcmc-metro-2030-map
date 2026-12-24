@@ -536,3 +536,60 @@ for(const mobile of [false,true])test(`return guidance survives the shared fork 
   }
   assert.deepEqual(errors,[]);
 });
+
+for(const mobile of [false,true])test(`Exit 2 returns from both edges by ${mobile?'touch':'keyboard'}`,{timeout:45000},async t=>{
+  const {page,errors}=await open(t,mobile);
+  const inward=page.locator('#b1-route-inward');
+  const turn=()=>mobile?inward.tap():inward.press('Enter');
+  const advance=()=>mobile?page.locator('#walk-forward').tap():page.keyboard.press('w');
+  const press=async(key,n)=>{
+    await page.locator('#view-canvas').focus();
+    for(let i=0;i<n;i++)await page.keyboard.press(key);
+  };
+  const position=async()=>(await pose(page)).match(/translate\(([^)]+)\)/)[1].split(' ').map(Number);
+  await page.locator('#b1-exit-route').selectOption('2');
+  for(const steps of [0,10])for(const side of ['a','d']){
+    await page.locator('#b1-route-go').click();
+    await press('w',steps);
+    const centre=await position();
+    await press(side,steps?4:3);
+    await turn();
+    // Project displacement on the arm's transverse axis in SVG coordinates.
+    const offset=async()=>{
+      const [u,v]=await position();
+      return Math.abs(.6*(u-centre[0])-.8*(v-centre[1]));
+    };
+    const start=await offset();
+    assert(start>2);
+    for(let i=0;i<3;i++)await advance();
+    assert(await offset()<start-.2,'the first steps must move away from the wall');
+    for(let i=0;i<23&&await branch(page)==='2';i++){
+      if(!(await page.locator('#b1-inward-cue').innerText()).includes('Đi tiếp'))await turn();
+      await advance();
+    }
+    assert.match(await page.locator('#b1-route-readout').innerText(),/hành lang chung/);
+  }
+  assert.deepEqual(errors,[]);
+});
+
+test('narrow exit approaches preserve the landing, elbow and closed Gate 2',async t=>{
+  const {page,errors}=await open(t);
+  const result=await page.evaluate(()=>{
+    const {layout,scene,canWalk,obstacles}=window.MetroStationWorld.zones[0];
+    const {two,three,at,elbow,axisD,half}=layout.eastPassage;
+    const sample=(arm,offset)=>[.15,1.7].map(d=>
+      [-offset,0,offset].map(x=>canWalk(arm.point(x,d))));
+    const z=layout.gate2.z;
+    return {
+      opening:half*2,
+      two:sample(two,1.3),three:sample(three,.86),
+      clear:[at(elbow-1,axisD),at(elbow+1,axisD),two.point(-1.5,3.45),three.point(1.3,5)].every(canWalk),
+      closed:obstacles.some(b=>b.minX<0&&b.maxX>0&&b.minZ<z&&b.maxZ>z),
+      outward:scene.signs.some(s=>s.text==='Lối ra 3'&&Math.abs(s.yaw-2*Math.PI)<1e-6)
+    };
+  });
+  const narrow=[[false,true,false],[false,true,false]];
+  assert.deepEqual(result,{opening:5.2,two:narrow,three:narrow,
+    clear:true,closed:true,outward:true});
+  assert.deepEqual(errors,[]);
+});

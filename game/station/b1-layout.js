@@ -42,7 +42,7 @@
     const center=paid.maxZ+7.1, half=2.6, depth=6.6, elbow=10.6, radius=1.8;
     const at=(t,d)=>({x:hall.minX-d,z:center+t});
     const rect=(l,r,a,b)=>box(hall.minX-b,hall.minX-a,center+l,center+r);
-    function arm(number,origin,across,forward,width,length,limit,stop){
+    function arm(number,origin,across,forward,width,length,limit,stop,approach){
       const [u,v]=across,[s,c]=forward,det=u*c-s*v;
       const point=(t,d)=>at(origin[0]+u*t+s*d,origin[1]+v*t+c*d);
       const local=p=>{
@@ -55,28 +55,51 @@
         axis:{x:Math.sin(yaw),z:Math.cos(yaw)},
         corners:[point(l,a),point(r,a),point(r,b),point(l,b)]
       });
-      const w=width/2-.2;
-      // Keep the projecting directory pier outside the walkable strip.
-      const regions=number===2?[region(-w,w,-.35,5.98),
-        region(-1.02,w,5.8,6.98),region(-w,w,6.8,limit)]
-        :[region(-w,w,-.42,limit)];
-      return {number,point,local,yaw,signYaw,width,length,regions,
+      // The narrow straight run starts at the corner. Leave the landing
+      // full width for the directory, tactile path and turning space.
+      const w=width/2-.2,clear=approach.width/2-.2,start=approach.end+.2;
+      const regions=[region(-clear,clear,-.42,start+.1)];
+      if(number===2){
+        // Fill the diagonal between the two common hall rectangles.
+        // Stop short of the shoulders on either side of the narrow run.
+        regions.push(region(-w,w,-2.15,-.2),region(-w,w,start,5.98),region(-1.02,w,5.8,6.98),
+          region(-w,w,6.8,limit));
+      }else regions.push(region(-w,w,start,limit));
+      const entry=point(0,start+.15);
+      function returnYaw(p){
+        const {x:t,z:d}=local(p);
+        // Aim in world coordinates so either side turns towards the centre.
+        // Behind the projecting pier we must clear it before turning again.
+        const aroundPier=number===2&&t < -1&&d>=6.8;
+        if(!aroundPier&&Math.abs(t)<=clear+1e-7)return yaw+Math.PI;
+        const next=aroundPier?point(-.8,6.8):point(Math.sign(t)*clear*.65,start);
+        return Math.atan2(next.x-p.x,next.z-p.z);
+      }
+      return {number,point,local,yaw,signYaw,width,length,approach,regions,entry,returnYaw,
         stop:{...point(0,stop),y:1.64,yaw,pitch:.022,fov:1.03,horizontalFov:1.39,centerY:.50}};
     }
-    // The two corners of the inclined opening are (-2.6,3.4) and (-.2,6.6).
-    const two=arm(2,[-1.4,5],[.6,.8],[-.8,.6],4,16.9,11.45,3.45);
+    // Keep the original junction corners at (-2.6,3.4) and (-.2,6.6).
+    // Relative to the 5.2 opening, B1F suggests ~47% and ~28%.
+    // For Exit 3, convert the perpendicular width into the skewed frame.
+    const two=arm(2,[-1.4,5],[.6,.8],[-.8,.6],4,16.9,11.45,3.45,{width:2.45,end:2.55});
     two.flight={foot:11.95,top:two.length-.064-.64,rise:2.31};
-    const three=arm(3,[elbow,depth],[1,0],[.18,1],2*radius,10,6.75,4.12);
-    const trunk=rect(-half+.2,half-.2,-.34,depth-.2);
+    const skew=.18;
+    const three=arm(3,[elbow,depth],[1,0],[skew,1],2*radius,10,6.75,4.12,
+      {width:1.5*Math.hypot(1,skew),end:3.3});
+    // Split at the ends of the inset diagonal. One bounding box would
+    // allow the player through both return walls at the mouth of Exit 2.
+    const inset=two.width/2-.2;
+    const mouth=rect(-half+.2,half-.2,-.34,hall.minX-two.point(-inset,-.2).x);
+    const trunk=rect(two.point(inset,-.2).z-center,half-.2,3.2,depth-.2);
     // B1F: the connector is roughly 28% of the common opening.
     // The full-width turning bay and the centre lines stay in place.
     const linkHalf=.75,axisD=depth-radius,inner=elbow-radius;
     const link=rect(half-.42,inner+.42,axisD-linkHalf+.2,axisD+linkHalf-.2);
     const bend=rect(inner+.2,elbow+radius-.2,depth-2*radius+.2,depth-.2);
-    const regions=[trunk,link,bend,...two.regions,...three.regions];
-    const nodes=[at(0,-.7),at(0,.45),at(0,axisD),two.point(0,.45),
+    const regions=[mouth,trunk,link,bend,...two.regions,...three.regions];
+    const nodes=[at(0,-.7),at(0,.45),at(0,axisD),two.point(0,.45),two.entry,
       two.point(-.8,5.7),two.point(-.8,7.1),at(half-.3,axisD),
-      at(inner+.3,axisD),at(elbow,axisD),three.point(0,.55),three.point(0,6)];
+      at(inner+.3,axisD),at(elbow,axisD),three.point(0,.55),three.entry,three.point(0,6)];
     const branchAt=p=>{
       const a=two.local(p);
       if(a.z>.08&&a.z<=two.length&&Math.abs(a.x)<two.width/2)return 2;
@@ -86,14 +109,9 @@
     const inCommon=p=>p.x<hall.minX&&p.x>=hall.minX-depth&&
       Math.abs(p.z-center)<=half&&!branchAt(p);
     function inward(p){
-      if(branchAt(p)===2){
-        // Rejoin the clear strip first when standing beside the stair.
-        const t=two.local(p).x;
-        if(Math.abs(t)>1)return two.yaw+Math.sign(t)*Math.PI/2;
-        return two.yaw+Math.PI;
-      }
+      if(branchAt(p)===2)return two.returnYaw(p);
       if(p.z<=trunk.maxZ)return Math.PI/2;
-      if(p.x<=hall.minX-depth)return three.yaw+Math.PI;
+      if(p.x<=hall.minX-depth)return three.returnYaw(p);
       // Line up with the narrow opening before turning across the bay.
       if(p.z>center+inner&&(p.x<link.minX||p.x>link.maxX))
         return p.x<link.minX?Math.PI/2:-Math.PI/2;
