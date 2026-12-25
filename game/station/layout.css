@@ -47,7 +47,10 @@
   [data-b1-view=walk][data-b1-branch]:not([data-b1-branch=""]) .b1-view-controls{margin:0 0 54px}
   /* Keep the controls opposite the directory even when looking up close. */
   [data-b1-view=walk][data-b1-branch="2"] .zone-heading{justify-items:end}
+  /* Leave the bins on the left and the overhead arrow clear. */
+  [data-b1-view=walk][data-b1-branch="3"][data-b1-near-pier=false] .zone-heading{justify-items:end}
   [data-b1-view=walk][data-b1-branch="3"] .b1-view-controls{justify-content:flex-start}
+  [data-b1-view=walk][data-b1-branch="3"][data-b1-near-pier=false] .b1-view-controls{justify-content:flex-end}
   .station-side .b1-route-panel{grid-template-columns:minmax(0,1fr) auto}
   .station-side .b1-map-body{grid-template-columns:1fr;gap:6px}
   .station-side .mission{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}
@@ -87,4 +90,10 @@
 }
 @media(max-width:360px){
   [data-b1-look-at]:not([data-b1-look-at='']) #b1-public-view{max-width:152px}
+}
+
+/* The turn cue remains legible after the hanging board leaves the view. */
+.b1-inward-cue.turn-cue{background:#ffda32;border-color:#382f11;color:#202322;font-size:.94rem}
+@media(max-width:1000px){
+  .b1-inward-cue.turn-cue{position:absolute;bottom:64px;left:0}
 }

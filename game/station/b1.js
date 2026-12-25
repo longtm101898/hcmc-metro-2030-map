@@ -2067,8 +2067,8 @@
         const leaf=side<0?c-.39:c+.012;
         tints.forEach((t,i)=>facade(g,leaf+i*.063,.08,leaf+(i+1)*.063,2.33,vz0-.033,t,3));
         const mid=c+side*.158;
-        facade(g,mid-.042,1.12,mid+.042,1.88,vz0-.046,'#23353b',3,{cpuBias:-.12});
-        facade(g,mid-.035,1.68,mid+.035,1.82,vz0-.050,'#516a75',4,{cpuBias:-.21});
+        facade(g,mid-.076,1.12,mid+.076,1.88,vz0-.046,'#23353b',3,{cpuBias:-.12});
+        facade(g,mid-.067,1.68,mid+.067,1.82,vz0-.050,'#516a75',4,{cpuBias:-.21});
       }
       facade(g,c-.43,2.36,c+.43,2.78,vz0-.027,'#bec4c1',3,{cpuBias:-.14});
       // White vertical interior steel guide beams + call-button strip with glowing

@@ -22,14 +22,14 @@
       const legend=side<0?front:back;
       if(legend)g.sign(...pos(0,0,d*1.12),legend.text,height*.42,{
         width,height,color:'#202322',bg:'#ffda32',frontOnly:true,projectPanel:true,
-        minPx:2,maxPx:22,depthBias:-.1,yaw:yaw+(side>0?Math.PI:0),...legend});
+        minPx:2,depthBias:-.1,yaw:yaw+(side>0?Math.PI:0),...legend});
     }
   }
 
   window.MetroStationLightbox=lightbox;
   window.MetroStationEastPassage=(g,passage,low)=>{
     const {at,half,depth,elbow,radius,bendEnd,linkHalf,axisD,two,three}=passage;
-    const H=3.28,base=2*axisD-bendEnd,outer=elbow+radius,inner=elbow-radius;
+    const H=3.28,base=passage.bendStart,outer=elbow+radius,inner=elbow-radius;
     const vertex=point=>([t,y,d])=>{const p=point(t,d);return [p.x,y,p.z];};
     // Short panels limit painter-order errors at the turns in Canvas 2D.
     function shell(point,ceiling=()=>H,finished=false){
@@ -110,9 +110,9 @@
     wall(outer,base,outer,bendEnd);
     face([[-half,H,0],[half,H,0],[half,low,0],[-half,low,0]],'#d4d2ca');
     const returning=(text,secondary)=>({text,secondary,bg:'#25484b',color:'#fff'});
-    function board(t,d,y,yaw,width,front,back){
+    function board(t,d,y,yaw,width,front,back,height=.49){
       const {x,z}=at(t,d);
-      lightbox(g,x,y,z,yaw,width,.49,H,front,back);
+      lightbox(g,x,y,z,yaw,width,height,H,front,back);
     }
     // Bring the tactile strip to the inclined corridor without a gap.
     for(const [offset,r,tone] of [[0,.17,'#c5a04b'],...[-2,-1,0,1,2].map(i=>[i*.061,.016,'#e0bc63'])]){
@@ -132,7 +132,7 @@
     board(half+2.6,axisD,2.66,Math.PI,1.32,returning('Sảnh B1','Cổng 2'),
       {text:'Lối ra 3',secondary:'Exit 3'});
     // Looking along +t, the turn into the final arm is on the left.
-    board(elbow+radius-.16,axisD,2.59,0,1.98,{text:'←  Lối ra 3',secondary:'Exit 3'});
+    board(elbow+radius-.09,axisD,2.31,0,1.72,{text:'←  Lối ra 3',secondary:'Exit 3'},null,.4);
     for(const arm of [two,three]){
       const {point,width,length,number}=arm,w=width/2;
       // Keep the headroom of the lower passage up the entire scenic flight.
@@ -146,7 +146,7 @@
       wing.deck(-halfRun,halfRun,0,end);
       for(const side of [-1,1]){
         const outer=side*w,edge=side*halfRun;
-        wing.wall(outer,0,edge,0);
+        wing.wall(number===3?side*radius:outer,0,edge,0);
         wing.wall(edge,0,edge,end);
         wing.wall(edge,end,outer,end);
       }
@@ -291,6 +291,11 @@
         across(l,r,y,y+h,z,escalator?'#202629':'#777d79',escalator?6:14);
         flat(l,r,z,z+run,y+h,escalator?'#293034':i%3?'#a2a39a':'#a9aaa2',escalator?6:14);
         flat(l+.028,r-.028,z+.008,z+(escalator?.043:.029),y+h+.004,escalator?'#e4c23d':'#4f5652',escalator?5:2);
+        if(number===2){
+          // Close each tread down to the floor. Short faces keep the
+          // exposed flank ordered with its riser in the Canvas painter.
+          for(const t of [l,r])along(t,z,z+run,0,y+h,'#999c94',3);
+        }
         if(!escalator){
           // A slim visible continuous nosing edge keeps each fixed tread
           // legible against the aggregate even at phone width.
@@ -470,8 +475,10 @@
       const midY=.02+rise/2;
       stairs(-1.45,1.10,foot,landingStart,8,rise/2);
       flat(-1.45,1.10,landingStart,landingEnd,midY,'#b5b6ae',14);
-      for(const t of [-1.45,1.10])
+      for(const t of [-1.45,1.10]){
+        along(t,landingStart,landingEnd,0,midY,'#999c94',3);
         beam([t,midY+.84,landingStart],[t,midY+.84,landingEnd],'#65716f','#727f7c',.029);
+      }
       stairs(-1.45,1.10,landingEnd,top,8,rise/2,false,false,midY);
       upperCut(-1.45,1.10,top,rise,{edge:-1});
       // Tiled return carrying the yellow directory.
@@ -500,8 +507,19 @@
     } else if(number===3){
       // The right-hand pier hides the continuation. No visible stairs
       // are inferred from the terminal photo.
-      const front=7.55,corner=.02;
-      along(corner,front,end,0,H,'#afb3af');
+      const front=7.55,corner=.02,posterWall=9.936;
+      along(corner,front,8.65,0,H,'#afb3af');
+      across(corner,w,0,H,8.65,'#afb3af');
+      // Offset returns leave the onward corridor behind the pier.
+      // Keep the artwork, bins and directory at the photographed landing.
+      const reveal=-.42;
+      across(-w,reveal,0,H,posterWall,'#d8d7d0');
+      across(-w,reveal,0,.12,posterWall-.007,'#868b87');
+      for(let i=1;i<5;i++){
+        const y=.12+(H-.12)*i/5;
+        across(-w,reveal,y,y+.008,posterWall-.006,'#c4c2ba');
+      }
+      along(reveal,posterWall,posterWall+.18,0,H,'#b4b5ad');
       // Sort only the directory's backing and grout with its decal.
       // The corner, metal trim and other occluders keep their own depths.
       const backing=g.out.faces.length;
@@ -524,7 +542,7 @@
       overhead(-.78,2.87,front-.37,'↑  Lối ra 3','Exit 3',1.52);
       // Align the row with the left return below the prohibition plaque.
       for(let i=0;i<3;i++)bins(-w+.21,7.86+i*.32);
-      landscape((x,y,b)=>[-1.25+1.03*x,.92+(y-1.05)*1.47,end-b],2);
+      landscape((x,y,b)=>[-1.55+1.03*x,.92+(y-1.05)*1.47,posterWall-b],2);
       // Small prohibition symbol on the left return, behind the bins.
       const plaque=g.out.faces.length;
       along(-w+.016,9.02,9.35,1.36,1.85,'#f6f6ee');

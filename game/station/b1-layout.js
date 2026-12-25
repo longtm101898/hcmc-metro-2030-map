@@ -43,8 +43,8 @@
     // ~339 px to the Exit 3 bend, ~292 px to the centre of Exit 2's first
     // riser. Project the bend onto the door normal (~37 px), keeping
     // the approved radial distance and both branch headings unchanged.
-    const center=paid.maxZ+7.1, half=2.6, depth=6.6, radius=1.8;
-    const axisD=2*half*37/112, bendRadius=1.5, bendEnd=axisD+bendRadius;
+    const center=paid.maxZ+7.1, half=2.6, depth=6.6, radius=1.24;
+    const axisD=2*half*37/112, bendStart=axisD-.93, bendEnd=axisD+1.5;
     // Original bend coordinates in door space. Keep the exact length
     // instead of scaling the rounded 339 px a second time.
     const turnDistance=Math.hypot(15,4.8);
@@ -96,8 +96,12 @@
     // B1F shows two groups of steps. Only the approach is walkable.
     const middle=(foot+top)/2;
     two.flight={foot,top,rise:2.31,landingStart:middle-.39,landingEnd:middle+.39};
-    const skew=.18;
-    const three=arm(3,[elbow,bendEnd],[1,0],[skew,1],2*radius,10,6.75,4.12,
+    // The B1F run continues behind the directory. Only extend the
+    // backdrop to the first stair line (~384 px from the turn).
+    const skew=.18,run=2*half*384/112;
+    const scenicEnd=(Math.sqrt(run**2*(1+skew**2)-((bendEnd-axisD)*skew)**2)
+      -(bendEnd-axisD))/(1+skew**2);
+    const three=arm(3,[elbow,bendEnd],[1,0],[skew,1],3.6,scenicEnd,6.75,4.12,
       {width:1.5*Math.hypot(1,skew),end:3.3});
     // Split at the ends of the inset diagonal. One bounding box would
     // allow the player through both return walls at the mouth of Exit 2.
@@ -108,7 +112,7 @@
     const linkHalf=.75,inner=elbow-radius;
     const linkEntry=mouth.maxZ;
     const link=rect(half-.42,inner+.42,axisD-linkHalf+.2,axisD+linkHalf-.2);
-    const bend=rect(inner+.2,elbow+radius-.2,axisD-bendRadius+.2,bendEnd-.2);
+    const bend=rect(inner+.2,elbow+radius-.2,bendStart+.2,bendEnd-.2);
     const regions=[mouth,trunk,link,bend,...two.regions,...three.regions];
     const nodes=[at(0,-.7),at(0,.45),at(0,axisD),at(0,4.8),two.point(0,.45),two.entry,
       two.point(-.8,5.7),two.point(-.8,7.1),at(half-.3,axisD),
@@ -131,7 +135,7 @@
       return Math.PI;
     }
     const maxZ=Math.max(...regions.flatMap(r=>r.corners?.map(p=>p.z)??[r.maxZ]));
-    return {center,half,depth,elbow,radius,bendEnd,linkHalf,axisD,linkEntry,link,at,two,three,regions,nodes,
+    return {center,half,depth,elbow,radius,bendStart,bendEnd,linkHalf,axisD,linkEntry,link,bend,at,two,three,regions,nodes,
       branchAt,inCommon,inward,maxZ};
   }
   window.MetroStationB1Layout=Object.freeze({
