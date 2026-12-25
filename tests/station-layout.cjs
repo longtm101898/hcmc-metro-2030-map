@@ -223,3 +223,40 @@ test('both departure boards and the Gate 2 signs have physical backs',async t=>{
   assert.deepEqual(backs,[true,true,true,true,true]);
   assert.deepEqual(errors,[]);
 });
+
+test('both labels clear the Exit 3 directory after sidestepping right',async t=>{
+  const {page,errors}=await open(t,1280,800);
+  await page.locator('#b1-exit-route').selectOption('3');
+  await page.locator('#b1-route-go').click();
+  const canvas=page.locator('#view-canvas');
+  await canvas.focus();
+  for(const key of 'wwwwddd')await page.keyboard.press(key);
+  const r=await canvas.boundingBox();
+  for(const selector of ['#zone-stack','#b1-public-view']){
+    const b=await box(page,selector);
+    assert(b.x>r.x+r.width/2,selector+' should leave the left half clear');
+  }
+  assert.deepEqual(errors,[]);
+});
+
+test('Canvas keeps the rear tiles behind the Exit 2 upper landing',async t=>{
+  const {page,errors}=await open(t,1280,800);
+  await page.locator('#b1-exit-route').selectOption('2');
+  await page.locator('#b1-route-go').click();
+  const canvas=page.locator('#view-canvas');
+  await canvas.focus();
+  for(let i=0;i<8;i++)await page.keyboard.press('w');
+  const r=await canvas.boundingBox(),x=r.x+r.width/2,y=r.y+r.height/2;
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x+(Math.atan2(-.6,-.8)+2.495)/.007,y+(.24-.022)/.006,{steps:2});
+  await page.mouse.up();
+  const colors=await canvas.evaluate(c=>{
+    const ctx=c.getContext('2d');
+    const sample=(u,v)=>Array.from(ctx.getImageData(c.width*u,c.height*v,1,1).data);
+    return [sample(.49,.54),sample(.487,.595),sample(.54,.595),sample(.49,.60),sample(.54,.60)];
+  });
+  // The panel is green, even on a shaded seam. The tiles are warm grey.
+  for(const [r,g,b] of colors)assert(g>r&&g>b,'the landing panel should cover the tiled wall');
+  assert.deepEqual(errors,[]);
+});
