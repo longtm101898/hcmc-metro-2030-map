@@ -68,6 +68,8 @@
   [data-b1-view=walk][data-b1-branch="3"][data-b1-labels=top] .b1-view-controls{margin-top:0;align-self:flex-end}
   [data-b1-view=walk][data-b1-branch="3"][data-b1-labels=bottom] .zone-heading{margin-top:auto}
   [data-b1-view=walk][data-b1-branch="3"][data-b1-labels=bottom] .b1-view-controls{margin-top:0}
+  /* Keep the threshold and the call pad below the EV2 doors in view. */
+  [data-facing-ev2=true] .b1-view-controls{margin-top:0;justify-content:flex-start}
   /* Secondary scene actions share a row; the guide keeps its own. */
   .mission-actions{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
   .mission-actions>:only-of-type,.mission-actions .guide{grid-column:1/-1}

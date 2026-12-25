@@ -414,7 +414,7 @@ test('B1F has a single public opening beyond Gate 2, a diagonal flight and a dog
   const layout = await page.evaluate(() => {
     const {layout, canWalk, branchAt, obstacles, exitStops, bounds} = window.MetroStationWorld.zones[0];
     const {hall, gate2, eastPassage: passage} = layout;
-    const {at, two, three, elbow, depth} = passage;
+    const {at, two, three, elbow} = passage;
     const openings = [];
     let open = false;
     for(let z=gate2.z-14;z<hall.maxZ;z+=.05){
@@ -425,7 +425,7 @@ test('B1F has a single public opening beyond Gate 2, a diagonal flight and a dog
     const line=(a,b)=>Array.from({length:101},(_,i)=>({
       x:a.x+(b.x-a.x)*i/100,z:a.z+(b.z-a.z)*i/100
     }));
-    const fork=at(0,passage.axisD),turn=at(elbow,passage.axisD),diagonal=at(0,depth-passage.radius);
+    const fork=at(0,passage.axisD),turn=at(elbow,passage.axisD),diagonal=at(0,5.36);
     const clear=p=>canWalk(p)&&p.z<=bounds.maxZ&&p.x>=bounds.minX&&!obstacles.some(o=>
       p.x>=o.minX&&p.x<=o.maxX&&p.z>=o.minZ&&p.z<=o.maxZ);
     return {
@@ -484,8 +484,8 @@ test('the directory only blocks its pier, and the raised soffit clears the last 
     const soffit=Math.min(...horizontal.filter(f=>f.mat===12&&f.p[0][1]>tread+.1).map(f=>f.p[0][1]));
     return {
       clearance:soffit-tread,
-      sides:[-1.8,1.8].map(x=>canWalk(two.point(x,two.flight.foot-.70))),
-      pier:[5.7,6.4,7.1].map(d=>canWalk(two.point(-1.5,d))),
+      sides:[-1.42,1.02].map(x=>canWalk(two.point(x,two.flight.foot-.70))),
+      pier:[5.7,6.4,7.1].map(d=>canWalk(two.point(-.94,d))),
       width:linkHalf/half,
       link:[-.9,0,.9].map(offset=>canWalk(at(6,axisD+offset))),
       views:['2','3'].every(id=>{
@@ -584,14 +584,15 @@ test('narrow exit approaches preserve the landing, elbow and closed Gate 2',asyn
     return {
       opening:half*2,
       two:sample(two,1.3),three:sample(three,.86),
-      clear:[at(elbow-1,axisD),at(elbow+1,axisD),two.point(-1.5,3.45),three.point(1.3,5)].every(canWalk),
+      clear:[at(elbow-1,axisD),at(elbow+.75,axisD),two.point(-1,3.45),three.point(.5,5)].every(canWalk),
+      blocked:[at(elbow+1,axisD),two.point(-1.5,3.45),three.point(1.3,5)].every(p=>!canWalk(p)),
       closed:obstacles.some(b=>b.minX<0&&b.maxX>0&&b.minZ<z&&b.maxZ>z),
       outward:scene.signs.some(s=>s.text==='Lối ra 3'&&Math.abs(s.yaw-2*Math.PI)<1e-6)
     };
   });
   const narrow=[[false,true,false],[false,true,false]];
   assert.deepEqual(result,{opening:5.2,two:narrow,three:narrow,
-    clear:true,closed:true,outward:true});
+    clear:true,blocked:true,closed:true,outward:true});
   assert.deepEqual(errors,[]);
 });
 
@@ -618,8 +619,9 @@ test('B1F distances from the unchanged doorway to the first riser and Exit 3 tur
       foot:ratio(mid),turn:ratio(at(elbow,axisD)),depth:axisD/(2*half),
       stop:[-.6,-.15,.1].map(d=>canWalk(two.point(0,two.flight.foot+d)))};
   });
-  assert.equal(m.runs.length,17);
-  assert(m.runs.every((run,i)=>i===8?run>.7:run>.2&&run<.25),'two flights separated by a flat landing');
+  assert.equal(m.runs.length,25);
+  assert(m.runs.every((run,i)=>i===12?Math.abs(run/m.width-24/112)<.001:run>.2&&run<.22),'two flights separated by a flat landing');
+  assert(Math.abs(m.runs.reduce((a,b)=>a+b,0)/m.width-130/112)<.001);
   assert.equal(m.width,5.2);
   assert(Math.abs(m.offset-7.1)<1e-6);
   assert.deepEqual(m.angles,[Math.atan2(-.6,-.8),Math.atan2(-1,.18)]);
@@ -698,7 +700,7 @@ for(const mobile of [false,true])test(`Exit 3 left turn clears both jambs by ${m
     assert.match(await cue.innerText(),/← Lối 3 · Rẽ trái tại đây/);
     assert(await cue.isVisible());
     await tap('#look-left',3);
-    assert.match(await cue.innerText(),/Tiến vào hành lang/);
+    assert.match(await cue.innerText(),offset<0?/↗ Lối 3 · Bấm Tiến để căn phải/:/↑ Lối 3 · Tiến vào hành lang/);
     const before=Number(transverse(await pose(page)));
     await tap('#walk-forward',6);
     assert(before-Number(transverse(await pose(page)))>7,'advance beyond the narrow mouth');
@@ -777,7 +779,7 @@ test('B1F junction retains the approved anchors while only the scenery extends p
   point(m.door,-18.70,47.32084507);
   point(m.foot,-29.02,38.53584507);
   point(m.bend,-20.41785714,62.97616260);
-  assert.deepEqual(m.flanks,[17,17]);
+  assert.deepEqual(m.flanks,[25,25]);
   assert.deepEqual(m.bay,[false,false]);
   assert.deepEqual(m.beyond,[true,false,false]);
   assert(m.mesh&&Math.abs(m.length-384/112)<.001);
@@ -925,13 +927,58 @@ test('an oblique approach to Exit 3 keeps turn guidance even at the far jamb',as
   await expectCue(/Rẽ trái tại đây/);
   await tap('look-left',3);
   await expectCue(/Nhìn trái thêm/);
-  await tap('walk-forward',8);
+  // The narrower jamb now guides the fourth diagonal step along its
+  // wall. Correct the heading while still at the jamb, before that slide.
+  await tap('walk-forward',3);
   await expectCue(/Nhìn trái thêm/);
   const before=Number(transverse(await pose(page)));
   await tap('look-left');
-  await expectCue(/Tiến vào hành lang/);
+  await expectCue(/↖ Lối 3 · Bấm Tiến để căn trái/);
   await tap('walk-forward',5);
   assert(before-Number(transverse(await pose(page)))>5);
   assert.equal(await branch(page),'3');
+  assert.deepEqual(errors,[]);
+});
+
+test('B1F widths continue to the directories in the mesh and walkable footprint',async t=>{
+  const {page,errors}=await open(t);
+  const result=await page.evaluate(()=>{
+    const {layout,scene,canWalk}=window.MetroStationWorld.zones[0];
+    const {two,three,at,axisD,elbow,half}=layout.eastPassage;
+    const check=(arm,d)=>{
+      // Measure the floor mesh itself. The inclined Exit 3 coordinate
+      // across the run is not perpendicular to its direction of travel.
+      const spans=scene.faces.filter(f=>f.mat===1&&f.p.every(p=>p[1]===0))
+        .map(f=>f.p.map(([x,,z])=>arm.local({x,z})))
+        .filter(ps=>ps.some(p=>p.z<=d)&&ps.some(p=>p.z>=d)&&ps.every(p=>Math.abs(p.x)<2.1));
+      const edges=spans.flat().map(p=>p.x);
+      const l=Math.min(...edges),r=Math.max(...edges);
+      const a=arm.point(l,d),b=arm.point(r,d);
+      const width=Math.abs((a.x-b.x)*Math.cos(arm.yaw)-(a.z-b.z)*Math.sin(arm.yaw));
+      return [Math.round(width*112/(2*half)),...[l+.19,l+.21,r-.21,r-.19].map(x=>canWalk(arm.point(x,d)))];
+    };
+    return {two:[1,5.5].map(d=>check(two,d)),three:[1,5.5].map(d=>check(three,d)),
+      turn:[-.65,-.54,.54,.65].map(d=>canWalk(at(elbow-.99,axisD+d)))};
+  });
+  const narrow=[false,true,true,false];
+  for(const [arm,width] of [['two',53],['three',30]])
+    assert.deepEqual(result[arm],[[width,...narrow],[width,...narrow]]);
+  assert.deepEqual(result.turn,narrow);
+  assert.deepEqual(errors,[]);
+});
+
+test('Exit 3 return distinguishes alignment from the turn across the link',async t=>{
+  const {tap,press,expectCue,errors}=await junctionWalk(t,3,true);
+  await press('w',4);
+  await press('a',2);
+  await tap('b1-route-inward');
+  await tap('walk-forward',13);
+  await expectCue(/Quay vào sảnh.*căn hướng.*Tiến/);
+  await tap('b1-route-inward');
+  await expectCue(/Đi tiếp.*Sắp rẽ phải/);
+  await tap('walk-forward');
+  await expectCue(/Rẽ phải.*Quay vào sảnh/);
+  await tap('b1-route-inward');
+  await expectCue(/Đi tiếp/);
   assert.deepEqual(errors,[]);
 });

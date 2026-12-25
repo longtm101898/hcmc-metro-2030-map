@@ -307,3 +307,46 @@ test('phone keeps the Exit 3 directory clear when looking up or down',async t=>{
   await check();
   assert.deepEqual(errors,[]);
 });
+
+test('phone view picker leaves the EV2 threshold and tactile strip visible',async t=>{
+  const {page,errors}=await open(t,390,844);
+  const go=async id=>{
+    await page.locator('#b1-exit-route').selectOption(id);
+    await page.locator('#b1-route-go').click();
+  };
+  await go('gates');
+  await page.locator('#b1-fare-transition').click();
+  await go('ev2');
+  const canvas=page.locator('#view-canvas');
+  const bounds=await canvas.boundingBox();
+  for(const dy of [0,-32]){
+    if(dy){
+      const x=bounds.x+bounds.width/2,y=bounds.y+bounds.height/2;
+      await page.mouse.move(x,y);
+      await page.mouse.down();
+      await page.mouse.move(x,y+dy,{steps:3});
+      await page.mouse.up();
+    }
+    const picker=await box(page,'#b1-public-view'),title=await box(page,'#zone-stack');
+    assert(picker.height>=44&&picker.y>=title.y+title.height);
+    assert(picker.y+picker.height<bounds.y+bounds.height/2);
+    assert(picker.x<bounds.x+bounds.width/4);
+    const counts=await canvas.evaluate(c=>{
+      const {width:w,height:h}=c,r=c.getBoundingClientRect();
+      const data=c.getContext('2d').getImageData(0,0,w,h).data;
+      const menu=document.getElementById('b1-public-view').getBoundingClientRect();
+      let strip=0,covered=0;
+      for(let y=Math.floor(h*.65);y<h;y++)for(let x=Math.floor(w*.55);x<w;x++){
+        const i=4*(y*w+x);
+        if(data[i]<=180||data[i+1]<=125||data[i+2]>=110)continue;
+        strip++;
+        const u=r.x+x*r.width/w,v=r.y+y*r.height/h;
+        if(u>=menu.left&&u<menu.right&&v>=menu.top&&v<menu.bottom)covered++;
+      }
+      return {strip,covered};
+    });
+    assert(counts.strip>1000);
+    assert.equal(counts.covered,0);
+  }
+  assert.deepEqual(errors,[]);
+});
