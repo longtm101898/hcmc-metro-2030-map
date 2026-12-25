@@ -22,8 +22,8 @@
   const b1Map=window.MetroStationB1Map?.($('b1-map'),$('b1-map-svg'));
   const liftNote=$('b1-lift-note'),b1Inward=$('b1-route-inward'),
     b1ExitWalks=$('b1-map-routes'),b1MapFareNote=$('b1-map-fare-note'),exitWalkTo=$('exit-walk-to'),
-    b1InwardCue=$('b1-inward-cue');
-  let inwardExit1=false, inwardEast=false, b1PriorGaze=null;
+    b1InwardCue=$('b1-inward-cue'),cancelInward=$('b1-cancel-inward');
+  let inwardExit1=false, returnArm=null, b1PriorGaze=null;
   const b1FareTransition=$('b1-fare-transition'),textFareOut=$('b1-text-fare-out');
   let transitResume=null,b1Fare='public',b2Source='separate';
   const b1Names={home:'sảnh ngoài',lotus:'giếng trời hoa sen',gates:'cổng soát vé 1','gate-out':'mặt trong cổng soát vé 1','paid-view':'góc nhìn từ giếng trời','b2-stairs':'cụm thang B2 gần Cổng soát vé 2','b2-west':'cụm thang B2 gần Cổng soát vé 1',ev2:'sảnh trước thang máy EV2',
@@ -197,23 +197,48 @@
     if(!rect)return true;
     return b1Fare==='paid'?walkSegment(a,b,[rect]):!segmentBlocked(a,b,[rect]);
   }
-  function exit3TurnCue(passage){
-    if(!passage?.inCommon(pose))return '';
+  // Check both the first opening and a step beyond the jamb. The turn
+  // buttons use the same test as the cue, including at the doorway edges.
+  function linkCorrection(passage,yaw){
     const {link}=passage;
-    const aligned=pose.x>=link.minX&&pose.x<=link.maxX;
-    // Reuse the actual opening, including the wall clearance used by walking.
-    if(Math.abs(normalizeAngle(pose.yaw+Math.PI/2))<.5){
-      if(aligned)return 'Lối 3 · Rẽ phải tại đây';
+    const x=pose.x+Math.tan(yaw)*Math.max(0,passage.linkEntry-pose.z);
+    const ahead=x+.75*Math.sin(yaw);
+    if(Math.max(x,ahead)>link.maxX)return -1;
+    if(Math.min(x,ahead)<link.minX)return 1;
+    return 0;
+  }
+  function lookStep(by){
+    const next=normalizeAngle(pose.yaw+by),passage=activeZone().layout?.eastPassage;
+    if(!passage?.inCommon(pose)||returnArm||Math.max(Math.abs(pose.yaw),Math.abs(next))>=.5)return next;
+    // A full nudge can skip the entire safe interval. Stop on the link
+    // axis only when the user is correcting towards it and has room.
+    const correction=linkCorrection(passage,pose.yaw);
+    return correction===Math.sign(by)&&linkCorrection(passage,next)===-correction&&
+      !linkCorrection(passage,0)?0:next;
+  }
+  function exit3TurnCue(passage){
+    if(!passage)return '';
+    const {link,three,bend}=passage;
+    const yaw=normalizeAngle(pose.yaw);
+    if(passage.branchAt(pose)===3){
+      const local=three.local(pose);
+      if(local.z>=0||pose.z<bend.minZ-2)return '';
+      const offset=pose.z-three.point(0,0).z;
+      if(enteringExit3(pose,passage))
+        return '↑ Lối 3 · Tiến vào hành lang';
+      if(Math.abs(yaw)>.56)return '';
+      if(offset < -three.regions[0].maxX)return 'Lối 3 · Đi thêm rồi rẽ trái';
+      if(offset > three.regions[0].maxX)return 'Lối 3 · Lùi lại rồi rẽ trái';
+      return '← Lối 3 · Rẽ trái tại đây';
+    }
+    if(!passage.inCommon(pose))return '';
+    if(Math.abs(normalizeAngle(yaw+Math.PI/2))<.5){
+      if(pose.x>=link.minX&&pose.x<=link.maxX)return 'Lối 3 · Rẽ phải tại đây';
       return pose.x>link.maxX?'Lối 3 · Đi thêm rồi rẽ phải':'Lối 3 · Lùi lại rồi rẽ phải';
     }
-    const yaw=normalizeAngle(pose.yaw);
     if(Math.abs(yaw)<.5){
-      // Check the ray at the last safe turn and one step into the throat.
-      // A walker inside the lateral bounds can still be facing the jamb.
-      const x=pose.x+Math.tan(yaw)*Math.max(0,passage.linkEntry-pose.z);
-      const ahead=x+.75*Math.sin(yaw);
-      if(x>link.maxX||ahead>link.maxX)return 'Lối 3 · Chếch trái rồi tiến';
-      if(x<link.minX||ahead<link.minX)return 'Lối 3 · Chếch phải rồi tiến';
+      const correction=linkCorrection(passage,yaw);
+      if(correction)return 'Lối 3 · Chếch '+(correction<0?'trái':'phải')+' rồi tiến';
       return 'Lối 3 · Đi thẳng';
     }
     return '';
@@ -223,14 +248,17 @@
     const t=zone.exit1Inward;
     if(ready&&inwardExit1&&t&&(t.clearX!=null?pose.x>t.clearX:pose.z>t.clearZ))inwardExit1=false;
     const passage=zone.layout?.eastPassage;
-    if(inwardEast&&!(passage?.branchAt(pose)||passage?.inCommon(pose)))inwardEast=false;
-    const outbound=ready&&!inwardEast&&!inwardExit1&&exit3TurnCue(passage);
-    const show=ready&&(outbound||inwardEast||(inwardExit1&&t))&&b1Fare==='public'&&!b1OverviewOpen&&!guideBusy();
+    // Keep return guidance through the shared landing, but release it
+    // when a walker chooses another arm or leaves the common doorway.
+    const arm=passage?.branchAt(pose);
+    if(returnArm&&(arm?arm!==returnArm:!passage?.inCommon(pose)))returnArm=null;
+    const outbound=ready&&!returnArm&&!inwardExit1&&exit3TurnCue(passage);
+    const show=ready&&(outbound||returnArm||(inwardExit1&&t))&&b1Fare==='public'&&!b1OverviewOpen&&!guideBusy();
     b1InwardCue.hidden=!show;
     if(!show)return;
     let copy='Mô phỏng · Đi tiếp tới miệng hành lang';
     if(outbound)copy=outbound;
-    else if(inwardEast){
+    else if(returnArm){
       const angle=normalizeAngle(passage.inward(pose)-pose.yaw);
       const direction=Math.abs(angle)<.25?'Đi tiếp':Math.abs(angle)>2.6?'Quay lại':
         'Rẽ '+(angle>0?'phải':'trái');
@@ -243,6 +271,7 @@
         Math.abs(angle)>2.46?'Mô phỏng · Quay về lối đi bên ngoài lan can':
         'Mô phỏng · Rẽ '+(angle>0?'phải':'trái')+' theo sảnh ngoài';
     }
+    b1InwardCue.classList.toggle('turn-cue',Boolean(outbound)&&arm===3);
     if(b1InwardCue.textContent!==copy)b1InwardCue.textContent=copy;
   }
   function paintB1Route(){
@@ -253,6 +282,7 @@
     if(!ready)return;
     const walking=routePhase==='walking',branch=zone.branchAt?.(pose)||'';
     const common=zone.layout.eastPassage.inCommon(pose);
+    const nearPier=branch===3&&zone.layout.eastPassage.three.local(pose).z>5.5;
     const lotus=zone.b1MapLandmarks?.lotus;
     const nearGates=atModeledGates(false),nearLotus=lotus&&Math.hypot(pose.x-lotus.x,pose.z-lotus.z)<8.3;
     const nearEV2=facingEV2();
@@ -282,6 +312,7 @@
     if(b1Inward){
       b1Inward.hidden=paid||(!branch&&!common)||Boolean(b1OverviewOpen);
       b1Inward.disabled=guideBusy();
+      cancelInward.hidden=b1Inward.hidden||!returnArm||guideBusy();
     }
     if(b1ExitWalks){
       b1ExitWalks.hidden=paid;
@@ -296,7 +327,7 @@
     if(liftNote)liftNote.hidden=String(branch)!=='1';
     b1Map?.paint(zone,pose,{routePath:animation?.b1Route?animation.path:null,routeId,
       selectId:b1RouteSelect?.value,inspecting:Boolean(b1OverviewOpen),fareTarget:fareDestination(b1RouteSelect.value)});
-    for(const [key,value] of Object.entries({b1Route:routeId,b1RouteStop:routePhase,b1Branch:String(branch),b1Common:String(common)}))
+    for(const [key,value] of Object.entries({b1Route:routeId,b1RouteStop:routePhase,b1Branch:String(branch),b1Common:String(common),b1NearPier:String(nearPier)}))
       if(app.dataset[key]!==value)app.dataset[key]=value;
     const goText=walking?'Dừng':reducesMotion()?'Xem điểm dừng':'Đi tới';
     if(b1RouteGo.textContent!==goText)b1RouteGo.textContent=goText;
@@ -489,13 +520,36 @@
     return candidate;
   }
 
+  // Only assist straight forward steps after a left turn in the bay.
+  // Approach the centre of the mouth before following the inclined run.
+  // Do not rotate the camera, increase speed or bypass segment collision.
+  function enteringExit3(from,passage){
+    return passage&&!returnArm&&from.z>=passage.bend.minZ&&
+      Math.abs(normalizeAngle(from.yaw-passage.three.yaw))<.32;
+  }
+  function exit3Step(from,three,distance){
+    const local=three.local(from);
+    if(local.z>=three.approach.end)return null;
+    const target=three.point(0,0);
+    const gap=local.z<0?Math.hypot(target.x-from.x,target.z-from.z):0;
+    if(gap>distance){
+      const f=distance/gap;
+      return {x:from.x+(target.x-from.x)*f,z:from.z+(target.z-from.z)*f};
+    }
+    // Spend only the remainder of a tap past the mouth. A full step
+    // towards a nearby target would overshoot into the opposite wall.
+    const start=gap?target:from;
+    return {x:start.x+Math.sin(three.yaw)*(distance-gap),z:start.z+Math.cos(three.yaw)*(distance-gap)};
+  }
   function shift(from,forward,strafe) {
-    const to=ruleBounds({...from, x:from.x+Math.sin(from.yaw)*forward+Math.cos(from.yaw)*strafe,
-      z:from.z+Math.cos(from.yaw)*forward-Math.sin(from.yaw)*strafe});
+    const zone=activeZone(),passage=zone.layout?.eastPassage;
+    const step=forward>0&&!strafe&&enteringExit3(from,passage)&&exit3Step(from,passage.three,forward);
+    const to=ruleBounds({...from,...(step||{
+      x:from.x+Math.sin(from.yaw)*forward+Math.cos(from.yaw)*strafe,
+      z:from.z+Math.cos(from.yaw)*forward-Math.sin(from.yaw)*strafe})});
     // A single B1 tap or reduced-motion key step can span a thin fare
     // paddle while both ends are clear. Use the same authored obstacles
     // as manual collision and the photo approach, not a wider gate.
-    const zone=activeZone();
     const clear=to=>zone.id!=='concourse'||!(segmentBlocked(from,to,zone.obstacles)||
       !walkSegment(from,to,zone.walkRegions)||!currentFareAllows(from,to,zone));
     if(clear(to))return to;
@@ -545,7 +599,7 @@
     zix = index;
     if(index===0){b1Fare='public';if(b1RouteSelect)b1RouteSelect.value='gates';}
     zoom = 1;
-    routePhase='idle';routeId='';manualBranch='';inwardExit1=inwardEast=false;
+    routePhase='idle';routeId='';manualBranch='';inwardExit1=false;returnArm=null;
     app.dataset.b1Route='';app.dataset.b1RouteStop='idle';app.dataset.b1Branch='';app.dataset.b1Common='false';
     tellB1Overview(false);
     bearingText = '';
@@ -697,7 +751,7 @@
     if(detour&&!detour.length){
       announce('Chưa tìm được lối đi trong mô phỏng từ vị trí này. Hãy thử lùi ra sảnh.');render();return;
     }
-    inwardExit1=inwardEast=false;
+    inwardExit1=false;returnArm=null;
     if([...b1RouteSelect.options].some(option=>option.value===String(id)&&!option.disabled))
       b1RouteSelect.value=String(id);
     routeId=String(id);routePhase='walking';
@@ -776,14 +830,22 @@
   b1FareTransition?.addEventListener('click',crossFare);
   textFareOut?.addEventListener('click',()=>{crossFare();guide.focus({preventScroll:true});});
   b1RouteGo?.addEventListener('click',()=>{if(!stopB1Route())walkB1Route(b1RouteSelect?.value);else render();});
+  cancelInward?.addEventListener('click',()=>{
+    returnArm=null;
+    render();
+    focusWalkScene();
+    announce('Đã dừng chỉ dẫn về sảnh.');
+  });
   b1Inward?.addEventListener('click',()=>{
     if(!inB1()||guideBusy()||b1OverviewOpen||b1Fare!=='public')return;
     const zone=activeZone(),branch=zone.branchAt?.(pose);
     const stop=zone.exitStops?.[branch],passage=zone.layout.eastPassage;
     if(!stop&&!passage.inCommon(pose))return;
     stopForwardHold({cancelled:true});endCanvasCapture();keys.clear();
-    inwardEast=!branch||branch===2||branch===3;
-    const inward=inwardEast?passage.inward(pose):stop.yaw+Math.PI;
+    // Remember the originating arm on repeated turns in the common area.
+    if(!branch)returnArm??='common';
+    else returnArm=branch===2||branch===3?branch:null;
+    const inward=returnArm?passage.inward(pose):stop.yaw+Math.PI;
     pose={...pose,yaw:normalizeAngle(inward),pitch:.025};
     routePhase='idle';routeId='';
     inwardExit1=branch===1;
@@ -1137,7 +1199,7 @@
     stopForwardHold();
     keys.clear();
     tellB1Overview(false);
-    if (rotation) animateTo({...pose,yaw:normalizeAngle(pose.yaw+by),pitch:0},200);
+    if (rotation) animateTo({...pose,yaw:lookStep(by),pitch:0},200);
     else animateTo(shift(pose,by,0),210);
   }
   $('look-left').addEventListener('click', () => nudge(-.48,true));

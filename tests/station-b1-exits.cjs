@@ -680,3 +680,105 @@ for(const mobile of [false,true])test(`Exit 3 checks the projected heading befor
   assert.equal(await branch(page),'3');
   assert.deepEqual(errors,[]);
 });
+
+for(const mobile of [false,true])test(`Exit 3 left turn clears both jambs by ${mobile?'touch':'click'}`,{timeout:45000},async t=>{
+  const {page,errors}=await open(t,mobile);
+  const cue=page.locator('#b1-inward-cue');
+  const tap=async(id,n)=>{
+    for(let i=0;i<n;i++)await (mobile?page.locator(id).tap():page.locator(id).click());
+  };
+  // Back up along the inclined arm to the elbow, looking down the link.
+  for(const [offset,message] of [[-1,/Đi thêm/],[0,/← Lối 3 · Rẽ trái/],[2,/Lùi lại/]]){
+    await page.locator('#b1-map-routes [data-b1-exit-walk="3"]').click();
+    await page.locator('#view-canvas').focus();
+    for(let i=0;i<10;i++)await page.keyboard.press('s');
+    for(let i=0;i<5;i++)await page.keyboard.press('ArrowRight');
+    for(let i=0;i<Math.abs(offset);i++)await page.keyboard.press(offset<0?'s':'w');
+    assert.match(await cue.innerText(),message);
+    assert(await cue.isVisible());
+    await tap('#look-left',3);
+    assert.match(await cue.innerText(),/Tiến vào hành lang/);
+    const before=Number(transverse(await pose(page)));
+    await tap('#walk-forward',6);
+    assert(before-Number(transverse(await pose(page)))>7,'advance beyond the narrow mouth');
+    assert(await cue.isHidden());
+    assert.equal(await branch(page),'3');
+  }
+  assert.deepEqual(errors,[]);
+});
+
+test('return directions can be cancelled and expire on changing arms',async t=>{
+  const {page,errors}=await open(t);
+  const cue=page.locator('#b1-inward-cue'),cancel=page.locator('#b1-cancel-inward');
+  const turn=()=>page.locator('#b1-route-inward').press('Enter');
+  const step=async(k,n)=>{for(let i=0;i<n;i++)await page.keyboard.press(k)};
+  await page.locator('#b1-map-routes [data-b1-exit-walk="2"]').click();
+  await turn();
+  const origin=await pose(page);
+  await cancel.click();
+  assert(await cancel.isHidden()&&await cue.isHidden());
+  assert.equal(await pose(page),origin);
+  await turn();
+  await step('w',8);
+  await turn();
+  await step('w',5);
+  assert(await cancel.isVisible());
+  await step('ArrowLeft',6);
+  await step('w',8);
+  assert.equal(await branch(page),'3');
+  assert(await cancel.isHidden()&&await cue.isHidden());
+  assert.deepEqual(errors,[]);
+});
+
+test('one correction reaches the link when a full turn would skip the safe heading',async t=>{
+  const {page,errors}=await open(t);
+  const cue=page.locator('#b1-inward-cue');
+  const turn=()=>page.locator('#b1-route-inward').press('Enter');
+  const step=async(k,n)=>{for(let i=0;i<n;i++)await page.keyboard.press(k)};
+  await page.locator('#b1-map-routes [data-b1-exit-walk="2"]').click();
+  await turn();
+  await step('w',8);
+  await turn();
+  await step('w',10);
+  await step('ArrowLeft',11);
+  await step('w',5);
+  await step('a',3);
+  for(let i=0;i<3;i++)await page.locator('#look-right').click();
+  await page.locator('#view-canvas').focus();
+  await step('ArrowLeft',1);
+  assert.match(await cue.innerText(),/Chếch phải/);
+  await page.locator('#look-right').click();
+  assert.match(await cue.innerText(),/Đi thẳng/);
+  for(let i=0;i<8;i++)await page.locator('#walk-forward').click();
+  assert.equal(await branch(page),'3');
+  assert.deepEqual(errors,[]);
+});
+
+test('B1F junction retains the approved anchors while only the scenery extends past Exit 3',async t=>{
+  const {page,errors}=await open(t);
+  const m=await page.evaluate(()=>{
+    const {layout,canWalk,scene}=window.MetroStationWorld.zones[0];
+    const {at,elbow,axisD,two,three,half}=layout.eastPassage;
+    const bend=at(elbow,axisD),end=three.point(0,three.length);
+    const near=(a,b)=>Math.abs(a-b)<1e-6;
+    const flanks=[-1.45,1.10].map(t=>scene.faces.filter(f=>f.mat===3&&
+      f.p.some(p=>p[1]===0)&&f.p.every(([x,,z])=>{
+        const p=two.local({x,z});
+        return near(p.x,t)&&p.z>=two.flight.foot-1e-6&&p.z<=two.flight.top+1e-6;
+      })).length);
+    return {door:at(0,0),foot:two.point(-.175,two.flight.foot),bend,flanks,
+      bay:[at(elbow+1.3,axisD),at(elbow,axisD-1.1)].map(canWalk),
+      beyond:[three.point(0,6.75),three.point(0,6.76),end].map(canWalk),
+      length:Math.hypot(end.x-bend.x,end.z-bend.z)/(2*half),
+      mesh:scene.faces.some(f=>f.p.every(([x,,z])=>near(three.local({x,z}).z,three.length)))};
+  });
+  const point=(p,x,z)=>assert(Math.hypot(p.x-x,p.z-z)<1e-6);
+  point(m.door,-18.70,47.32084507);
+  point(m.foot,-29.02,38.53584507);
+  point(m.bend,-20.41785714,62.97616260);
+  assert.deepEqual(m.flanks,[17,17]);
+  assert.deepEqual(m.bay,[false,false]);
+  assert.deepEqual(m.beyond,[true,false,false]);
+  assert(m.mesh&&Math.abs(m.length-384/112)<.001);
+  assert.deepEqual(errors,[]);
+});
