@@ -425,13 +425,13 @@ test('B1F has a single public opening beyond Gate 2, a diagonal flight and a dog
     const line=(a,b)=>Array.from({length:101},(_,i)=>({
       x:a.x+(b.x-a.x)*i/100,z:a.z+(b.z-a.z)*i/100
     }));
-    const fork=at(0,depth-passage.radius),turn=at(elbow,depth-passage.radius);
+    const fork=at(0,passage.axisD),turn=at(elbow,passage.axisD),diagonal=at(0,depth-passage.radius);
     const clear=p=>canWalk(p)&&p.z<=bounds.maxZ&&p.x>=bounds.minX&&!obstacles.some(o=>
       p.x>=o.minX&&p.x<=o.maxX&&p.z>=o.minZ&&p.z<=o.maxZ);
     return {
       openings:openings.map(z=>z-gate2.z),
       branches:[at(0,1),fork,exitStops[2],turn,exitStops[3]].map(branchAt),
-      clear:[...line(at(0,-1),fork),...line(fork,exitStops[2]),...line(fork,turn),
+      clear:[...line(at(0,-1),fork),...line(fork,diagonal),...line(diagonal,exitStops[2]),...line(fork,turn),
         ...line(turn,exitStops[3])].every(clear),
       diagonal:exitStops[2].z<fork.z&&exitStops[2].x<fork.x,
       dogleg:turn.z>fork.z&&exitStops[3].x<turn.x,
@@ -606,15 +606,26 @@ test('B1F distances from the unchanged doorway to the first riser and Exit 3 tur
     const riser=scene.faces.find(f=>f.mat===14&&f.p.every(([x,y,z])=>
       Math.abs(two.local({x,z}).z-two.flight.foot)<1e-6));
     const mid=riser.p.reduce((p,[x,,z])=>({x:p.x+x/4,z:p.z+z/4}),{x:0,z:0});
-    return {width:2*half,offset:origin.z-layout.gate2.z,angles:[two.yaw,three.yaw],
-      foot:ratio(mid),turn:ratio(at(elbow,axisD)),
+    const steps=scene.faces.filter(f=>f.mat===14&&f.p.every(([x,y,z])=>{
+      const p=two.local({x,z});
+      return p.z>=two.flight.foot-1e-6&&p.z<=two.flight.top+1e-6&&Math.abs(y-f.p[0][1])<1e-6;
+    }));
+    const runs=steps.map(f=>{
+      const depths=f.p.map(([x,,z])=>two.local({x,z}).z);
+      return Math.max(...depths)-Math.min(...depths);
+    });
+    return {runs,width:2*half,offset:origin.z-layout.gate2.z,angles:[two.yaw,three.yaw],
+      foot:ratio(mid),turn:ratio(at(elbow,axisD)),depth:axisD/(2*half),
       stop:[-.6,-.15,.1].map(d=>canWalk(two.point(0,two.flight.foot+d)))};
   });
+  assert.equal(m.runs.length,17);
+  assert(m.runs.every((run,i)=>i===8?run>.7:run>.2&&run<.25),'two flights separated by a flat landing');
   assert.equal(m.width,5.2);
   assert(Math.abs(m.offset-7.1)<1e-6);
   assert.deepEqual(m.angles,[Math.atan2(-.6,-.8),Math.atan2(-1,.18)]);
   assert(Math.abs(m.foot-292/112)<.01);
   assert(Math.abs(m.turn-339/112)<.01);
+  assert(Math.abs(m.depth-37/112)<.01);
   assert.deepEqual(m.stop,[true,false,false]);
   assert.deepEqual(errors,[]);
 });
@@ -630,14 +641,42 @@ test('Exit 3 guidance distinguishes turning early from facing the open link',asy
   await step('w',10);
   assert(await cue.isHidden());
   await step('ArrowLeft',11);
+  // At the new shallow opening, seven steps overshoot the near turn.
   await step('w',7);
+  assert.match(await cue.innerText(),/Lùi lại/);
+  await step('s',4);
   assert.match(await cue.innerText(),/Đi thêm/);
   await step('ArrowRight',5);
   assert.match(await cue.innerText(),/Chếch trái/);
-  await step('a',4);
+  await step('a',2);
   assert.match(await cue.innerText(),/Đi thẳng/);
   await step('w',8);
   assert.equal(await branch(page),'3');
   assert(await cue.isHidden());
+  assert.deepEqual(errors,[]);
+});
+
+for(const mobile of [false,true])test(`Exit 3 checks the projected heading before the first step on ${mobile?'mobile':'desktop'}`,async t=>{
+  const {page,errors}=await open(t,mobile);
+  await page.locator('#b1-map-routes [data-b1-exit-walk="2"]').click();
+  const inward=page.locator('#b1-route-inward'),cue=page.locator('#b1-inward-cue');
+  const step=async(k,n)=>{for(let i=0;i<n;i++)await page.keyboard.press(k)};
+  const tap=id=>mobile?page.locator(id).tap():page.locator(id).click();
+  await inward.press('Enter');
+  await step('w',8);
+  await inward.press('Enter');
+  await step('w',10);
+  await step('ArrowLeft',11);
+  await step('w',5);
+  assert.match(await cue.innerText(),/Rẽ phải tại đây/);
+  for(let i=0;i<4;i++)await tap('#look-right');
+  assert.match(await cue.innerText(),/Chếch trái/);
+  const view=await page.locator('#view-canvas').boundingBox();
+  const heading=await page.locator('.zone-heading').boundingBox();
+  assert(heading.y>view.y+view.height/2,'no title over the junction signs');
+  await tap('#look-left');
+  assert.match(await cue.innerText(),/Đi thẳng/);
+  for(let i=0;i<6;i++)await tap('#walk-forward');
+  assert.equal(await branch(page),'3');
   assert.deepEqual(errors,[]);
 });

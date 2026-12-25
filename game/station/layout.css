@@ -17,6 +17,10 @@
 /* The ground view lives with the other "look elsewhere" actions. */
 .mission-actions .ground-open{margin-block:0}
 
+/* The common entrance also has low signs, before either branch is active. */
+[data-b1-view=walk][data-b1-common=true] .zone-overlay{justify-content:flex-end}
+[data-b1-view=walk][data-b1-common=true] .b1-view-controls{margin-top:0}
+
 /* Desktop: the scene and movement pad stay on screen while the route
    picker, map and goal sit in a side column, so choosing a destination
    never scrolls the scene out of view. */
