@@ -32,6 +32,28 @@
       ctx.fillRect(x-23,-6,46,12);
       lettering(sign.text,38,-14,43,w-130);
       lettering(sign.secondary,38,22,26,w-130);
+    }else if(sign.panel==='scooter'){
+      // Original pictogram for the small sign above the Exit 3 bins.
+      const disc=(x,y,r,color)=>{
+        ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+      };
+      const ink=sign.color,red='#b7252d';
+      disc(0,-13,29,red);disc(0,-13,25,sign.bg);
+      ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=ink;
+      const stroke=(width,...points)=>{
+        ctx.lineWidth=width;ctx.beginPath();
+        for(const [x,y] of points)ctx.lineTo(x,y);
+        ctx.stroke();
+      };
+      disc(-4,-30,4.2,ink);
+      stroke(5,[-4,-23],[-7,-12],[-2,-1]);
+      stroke(3.5,[-4,-22],[2,-16],[10,-16]);
+      stroke(4,[-7,-12],[-13,-4],[-18,-7]);
+      stroke(2.4,[-9,1],[10,1],[9,-17],[6,-17]);
+      disc(-10,3,2.8,ink);disc(12,3,2.8,ink);
+      ctx.strokeStyle=red;stroke(4,[-19,-32],[19,6]);
+      lettering(sign.text,0,27,8.4,w-4);
+      ctx.fillStyle='#d0af38';ctx.fillRect(-w/2+4,40,w-8,2);
     }else if(sign.panel==='platforms'){
       lettering('2',-w/2+67,0,77,95);
       lettering('1', w/2-67,0,77,95);
@@ -44,7 +66,8 @@
       ctx.textAlign='left';
       const bus=sign.number===2;
       sign.streets.forEach(([street,english],i)=>{
-        const y=bus?-20+i*15:-15+i*20;
+        // The Exit 3 directory leaves its bottom third unprinted.
+        const y=bus?-20+i*15:-19+i*13.5;
         ctx.font=bus?'700 6px Arial, sans-serif':'700 6.5px Arial, sans-serif';
         ctx.fillText(street,-w/2+3,y,w-6);
         ctx.font='500 4.7px Arial, sans-serif';

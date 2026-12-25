@@ -533,7 +533,25 @@
         for(const f of g.out.faces.slice(start))
           Object.assign(f,{cpuAnchor:P([w,y+height/2,d+width/2]),cpuBias:-.49});
       }
-      inset(foot+.12,.6,.32,1.35,'#bb3933');
+      // Recessed red cabinet between the last print and the stairs.
+      const cabinet=foot+.12,details=g.out.faces.length;
+      inset(cabinet,.6,.32,1.35,'#bb3933');
+      const detail=(d,y,width,height,tone,depth=.035)=>
+        along(w-depth,cabinet+d,cabinet+d+width,y,y+height,tone,3);
+      detail(.08,.39,.45,.74,'#922d2d');
+      detail(.093,.405,.424,.708,'#c64139',.04);
+      detail(.15,1.20,.31,.32,'#852929');
+      detail(.18,1.23,.25,.26,'#d95849',.04);
+      detail(.21,1.29,.055,.13,'#f8e7bc',.045);
+      detail(.315,1.30,.083,.092,'#692121',.045);
+      detail(.335,1.325,.043,.042,'#ffbd76',.05);
+      // Two separate red notices. No operating instructions are inferred.
+      for(const y of [1.23,1.66]){
+        detail(.635,y,.102,.37,'#eee3d0',.012);
+        detail(.644,y+.01,.084,.35,'#d04c33',.017);
+      }
+      const anchor=P([w,1,cabinet+.3]);
+      for(const f of g.out.faces.slice(details))Object.assign(f,{cpuAnchor:anchor,cpuBias:-.49});
       for(const d of [foot-2.65,foot-1.15])inset(d,.42,.15,.38,'#e9e9df');
       for(const [i,z] of [foot-4.45,foot-2.95,foot-1.45].entries())
         landscape((x,y,b)=>[w-b,y,z+1.18*(1-x)],i);
@@ -571,17 +589,11 @@
       // Align the row with the left return below the prohibition plaque.
       for(let i=0;i<3;i++)bins(-w+.21,7.86+i*.32);
       landscape((x,y,b)=>[-1.55+1.03*x,.92+(y-1.05)*1.47,posterWall-b],2);
-      // Small prohibition symbol on the left return, behind the bins.
-      const plaque=g.out.faces.length;
-      along(-w+.016,9.02,9.35,1.36,1.85,'#f6f6ee');
-      for(const [r,c,x] of [[.122,'#bf3835',.022],[.098,'#f6f6ee',.026]])
-        face(Array.from({length:20},(_,k)=>[-w+x,1.63+r*Math.sin(k*Math.PI/10),
-          9.185+r*Math.cos(k*Math.PI/10)]),c);
-      along(-w+.031,9.115,9.245,1.602,1.63,'#414c49');
-      face([[-w+.035,1.545,9.11],[-w+.035,1.56,9.09],
-        [-w+.035,1.72,9.26],[-w+.035,1.70,9.28]],'#bf3835');
-      for(const f of g.out.faces.slice(plaque))
-        Object.assign(f,{cpuAnchor:P([-w,1.6,9.18]),cpuBias:-.51});
+      // The left return follows the skewed corridor, not the end wall.
+      const plaque=P([-w+.032,1.605,9.185]),endPoint=P([-w+.032,1.605,9.35]);
+      g.sign(...plaque,'CẤM SCOOTER',.04,{panel:'scooter',width:.33,height:.49,
+        yaw:Math.atan2(plaque[2]-endPoint[2],endPoint[0]-plaque[0]),
+        color:'#262e32',bg:'#faf9ef',frontOnly:true,projectPanel:true,depthBias:-.51});
     } else if(number===6){
       const w2=Math.min(w-.20,1.04),l=-w2+.29,r=w2+.34;
       const d=start+.31,D=end-.425,rise=Math.min(1.48,h-1.79);

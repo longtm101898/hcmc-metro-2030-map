@@ -403,7 +403,9 @@
       const surface=document.createElement('canvas');
       // Match the portrait directories to their physical aspect. A wide
       // texture forces an overly coarse mip level for the small lettering.
-      const [tw,th]=s.panel==='directory'?[512,1024]:[1024,256];
+      // Use power-of-two dimensions for mipmapped WebGL 1 textures.
+      const portrait=s.panel==='directory'||s.panel==='scooter';
+      const [tw,th]=portrait?[512,1024]:[1024,256];
       surface.width=tw;surface.height=th;
       const cx=surface.getContext('2d');
       if(!cx)return null;
