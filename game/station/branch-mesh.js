@@ -105,7 +105,11 @@
     wall(half,near,inner,near);
     wall(half,far,inner,far);
     wall(inner,base,inner,near);
-    wall(inner,far,inner,bendEnd);
+    const throat=three.approach.width/2;
+    wall(inner,far,elbow-throat,far);
+    wall(elbow+throat,far,outer,far);
+    deck(elbow-throat,elbow+throat,bendEnd,passage.threeOrigin);
+    for(const t of [elbow-throat,elbow+throat])wall(t,bendEnd,t,passage.threeOrigin);
     wall(inner,base,outer,base);
     wall(outer,base,outer,bendEnd);
     face([[-half,H,0],[half,H,0],[half,low,0],[-half,low,0]],'#d4d2ca');
@@ -126,15 +130,15 @@
       returning('Sảnh ngoài B1','Cổng soát vé 2'));
     board(-1.05,4.08,2.63,north,2.02,{text:'↖  Lối ra 2',secondary:'Lê Lai · Trương Định'});
     board(1.05,4.08,2.63,north,2.02,{text:'Lối ra 3  →',secondary:'Chợ Bến Thành'});
-    board(elbow,bendEnd-.32,2.65,north,2.24,{text:'↑  Lối ra 3',secondary:'Exit 3'},
+    board(elbow,bendEnd-.22,2.65,north,1.30,{text:'↑  Lối ra 3',secondary:'Exit 3'},
       returning('Sảnh B1  →','Lối ra 2'));
     // Keep the whole legend in frame until the walker clears the jamb.
     board(half+2.6,axisD,2.66,Math.PI,1.32,returning('Sảnh B1','Cổng 2'),
       {text:'Lối ra 3',secondary:'Exit 3'});
     // Looking along +t, the turn into the final arm is on the left.
-    board(elbow+radius-.09,axisD,2.31,0,1.72,{text:'←  Lối ra 3',secondary:'Exit 3'},null,.4);
+    board(elbow+radius-.09,axisD,2.31,0,1.34,{text:'←  Lối ra 3',secondary:'Exit 3'},null,.4);
     for(const arm of [two,three]){
-      const {point,width,length,number}=arm,w=width/2;
+      const {point,length,number,landing}=arm,{left,right}=landing;
       // Keep the headroom of the lower passage up the entire scenic flight.
       const {flight}=arm,lead=.45;
       const ramp=(d,a,b)=>Math.max(0,Math.min(1,(d+lead-a)/(b-a)));
@@ -145,24 +149,34 @@
       const {end,width:runWidth}=arm.approach,halfRun=runWidth/2;
       wing.deck(-halfRun,halfRun,0,end);
       for(const side of [-1,1]){
-        const outer=side*w,edge=side*halfRun;
-        wing.wall(number===3?side*radius:outer,0,edge,0);
+        const outer=side<0?left:right,edge=side*halfRun;
+        // The Exit 2 diagonal at the shared hall remains four units long.
+        if(number===2)wing.wall(side*2,0,edge,0);
         wing.wall(edge,0,edge,end);
-        wing.wall(edge,end,outer,end);
+        if(edge!==outer)wing.wall(edge,end,outer,end);
       }
       const cuts=flight?[end,flight.foot-lead,flight.landingStart-lead,
-        flight.landingEnd-lead,flight.top-lead,length]:[end,length];
+        flight.landingEnd-lead,flight.top-lead,length]:[end,landing.posterDepth];
       for(let i=1;i<cuts.length;i++){
         const a=cuts[i-1],b=cuts[i];
-        wing.deck(-w,w,a,b);
-        for(const t of [-w,w])wing.wall(t,a,t,b);
+        wing.deck(left,right,a,b);
+        for(const t of [left,right])wing.wall(t,a,t,b);
       }
       const rear=g.out.faces.length;
-      wing.wall(-w,length,w,length);
+      if(flight)wing.wall(left,length,right,length);
+      else{
+        // The tiled poster closes the left side. Resume the narrow run
+        // behind the directory, keeping the continuation scenery only.
+        const {posterDepth,reveal}=landing,farEdge=reveal+runWidth;
+        wing.wall(farEdge,posterDepth,right,posterDepth);
+        wing.deck(reveal,farEdge,posterDepth,length);
+        for(const t of [reveal,farEdge])wing.wall(t,posterDepth,t,length);
+        wing.wall(reveal,length,farEdge,length);
+      }
       // The fixed stair's terminal tiles sit behind every landing panel.
       // Pitch can otherwise sort a low tile ahead of a tall green face.
       if(flight)for(const f of g.out.faces.slice(rear))f.cpuBias=1.15;
-      window.MetroStationBranchMesh(g,{number,side:-1,a:-w,b:w,H,dmax:length,
+      window.MetroStationBranchMesh(g,{number,side:-1,a:left,b:right,landing,H,dmax:length,
         flight,landingHeight:ceiling(length),project:vertex(point),signYaw:arm.signYaw});
     }
   };
@@ -439,14 +453,16 @@
       const x=t+R+.01;
       face([[x,.275,d-.043],[x,.334,d],[x,.275,d+.043]],'#326579',2);
     }
+    // Both photographed directories span roughly four tile courses.
+    const courses=10;
     function tiledReturn(l,r,d,color){
       // Continue the corridor tile courses across the short face. Keep
       // the grout on the backing plane in the Canvas depth queue.
       const first=g.out.faces.length;
       across(l,r,0,H,d,color);
       const cols=Math.ceil((r-l)/.68);
-      for(let i=1;i<5;i++){
-        const y=.12+(H-.12)*i/5;
+      for(let i=1;i<courses;i++){
+        const y=.12+(H-.12)*i/courses;
         across(l,r,y,y+.008,d-.005,'#aaa9a2');
       }
       for(let i=1;i<cols;i++){
@@ -460,7 +476,7 @@
     if(branch.project){
       // A short drop bracket outside the lightbox and a closed camera
       // housing pitched down toward the approach (Exit 2 and 3 photos).
-      const t=number===2?1.71:.31,d=number===2?6.75:7.11;
+      const t=number===2?b-.205:.31,d=number===2?6.75:7.11;
       beam([t,H-.035,d],[t,H-.23,d+.075],'#757d7b','#bec1bb',.029);
       const pitch=.42,pan=number===2?.46:.65;
       const c=Math.cos(pitch),s=Math.sin(pitch),u=Math.cos(pan),v=Math.sin(pan);
@@ -502,42 +518,42 @@
     } else if(number===2){
       // The long tiled run and offset flight are visible together in the
       // Tuổi Trẻ landing photo. Only the floor before the warning pad is public.
-      const {foot,top,rise,landingStart,landingEnd}=branch.flight;
+      const {foot,top,rise,stepsPerFlight,landingStart,landingEnd}=branch.flight;
       tactileGuide(-.56,0,foot-.31);
       warningPad(-1.45,1.10,foot-.32,foot-.014);
       const midY=.02+rise/2;
-      stairs(-1.45,1.10,foot,landingStart,8,rise/2);
+      stairs(-1.45,1.10,foot,landingStart,stepsPerFlight,rise/2);
       flat(-1.45,1.10,landingStart,landingEnd,midY,'#b5b6ae',14);
       for(const t of [-1.45,1.10]){
         along(t,landingStart,landingEnd,0,midY,'#999c94',3);
         beam([t,midY+.84,landingStart],[t,midY+.84,landingEnd],'#65716f','#727f7c',.029);
       }
-      stairs(-1.45,1.10,landingEnd,top,8,rise/2,false,false,midY);
+      stairs(-1.45,1.10,landingEnd,top,stepsPerFlight,rise/2,false,false,midY);
       upperCut(-1.45,1.10,top,rise,{edge:-1});
       // Tiled return carrying the yellow directory.
-      const pier=6.26;
-      tiledReturn(-w,-1.15,pier,'#cccac3');
-      across(-w,-1.15,0,H,pier+.34,'#c6c6c0');
-      along(-1.15,pier,pier+.34,0,H,'#b8b9b3');
-      directory(-1.565,1.59,pier-.025,[
+      const {pierDepth:pier,pierEdge,pierBack}=branch.landing;
+      tiledReturn(a,pierEdge,pier,'#cccac3');
+      across(a,pierEdge,0,H,pierBack,'#c6c6c0');
+      along(pierEdge,pier,pierBack,0,H,'#b8b9b3');
+      directory((a+pierEdge)/2,1.59,pier-.025,[
         ['Đ. Lê Lai','Le Lai Street'],['Đ. Trương Định','Truong Dinh Street'],
         ['Đ. Phạm Hồng Thái','Pham Hong Thai Street']]);
-      overhead(.62,2.87,pier+.46,'↑  Lối ra 2','Exit 2',1.76);
+      overhead(.01,2.87,pier+.46,'↑  Lối ra 2','Exit 2',1.50);
       // Flush wall details from the landing photograph. Keep each inset
       // with its frame when viewed almost parallel to the wall in Canvas.
       function inset(d,width,y,height,fill){
         const start=g.out.faces.length;
-        along(w-.012,d,d+width,y,y+height,'#838984',3);
-        along(w-.021,d+.025,d+width-.025,y+.025,y+height-.025,fill);
-        along(w-.03,d+.073,d+.108,y+height*.41,y+height*.59,'#626760',3);
+        along(b-.012,d,d+width,y,y+height,'#838984',3);
+        along(b-.021,d+.025,d+width-.025,y+.025,y+height-.025,fill);
+        along(b-.03,d+.073,d+.108,y+height*.41,y+height*.59,'#626760',3);
         for(const f of g.out.faces.slice(start))
-          Object.assign(f,{cpuAnchor:P([w,y+height/2,d+width/2]),cpuBias:-.49});
+          Object.assign(f,{cpuAnchor:P([b,y+height/2,d+width/2]),cpuBias:-.49});
       }
       // Recessed red cabinet between the last print and the stairs.
       const cabinet=foot+.12,details=g.out.faces.length;
       inset(cabinet,.6,.32,1.35,'#bb3933');
       const detail=(d,y,width,height,tone,depth=.035)=>
-        along(w-depth,cabinet+d,cabinet+d+width,y,y+height,tone,3);
+        along(b-depth,cabinet+d,cabinet+d+width,y,y+height,tone,3);
       detail(.08,.39,.45,.74,'#922d2d');
       detail(.093,.405,.424,.708,'#c64139',.04);
       detail(.15,1.20,.31,.32,'#852929');
@@ -550,28 +566,27 @@
         detail(.635,y,.102,.37,'#eee3d0',.012);
         detail(.644,y+.01,.084,.35,'#d04c33',.017);
       }
-      const anchor=P([w,1,cabinet+.3]);
+      const anchor=P([b,1,cabinet+.3]);
       for(const f of g.out.faces.slice(details))Object.assign(f,{cpuAnchor:anchor,cpuBias:-.49});
       for(const d of [foot-2.65,foot-1.15])inset(d,.42,.15,.38,'#e9e9df');
       for(const [i,z] of [foot-4.45,foot-2.95,foot-1.45].entries())
-        landscape((x,y,b)=>[w-b,y,z+1.18*(1-x)],i);
+        landscape((x,y,offset)=>[b-offset,y,z+1.18*(1-x)],i);
     } else if(number===3){
       // The right-hand pier hides the continuation. No visible stairs
       // are inferred from the terminal photo.
-      const front=7.55,corner=.02,posterWall=9.936;
+      const front=7.55,corner=.02;
       along(corner,front,8.65,0,H,'#afb3af');
       across(corner,w,0,H,8.65,'#afb3af');
       // Offset returns leave the onward corridor behind the pier.
       // Keep the artwork, bins and directory at the photographed landing.
-      const reveal=-.42;
+      const {reveal,posterDepth:posterWall}=branch.landing;
       tiledReturn(-w,reveal,posterWall,'#d8d7d0');
-      along(reveal,posterWall,posterWall+.18,0,H,'#b4b5ad');
       // Sort only the directory's backing and grout with its decal.
       // The corner, metal trim and other occluders keep their own depths.
       const backing=g.out.faces.length;
       across(corner,1.08,0,H,front,'#cccac2');
-      for(let i=1;i<6;i++){
-        const y=i*H/6;
+      for(let i=1;i<courses;i++){
+        const y=i*H/courses;
         across(corner,1.08,y,y+.012,front-.008,'#8e928e');
       }
       across(.57,.582,0,H,front-.011,'#94968e');
@@ -585,10 +600,10 @@
       directory(.51,1.59,front-.034,[
         ['Chợ Bến Thành','Ben Thanh Market'],['Đ. Phan Chu Trinh','Phan Chu Trinh Street'],
         ['Đ. Lê Thánh Tôn','Le Thanh Ton Street']]);
-      overhead(-.78,2.87,front-.37,'↑  Lối ra 3','Exit 3',1.52);
+      overhead(-.78,2.87,front-.37,'↑  Lối ra 3','Exit 3',1.40);
       // Align the row with the left return below the prohibition plaque.
       for(let i=0;i<3;i++)bins(-w+.21,7.86+i*.32);
-      landscape((x,y,b)=>[-1.55+1.03*x,.92+(y-1.05)*1.47,posterWall-b],2);
+      landscape((x,y,b)=>[-1.57+1.03*x,.92+(y-1.05)*1.47,posterWall-b],2);
       // The left return follows the skewed corridor, not the end wall.
       const plaque=P([-w+.032,1.605,9.185]),endPoint=P([-w+.032,1.605,9.35]);
       g.sign(...plaque,'CẤM SCOOTER',.04,{panel:'scooter',width:.33,height:.49,

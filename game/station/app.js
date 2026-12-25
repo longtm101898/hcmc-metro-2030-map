@@ -125,6 +125,8 @@
   }
   function paintLocalAffordance(){
     const stairs=String(atStairHead()), gates=String(atModeledGates()), b2Portal=String(atB2Portal());
+    const lift=String(facingEV2());
+    if(app.dataset.facingEv2!==lift)app.dataset.facingEv2=lift;
     if(app.dataset.atGates!==gates)app.dataset.atGates=gates;
     if(app.dataset.atB2Portal!==b2Portal)app.dataset.atB2Portal=b2Portal;
     if(b1LookDown){
@@ -251,8 +253,13 @@
       const local=three.local(pose);
       if(local.z>=0||pose.z<bend.minZ-2)return '';
       const atTurn=canTurnIntoExit3(pose,passage);
-      if(enteringExit3(pose,passage))
+      if(enteringExit3(pose,passage)){
+        const step=exit3Step(pose,passage,walkTap);
+        const angle=normalizeAngle(Math.atan2(step.x-pose.x,step.z-pose.z)-yaw);
+        if(Math.abs(angle)>.5)
+          return (angle<0?'↖':'↗')+' Lối 3 · Bấm Tiến để căn '+(angle<0?'trái':'phải');
         return '↑ Lối 3 · Tiến vào hành lang';
+      }
       // Keep guiding partial and overshot turns, even against the jamb.
       // A nudge is 0.48 rad, so the last one can start outside the
       // assisted heading range when approaching from an oblique angle.
@@ -304,8 +311,10 @@
       // The wall fills the view before the hanging sign is visible.
       // Keep the final turn actionable without steering the camera.
       if(arm===3&&pose.z>=passage.bend.minZ&&pose.x>=passage.link.minX-walkTap){
-        if(pose.x<passage.link.minX&&Math.abs(angle)<.25){
-          copy='Đi tiếp · Sắp rẽ phải về sảnh';
+        if(pose.x<passage.link.minX){
+          // The first press only lines up the last step to the junction.
+          copy=Math.abs(angle)<.25?'Đi tiếp · Sắp rẽ phải về sảnh':
+            'Bấm “Quay vào sảnh” để căn hướng, rồi Tiến';
           highlight=true;
         }else if(pose.x>passage.link.maxX&&Math.abs(angle)>2.6){
           // A sustained press can carry the walker past the far jamb.
@@ -618,10 +627,18 @@
     return canTurnIntoExit3(from,passage)&&
       Math.abs(normalizeAngle(from.yaw-passage.three.yaw))<.32;
   }
-  function exit3Step(from,three,distance){
+  function exit3Step(from,passage,distance){
+    const {three,neck,regions}=passage;
     const local=three.local(from);
     if(local.z>=three.approach.end)return null;
     const target=three.point(0,0);
+    // From the outer edge the straight segment to the opening can cut
+    // its jamb. Line up on the connector side before crossing the corner.
+    if(from.x>=neck.maxX&&!walkSegment(from,target,regions)){
+      const dx=neck.maxX-from.x,dz=target.z-from.z;
+      const k=Math.min(1,distance/Math.hypot(dx,dz));
+      return {x:from.x+dx*k,z:from.z+dz*k};
+    }
     const gap=local.z<0?Math.hypot(target.x-from.x,target.z-from.z):0;
     if(gap>distance){
       const f=distance/gap;
@@ -634,7 +651,7 @@
   }
   function shift(from,forward,strafe) {
     const zone=activeZone(),passage=zone.layout?.eastPassage;
-    const step=forward>0&&!strafe&&enteringExit3(from,passage)&&exit3Step(from,passage.three,forward);
+    const step=forward>0&&!strafe&&enteringExit3(from,passage)&&exit3Step(from,passage,forward);
     const to=ruleBounds({...from,...(step||{
       x:from.x+Math.sin(from.yaw)*forward+Math.cos(from.yaw)*strafe,
       z:from.z+Math.cos(from.yaw)*forward-Math.sin(from.yaw)*strafe})});

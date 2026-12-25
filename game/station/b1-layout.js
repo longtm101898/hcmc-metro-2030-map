@@ -43,15 +43,18 @@
     // ~339 px to the Exit 3 bend, ~292 px to the centre of Exit 2's first
     // riser. Project the bend onto the door normal (~37 px), keeping
     // the approved radial distance and both branch headings unchanged.
-    const center=paid.maxZ+7.1, half=2.6, depth=6.6, radius=1.24;
-    const axisD=2*half*37/112, bendStart=axisD-.93, bendEnd=axisD+1.5;
+    const center=paid.maxZ+7.1, half=2.6, depth=6.6, radius=.985;
+    const axisD=2*half*37/112,linkHalf=.75;
+    // The link stays narrow up to the last 21 plan pixels. Only the
+    // outside of the turn has a shallow recess for overrun recovery.
+    const bendStart=axisD-.93,bendEnd=axisD+linkHalf,threeOrigin=axisD+1.5;
     // Original bend coordinates in door space. Keep the exact length
     // instead of scaling the rounded 339 px a second time.
     const turnDistance=Math.hypot(15,4.8);
     const elbow=Math.sqrt(turnDistance**2-axisD**2);
     const at=(t,d)=>({x:hall.minX-d,z:center+t});
     const rect=(l,r,a,b)=>box(hall.minX-b,hall.minX-a,center+l,center+r);
-    function arm(number,origin,across,forward,width,length,limit,stop,approach){
+    function arm(number,origin,across,forward,landing,length,limit,stop,approach){
       const [u,v]=across,[s,c]=forward,det=u*c-s*v;
       const point=(t,d)=>at(origin[0]+u*t+s*d,origin[1]+v*t+c*d);
       const local=p=>{
@@ -64,62 +67,73 @@
         axis:{x:Math.sin(yaw),z:Math.cos(yaw)},
         corners:[point(l,a),point(r,a),point(r,b),point(l,b)]
       });
-      // The narrow straight run starts at the corner. Leave the landing
-      // full width for the directory, tactile path and turning space.
-      const w=width/2-.2,clear=approach.width/2-.2,start=approach.end+.2;
-      const regions=[region(-clear,clear,-.42,start+.1)];
+      // Widths are measured between finishes. Inset the centre of the
+      // walker by .20 and open the landing only after the wall returns.
+      const clear=approach.width/2-.2,start=approach.end+.2;
+      const left=landing.left+.2,right=landing.right-.2;
+      const runEnd=number===2?landing.pierDepth-.2:start+.1;
+      const behindPier=number===2?landing.pierBack+.2:null;
+      const regions=[region(-clear,clear,-.42,runEnd)];
       if(number===2){
-        // Fill the diagonal between the two common hall rectangles.
-        // Stop short of the shoulders on either side of the narrow run.
-        regions.push(region(-w,w,-2.15,-.2),region(-w,w,start,5.98),region(-1.02,w,5.8,6.98),
-          region(-w,w,6.8,limit));
-      }else regions.push(region(-w,w,start,limit));
+        // Keep the original shared hall diagonal independent of the landing.
+        regions.push(region(-1.8,1.8,-2.15,-.2),
+          region(landing.pierEdge+.2,right,start,behindPier+.1),
+          region(left,right,behindPier,limit));
+      }else regions.push(region(left,right,start,limit));
       const entry=point(0,start+.15);
       function returnYaw(p){
         const {x:t,z:d}=local(p);
         // Aim in world coordinates so either side turns towards the centre.
         // Behind the projecting pier we must clear it before turning again.
-        const aroundPier=number===2&&t < -1&&d>=6.8;
-        if(!aroundPier&&Math.abs(t)<=clear+1e-7)return yaw+Math.PI;
-        const next=aroundPier?point(-.8,6.8):point(Math.sign(t)*clear*.65,start);
+        const aroundPier=number===2&&t<landing.pierEdge+.2&&d>=behindPier;
+        if(d<=.5||(!aroundPier&&Math.abs(t)<=clear*.8))return yaw+Math.PI;
+        const next=aroundPier?point(-.45,behindPier):
+          d>start&&Math.abs(t)>clear?point(Math.sign(t)*clear*.65,start):point(0,0);
         return Math.atan2(next.x-p.x,next.z-p.z);
       }
-      return {number,point,local,yaw,signYaw,width,length,approach,regions,entry,returnYaw,
+      return {number,point,local,yaw,signYaw,width:landing.right-landing.left,landing,length,approach,regions,entry,returnYaw,
         stop:{...point(0,stop),y:1.64,yaw,pitch:.022,fov:1.03,horizontalFov:1.39,centerY:.50}};
     }
-    // Keep the original junction corners at (-2.6,3.4) and (-.2,6.6).
-    // Relative to the 5.2 opening, B1F suggests ~47% and ~28%.
-    // For Exit 3, convert the perpendicular width into the skewed frame.
-    const foot=9.1;
-    const two=arm(2,[-1.4,5],[.6,.8],[-.8,.6],4,foot+4.95,foot-.5,3.45,{width:2.45,end:2.55});
-    const top=two.length-.064-.64;
+    // From the first tread, B1F spans about 130 px, including a
+    // 24 px landing. Keep the decorative steps beyond the walking limit.
+    const scale=2*half/112,foot=9.1,top=foot+130*scale,halfLanding=12*scale;
+    // B1F inner lines: 53 and 30 px against a 112 px shared opening.
+    // A shallow recess on the left holds the Exit 2 directory and stair.
+    const two=arm(2,[-1.4,5],[.6,.8],[-.8,.6],
+      {left:-1.63,right:1.225,pierEdge:-.82,pierDepth:6.26,pierBack:6.60},
+      top+.64+.064,foot-.5,3.45,{width:2.45,end:5.55});
     // B1F shows two groups of steps. Only the approach is walkable.
     const middle=(foot+top)/2;
-    two.flight={foot,top,rise:2.31,landingStart:middle-.39,landingEnd:middle+.39};
+    two.flight={foot,top,rise:2.31,stepsPerFlight:12,landingStart:middle-halfLanding,landingEnd:middle+halfLanding};
     // The B1F run continues behind the directory. Only extend the
     // backdrop to the first stair line (~384 px from the turn).
-    const skew=.18,run=2*half*384/112;
-    const scenicEnd=(Math.sqrt(run**2*(1+skew**2)-((bendEnd-axisD)*skew)**2)
-      -(bendEnd-axisD))/(1+skew**2);
-    const three=arm(3,[elbow,bendEnd],[1,0],[skew,1],3.6,scenicEnd,6.75,4.12,
-      {width:1.5*Math.hypot(1,skew),end:3.3});
+    const skew=.18,run=384*scale;
+    const scenicEnd=(Math.sqrt(run**2*(1+skew**2)-((threeOrigin-axisD)*skew)**2)
+      -(threeOrigin-axisD))/(1+skew**2);
+    const three=arm(3,[elbow,threeOrigin],[1,0],[skew,1],
+      {left:-1.6,right:1.6,posterDepth:9.936,reveal:-.42},scenicEnd,6.75,4.12,
+      {width:1.4*Math.hypot(1,skew),end:5.6});
     // Split at the ends of the inset diagonal. One bounding box would
     // allow the player through both return walls at the mouth of Exit 2.
-    const inset=two.width/2-.2;
+    const inset=two.regions[1].maxX;
     const mouth=rect(-half+.2,half-.2,-.34,hall.minX-two.point(-inset,-.2).x);
     const trunk=rect(two.point(inset,-.2).z-center,half-.2,3.2,depth-.2);
     // B1F: the connector is roughly 28% of the common opening.
-    const linkHalf=.75,inner=elbow-radius;
+    const inner=elbow-radius;
     const linkEntry=mouth.maxZ;
     const link=rect(half-.42,inner+.42,axisD-linkHalf+.2,axisD+linkHalf-.2);
     const bend=rect(inner+.2,elbow+radius-.2,bendStart+.2,bendEnd-.2);
-    const regions=[mouth,trunk,link,bend,...two.regions,...three.regions];
+    // Join the square turn to the original inclined axis without
+    // widening the connector in front of its inner jamb.
+    const neck=rect(elbow-three.regions[0].maxX,elbow+three.regions[0].maxX,
+      bendEnd-.2,threeOrigin+.1);
+    const regions=[mouth,trunk,link,bend,neck,...two.regions,...three.regions];
     const nodes=[at(0,-.7),at(0,.45),at(0,axisD),at(0,4.8),two.point(0,.45),two.entry,
-      two.point(-.8,5.7),two.point(-.8,7.1),at(half-.3,axisD),
+      two.point(-.45,5.7),two.point(-.45,7.1),at(half-.3,axisD),
       at(inner+.3,axisD),at(elbow,axisD),three.point(0,.55),three.entry,three.point(0,6)];
     const branchAt=p=>{
       const a=two.local(p);
-      if(a.z>.08&&a.z<=two.length&&Math.abs(a.x)<two.width/2)return 2;
+      if(a.z>.08&&a.z<=two.length&&a.x>two.landing.left&&a.x<two.landing.right)return 2;
       if(p.z>center+half&&p.x<=bend.maxX)return 3;
       return null;
     };
@@ -128,14 +142,14 @@
     function inward(p){
       if(branchAt(p)===2)return two.returnYaw(p);
       if(p.z<=trunk.maxZ)return Math.PI/2;
-      if(p.x<=hall.minX-bendEnd)return three.returnYaw(p);
+      if(p.x<=hall.minX-threeOrigin)return three.returnYaw(p);
       // Line up with the narrow opening before turning across the bay.
       if(p.z>center+inner&&(p.x<link.minX||p.x>link.maxX))
         return p.x<link.minX?Math.PI/2:-Math.PI/2;
       return Math.PI;
     }
     const maxZ=Math.max(...regions.flatMap(r=>r.corners?.map(p=>p.z)??[r.maxZ]));
-    return {center,half,depth,elbow,radius,bendStart,bendEnd,linkHalf,axisD,linkEntry,link,bend,at,two,three,regions,nodes,
+    return {center,half,depth,elbow,radius,bendStart,bendEnd,threeOrigin,linkHalf,axisD,linkEntry,link,bend,neck,at,two,three,regions,nodes,
       branchAt,inCommon,inward,maxZ};
   }
   window.MetroStationB1Layout=Object.freeze({
