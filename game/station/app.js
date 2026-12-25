@@ -52,6 +52,7 @@
   document.querySelector('.movement').hidden = !has3d;
 
   const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const phoneView = window.matchMedia('(max-width:680px)');
   let motionOverride = null;
   const reducesMotion = () => motionOverride ?? preference.matches;
   let zix = 0;
@@ -228,7 +229,9 @@
   }
   function exit2TurnCue({two}){
     const {x,z}=two.local(pose),angle=normalizeAngle(pose.yaw-two.yaw);
-    if(z<two.regions[1].minZ||z>0||Math.abs(angle)>1.3)return '';
+    // A third 0.48 rad nudge can be necessary to clear the shoulder.
+    // Keep the cue until the walker actually faces away from this arm.
+    if(z<two.regions[1].minZ||z>0||Math.abs(angle)>Math.PI/2)return '';
     const clear=two.regions[0].maxX;
     // Guide a button-sized step across the diagonal shoulder. A parallel
     // heading can face the stairs while still missing the narrow opening.
@@ -247,17 +250,18 @@
     if(passage.branchAt(pose)===3){
       const local=three.local(pose);
       if(local.z>=0||pose.z<bend.minZ-2)return '';
-      const offset=pose.z-three.point(0,0).z;
+      const atTurn=canTurnIntoExit3(pose,passage);
       if(enteringExit3(pose,passage))
         return '↑ Lối 3 · Tiến vào hành lang';
-      // Turning too early leaves the camera facing a solid jamb. Keep a
-      // recovery cue until the walker looks along the connector again.
-      if(pose.z<bend.minZ&&yaw<-.56&&yaw>-2.25)
-        return '↱ Lối 3 · Nhìn phải về phía hành lang';
+      // Keep guiding partial and overshot turns, even against the jamb.
+      // A nudge is 0.48 rad, so the last one can start outside the
+      // assisted heading range when approaching from an oblique angle.
+      if(yaw<-.56&&yaw>-2.25){
+        if(!atTurn)return '↱ Lối 3 · Nhìn phải về phía hành lang';
+        return yaw>three.yaw?'← Lối 3 · Nhìn trái thêm':'→ Lối 3 · Nhìn phải một chút';
+      }
       if(Math.abs(yaw)>.56)return '';
-      if(offset < -three.regions[0].maxX)return 'Lối 3 · Đi thêm rồi rẽ trái';
-      if(offset > three.regions[0].maxX)return 'Lối 3 · Lùi lại rồi rẽ trái';
-      return '← Lối 3 · Rẽ trái tại đây';
+      return atTurn?'← Lối 3 · Rẽ trái tại đây':'Lối 3 · Đi thêm rồi rẽ trái';
     }
     if(!passage.inCommon(pose))return '';
     if(Math.abs(normalizeAngle(yaw+Math.PI/2))<.5){
@@ -391,19 +395,32 @@
   // Reserve the left edge for the bins when the directory leaves enough
   // room on the right. Project its actual corners after rendering so a
   // sideways step, look or zoom works identically with either renderer.
-  function placeExit3Labels(scene,width){
+  function placeExit3Labels(scene,{width,height}){
     if(app.dataset.b1Branch!=='3'||b1OverviewOpen)return;
     const panel=scene.signs.find(s=>s.panel==='directory'&&s.number===3);
     if(!panel)return;
-    const xs=[];
+    const xs=[],ys=[];
     for(const u of [-panel.width/2,panel.width/2])for(const v of [-panel.height/2,panel.height/2]){
       const point=renderer.project([panel.x+u*Math.cos(panel.yaw),panel.y+v,panel.z-u*Math.sin(panel.yaw)]);
-      if(point)xs.push(point.x);
+      if(point){xs.push(point.x);ys.push(point.y);}
     }
     if(!xs.length)return;
     const left=Math.min(...xs),right=width-Math.max(...xs);
-    const room=Math.max($('zone-stack').offsetWidth,b1PublicView.offsetWidth)+20;
-    const current=app.dataset.b1Labels;
+    const title=$('zone-stack'),current=app.dataset.b1Labels;
+    // Phones put the title and picker at opposite ends. Stack them in
+    // the open space above or below the directory when it reaches either.
+    if(phoneView.matches){
+      const above=Math.min(...ys),below=height-Math.max(...ys);
+      const room=title.offsetHeight+b1PublicView.offsetHeight+30;
+      let side='split';
+      if(left<Math.max(title.offsetWidth,b1PublicView.offsetWidth)+16&&right<width){
+        if(above>=room&&below<b1PublicView.offsetHeight+(current==='top'?24:12))side='top';
+        if(below>=room&&above<title.offsetHeight+(current==='bottom'?24:12))side='bottom';
+      }
+      if(current!==side)app.dataset.b1Labels=side;
+      return;
+    }
+    const room=Math.max(title.offsetWidth,b1PublicView.offsetWidth)+20;
     // Leave a little hysteresis at the threshold during a drag.
     const side=right>=room+(current==='left'?12:0)||right>=left?'right':'left';
     if(current!==side)app.dataset.b1Labels=side;
@@ -437,7 +454,7 @@
       moving:!b1OverviewOpen&&Boolean(animation||keys.size||pointer||heldForward?.started)
     });
     if(!has3d)return; // graphics loss may switch modes synchronously inside render
-    if(zone.id==='concourse'&&frame)placeExit3Labels(zone.scene,frame.width);
+    if(zone.id==='concourse'&&frame)placeExit3Labels(zone.scene,frame);
     const activeEngine=renderer.engine || 'canvas-projection';
     if(app.dataset.engine!==activeEngine)app.dataset.engine=activeEngine;
     // One mesh and one set of GPU buffers per physical space. The overlay
@@ -592,8 +609,13 @@
   // Only assist straight forward steps after a left turn in the bay.
   // Approach the centre of the mouth before following the inclined run.
   // Do not rotate the camera, increase speed or bypass segment collision.
+  // The whole bay can feed the assisted step, even where the walker
+  // is outside the narrower straight run's projected width.
+  function canTurnIntoExit3(from,passage){
+    return passage&&!returnArm&&from.z>=passage.bend.minZ;
+  }
   function enteringExit3(from,passage){
-    return passage&&!returnArm&&from.z>=passage.bend.minZ&&
+    return canTurnIntoExit3(from,passage)&&
       Math.abs(normalizeAngle(from.yaw-passage.three.yaw))<.32;
   }
   function exit3Step(from,three,distance){

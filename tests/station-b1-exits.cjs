@@ -688,13 +688,14 @@ for(const mobile of [false,true])test(`Exit 3 left turn clears both jambs by ${m
     for(let i=0;i<n;i++)await (mobile?page.locator(id).tap():page.locator(id).click());
   };
   // Back up along the inclined arm to the elbow, looking down the link.
-  for(const [offset,message] of [[-1,/Đi thêm/],[0,/← Lối 3 · Rẽ trái/],[2,/Lùi lại/]]){
+  for(const offset of [-1,0,2]){
     await page.locator('#b1-map-routes [data-b1-exit-walk="3"]').click();
     await page.locator('#view-canvas').focus();
     for(let i=0;i<10;i++)await page.keyboard.press('s');
     for(let i=0;i<5;i++)await page.keyboard.press('ArrowRight');
     for(let i=0;i<Math.abs(offset);i++)await page.keyboard.press(offset<0?'s':'w');
-    assert.match(await cue.innerText(),message);
+    // All three offsets reach the mouth via the same assisted step.
+    assert.match(await cue.innerText(),/← Lối 3 · Rẽ trái tại đây/);
     assert(await cue.isVisible());
     await tap('#look-left',3);
     assert.match(await cue.innerText(),/Tiến vào hành lang/);
@@ -857,7 +858,7 @@ test('an early left at Exit 3 keeps recovery guidance while the wall stays solid
   assert.deepEqual(errors,[]);
 });
 
-test('return from Exit 3 warns before the turn and guides a manual switch to Exit 2',async t=>{
+for(const [steps,looks] of [[4,2],[5,3]])test(`return from Exit 3 and switch to Exit 2 after ${steps} steps across the hall`,async t=>{
   const {page,errors,tap,turn,expectCue}=await junctionWalk(t,3);
   await tap('b1-route-inward');
   await tap('walk-forward',6);
@@ -868,16 +869,16 @@ test('return from Exit 3 warns before the turn and guides a manual switch to Exi
   await tap('walk-forward',18);
   // Cross the common hall, then face the diagonal run from its right shoulder.
   await turn(Math.PI/2);
-  await tap('walk-forward',4);
+  await tap('walk-forward',steps);
   await turn(Math.atan2(-.6,-.8)+Math.PI/2);
   await tap('walk-forward',5);
   await tap('b1-cancel-inward');
   await expectCue(/Lối 2.*Nhìn trái/);
-  await tap('look-left',2);
+  await tap('look-left',looks);
   await expectCue(/Tiến một bước/);
   await tap('walk-forward');
   await expectCue(/Nhìn phải/);
-  await tap('look-right',2);
+  await tap('look-right',looks);
   await expectCue(/Lối 2.*Đi thẳng/);
   await tap('walk-forward',6);
   assert.equal(await branch(page),'2');
@@ -905,5 +906,32 @@ test('holding forward past the return turn offers a one-step recovery',async t=>
   await expectCue(/Rẽ phải.*Quay vào sảnh/);
   await tap('b1-route-inward');
   await expectCue(/Đi tiếp/);
+  assert.deepEqual(errors,[]);
+});
+
+test('an oblique approach to Exit 3 keeps turn guidance even at the far jamb',async t=>{
+  const {page,errors,tap,press,turn,expectCue}=await junctionWalk(t,2);
+  await tap('b1-route-inward');
+  await press('w',8);
+  await tap('b1-route-inward');
+  await press('w',5);
+  await turn(-Math.PI);
+  await tap('b1-cancel-inward');
+  await press('w',2);
+  await press('d',4);
+  await tap('look-right',5);
+  await expectCue(/Đi thẳng/);
+  await tap('walk-forward',22);
+  await expectCue(/Rẽ trái tại đây/);
+  await tap('look-left',3);
+  await expectCue(/Nhìn trái thêm/);
+  await tap('walk-forward',8);
+  await expectCue(/Nhìn trái thêm/);
+  const before=Number(transverse(await pose(page)));
+  await tap('look-left');
+  await expectCue(/Tiến vào hành lang/);
+  await tap('walk-forward',5);
+  assert(before-Number(transverse(await pose(page)))>5);
+  assert.equal(await branch(page),'3');
   assert.deepEqual(errors,[]);
 });

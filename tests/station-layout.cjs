@@ -260,3 +260,50 @@ test('Canvas keeps the rear tiles behind the Exit 2 upper landing',async t=>{
   for(const [r,g,b] of colors)assert(g>r&&g>b,'the landing panel should cover the tiled wall');
   assert.deepEqual(errors,[]);
 });
+
+test('phone keeps the Exit 3 directory clear when looking up or down',async t=>{
+  const {page,errors}=await open(t,390,844);
+  await page.locator('#b1-exit-route').selectOption('3');
+  await page.locator('#b1-route-go').click();
+  const canvas=page.locator('#view-canvas');
+  await canvas.focus();
+  for(const key of 'wwwwd')await page.keyboard.press(key);
+  const r=await canvas.boundingBox(),x=r.x+r.width/2,y=r.y+r.height/2;
+  const picker=page.getByRole('combobox',{name:'Góc nhìn sảnh B1'});
+  const tilt=async dy=>{
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.mouse.move(x,y+dy,{steps:3});
+    await page.mouse.up();
+  };
+  const check=async()=>{
+    const menu=await picker.boundingBox(),title=await box(page,'#zone-stack');
+    assert(menu.height>=44&&menu.width>=44);
+    assert(menu.y>=title.y+title.height&&menu.y+menu.height<=r.y+r.height);
+    // Sample the rendered board, excluding the upper left lightbox.
+    const counts=await canvas.evaluate(c=>{
+      const {width:w,height:h}=c,rect=c.getBoundingClientRect();
+      const data=c.getContext('2d').getImageData(0,0,w,h).data;
+      const labels=['zone-stack','b1-public-view'].map(id=>document.getElementById(id).getBoundingClientRect());
+      let yellow=0,covered=0;
+      for(let y=0;y<h;y++)for(let x=Math.floor(w*.39);x<w;x++){
+        const i=4*(y*w+x);
+        if(data[i]<215||data[i+1]<160||data[i+2]>100)continue;
+        yellow++;
+        const u=rect.left+x*rect.width/w,v=rect.top+y*rect.height/h;
+        if(labels.some(b=>b.left<=u&&u<b.right&&b.top<=v&&v<b.bottom))covered++;
+      }
+      return {yellow,covered};
+    });
+    assert(counts.yellow>3000);
+    assert.equal(counts.covered,0);
+  };
+  await check();
+  await tilt(68);
+  await check();
+  await tilt(-138);
+  await check();
+  await tilt(70);
+  await check();
+  assert.deepEqual(errors,[]);
+});

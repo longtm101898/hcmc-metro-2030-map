@@ -1770,6 +1770,14 @@
         // Clean brushed metallic bottom and top edge trim on the deep transverse fascia (photo 388).
         facade(g,sx0,apronFascia,sx1,apronFascia+.048,sz1-.012,'#bac2c3',3);
         facade(g,sx0,-.045,sx1,0,sz1-.012,'#b8c0c1',3);
+        // UTH #388: square plate with a dark round centre at the left
+        // end of the west fascia, clear of the lip and glass above.
+        const x=sx0+.54,y=apronFascia+.29;
+        facade(g,x-.19,y-.19,x+.19,y+.19,sz1-.021,'#c8ccc7',3,{cpuBias:-.28});
+        for(const [r,depth,tint] of [[.155,.028,'#828986'],[.131,.035,'#edeee6'],[.095,.042,'#272e30']]){
+          poly(g,Array.from({length:24},(_,i)=>[x+r*Math.cos(i*TAU/24),
+            y+r*Math.sin(i*TAU/24),sz1-depth]),tint,3,{cpuBias:-.28-depth});
+        }
       }else{
         // The EV2 shaft occupies part of the western lip of the east void.
         const lx0=sx0+sx1-lift.maxX,lx1=sx0+sx1-lift.minX;

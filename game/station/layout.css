@@ -65,6 +65,9 @@
   /* One view picker (plus Return while a view is open) never needs a sideways scroller. */
   .b1-view-controls{overflow:visible;justify-content:flex-end;gap:6px;padding-right:0;-webkit-mask-image:none;mask-image:none}
   .b1-view-controls .b1-overview{min-width:0;font-size:.8125rem}
+  [data-b1-view=walk][data-b1-branch="3"][data-b1-labels=top] .b1-view-controls{margin-top:0;align-self:flex-end}
+  [data-b1-view=walk][data-b1-branch="3"][data-b1-labels=bottom] .zone-heading{margin-top:auto}
+  [data-b1-view=walk][data-b1-branch="3"][data-b1-labels=bottom] .b1-view-controls{margin-top:0}
   /* Secondary scene actions share a row; the guide keeps its own. */
   .mission-actions{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
   .mission-actions>:only-of-type,.mission-actions .guide{grid-column:1/-1}
