@@ -48,9 +48,9 @@
   /* Keep the controls opposite the directory even when looking up close. */
   [data-b1-view=walk][data-b1-branch="2"] .zone-heading{justify-items:end}
   /* Leave the bins on the left and the overhead arrow clear. */
-  [data-b1-view=walk][data-b1-branch="3"][data-b1-near-pier=false] .zone-heading{justify-items:end}
+  [data-b1-view=walk][data-b1-branch="3"][data-b1-labels=right] .zone-heading{justify-items:end}
   [data-b1-view=walk][data-b1-branch="3"] .b1-view-controls{justify-content:flex-start}
-  [data-b1-view=walk][data-b1-branch="3"][data-b1-near-pier=false] .b1-view-controls{justify-content:flex-end}
+  [data-b1-view=walk][data-b1-branch="3"][data-b1-labels=right] .b1-view-controls{justify-content:flex-end}
   .station-side .b1-route-panel{grid-template-columns:minmax(0,1fr) auto}
   .station-side .b1-map-body{grid-template-columns:1fr;gap:6px}
   .station-side .mission{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}

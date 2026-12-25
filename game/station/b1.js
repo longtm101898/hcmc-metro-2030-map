@@ -2046,12 +2046,12 @@
       }
       facade(g,c-.56,.02,c+.56,2.61,vz1-.095,'#a8b3b4',3);
       facade(g,c-.48,.24,c+.48,2.26,vz1-.078,'#929e9f',3);
-      // #132: glazed sidelights on the B1 landing. The two 0.39 leaves
-      // occupy about a third of the facade. The shaft and B2 stay unchanged.
-      const jamb=1.23;
+      // Photo #132: the pair of leaves is about half as wide as it is
+      // high. Rebalance the B1 sidelights within the existing jambs.
+      const jamb=1.23,doorHalf=.57,frame=doorHalf+.045;
       for(const side of [-1,1]){
         const edge=c+side*jamb;
-        const a=side<0?edge:c+.46, b=side<0?c-.46:edge;
+        const a=side<0?edge:c+frame, b=side<0?c-frame:edge;
         facade(g,a,.067,b,low-.05,vz0-.006,'#849e9f40',4);
         facade(g,a,2.78,b,3.03,vz0-.014,'#b8c4c1',3);
         box(g,edge-.026,.01,vz0-.028,.052,low-.07,.06,steel,3);
@@ -2059,18 +2059,18 @@
         const outer=side<0?vx0:vx1;
         poly(g,[[edge,.06,vz0],[outer,.06,vz0+.16],[outer,low-.05,vz0+.16],[edge,low-.05,vz0]],'#a4b6b650',4);
       }
-      facade(g,c-.45,.015,c+.45,2.51,vz0-.018,'#687375',3);
+      facade(g,c-frame,.015,c+frame,2.51,vz0-.018,'#687375',3);
       // Layer the shallow details ahead of their own leaves in the Canvas
       // painter. The tall panels' average depth shifts when tilting up.
       const tints=['#a5abaa','#b2b7b5','#c5c9c5','#bfc4c0','#aeb6b5','#949f9f'];
       for(const side of [-1,1]){
-        const leaf=side<0?c-.39:c+.012;
-        tints.forEach((t,i)=>facade(g,leaf+i*.063,.08,leaf+(i+1)*.063,2.33,vz0-.033,t,3));
-        const mid=c+side*.158;
+        const leaf=side<0?c-doorHalf:c+.012,band=(doorHalf-.012)/tints.length;
+        tints.forEach((t,i)=>facade(g,leaf+i*band,.08,leaf+(i+1)*band,2.33,vz0-.033,t,3));
+        const mid=c+side*.218;
         facade(g,mid-.076,1.12,mid+.076,1.88,vz0-.046,'#23353b',3,{cpuBias:-.12});
         facade(g,mid-.067,1.68,mid+.067,1.82,vz0-.050,'#516a75',4,{cpuBias:-.21});
       }
-      facade(g,c-.43,2.36,c+.43,2.78,vz0-.027,'#bec4c1',3,{cpuBias:-.14});
+      facade(g,c-frame,2.36,c+frame,2.78,vz0-.027,'#bec4c1',3,{cpuBias:-.14});
       // White vertical interior steel guide beams + call-button strip with glowing
       // red B1 floor indicator inside the glass wings of EV2 (photo 132).
       const beamWhite=['#c9d4d1','#a4b3b0','#dee4de'];
@@ -2081,14 +2081,14 @@
       box(g,vx0+.38,2.52,vz0+.28,vx1-vx0-.76,.14,.10,beamWhite,3);
       // #132: brushed rectangular plate fixed to the left glazed sidelight.
       for(const [i,tint] of ['#969996','#aaada8','#bdbfb9','#ced0c9','#b9bab4','#a6aaa7'].entries()){
-        const x=c-1.06+i*.067;
-        facade(g,x,.73,x+.067,1.67,vz0-.04,tint,3,{cpuBias:-.18});
+        const x=c-1.045+i*.046;
+        facade(g,x,.73,x+.046,1.67,vz0-.04,tint,3,{cpuBias:-.18});
       }
       // Static call station on the right sidelight. Keep the instruction
       // card beside the controls and the metal details in front of the glass.
-      const callX=c+.64;
-      facade(g,c+.55,.84,c+.73,1.72,vz0-.021,'#bcc2c0',3,{cpuBias:-.12});
-      facade(g,c+.57,1.44,c+.71,1.68,vz0-.03,'#1c2226',6,{cpuBias:-.19});
+      const callX=c+.765;
+      facade(g,callX-.09,.84,callX+.09,1.72,vz0-.021,'#bcc2c0',3,{cpuBias:-.12});
+      facade(g,callX-.07,1.44,callX+.07,1.68,vz0-.03,'#1c2226',6,{cpuBias:-.19});
       g.sign(callX,1.56,vz0-.04,'B1',.075,{bg:'#1c2226',color:'#ff844e',
         width:.13,height:.13,yaw:0,projectPanel:true,frontOnly:true,minPx:1,depthBias:-.25});
       for(const y of [1.29,1.10,.93]){
@@ -2097,7 +2097,7 @@
             y+r*Math.sin(i*TAU/16),vz0-d]),tone,3,{cpuBias:-.2-d*2});
         }
       }
-      g.sign(c+.93,1.51,vz0-.036,'EV2',.082,{bg:'#eef3eb',color:'#173656',
+      g.sign(c+1.035,1.51,vz0-.036,'EV2',.082,{bg:'#eef3eb',color:'#173656',
         secondary:'Thang máy',width:.30,height:.21,yaw:0,projectPanel:true,frontOnly:true,minPx:2,depthBias:-.25});
       plate(g,c-.58,vz0-.38,c+.58,vz0-.009,.012,'#485253',3);
       // UTH #132: raised bars terminate at a separate dotted call pad.

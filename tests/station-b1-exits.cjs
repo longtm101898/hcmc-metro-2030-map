@@ -782,3 +782,128 @@ test('B1F junction retains the approved anchors while only the scenery extends p
   assert(m.mesh&&Math.abs(m.length-384/112)<.001);
   assert.deepEqual(errors,[]);
 });
+
+async function junctionWalk(t,exit,mobile=false){
+  const {page,errors}=await open(t,mobile);
+  await page.locator(`#b1-map-routes [data-b1-exit-walk="${exit}"]`).click();
+  const canvas=page.locator('#view-canvas');
+  const press=async(key,n)=>{
+    await canvas.focus();
+    for(let i=0;i<n;i++)await page.keyboard.press(key);
+  };
+  const tap=async(id,n=1)=>{
+    const button=page.locator('#'+id);
+    for(let i=0;i<n;i++)await (mobile?button.tap():button.click());
+  };
+  const expectCue=async pattern=>{
+    const cue=page.locator('#b1-inward-cue');
+    assert(await cue.isVisible(),String(pattern));
+    assert.match(await cue.innerText(),pattern);
+  };
+  const turn=async by=>{
+    await canvas.scrollIntoViewIfNeeded();
+    const r=await canvas.boundingBox();
+    const x=r.x+r.width/2,y=r.y+r.height/2;
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.mouse.move(x-by/.007,y,{steps:2});
+    await page.mouse.up();
+  };
+  return {page,errors,tap,press,turn,expectCue};
+}
+
+test('one right correction at the deep edge reaches Exit 3 off axis',async t=>{
+  const {page,errors,tap,press,expectCue}=await junctionWalk(t,2);
+  await tap('b1-route-inward');
+  await press('w',8);
+  await tap('b1-route-inward');
+  await press('w',5);
+  await tap('look-left',2);
+  await press('ArrowLeft',8);
+  await tap('b1-cancel-inward');
+  await press('w',2);
+  await press('a',3);
+  await tap('look-right',3);
+  await expectCue(/Chếch phải/);
+  await tap('look-right');
+  await expectCue(/Đi thẳng/);
+  await tap('walk-forward',8);
+  assert.equal(await branch(page),'3');
+  assert.deepEqual(errors,[]);
+});
+
+test('an early left at Exit 3 keeps recovery guidance while the wall stays solid',async t=>{
+  const {page,errors,tap,press,turn,expectCue}=await junctionWalk(t,3,true);
+  await press('s',10);
+  await turn(Math.atan2(1,.18));
+  await press('s',2);
+  // Face the jamb squarely after three left nudges. A diagonal step
+  // could slide along the wall and reach the bay.
+  await turn(3*.48-Math.PI/2);
+  await expectCue(/Đi thêm/);
+  await tap('look-left',3);
+  await expectCue(/Nhìn phải/);
+  const wall=transverse(await pose(page));
+  await tap('walk-forward',6);
+  assert.equal(transverse(await pose(page)),wall);
+  await expectCue(/Nhìn phải/);
+  await tap('look-right',3);
+  await tap('walk-forward',2);
+  await expectCue(/Rẽ trái tại đây/);
+  await tap('look-left',3);
+  await expectCue(/Tiến vào hành lang/);
+  await tap('walk-forward',5);
+  assert(Number(wall)-Number(transverse(await pose(page)))>5);
+  assert.deepEqual(errors,[]);
+});
+
+test('return from Exit 3 warns before the turn and guides a manual switch to Exit 2',async t=>{
+  const {page,errors,tap,turn,expectCue}=await junctionWalk(t,3);
+  await tap('b1-route-inward');
+  await tap('walk-forward',6);
+  await expectCue(/Sắp rẽ phải/);
+  await tap('walk-forward',2);
+  await expectCue(/Rẽ phải.*Quay vào sảnh/);
+  await tap('b1-route-inward');
+  await tap('walk-forward',18);
+  // Cross the common hall, then face the diagonal run from its right shoulder.
+  await turn(Math.PI/2);
+  await tap('walk-forward',4);
+  await turn(Math.atan2(-.6,-.8)+Math.PI/2);
+  await tap('walk-forward',5);
+  await tap('b1-cancel-inward');
+  await expectCue(/Lối 2.*Nhìn trái/);
+  await tap('look-left',2);
+  await expectCue(/Tiến một bước/);
+  await tap('walk-forward');
+  await expectCue(/Nhìn phải/);
+  await tap('look-right',2);
+  await expectCue(/Lối 2.*Đi thẳng/);
+  await tap('walk-forward',6);
+  assert.equal(await branch(page),'2');
+  assert.deepEqual(errors,[]);
+});
+
+test('holding forward past the return turn offers a one-step recovery',async t=>{
+  const {page,errors,tap,expectCue}=await junctionWalk(t,3,true);
+  await tap('b1-route-inward');
+  await tap('motion-toggle');
+  const forward=page.locator('#walk-forward');
+  await forward.scrollIntoViewIfNeeded();
+  const r=await forward.boundingBox();
+  const touch=await page.context().newCDPSession(page);
+  await touch.send('Input.dispatchTouchEvent',{type:'touchStart',
+    touchPoints:[{x:r.x+r.width/2,y:r.y+r.height/2}]});
+  try{
+    await page.waitForFunction(()=>document.querySelector('#b1-inward-cue').textContent.includes('Lùi một bước'),
+      null,{timeout:10000});
+  }finally{
+    await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }
+  await tap('motion-toggle');
+  await tap('walk-back');
+  await expectCue(/Rẽ phải.*Quay vào sảnh/);
+  await tap('b1-route-inward');
+  await expectCue(/Đi tiếp/);
+  assert.deepEqual(errors,[]);
+});

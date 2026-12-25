@@ -197,26 +197,50 @@
     if(!rect)return true;
     return b1Fare==='paid'?walkSegment(a,b,[rect]):!segmentBlocked(a,b,[rect]);
   }
+  const walkTap=.75;
   // Check both the first opening and a step beyond the jamb. The turn
   // buttons use the same test as the cue, including at the doorway edges.
   function linkCorrection(passage,yaw){
     const {link}=passage;
     const x=pose.x+Math.tan(yaw)*Math.max(0,passage.linkEntry-pose.z);
-    const ahead=x+.75*Math.sin(yaw);
+    const ahead=x+walkTap*Math.sin(yaw);
     if(Math.max(x,ahead)>link.maxX)return -1;
     if(Math.min(x,ahead)<link.minX)return 1;
     return 0;
   }
+  // Prefer looking straight down the link. From deeper in the shared
+  // hall, aim halfway between the two samples used by linkCorrection.
+  function linkHeading(passage){
+    if(!linkCorrection(passage,0))return 0;
+    const {link,linkEntry}=passage;
+    const dx=(link.minX+link.maxX)/2-pose.x;
+    const yaw=clamp(Math.atan2(dx,Math.max(0,linkEntry-pose.z)+walkTap/2),-.49,.49);
+    return linkCorrection(passage,yaw)?null:yaw;
+  }
   function lookStep(by){
     const next=normalizeAngle(pose.yaw+by),passage=activeZone().layout?.eastPassage;
-    if(!passage?.inCommon(pose)||returnArm||Math.max(Math.abs(pose.yaw),Math.abs(next))>=.5)return next;
-    // A full nudge can skip the entire safe interval. Stop on the link
-    // axis only when the user is correcting towards it and has room.
-    const correction=linkCorrection(passage,pose.yaw);
-    return correction===Math.sign(by)&&linkCorrection(passage,next)===-correction&&
-      !linkCorrection(passage,0)?0:next;
+    if(!passage?.inCommon(pose)||returnArm||Math.abs(pose.yaw)>=.5)return next;
+    // Shorten a corrective nudge only if it would skip the safe interval.
+    const target=linkHeading(passage);
+    if(target!==null&&linkCorrection(passage,pose.yaw)===Math.sign(by)&&
+      (next-target)*by>0&&(Math.abs(next)>=.5||linkCorrection(passage,next)))return target;
+    return next;
   }
-  function exit3TurnCue(passage){
+  function exit2TurnCue({two}){
+    const {x,z}=two.local(pose),angle=normalizeAngle(pose.yaw-two.yaw);
+    if(z<two.regions[1].minZ||z>0||Math.abs(angle)>1.3)return '';
+    const clear=two.regions[0].maxX;
+    // Guide a button-sized step across the diagonal shoulder. A parallel
+    // heading can face the stairs while still missing the narrow opening.
+    if(Math.abs(x)>clear){
+      if(Math.abs(x+walkTap*Math.sin(angle))<=clear)return 'Lối 2 · Tiến một bước';
+      return x>0?'Lối 2 · Nhìn trái để tránh góc tường':'Lối 2 · Nhìn phải để tránh góc tường';
+    }
+    if(Math.abs(angle)>.25)
+      return 'Lối 2 · Nhìn '+(angle>0?'trái':'phải')+' theo hành lang';
+    return 'Lối 2 · Đi thẳng';
+  }
+  function eastTurnCue(passage){
     if(!passage)return '';
     const {link,three,bend}=passage;
     const yaw=normalizeAngle(pose.yaw);
@@ -226,6 +250,10 @@
       const offset=pose.z-three.point(0,0).z;
       if(enteringExit3(pose,passage))
         return '↑ Lối 3 · Tiến vào hành lang';
+      // Turning too early leaves the camera facing a solid jamb. Keep a
+      // recovery cue until the walker looks along the connector again.
+      if(pose.z<bend.minZ&&yaw<-.56&&yaw>-2.25)
+        return '↱ Lối 3 · Nhìn phải về phía hành lang';
       if(Math.abs(yaw)>.56)return '';
       if(offset < -three.regions[0].maxX)return 'Lối 3 · Đi thêm rồi rẽ trái';
       if(offset > three.regions[0].maxX)return 'Lối 3 · Lùi lại rồi rẽ trái';
@@ -236,6 +264,11 @@
       if(pose.x>=link.minX&&pose.x<=link.maxX)return 'Lối 3 · Rẽ phải tại đây';
       return pose.x>link.maxX?'Lối 3 · Đi thêm rồi rẽ phải':'Lối 3 · Lùi lại rồi rẽ phải';
     }
+    const toTwo=exit2TurnCue(passage);
+    if(toTwo)return toTwo;
+    // Keep the repositioning cue through intermediate left turns.
+    if(yaw>-Math.PI/2+.5&&yaw<.5&&linkHeading(passage)===null)
+      return 'Lối 3 · Nhìn trái rồi '+(pose.x<link.minX?'lùi lại':'đi thêm');
     if(Math.abs(yaw)<.5){
       const correction=linkCorrection(passage,yaw);
       if(correction)return 'Lối 3 · Chếch '+(correction<0?'trái':'phải')+' rồi tiến';
@@ -252,10 +285,11 @@
     // when a walker chooses another arm or leaves the common doorway.
     const arm=passage?.branchAt(pose);
     if(returnArm&&(arm?arm!==returnArm:!passage?.inCommon(pose)))returnArm=null;
-    const outbound=ready&&!returnArm&&!inwardExit1&&exit3TurnCue(passage);
+    const outbound=ready&&!returnArm&&!inwardExit1&&eastTurnCue(passage);
     const show=ready&&(outbound||returnArm||(inwardExit1&&t))&&b1Fare==='public'&&!b1OverviewOpen&&!guideBusy();
     b1InwardCue.hidden=!show;
     if(!show)return;
+    let highlight=Boolean(outbound)&&arm===3;
     let copy='Mô phỏng · Đi tiếp tới miệng hành lang';
     if(outbound)copy=outbound;
     else if(returnArm){
@@ -263,6 +297,21 @@
       const direction=Math.abs(angle)<.25?'Đi tiếp':Math.abs(angle)>2.6?'Quay lại':
         'Rẽ '+(angle>0?'phải':'trái');
       copy='Mô phỏng · '+direction+' về sảnh ngoài';
+      // The wall fills the view before the hanging sign is visible.
+      // Keep the final turn actionable without steering the camera.
+      if(arm===3&&pose.z>=passage.bend.minZ&&pose.x>=passage.link.minX-walkTap){
+        if(pose.x<passage.link.minX&&Math.abs(angle)<.25){
+          copy='Đi tiếp · Sắp rẽ phải về sảnh';
+          highlight=true;
+        }else if(pose.x>passage.link.maxX&&Math.abs(angle)>2.6){
+          // A sustained press can carry the walker past the far jamb.
+          copy='Lùi một bước rồi bấm “Quay vào sảnh”';
+          highlight=true;
+        }else if(angle>=.25&&angle<=2.6){
+          copy='→ Rẽ phải · Bấm “Quay vào sảnh”';
+          highlight=true;
+        }
+      }
     }else if(t.mouthZ!=null?pose.z>=t.mouthZ-.94:pose.x>=t.mouthX-.94){
       // Relative to the walker's view, not a compass bearing or an as-built arrow.
       const angle=normalizeAngle(Math.atan2(t.turn.x-pose.x,t.turn.z-pose.z)-pose.yaw);
@@ -271,7 +320,7 @@
         Math.abs(angle)>2.46?'Mô phỏng · Quay về lối đi bên ngoài lan can':
         'Mô phỏng · Rẽ '+(angle>0?'phải':'trái')+' theo sảnh ngoài';
     }
-    b1InwardCue.classList.toggle('turn-cue',Boolean(outbound)&&arm===3);
+    b1InwardCue.classList.toggle('turn-cue',highlight);
     if(b1InwardCue.textContent!==copy)b1InwardCue.textContent=copy;
   }
   function paintB1Route(){
@@ -282,7 +331,6 @@
     if(!ready)return;
     const walking=routePhase==='walking',branch=zone.branchAt?.(pose)||'';
     const common=zone.layout.eastPassage.inCommon(pose);
-    const nearPier=branch===3&&zone.layout.eastPassage.three.local(pose).z>5.5;
     const lotus=zone.b1MapLandmarks?.lotus;
     const nearGates=atModeledGates(false),nearLotus=lotus&&Math.hypot(pose.x-lotus.x,pose.z-lotus.z)<8.3;
     const nearEV2=facingEV2();
@@ -327,7 +375,7 @@
     if(liftNote)liftNote.hidden=String(branch)!=='1';
     b1Map?.paint(zone,pose,{routePath:animation?.b1Route?animation.path:null,routeId,
       selectId:b1RouteSelect?.value,inspecting:Boolean(b1OverviewOpen),fareTarget:fareDestination(b1RouteSelect.value)});
-    for(const [key,value] of Object.entries({b1Route:routeId,b1RouteStop:routePhase,b1Branch:String(branch),b1Common:String(common),b1NearPier:String(nearPier)}))
+    for(const [key,value] of Object.entries({b1Route:routeId,b1RouteStop:routePhase,b1Branch:String(branch),b1Common:String(common)}))
       if(app.dataset[key]!==value)app.dataset[key]=value;
     const goText=walking?'Dừng':reducesMotion()?'Xem điểm dừng':'Đi tới';
     if(b1RouteGo.textContent!==goText)b1RouteGo.textContent=goText;
@@ -339,6 +387,26 @@
       manualBranch=String(branch);
       if(branch)announce('Đã tới nhánh mô phỏng lối '+branch+'.');
     }
+  }
+  // Reserve the left edge for the bins when the directory leaves enough
+  // room on the right. Project its actual corners after rendering so a
+  // sideways step, look or zoom works identically with either renderer.
+  function placeExit3Labels(scene,width){
+    if(app.dataset.b1Branch!=='3'||b1OverviewOpen)return;
+    const panel=scene.signs.find(s=>s.panel==='directory'&&s.number===3);
+    if(!panel)return;
+    const xs=[];
+    for(const u of [-panel.width/2,panel.width/2])for(const v of [-panel.height/2,panel.height/2]){
+      const point=renderer.project([panel.x+u*Math.cos(panel.yaw),panel.y+v,panel.z-u*Math.sin(panel.yaw)]);
+      if(point)xs.push(point.x);
+    }
+    if(!xs.length)return;
+    const left=Math.min(...xs),right=width-Math.max(...xs);
+    const room=Math.max($('zone-stack').offsetWidth,b1PublicView.offsetWidth)+20;
+    const current=app.dataset.b1Labels;
+    // Leave a little hysteresis at the threshold during a drag.
+    const side=right>=room+(current==='left'?12:0)||right>=left?'right':'left';
+    if(current!==side)app.dataset.b1Labels=side;
   }
   function render() {
     paintLocalAffordance();
@@ -369,6 +437,7 @@
       moving:!b1OverviewOpen&&Boolean(animation||keys.size||pointer||heldForward?.started)
     });
     if(!has3d)return; // graphics loss may switch modes synchronously inside render
+    if(zone.id==='concourse'&&frame)placeExit3Labels(zone.scene,frame.width);
     const activeEngine=renderer.engine || 'canvas-projection';
     if(app.dataset.engine!==activeEngine)app.dataset.engine=activeEngine;
     // One mesh and one set of GPU buffers per physical space. The overlay
@@ -1204,7 +1273,7 @@
   }
   $('look-left').addEventListener('click', () => nudge(-.48,true));
   $('look-right').addEventListener('click', () => nudge(.48,true));
-  $('walk-back').addEventListener('click', () => nudge(-.75,false));
+  $('walk-back').addEventListener('click', () => nudge(-walkTap,false));
   function stopForwardHold({cancelled=false}={}) {
     if (!heldForward) return false;
     const {id,started} = heldForward;
@@ -1250,7 +1319,7 @@
       suppressForwardClickUntil=0;
       return;
     }
-    nudge(.75,false);
+    nudge(walkTap,false);
   });
 
   function setZoom(value){
