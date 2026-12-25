@@ -28,8 +28,8 @@
 
   window.MetroStationLightbox=lightbox;
   window.MetroStationEastPassage=(g,passage,low)=>{
-    const {at,half,depth,elbow,radius,linkHalf,axisD,two,three}=passage;
-    const H=3.28,base=depth-2*radius,outer=elbow+radius,inner=elbow-radius;
+    const {at,half,depth,elbow,radius,bendEnd,linkHalf,axisD,two,three}=passage;
+    const H=3.28,base=2*axisD-bendEnd,outer=elbow+radius,inner=elbow-radius;
     const vertex=point=>([t,y,d])=>{const p=point(t,d);return [p.x,y,p.z];};
     // Short panels limit painter-order errors at the turns in Canvas 2D.
     function shell(point,ceiling=()=>H,finished=false){
@@ -47,7 +47,7 @@
             face([[x,H,z],[X,H,Z],[X,ceiling(Z),Z],[x,ceiling(z),z]],'#dedbd3');
           const panel=(a,h,c)=>face([[x,a,z],[X,a,Z],[X,h,Z],[x,h,z]],c);
           panel(0,.12,'#868b87');
-          if(point===two.point&&t===u&&z>=6.5){
+          if(point===two.point&&t===u&&z>=4.25){
             for(let k=0;k<6;k++){
               const f=(k+.4)/6,y=.025+.023*((i+k*3)%4);
               const chip=(q,h)=>[x+(X-x)*q-Math.sign(x)*.003,h,z+(Z-z)*q];
@@ -97,7 +97,7 @@
     const near=axisD-linkHalf,far=axisD+linkHalf;
     // Subdivide the ceiling along the viewing axis of the connector too.
     shell((d,t)=>at(t,d)).deck(near,far,half,inner);
-    deck(inner,outer,base,depth);
+    deck(inner,outer,base,bendEnd);
     wall(-half,0,-half,3.4);
     wall(half,0,half,near);
     wall(half,far,half,depth);
@@ -105,9 +105,9 @@
     wall(half,near,inner,near);
     wall(half,far,inner,far);
     wall(inner,base,inner,near);
-    wall(inner,far,inner,depth);
+    wall(inner,far,inner,bendEnd);
     wall(inner,base,outer,base);
-    wall(outer,base,outer,depth);
+    wall(outer,base,outer,bendEnd);
     face([[-half,H,0],[half,H,0],[half,low,0],[-half,low,0]],'#d4d2ca');
     const returning=(text,secondary)=>({text,secondary,bg:'#25484b',color:'#fff'});
     function board(t,d,y,yaw,width,front,back){
@@ -126,9 +126,10 @@
       returning('Sảnh ngoài B1','Cổng soát vé 2'));
     board(-1.05,4.08,2.63,north,2.02,{text:'↖  Lối ra 2',secondary:'Lê Lai · Trương Định'});
     board(1.05,4.08,2.63,north,2.02,{text:'Lối ra 3  →',secondary:'Chợ Bến Thành'});
-    board(elbow,depth-.32,2.65,north,2.24,{text:'↑  Lối ra 3',secondary:'Exit 3'},
+    board(elbow,bendEnd-.32,2.65,north,2.24,{text:'↑  Lối ra 3',secondary:'Exit 3'},
       returning('Sảnh B1  →','Lối ra 2'));
-    board(4,axisD,2.66,Math.PI,1.32,returning('Sảnh B1','Cổng 2'),
+    // Keep the whole legend in frame until the walker clears the jamb.
+    board(half+2.6,axisD,2.66,Math.PI,1.32,returning('Sảnh B1','Cổng 2'),
       {text:'Lối ra 3',secondary:'Exit 3'});
     // Looking along +t, the turn into the final arm is on the left.
     board(elbow+radius-.16,axisD,2.59,0,1.98,{text:'←  Lối ra 3',secondary:'Exit 3'});
@@ -136,8 +137,9 @@
       const {point,width,length,number}=arm,w=width/2;
       // Keep the headroom of the lower passage up the entire scenic flight.
       const {flight}=arm,lead=.45;
-      const ceiling=d=>flight?H+flight.rise*Math.max(0,Math.min(1,
-        (d-flight.foot+lead)/(flight.top-flight.foot))):H;
+      const ramp=(d,a,b)=>Math.max(0,Math.min(1,(d+lead-a)/(b-a)));
+      const ceiling=d=>flight?H+flight.rise/2*(
+        ramp(d,flight.foot,flight.landingStart)+ramp(d,flight.landingEnd,flight.top)):H;
       const wing=shell(point,ceiling,true);
       // Both surfaces break at the same depths to seal the sloping edges.
       const {end,width:runWidth}=arm.approach,halfRun=runWidth/2;
@@ -148,7 +150,8 @@
         wing.wall(edge,0,edge,end);
         wing.wall(edge,end,outer,end);
       }
-      const cuts=flight?[end,flight.foot-lead,flight.top-lead,length]:[end,length];
+      const cuts=flight?[end,flight.foot-lead,flight.landingStart-lead,
+        flight.landingEnd-lead,flight.top-lead,length]:[end,length];
       for(let i=1;i<cuts.length;i++){
         const a=cuts[i-1],b=cuts[i];
         wing.deck(-w,w,a,b);
@@ -281,8 +284,8 @@
       // Small bounced highlight spills onto the landing, not the treads.
       flat(brightL,brightR,D+.04,faceDepth,y+.008,'#b8c8bc',2);
     }
-    function stairs(l,r,d,D,n,rise,escalator=false,midRail=false){
-      const run=(D-d)/n, h=rise/n, base=.02;
+    function stairs(l,r,d,D,n,rise,escalator=false,midRail=false,base=.02){
+      const run=(D-d)/n, h=rise/n;
       for(let i=0;i<n;i++){
         const z=d+i*run,y=base+i*h;
         across(l,r,y,y+h,z,escalator?'#202629':'#777d79',escalator?6:14);
@@ -341,7 +344,7 @@
       const rect=(x,y,r,h,c)=>paint(c,[[x,y],[r,y],[r,h],[x,h]]);
       rect(0,0,1,1,'#606764');
       rect(.012,.015,.988,.985,'#eef1e9');
-      rect(.034,.052,.966,.95,['#8ec9df','#f7ce93','#98bfce'][i]);
+      rect(.034,.052,.966,.95,['#8ec9df','#b8cddd','#a5c5d2'][i]);
       paint('#ffedb5',Array.from({length:18},(_,k)=>[.74+.091*Math.cos(k*Math.PI/9),.76+.123*Math.sin(k*Math.PI/9)]));
       for(let j=0;j<7;j++){
         const x=.05+j*.129;
@@ -370,23 +373,23 @@
         }
         return;
       }
-      if(i===2){
-        // Cable-stayed bridge in front of the skyline.
-        for(const x of [.28,.73]){
-          rect(x-.017,.12,x+.017,.82,'#ede1cf');
-          for(const side of [-1,1])for(let j=1;j<=4;j++){
-            const u=x+side*.056*j;
-            paint('#ffefcd',[[x,.8],[u,.33],[u+.012,.33],[x,.74]]);
-          }
-        }
-        rect(.034,.27,.966,.34,'#e4b77f');
-        return;
+      // Two rail perspectives: outbound tracks, then an elevated train.
+      const vanishing=i===1?.61:.33;
+      const track=(u,v)=>[vanishing+(u-vanishing)*(1-v),.055+.43*v];
+      const strip=(a,b,c,d,fill)=>paint(fill,[track(a,c),track(b,c),track(b,d),track(a,d)]);
+      strip(.04,.96,0,1,'#d3d5c9');
+      strip(.11,.89,0,1,'#69777c');
+      for(let k=0;k<9;k++){
+        const v=1-.92*Math.pow(.77,k);
+        strip(.13,.87,v,v+.05*(1-v),'#a5afad');
       }
-      paint('#dce6d8',[[.09,.05],[.86,.05],[.51,.44],[.45,.44]]);
-      paint('#475860',[[.25,.05],[.71,.05],[.5,.44],[.47,.44]]);
-      for(let j=0;j<3;j++){
-        const y=.1+j*.11,w=.18-j*.055;
-        rect(.48-w,y,.48+w,y+.024,'#e1d8c8');
+      for(const u of [.18,.39,.61,.82])strip(u,u+.026,0,1,'#e2dfcb');
+      if(i===2){
+        paint('#dbe2df',[[.35,.42],[.66,.23],[.88,.23],[.88,.57],[.66,.57],[.35,.50]]);
+        paint('#315468',[[.35,.46],[.66,.38],[.66,.51],[.35,.49]]);
+        rect(.69,.37,.85,.52,'#274c62');
+        rect(.66,.28,.88,.34,'#298899');
+        for(const x of [.68,.82])rect(x,.29,x+.04,.32,'#ffefba');
       }
     }
     function plaque(t,y,d,n,wide=.59){
@@ -421,10 +424,11 @@
       }
       face(Array.from({length:14},(_,i)=>ring(R,i,h+.006)),'#c6cac0',3);
       flat(t-.062,t+.062,d-.045,d+.045,h+.009,'#66736c',6);
-      // Neutral label and geometric emblem on the front of each drum.
-      across(t-.07,t+.07,.19,.36,d-R-.003,'#e0e4df',2);
-      across(t-.046,t+.046,.216,.234,d-R-.008,'#527076',2);
-      face([[t-.043,.275,d-R-.01],[t,.334,d-R-.01],[t+.043,.275,d-R-.01]],'#326579',2);
+      // Labels face out from the side wall.
+      along(t+R+.003,d-.07,d+.07,.19,.36,'#e0e4df',2);
+      along(t+R+.008,d-.046,d+.046,.216,.234,'#527076',2);
+      const x=t+R+.01;
+      face([[x,.275,d-.043],[x,.334,d],[x,.275,d+.043]],'#326579',2);
     }
     if(branch.project){
       // Small ceiling-mounted camera beside the lightbox.
@@ -460,10 +464,15 @@
     } else if(number===2){
       // The long tiled run and offset flight are visible together in the
       // Tuổi Trẻ landing photo. Only the floor before the warning pad is public.
-      const {foot,top,rise}=branch.flight;
+      const {foot,top,rise,landingStart,landingEnd}=branch.flight;
       tactileGuide(-.56,0,foot-.31);
       warningPad(-1.45,1.10,foot-.32,foot-.014);
-      stairs(-1.45,1.10,foot,top,16,rise);
+      const midY=.02+rise/2;
+      stairs(-1.45,1.10,foot,landingStart,8,rise/2);
+      flat(-1.45,1.10,landingStart,landingEnd,midY,'#b5b6ae',14);
+      for(const t of [-1.45,1.10])
+        beam([t,midY+.84,landingStart],[t,midY+.84,landingEnd],'#65716f','#727f7c',.029);
+      stairs(-1.45,1.10,landingEnd,top,8,rise/2,false,false,midY);
       upperCut(-1.45,1.10,top,rise,{edge:-1});
       // Tiled return carrying the yellow directory.
       const pier=6.26;
@@ -513,7 +522,8 @@
         ['Chợ Bến Thành','Ben Thanh Market'],['Đ. Phan Chu Trinh','Phan Chu Trinh Street'],
         ['Đ. Lê Thánh Tôn','Le Thanh Ton Street']]);
       overhead(-.78,2.87,front-.37,'↑  Lối ra 3','Exit 3',1.52);
-      for(let i=0;i<3;i++)bins(-w+.28+i*.32,8.42);
+      // Align the row with the left return below the prohibition plaque.
+      for(let i=0;i<3;i++)bins(-w+.21,7.86+i*.32);
       landscape((x,y,b)=>[-1.25+1.03*x,.92+(y-1.05)*1.47,end-b],2);
       // Small prohibition symbol on the left return, behind the bins.
       const plaque=g.out.faces.length;

@@ -208,7 +208,7 @@ test('both departure boards and the Gate 2 signs have physical backs',async t=>{
   const backs=await page.evaluate(()=>{
     const {layout,scene}=window.MetroStationWorld.zones[0];
     const panels=scene.signs.filter(s=>s.panel==='departures'||
-      (Math.abs(s.z-layout.gate2.z)<1&&['Cấm ra','Cửa 2','Lối ra 2, 3'].includes(s.text)));
+      (Math.abs(s.z-layout.gate2.z)<1&&['Cấm ra','Cửa 2','Lối ra tầng trệt 2, 3'].includes(s.text)));
     return panels.map(s=>scene.faces.some(({p})=>{
       if(p.length!==4)return false;
       // A full-width metal face behind the text, parallel to it. It should

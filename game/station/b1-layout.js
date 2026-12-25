@@ -41,8 +41,14 @@
   function eastPassage(){
     // B1F, straight distances from the midpoint of the 112 px doorway:
     // ~339 px to the Exit 3 bend, ~292 px to the centre of Exit 2's first
-    // riser. Extend the link and shorten the approach, keeping both axes.
-    const center=paid.maxZ+7.1, half=2.6, depth=6.6, elbow=15, radius=1.8;
+    // riser. Project the bend onto the door normal (~37 px), keeping
+    // the approved radial distance and both branch headings unchanged.
+    const center=paid.maxZ+7.1, half=2.6, depth=6.6, radius=1.8;
+    const axisD=2*half*37/112, bendRadius=1.5, bendEnd=axisD+bendRadius;
+    // Original bend coordinates in door space. Keep the exact length
+    // instead of scaling the rounded 339 px a second time.
+    const turnDistance=Math.hypot(15,4.8);
+    const elbow=Math.sqrt(turnDistance**2-axisD**2);
     const at=(t,d)=>({x:hall.minX-d,z:center+t});
     const rect=(l,r,a,b)=>box(hall.minX-b,hall.minX-a,center+l,center+r);
     function arm(number,origin,across,forward,width,length,limit,stop,approach){
@@ -86,9 +92,12 @@
     // For Exit 3, convert the perpendicular width into the skewed frame.
     const foot=9.1;
     const two=arm(2,[-1.4,5],[.6,.8],[-.8,.6],4,foot+4.95,foot-.5,3.45,{width:2.45,end:2.55});
-    two.flight={foot,top:two.length-.064-.64,rise:2.31};
+    const top=two.length-.064-.64;
+    // B1F shows two groups of steps. Only the approach is walkable.
+    const middle=(foot+top)/2;
+    two.flight={foot,top,rise:2.31,landingStart:middle-.39,landingEnd:middle+.39};
     const skew=.18;
-    const three=arm(3,[elbow,depth],[1,0],[skew,1],2*radius,10,6.75,4.12,
+    const three=arm(3,[elbow,bendEnd],[1,0],[skew,1],2*radius,10,6.75,4.12,
       {width:1.5*Math.hypot(1,skew),end:3.3});
     // Split at the ends of the inset diagonal. One bounding box would
     // allow the player through both return walls at the mouth of Exit 2.
@@ -96,12 +105,12 @@
     const mouth=rect(-half+.2,half-.2,-.34,hall.minX-two.point(-inset,-.2).x);
     const trunk=rect(two.point(inset,-.2).z-center,half-.2,3.2,depth-.2);
     // B1F: the connector is roughly 28% of the common opening.
-    // The full-width turning bay and the centre lines stay in place.
-    const linkHalf=.75,axisD=depth-radius,inner=elbow-radius;
+    const linkHalf=.75,inner=elbow-radius;
+    const linkEntry=mouth.maxZ;
     const link=rect(half-.42,inner+.42,axisD-linkHalf+.2,axisD+linkHalf-.2);
-    const bend=rect(inner+.2,elbow+radius-.2,depth-2*radius+.2,depth-.2);
+    const bend=rect(inner+.2,elbow+radius-.2,axisD-bendRadius+.2,bendEnd-.2);
     const regions=[mouth,trunk,link,bend,...two.regions,...three.regions];
-    const nodes=[at(0,-.7),at(0,.45),at(0,axisD),two.point(0,.45),two.entry,
+    const nodes=[at(0,-.7),at(0,.45),at(0,axisD),at(0,4.8),two.point(0,.45),two.entry,
       two.point(-.8,5.7),two.point(-.8,7.1),at(half-.3,axisD),
       at(inner+.3,axisD),at(elbow,axisD),three.point(0,.55),three.entry,three.point(0,6)];
     const branchAt=p=>{
@@ -115,14 +124,14 @@
     function inward(p){
       if(branchAt(p)===2)return two.returnYaw(p);
       if(p.z<=trunk.maxZ)return Math.PI/2;
-      if(p.x<=hall.minX-depth)return three.returnYaw(p);
+      if(p.x<=hall.minX-bendEnd)return three.returnYaw(p);
       // Line up with the narrow opening before turning across the bay.
       if(p.z>center+inner&&(p.x<link.minX||p.x>link.maxX))
         return p.x<link.minX?Math.PI/2:-Math.PI/2;
       return Math.PI;
     }
     const maxZ=Math.max(...regions.flatMap(r=>r.corners?.map(p=>p.z)??[r.maxZ]));
-    return {center,half,depth,elbow,radius,linkHalf,axisD,link,at,two,three,regions,nodes,
+    return {center,half,depth,elbow,radius,bendEnd,linkHalf,axisD,linkEntry,link,at,two,three,regions,nodes,
       branchAt,inCommon,inward,maxZ};
   }
   window.MetroStationB1Layout=Object.freeze({

@@ -206,9 +206,15 @@
       if(aligned)return 'Lối 3 · Rẽ phải tại đây';
       return pose.x>link.maxX?'Lối 3 · Đi thêm rồi rẽ phải':'Lối 3 · Lùi lại rồi rẽ phải';
     }
-    if(Math.abs(normalizeAngle(pose.yaw))<.5){
-      if(aligned)return 'Lối 3 · Đi thẳng';
-      return pose.x>link.maxX?'Lối 3 · Chếch trái rồi tiến':'Lối 3 · Chếch phải rồi tiến';
+    const yaw=normalizeAngle(pose.yaw);
+    if(Math.abs(yaw)<.5){
+      // Check the ray at the last safe turn and one step into the throat.
+      // A walker inside the lateral bounds can still be facing the jamb.
+      const x=pose.x+Math.tan(yaw)*Math.max(0,passage.linkEntry-pose.z);
+      const ahead=x+.75*Math.sin(yaw);
+      if(x>link.maxX||ahead>link.maxX)return 'Lối 3 · Chếch trái rồi tiến';
+      if(x<link.minX||ahead<link.minX)return 'Lối 3 · Chếch phải rồi tiến';
+      return 'Lối 3 · Đi thẳng';
     }
     return '';
   }
@@ -290,7 +296,7 @@
     if(liftNote)liftNote.hidden=String(branch)!=='1';
     b1Map?.paint(zone,pose,{routePath:animation?.b1Route?animation.path:null,routeId,
       selectId:b1RouteSelect?.value,inspecting:Boolean(b1OverviewOpen),fareTarget:fareDestination(b1RouteSelect.value)});
-    for(const [key,value] of Object.entries({b1Route:routeId,b1RouteStop:routePhase,b1Branch:String(branch)}))
+    for(const [key,value] of Object.entries({b1Route:routeId,b1RouteStop:routePhase,b1Branch:String(branch),b1Common:String(common)}))
       if(app.dataset[key]!==value)app.dataset[key]=value;
     const goText=walking?'Dừng':reducesMotion()?'Xem điểm dừng':'Đi tới';
     if(b1RouteGo.textContent!==goText)b1RouteGo.textContent=goText;
@@ -540,7 +546,7 @@
     if(index===0){b1Fare='public';if(b1RouteSelect)b1RouteSelect.value='gates';}
     zoom = 1;
     routePhase='idle';routeId='';manualBranch='';inwardExit1=inwardEast=false;
-    app.dataset.b1Route='';app.dataset.b1RouteStop='idle';app.dataset.b1Branch='';
+    app.dataset.b1Route='';app.dataset.b1RouteStop='idle';app.dataset.b1Branch='';app.dataset.b1Common='false';
     tellB1Overview(false);
     bearingText = '';
     st = 0;

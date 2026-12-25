@@ -1148,6 +1148,15 @@
       for(let j=start;j<faces.length;j++)faces[j].p=faces[j].p.map(turn);
       contact.push([-x-.15,bank2z-.08,.34,.41]);
     }
+    // Photo 375: a steel receptacle against the paid side of the divider.
+    // Its shallow body fits inside the closed barrier's collision footprint.
+    const binZ=bank2z-.25;
+    box(g,.05,.01,binZ,.5,.61,.15,['#acb2ab','#727e7a','#c9ceca'],3);
+    for(const x of [.09,.34]){
+      plate(g,x,binZ+.035,x+.17,binZ+.11,.625,'#465154',3);
+      facade(g,x,.24,x+.17,.43,binZ-.005,'#d0d6cd',2,{cpuBias:-.08});
+      facade(g,x+.03,.31,x+.14,.36,binZ-.01,x<.3?'#53867a':'#966456',2,{cpuBias:-.10});
+    }
     quarterTurn(()=>{
     // Overhead gate signs follow photo 138: paired blue boards flanking the center
     // aisle — "Cấm vào / No Entry" over the left exit-only lanes and "Cửa 1 / Gate 1"
@@ -1169,7 +1178,7 @@
       'Bến Xe Suối Tiên','Giờ tàu mô phỏng','#10151a',{color:'#ffb745',panel:'departures'});
     departures(-4.75,3.04,bank2z-3.50,0,4.05);
     suspended(-1.94,2.65,bank2z-.55,0,1.97,.46,'Cấm ra','No Exit','#135095',{panel:'restriction'});
-    suspended(1.26,2.65,bank2z-.55,0,2.46,.46,'Lối ra 2, 3','Exits 2, 3','#f7d342',{color:'#192324'});
+    suspended(1.26,2.65,bank2z-.55,0,2.92,.46,'Lối ra tầng trệt 2, 3','Ground Floor Exits 2, 3','#f7d342',{color:'#192324'});
     suspended(1.6,2.82,bank2z+.66,Math.PI,2.26,.48,'Cửa 2','Gate 2','#0f6fc4',{maxPx:19});
 
     // These low straight boundaries partition the paid area. The real-like
@@ -1791,8 +1800,11 @@
           i%4?'#b4b6b0':'#acafa9',1);
         if(i>0)poly(g,[[stX0,yTop,zA],[stX1,yTop,zA],[stX1,yTop+drop,zA],[stX0,yTop+drop,zA]],'#656b68',2);
         // Contrasting granite + dark anti-slip nosing strips so individual treads read cleanly (photos 388, 404).
-        plate(g,stX0+.025,zA+.010,stX1-.025,zA+.036,yTop+.006,'#e1dfd7',3,{nosing:true});
-        plate(g,stX0+.025,zA+.038,stX1-.025,zA+.066,yTop+.007,'#474f53',3,{nosing:true});
+        // Local +Z points downhill. The next drop is at zB, including
+        // the long landing. Sort both strips ahead of their tread on Canvas.
+        const trim={nosing:true,cpuBias:-(zB-zA)/2};
+        plate(g,stX0+.025,zB-.036,stX1-.025,zB-.010,yTop+.006,'#e1dfd7',3,trim);
+        plate(g,stX0+.025,zB-.066,stX1-.025,zB-.038,yTop+.007,'#474f53',3,trim);
         for(const x of [stX0+.09,stX1-.09]){
           if(i%3===0||i===landingIndex+1)box(g,x-.025,yTop,zA+.11,.05,.86,.053,stairPalette,3);
           for(const h of [.42,.65,.86])
@@ -2088,8 +2100,14 @@
       g.sign(c+.93,1.51,vz0-.036,'EV2',.082,{bg:'#eef3eb',color:'#173656',
         secondary:'Thang máy',width:.30,height:.21,yaw:0,projectPanel:true,frontOnly:true,minPx:2,depthBias:-.25});
       plate(g,c-.58,vz0-.38,c+.58,vz0-.009,.012,'#485253',3);
-      plate(g,c+.74,vz0-1.49,c+1.04,vz0-.25,.015,'#d8b54b',7);
-      plate(g,c+.60,vz0-.47,c+1.28,vz0-.24,.016,'#dfbd50',7);
+      // UTH #132: raised bars terminate at a separate dotted call pad.
+      tactile([c+.89,.015,vz0-1.49],[c+.89,.015,vz0-.47]);
+      plate(g,c+.60,vz0-.47,c+1.28,vz0-.24,.016,'#dfbd50',7,{layer:-.55});
+      for(let i=0;i<6;i++)for(const z of [vz0-.412,vz0-.30]){
+        const x=c+.665+i*.11;
+        poly(g,Array.from({length:8},(_,k)=>[x+.027*Math.cos(k*TAU/8),.022,
+          z+.027*Math.sin(k*TAU/8)]),'#ffe097',7,{layer:-.53});
+      }
       // Blade perpendicular to the door, readable from either aisle.
       box(g,c-.035,2.88,vz0-1.47,.07,low-2.88,1.40,['#17386b','#14438e','#194983'],2);
       for(const side of [-1,1])g.sign(c+side*.042,3.36,vz0-.77,'EV2',.23,{

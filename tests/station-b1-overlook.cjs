@@ -55,6 +55,8 @@ async function checkVistaMesh(page) {
     return {
       apertures: room.b2Apertures || [],
       treadCenters,
+      darkEdges:room.faces.filter(f=>f.nosing&&f.fill==='#474f53')
+        .map(f=>Math.min(...f.p.map(p=>p[2]))),
       layout: room.b2Layout,
       singleLayout: concourse.layout===shared,
       hallFloor,
@@ -121,6 +123,14 @@ async function checkVistaMesh(page) {
         'an upright column must not block the view down the stairs');
     }
     const treads=mesh.treadCenters.filter(p=>i===0?p.z<mesh.lotus.z:p.z>mesh.lotus.z).sort((a,b)=>b.y-a.y);
+    // Both flights descend in -Z. The dark strips must be at the downhill
+    // edges, including the landing, where a fixed offset from the back fails.
+    const edges=mesh.darkEdges.filter(z=>i===0?z<mesh.lotus.z:z>mesh.lotus.z).sort((a,b)=>b-a);
+    assert.equal(edges.length,flight.risers);
+    for(const [j,z] of edges.entries()){
+      const drop=flight.head-flight.lead-(j+1)*flight.run-(j>=flight.landingIndex?flight.landing:0);
+      assert(z>drop&&z<drop+.05,'dark band stays just above the next riser');
+    }
     assert.equal(treads.length,flight.risers,'the actual stair mesh contains all of its treads');
     assert(treads.slice(1).every((p,j)=>(p.z-treads[j].z)*flight.direction>0),
       'the actual rendered treads descend in the direction shown by the map');
@@ -332,7 +342,8 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
       red:panel('restriction',(r,g,b)=>r>170&&g<100&&b<105),
       black:panel('departures',(r,g,b)=>r<55&&g<55&&b<55),
       barrier:zone.obstacles.includes(zone.fare.barrier)&&zone.scene.faces.some(f=>f.fareBarrier),
-      exit:signs.some(b=>b.text==='Lối ra 2, 3'&&b.z>zone.layout.east.maxZ&&b.frontOnly),
+      exit:signs.some(b=>b.text==='Lối ra tầng trệt 2, 3'&&b.secondary==='Ground Floor Exits 2, 3'&&
+        Math.abs(b.z-zone.layout.gate2.z)<1&&b.frontOnly),
       oldSign:signs.some(b=>b.text.includes('Lối ra 4, 5 đi Nhà hát')),
     };
   },png.toString('base64'));
