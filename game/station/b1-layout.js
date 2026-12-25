@@ -69,26 +69,25 @@
       });
       // Widths are measured between finishes. Inset the centre of the
       // walker by .20 and open the landing only after the wall returns.
-      const clear=approach.width/2-.2,start=approach.end+.2;
-      const left=landing.left+.2,right=landing.right-.2;
-      const runEnd=number===2?landing.pierDepth-.2:start+.1;
+      const clear=approach.width/2-.2;
       const behindPier=number===2?landing.pierBack+.2:null;
-      const regions=[region(-clear,clear,-.42,runEnd)];
+      const regions=[region(-clear,clear,-.42,number===2?landing.pierDepth-.2:limit)];
       if(number===2){
         // Keep the original shared hall diagonal independent of the landing.
         regions.push(region(-1.8,1.8,-2.15,-.2),
-          region(landing.pierEdge+.2,right,start,behindPier+.1),
-          region(left,right,behindPier,limit));
-      }else regions.push(region(left,right,start,limit));
-      const entry=point(0,start+.15);
+          region(landing.pierEdge+.2,clear,landing.pierDepth-.3,behindPier+.1),
+          region(landing.left+.2,landing.right-.2,behindPier,limit));
+      }
+      // Exit 3's recesses are scenery. The walkable strip stays continuous
+      // through the last step, without side pockets behind the wall returns.
+      const entry=point(0,number===2?behindPier+.15:limit-.75);
       function returnYaw(p){
         const {x:t,z:d}=local(p);
         // Aim in world coordinates so either side turns towards the centre.
         // Behind the projecting pier we must clear it before turning again.
         const aroundPier=number===2&&t<landing.pierEdge+.2&&d>=behindPier;
         if(d<=.5||(!aroundPier&&Math.abs(t)<=clear*.8))return yaw+Math.PI;
-        const next=aroundPier?point(-.45,behindPier):
-          d>start&&Math.abs(t)>clear?point(Math.sign(t)*clear*.65,start):point(0,0);
+        const next=aroundPier?point(landing.guide,behindPier):point(0,0);
         return Math.atan2(next.x-p.x,next.z-p.z);
       }
       return {number,point,local,yaw,signYaw,width:landing.right-landing.left,landing,length,approach,regions,entry,returnYaw,
@@ -99,9 +98,10 @@
     const scale=2*half/112,foot=9.1,top=foot+130*scale,halfLanding=12*scale;
     // B1F inner lines: 53 and 30 px against a 112 px shared opening.
     // A shallow recess on the left holds the Exit 2 directory and stair.
+    const pierBack=6.60;
     const two=arm(2,[-1.4,5],[.6,.8],[-.8,.6],
-      {left:-1.63,right:1.225,pierEdge:-.82,pierDepth:6.26,pierBack:6.60},
-      top+.64+.064,foot-.5,3.45,{width:2.45,end:5.55});
+      {left:-1.63,right:1.225,pierEdge:-.48,pierDepth:6.26,pierBack,guide:-.21},
+      top+.64+.064,foot-.5,3.45,{width:2.45,end:pierBack});
     // B1F shows two groups of steps. Only the approach is walkable.
     const middle=(foot+top)/2;
     two.flight={foot,top,rise:2.31,stepsPerFlight:12,landingStart:middle-halfLanding,landingEnd:middle+halfLanding};
@@ -110,9 +110,12 @@
     const skew=.18,run=384*scale;
     const scenicEnd=(Math.sqrt(run**2*(1+skew**2)-((threeOrigin-axisD)*skew)**2)
       -(threeOrigin-axisD))/(1+skew**2);
+    // The cross axis is oblique. Keep the return beyond the entire
+    // perpendicular section through the last walkable centre point.
+    const limit=6.75,stretch=Math.hypot(1,skew),width=1.4;
     const three=arm(3,[elbow,threeOrigin],[1,0],[skew,1],
-      {left:-1.6,right:1.6,posterDepth:9.936,reveal:-.42},scenicEnd,6.75,4.12,
-      {width:1.4*Math.hypot(1,skew),end:5.6});
+      {left:-1.10,right:1.46,posterDepth:9.936,reveal:-.20},scenicEnd,limit,4.12,
+      {width:width*stretch,end:limit+width*.5*skew/stretch});
     // Split at the ends of the inset diagonal. One bounding box would
     // allow the player through both return walls at the mouth of Exit 2.
     const inset=two.regions[1].maxX;
@@ -129,8 +132,8 @@
       bendEnd-.2,threeOrigin+.1);
     const regions=[mouth,trunk,link,bend,neck,...two.regions,...three.regions];
     const nodes=[at(0,-.7),at(0,.45),at(0,axisD),at(0,4.8),two.point(0,.45),two.entry,
-      two.point(-.45,5.7),two.point(-.45,7.1),at(half-.3,axisD),
-      at(inner+.3,axisD),at(elbow,axisD),three.point(0,.55),three.entry,three.point(0,6)];
+      two.point(two.landing.guide,5.7),two.point(two.landing.guide,7.1),
+      at(half-.3,axisD),at(inner+.3,axisD),at(elbow,axisD),three.point(0,.55),three.entry];
     const branchAt=p=>{
       const a=two.local(p);
       if(a.z>.08&&a.z<=two.length&&a.x>two.landing.left&&a.x<two.landing.right)return 2;
