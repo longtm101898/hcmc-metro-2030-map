@@ -120,8 +120,8 @@
   }
   // One B2 island under both openings. The side walls, rails and aisle
   // outlines are symbolic; the B1–B2 relationships follow the shared plan.
-  const deckBack=Math.min(west.z-west.rz,east.z-east.rz)-3;
-  const deckFront=Math.max(west.z+west.rz,east.z+east.rz)+3;
+  const deckBack=lift.z+layout.island.left*planScale;
+  const deckFront=lift.z+layout.island.right*planScale;
   slab('B2',lo,hi,far,near,B2-1,1.5,['#6b847d','#587970','#77968a','#54746b']);
   slab('B2',lo+3,hi-3,deckBack,deckFront,B2,.92,['#d3dbcc','#6f968c','#8daf9f','#628a80']);
   for(const z of [deckBack,deckFront-.42]){
@@ -134,8 +134,8 @@
       column('B2',x,z,B2,B1-slabDepth);
     }
   }
-  const {rows,offset,radius:postRadius}=layout.columns;
-  for(const row of rows)for(const side of [-1,1]){
+  const {bays,offset,radius:postRadius}=layout.columns;
+  for(const {side,near,far} of bays)for(const row of [near,far]){
     const x=plan({x:0,z:row}).x,z=lift.z+side*offset*planScale;
     column('atrium',x,z,B2,B1,postRadius*planScale);
     column('B1',x,z,B1,-1.15,postRadius*planScale);
@@ -155,6 +155,7 @@
     const pit=layout[key], flight=layout.flights[key];
     const head=plan({x:pit.minX,z:flight.head+flight.direction*flight.lead}).x;
     const foot=plan({x:pit.minX,z:flight.foot}).x;
+    const escalator=plan({x:pit.minX,z:flight.escalatorFoot}).x;
     const across=u=>plan({x:flight.direction>0?pit.minX+u:pit.maxX-u,z:flight.head}).z;
     const fixed=[across(1.18),across(4.44)].sort((a,b)=>a-b), n=flight.risers;
     const step=i=>head+flight.direction*planScale*(i*flight.run+(i>flight.landingIndex?flight.landing:0));
@@ -167,7 +168,7 @@
         '#7e9599',{stroke:'#4f686d',opacity:.76});
     for(const [a,b] of [[4.58,5.84],[6.02,7.31]]){
       const [za,zb]=[across(a),across(b)].sort((a,b)=>a-b);
-      face('atrium',[[head,B1,za],[foot,B2,za],[foot,B2,zb],[head,B1,zb]],
+      face('atrium',[[head,B1,za],[escalator,B2,za],[escalator,B2,zb],[head,B1,zb]],
         '#597d7d',{stroke:'#2f5659'});
     }
   }

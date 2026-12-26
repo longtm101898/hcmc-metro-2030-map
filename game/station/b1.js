@@ -113,7 +113,7 @@
       const {head,direction}=flightFor(pit);
       return head-direction*distance;
     };
-    const {columns,beamZ}=layout, liftBayColumnZ=columns.rows[0];
+    const {columns,beamZ}=layout, liftBayColumnZ=columns.bays[0].near;
     const b2Sight={x:-5.7,y:platformY,z:stairFoot(stairPit)-1.35};
     const westSight={x:-5.10,y:platformY,z:stairFoot(westPit)-.65};
     const headView=(pit,target,pitch,setback=1.48,x=-5.7)=>{
@@ -1823,7 +1823,8 @@
             rod(g,[x,yTop+h,zA],[x,yTop+h-(i===landingIndex?0:drop),zB],.047,.030,stairPalette,3);
         }
       }
-      const rampEndZ=treadZ(treadCount);
+      // The lower comb of the long escalator projects past the stairs.
+      const rampEndZ=treadZ(treadCount)+(hasB2Vista?Math.abs(flightFor(pit).foot-flightFor(pit).escalatorFoot):0);
       const rampEndY=hasB2Vista?platformY+.027:fallbackDepth+.25;
       const lanes=[[stX1+.14,stX1+1.40],[stX1+1.58,stX1+2.87]];
       for(const [ex0,ex1] of lanes){
@@ -1978,8 +1979,9 @@
     }
     // Continue the B2 platform round columns inside the long east opening straight up
     // to the B1 ceiling (photos 132, 404). Split at y=0 so b2Vista stays strictly <= 0.
-    for(const z of columns.rows){
-      for(const x of [liftMidX-columns.offset,liftMidX+columns.offset]){
+    for(const {side,near,far} of columns.bays){
+      const x=liftMidX+side*columns.offset;
+      for(const z of [near,far]){
         const r=columns.radius, strips=24;
         const rim=(a,y)=>[x+r*Math.cos(a),y,z+r*Math.sin(a)];
         for(let j=0;j<strips;j++){
@@ -2045,10 +2047,32 @@
       box(g,vx0,platformY+.001,vz1-.065,vx1-vx0,.115,.065,steel,3,plinth);
       // Platform-facing doors behind the single yellow elevator sign.
       const door={layer:-3.81,b2Vista:true};
+      const detail={layer:-3.80,b2Vista:true,cpuBias:-.06};
+      const lowerPanel=(a,y,b,top,d,color,opts=detail)=>
+        facade(g,c+a,platformY+y,c+b,platformY+top,vz1+d,color,3,{...opts,liftPanel:d});
+      // B2 reveal, inset brushed leaves and sill stay within the original
+      // 1.62 shaft and the same 1.02 door opening. No change to B1 glazing.
+      lowerPanel(-.585,.018,.585,2.37,.007,'#394b50',door);
       for(const side of [-1,1]){
-        const x=c+side*.26;
-        facade(g,x-.25,platformY+.02,x+.25,platformY+2.29,vz1+.01,'#627577',3,door);
+        const x=side*.26;
+        lowerPanel(x-.25,.025,x+.25,2.29,.012,'#9ca9a9');
+        lowerPanel(x-.217,.18,x+.217,2.18,.016,'#829496');
+        lowerPanel(x-.185,.87,x+.185,2.13,.020,'#486569');
+        lowerPanel(x-.18,1.76,x+.18,1.81,.024,'#799597');
+        lowerPanel(x-.25,.03,x+.25,.105,.023,'#607173');
+        const post=side*.556;
+        lowerPanel(post-.035,.02,post+.035,2.37,.026,'#c4ccca');
+        for(const h of [.86,2.37,3.32]){
+          box(g,side<0?vx0:vx1-.048,platformY+h,vz0,.048,.042,vz1-vz0,steel,3,door);
+        }
+        box(g,side<0?vx0:vx1-.045,platformY+.08,(vz0+vz1)/2,.045,-platformY-.08,.04,steel,3,door);
       }
+      lowerPanel(-.59,2.30,.59,2.39,.028,'#bcc8c6');
+      lowerPanel(-.59,.012,.59,.049,.029,'#d8dedb');
+      lowerPanel(-.75,.89,-.62,1.48,.025,'#253a41');
+      lowerPanel(-.72,1.10,-.65,1.17,.032,'#ffd373');
+      g.sign(c-.685,platformY+1.37,vz1+.034,'B2',.064,{bg:'#253a41',color:'#ffc472',
+        width:.12,height:.13,yaw:Math.PI,frontOnly:true,projectPanel:true,b2Vista:true,layer:-3.79,minPx:1});
       g.sign(c,platformY+2.62,vz1+.045,'Thang máy',.16,{secondary:'Elevator',
         bg:'#f2cc5e',color:'#242d31',width:1.56,height:.42,yaw:Math.PI,frontOnly:true,
         projectPanel:true,b2Vista:true,layer:-3.80,minPx:2});
