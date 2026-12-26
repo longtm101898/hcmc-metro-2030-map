@@ -4,11 +4,24 @@
 (() => {
   'use strict';
   const TAU=Math.PI*2;
-  const ISLAND_LEFT=-6.3, ISLAND_RIGHT=6.15;
+  const {left:ISLAND_LEFT,right:ISLAND_RIGHT}=window.MetroStationB1Layout.island;
+  const beamPosts=[-3.43,2.89], postHalf=.04, postDepth=.075;
   const ISLAND_STONE=['#e1ddd3','#d2d0c6','#dbd6cb','#d9d5ca','#d1cfc5','#e2dfd4','#d8d6cc'];
   const stairPath=[1.64,2.05]; // clear of both columns and extinguishers
   const TACTILE_STONE='#d8b145', TACTILE_LIGHT='#e4be4e';
   const PSD_GLASS=['#43515a','#3e4c56'], PSD_FRAME='#cfd3ca', PSD_FASCIA='#183a98';
+
+  // Use the same warning fields and T-junction in both views. Split the
+  // long strip at each junction so its tiles never overlap another face.
+  function landingTiles(tactile,liftZ,foot,escalator,z0){
+    const rear=liftZ-2.09, front=liftZ+3.48;
+    tactile(rear,rear+.45,ISLAND_LEFT+.97,stairPath[1],true);
+    tactile(front,front+.45,ISLAND_LEFT+.97,ISLAND_RIGHT-.91,true);
+    for(const [a,b] of [[z0,rear],[rear+.45,front],[front+.45,foot-.57]])
+      tactile(...stairPath,a,b);
+    tactile(foot-.57,foot-.12,-.36,2.70,true);
+    tactile(escalator-.61,escalator-.16,-3.24,-.72,true);
+  }
 
   // One shared scenery-only Line 1 island visible through the two B1
   // openings, separate from the playable B2 space.
@@ -40,12 +53,19 @@
     // cue at the stair landing; no added operating signs, train, lift or path.
     for(const [a,b,start,end] of [
       [left+.52,left+.97,z0,z1],[right-.91,right-.49,z0,z1],
-      ...decks.map(z=>[...stairPath,z-oz-1.2,z-oz+1.1]),
+      [...stairPath,decks[0]-oz-1.2,decks[0]-oz+1.1],
     ]){
       for(let z=start,i=0;z<end-.012;z+=.43,i++){
         floor(a,z,b,Math.min(z+.43,end),.016,i%7===3?TACTILE_LIGHT:TACTILE_STONE,8,'tactile');
       }
     }
+    const {lift,flights}=window.MetroStationB1Layout;
+    landingTiles((l,r,a,b,across)=>{
+      for(let u=a;u<b-.01;u+=.43){
+        const v=Math.min(u+.43,b);
+        floor(across?u:l,across?l:u,across?v:r,across?r:v,.016,TACTILE_STONE,8,'tactile');
+      }
+    },lift.maxZ-oz,flights.east.foot-oz,flights.east.escalatorFoot-oz,eastMinZ-oz-3);
     // Curved glazed shoulder bowing inward right beneath the B1 opening lip
     // ONLY along the long east opening (oz + end > eastMinZ - .5); the compact
     // west opening has straight vertical walls without curved side canopies (photos 123, 388, 404).
@@ -95,28 +115,28 @@
     // directions; the position follows the illustrative stair foot.
     for(const deck of decks){
       const beamZ=deck-oz;
-      for(const x of [-4.25,4.25]){
-        g.box(ox+x-.043,oy,oz+beamZ,.086,2.55,.11,['#274782','#17305a','#365b99']);
+      for(const x of deck>eastMinZ?beamPosts:[-4.25,4.25]){
+        g.box(ox+x-postHalf,oy,deck,2*postHalf,2.55,postDepth,['#274782','#17305a','#365b99']);
         for(const f of g.out.faces.slice(-6))Object.assign(f,{mat:2,b2SlicePart:'beam'});
       }
       const east=deck>eastMinZ;
-      const panels=east?[[-4.42,-3.27,'#e5c04b'],[-3.27,4.42,PSD_FASCIA]]:[[-4.42,4.42,PSD_FASCIA]];
+      const panels=east?[[-4.42,-3.27,'#e5c04b'],[-3.27,3.27,PSD_FASCIA],[3.27,4.42,'#e5c04b']]:[[-4.42,4.42,PSD_FASCIA]];
       for(const [a,b,c] of panels){
         g.xy(ox+a,oy+2.10,ox+b,oy+2.62,oz+beamZ+.09,c);mark(2,'beam');
         g.xz(ox+a,oz+beamZ,ox+b,oz+beamZ+.09,oy+2.10,'#324467');mark(2,'beam');
       }
       // Readable platform legend on the blue crossbar as seen down the stairs (Nikken #06 / photo 388).
-      g.sign(ox+(east?.56:0),oy+2.36,oz+beamZ+.115,'← 2   đi Bến Xe Suối Tiên   1 →',.26,{
+      g.sign(ox,oy+2.36,oz+beamZ+.115,'← 2   đi Bến Xe Suối Tiên   1 →',.26,{
         bg:PSD_FASCIA,color:'#f2f5f2',secondary:'for Suoi Tien Terminal',
         width:6.3,height:.50,yaw:Math.PI,frontOnly:true,minPx:2,maxPx:22,projectPanel:true,layer:-3.55,b2Vista:true
       });
-      if(east)g.sign(ox-3.84,oy+2.36,oz+beamZ+.115,'↑ Thang máy',.13,{
+      if(east)for(const side of [-1,1])g.sign(ox+side*3.84,oy+2.36,oz+beamZ+.115,'↑ Thang máy',.13,{
         bg:'#e5c04b',color:'#1c2224',secondary:'Elevator',
         width:1.10,height:.50,yaw:Math.PI,frontOnly:true,minPx:2,maxPx:14,projectPanel:true,layer:-3.55,b2Vista:true
       });
     }
-    const rows=[.4,9.0,16.4,...columns.rows.map(z=>z-oz)];
-    for(const z of rows)for(const x of [-columns.offset,columns.offset]){
+    for(const {side,near,far} of columns.bays)for(const z of [.4,9.0,16.4,near-oz,far-oz]){
+      const x=side*columns.offset;
       const r=columns.radius;
       const ring=(i,y)=>[ox+x+r*Math.cos(i*TAU/16),oy+y,oz+z+r*Math.sin(i*TAU/16)];
       const tones=['#dce2df','#c4cbca','#a4abac','#bac6c4'];
@@ -161,19 +181,19 @@
     };
     // A translation only: the same B1 mesh is seen from both directions.
     const {east,lift,flights,platformY,columns:pillars}=layout;
-    const L=ISLAND_LEFT,R=ISLAND_RIGHT,z0=-10,z1=43,upper=-platformY,ceil=upper+4.06;
+    const L=ISLAND_LEFT,R=ISLAND_RIGHT,z0=-10,z1=44,upper=-platformY,ceil=upper+4.06;
     const flightStart=16.9, dz=flightStart-flights.east.foot;
+    const escalatorStart=flights.east.escalatorFoot+dz;
     const flightEnd=flights.east.head+dz, center=(east.minX+east.maxX)/2;
     const shaftL=lift.minX-center,shaftR=lift.maxX-center;
     const shaftBack=lift.minZ+dz,liftZ=lift.maxZ+dz;
     const rim=east.minZ+dz, halfWidth=(east.maxX-east.minX)/2;
     g.out.light={room:2,height:ceil,pitch:3.1,offset:2.7,phase:1.7};
-    // The columns flank the stair bank and the lift, as in the public
-    // photo looking down from the B1 stair head. Spacing is illustrative.
-    const columnRows=[flightEnd+2.75, ...pillars.rows.map(z=>z+dz),rim-5,-4];
-    const columns=columnRows.flatMap(z=>[-pillars.offset,pillars.offset].map(x=>[x,z,pillars.radius]));
+    // The B1 opening, lower island and cutaway use the same grid.
+    const columns=pillars.bays.flatMap(({side,near,far})=>
+      [flightEnd+2.75,near+dz,far+dz,rim-5,-4].map(z=>[side*pillars.offset,z,pillars.radius]));
     g.out.contact=columns.map(([x,z,r])=>[x,z,r,.38]).concat([
-      [-1.10,18.1,1.38,.14],[.8,23.2,1.16,.14],[-4.7,10,.51,.07],[5.77,14.2,.50,.12]
+      [-1.10,18.1,1.38,.14],[.8,23.2,1.16,.14],...beamPosts.map(x=>[x,layout.beamZ+dz,.18,.12])
     ]);
 
     // Multi-bay ceramic/granite floor with fine individual joints and a low
@@ -195,6 +215,9 @@
       g.out.faces.at(-1).cpuLayer=-2;
     };
     floor(L,R,z0,z1,0);
+    // Canvas sorts by layer first. The entire track bed (including its
+    // backing, rails and ties) is below the solid platform, even edge-on.
+    const trackStart=g.out.faces.length;
     floor(L-3,L-.19,z0,z1,-.91,1.7);
     floor(R+.20,R+3,z0,z1,-.91,1.7);
     for(const x of [L-.70,L-2.04,R+.70,R+2.04]){
@@ -205,6 +228,8 @@
         box(x,-.905,z,2.13,.082,.310,['#4b4e4d','#626564','#6f716f'],2);
       }
     }
+
+    for(const f of g.out.faces.slice(trackStart))f.cpuLayer=(f.cpuLayer||0)-3;
 
     function tactile(l,r,a,b,across=false){
       const step=.43;
@@ -219,15 +244,14 @@
             const x=across?u+t:v,z=across?v:u+t;
             const d=.022;
             face([[x-d,.020,z],[x,.020,z-d],[x+d,.020,z],[x,.020,z+d]],'#f2cf6c',7);
-          g.out.faces.at(-1).gpuSkip=true; // low-cost physical dots for the basic Canvas projection
+            g.out.faces.at(-1).gpuSkip=true; // low-cost physical dots for the basic Canvas projection
           }
         }
       }
     }
     tactile(L+.52,L+.97,z0,z1);
     tactile(R-.91,R-.49,z0,z1);
-    tactile(6.30,6.75,L+.92,stairPath[1],true);
-    tactile(...stairPath,.04,flightStart-.6);
+    landingTiles(tactile,liftZ,flightStart,escalatorStart,z0);
     for(const x of [L+.36,R-.42])xz(x,z0,x+.034,z1,.014,'#ab4b37',7);
 
     // The two galleries are open above the door fascias: upper floor slab,
@@ -270,13 +294,13 @@
         }
         yz(upper+.08,z,upper+.21,t,outer-side*.028,'#99a6a4',3);
         yz(ceil-.36,z,ceil-.28,t,backReturn,'#aebdbb',3);
-        yz(2.98,z,3.55,t,edge+side*.26,'#a9aaa3',2);
+        yz(3.315,z,3.55,t,edge+side*.26,'#a9aaa3',2);
         yz(3.58,z,upper-.38,t,edge+side*.91,'#606f70',2);
         const mid=(a+b)*.5;
         xz(a+.14,z+.08,b-.14,z+.118,ceil-.034,'#aeb9b0',3);
         disk(mid-side*.23,z+.63,.185,ceil-.015,'#a6aaa7',3);
         disk(mid-side*.23,z+.63,.132,ceil-.022,'#fffaf1',5);
-        yz(3.07,z,3.23,t,edge+side*.194,'#6b7680',4);
+        yz(3.32,z,3.39,t,edge+side*.194,'#6b7680',4);
         yz(4.04,z,4.095,t,edge+side*.156,'#c1cfca',3);
       }
       const galleryColumns=side<0?[-2.6,10.50,23.55,36.60]:[2.1,15.15,28.20,41.25];
@@ -348,15 +372,18 @@
     }
 
     g.out.platformLift={islandMinX:L,islandMaxX:R,shaftMinX:shaftL,shaftMaxX:shaftR,
-      shaftMaxZ:liftZ,flightFootZ:flightStart,columnRows};
+      shaftMaxZ:liftZ,flightFootZ:flightStart,escalatorFootZ:escalatorStart};
     xy(L,.05,R,ceil-.035,z0,'#aebbb9',2);
     // B1 aperture masks and painter layers are specific to a camera above
     // the slab. Copy only geometry and material into the walkable island.
-    for(const {p,fill,mat,alpha,nosing} of eastAssembly.faces){
+    for(const {p,fill,mat,alpha,nosing,liftPanel} of eastAssembly.faces){
       face(p.map(([x,y,z])=>[x-center,y+upper,z+dz]),fill,mat);
       const copy=g.out.faces.at(-1);
       if(alpha!=null)copy.alpha=alpha;
       if(nosing)copy.cpuBias=-.10;
+      // The door reveal and its two leaves form one surface. Sorting
+      // their different centroids separately hides one leaf at an angle.
+      if(liftPanel)copy.cpuAnchor=[0,1.18,liftZ+liftPanel];
     }
     for(const {x,y,z,layer,b2Vista,...style} of eastAssembly.signs)
       g.out.signs.push({...style,x:x-center,y:y+upper,z:z+dz});
@@ -372,7 +399,27 @@
     // stationary set has no timing, machinery or operational behavior.
     // The scene compresses length along the rails; real set length 61.5 m
     // is reference context, not a claim that these are as-built coordinates.
-    const carTrack=R+1.36, carHalf=.93, carL=16.36, carGap=.24, carA=-8.25;
+    const carTrack=R+1.36, carHalf=.93, carL=16.36, carGap=.24, carA=-6.35;
+    // One longitudinal grid for the three cars, the screen doors and
+    // queuing marks. Leave fixed glass at the couplers and both ends.
+    const pitch=2.04;
+    const cars=Array.from({length:3},(_,i)=>{
+      const a=carA+i*(carL+carGap),b=a+carL;
+      const bays=Array.from({length:8},(_,j)=>{
+        const q=a+j*pitch,t=q+pitch;
+        return {q,t,mid:(q+t)/2,door:j%2===1};
+      });
+      return {a,b,bays};
+    });
+    const photoBay=cars[0].bays.at(-1);
+    const screens=[];
+    let start=z0;
+    for(const {bays} of cars)for(const bay of bays){
+      if(!bay.door)continue;
+      screens.push({q:start,t:bay.q,mid:(start+bay.q)/2,door:false},bay);
+      start=bay.t;
+    }
+    screens.push({q:start,t:z1,mid:(start+z1)/2,door:false});
     const carBlue='#1260a7', carLight='#e3e9e7', carGlass='#2e4d60';
     const carSide=carTrack-carHalf;
     function carSideBand(x,y0,y1,a,b,col,mat){yz(y0,a,y1,b,x,col,mat);}
@@ -391,8 +438,8 @@
       xy(carTrack-.62,.33,carTrack-.44,.40,fz+s*.011,'#f7f0d7',5);
       xy(carTrack+.44,.33,carTrack+.62,.40,fz+s*.011,'#f7f0d7',5);
     }
-    for(let i=0;i<3;i++){
-      const a=carA+i*(carL+carGap),b=a+carL;
+    const trainStart=g.out.faces.length;
+    for(const [i,{a,b,bays}] of cars.entries()){
       // Window and door faces are short repeated strips for stable Canvas
       // painter ordering; WebGL places them in one cached solid mesh.
       xz(carSide,a,carTrack+carHalf,b,-.44,'#333e45',3);
@@ -401,22 +448,31 @@
       for(const side of [-1,1]){
         const x=carTrack+side*carHalf;
         face([[x,1.65,a],[carTrack+side*.73,1.78,a],[carTrack+side*.73,1.78,b],[x,1.65,b]],'#d2dcda',3);
-        for(let q=a;q<b-.01;q+=2.04){
-          const t=Math.min(q+2.04,b);
+        carSideBand(x,-.44,1.65,bays.at(-1).t,b,carLight,3);
+        for(const {q,t,door,mid} of bays){
+          const first=g.out.faces.length;
           carSideBand(x,-.44,1.65,q,t,carLight,3);
           carSideBand(x+side*.004,-.28,.07,q,t,'#556975',3);
           carSideBand(x+side*.005,.13,.49,q,t,carBlue,3);
           carSideBand(x+side*.004,1.47,1.55,q,t,'#1f74b0',3);
-          if(t-q<.73)continue;
-          const door=Math.round((q-a)/2.04)%2===1;
           if(door){
             carSideBand(x+side*.011,.04,1.418,q+.37,t-.35,'#9eafb3',3);
             carSideBand(x+side*.014,.53,1.292,q+.46,t-.44,carGlass,3);
-            carSideBand(x+side*.017,.12,1.418,(q+t)*.5-.016,(q+t)*.5+.015,'#3c5260',3);
+            carSideBand(x+side*.017,.12,1.418,mid-.016,mid+.016,'#3c5260',3);
           }else{
             carSideBand(x+side*.011,.57,1.347,q+.17,t-.19,'#96aab2',3);
             carSideBand(x+side*.014,.629,1.294,q+.23,t-.25,carGlass,3);
             carSideBand(x+side*.017,1.159,1.204,q+.24,t-.26,'#b2c8c635',4);
+          }
+          // At grazing angles a pane's centroid can be farther away than
+          // the body underneath. Keep the facing bay in paint order and
+          // ahead of the opposite car wall, even when looking along it.
+          if(side<0){
+            const anchor=[x,.60,mid];
+            for(let j=first;j<g.out.faces.length;j++){
+              g.out.faces[j].cpuAnchor=anchor;
+              g.out.faces[j].cpuLayer=-2.4;
+            }
           }
         }
       }
@@ -427,44 +483,51 @@
       }
     }
 
+    // Even the nearest car end is beyond the glazing in every playable
+    // view. Sort its faces together between the track and the platform.
+    for(const f of g.out.faces.slice(trainStart))f.cpuLayer??=-2.5;
+
     // Frosted platform doors with measured-sense depth, repeating slim bright
     // frames and subdued interior beyond. Nothing is inferred about hardware.
-    const panelZ=2.75;
     for(const side of [-1,1]){
       const ex=side<0?L:R;
       const at=o=>ex+side*o;
-      for(let z=z0,k=0;z<z1-.21;z+=panelZ,k++){
-        const t=Math.min(z+panelZ,z1), mid=(z+t)*.5;
+      for(const [k,bay] of screens.entries()){
+        const {q:z,t,mid,door}=bay;
+        const stationName=door&&k%4===3;
+        const recess=g.out.faces.length;
         yz(.12,z,2.71,t,at(1.87),'#1e282d',2);
         yz(.225,z+.15,1.045,t-.105,at(1.75),'#435153',3);
         yz(1.22,z+.11,1.37,t-.10,at(1.73),'#293e63',3);
+        // The wall behind the train must not mask it in the CPU painter.
+        for(const f of g.out.faces.slice(recess))f.cpuLayer=-2.75;
         // Retain the dark falloff and full door frames; the train-side
         // glazing lets the blue waist stripe read as an object behind it.
-        const trainBay=side>0&&t>carA&&z<carA+3*carL+2*carGap;
+        const trainBay=side>0&&t>carA&&z<cars.at(-1).b;
         yz(.23,z+.11,2.46,t-.09,at(.054),trainBay?'#52687971':k%2?'#3e4c56bc':'#43515abe',10);
         yz(.075,z,.22,t,at(.023),'#565a57',3);
         yz(2.48,z,2.745,t,at(.008),'#252b2c',3);
         yz(2.298,z+.10,2.37,t-.10,at(.047),'#cfd3ca',3);
         yz(1.11,z+.10,1.165,t-.098,at(.045),'#cfd1c5',3);
         yz(1.33,z+.066,1.43,t-.056,at(.045),'#aab9b017',4);
-        for(const j of [z+.025,z+.36,mid,t-.24]){
-          yz(.12,j,2.645,j+.046,at(.033),j===mid?'#929d9e':'#aeb6ada8',3);
+        for(const j of door?[z+.025,z+.36,mid-.033,t-.36]:[z+.025,t-.09]){
+          yz(.12,j,2.645,j+.046,at(.033),j===mid-.033?'#929d9e':'#aeb6ada8',3);
           yz(.12,j+.052,2.645,j+.067,at(.037),'#20272a',6);
         }
-        for(const q of [mid-.15,mid+.08]){
+        if(door)for(const q of [mid-.15,mid+.08]){
           yz(1.44,q,1.55,q+.056,at(.006),'#e2dfce',5);
           yz(1.49,q+.009,1.533,q+.043,at(.003),'#35434b',5);
         }
         yz(2.74,z,2.88,t,at(-.004),'#b9c2bc',3);
-        yz(2.89,z,3.258,t,at(-.026),k%3===1?PSD_FASCIA:'#e1e1d7',2);
-        if(k%3===1){
-          if(side===1 && k===7){
+        yz(2.89,z,3.258,t,at(-.026),stationName?PSD_FASCIA:'#e1e1d7',2);
+        if(stationName){
+          if(side===1 && bay===photoBay){
             // A single readable plaque on the front of the gallery fascia
             // in the B2 side viewpoint; keep the other bays unaccented.
-            const plaqueWidth=2.39, plaqueY=3.105;
+            const plaqueWidth=t-z, plaqueY=3.075;
             const lo=mid-plaqueWidth/2,hi=mid+plaqueWidth/2;
             box(at(-.24),plaqueY-.21,lo,.045,.42,hi-lo,['#203d85','#263a66','#465d8e'],3);
-            sign(at(-.255),plaqueY,mid,'Bến Thành',.206,{width:plaqueWidth,height:.42,bg:'#203d85',secondary:'Ben Thanh',yaw:Math.PI/2,frontOnly:true});
+            sign(at(-.255),plaqueY,mid,'Bến Thành',.196,{width:plaqueWidth,height:.42,projectPanel:true,depthBias:-.1,minPx:2,bg:'#203d85',secondary:'Ben Thanh',yaw:Math.PI/2,frontOnly:true});
           }else{
             sign(at(-.05),3.062,mid,'Bến Thành',.130,{width:(t-z)*.94,height:.344,bg:'#223e9c',secondary:'Ben Thanh',yaw:side*Math.PI/2});
           }
@@ -474,7 +537,7 @@
           yz(3.050,z+.104,3.059,t-.104,at(-.062),'#87a2bc',5);
           for(let q=z+.17;q<t-.13;q+=.135)yz(3.044,q,3.066,q+.011,at(-.065),'#486ca5',5);
         }
-        if(side>0&&[4,8,12].includes(k)){
+        if(side>0&&!door&&k%4===0&&t-z>1.5){
           // Schematic header line, not a route map that can be used at the station.
           const lineZ=mid-(t-z)*.36,lineEnd=mid+(t-z)*.36;
           yz(3.020,lineZ-.045,3.202,lineEnd+.045,at(-.084),'#e6ece7',5);
@@ -484,7 +547,7 @@
             yz(3.072,q-.012,3.145,q+.012,at(-.092),i===0?'#e9ae48':'#40638b',5);
           }
         }
-        if(trainBay&&k%2===0&&z>-.4&&z<21){
+        if(trainBay&&door){
           // Separate original queue chevrons sit inboard of the tactile strip.
           for(const q of [mid-.26,mid+.26]){
             const x=ex-.99,y=.017;
@@ -502,9 +565,9 @@
     function cylinder(x,z,r,h){
       const shades=['#d3d8d4','#d9ddd8','#e0e3dd','#e3e6df','#d9ddd8','#cfd5d1','#c4cbc8','#bec6c4','#cad0cc'];
       const segments=42;
-      // The painter sorts by mean depth. Split the ribbed pair behind the
+      // The painter sorts by mean depth. Split any upright near the
       // crossbar so their ceiling ends cannot pull the base over the text.
-      const split=Math.abs(z-(layout.beamZ+dz))<1;
+      const split=Math.abs(z-(layout.beamZ+dz))<1.6;
       const heights=split?[.091,3.2,h]:[.091,h];
       for(let j=0;j<segments;j++){
         const a=j/segments*TAU,b=(j+1)/segments*TAU,m=(a+b)/2;
@@ -525,10 +588,13 @@
       }
     }
     for(const [x,z,r] of columns)cylinder(x,z,r,ceil-.026);
-    // Red extinguishers stand at the foot of the columns nearest the stair foot.
-    for(const [x,z,r] of columns.filter(([,z])=>z>5&&z<20)){
-      const ex=x-Math.sign(x)*(r+.16);
-      box(ex-.07,.012,z-.07,.14,.42,.14,['#c2382f','#96281f','#d9584c'],3);
+    // Each extinguisher projects beyond the column's walk boundary.
+    // Keep a local footprint so the rest of the aisle stays clear.
+    const extinguisherBounds=[];
+    for(const [x,z,r] of columns.filter(([,z])=>z>liftZ&&z<flightStart)){
+      const ex=x-Math.sign(x)*(r+.16),half=.07,pad=half+.16;
+      extinguisherBounds.push({minX:ex-pad,maxX:ex+pad,minZ:z-pad,maxZ:z+pad});
+      box(ex-half,.012,z-half,2*half,.42,2*half,['#c2382f','#96281f','#d9584c'],3);
       box(ex-.025,.43,z-.025,.05,.10,.05,['#2c3133','#1f2325','#4a5153'],3);
     }
 
@@ -545,30 +611,52 @@
     xz(-3.72,flightEnd+.14,2.74,flightEnd+.56,upper+.014,'#d8b154',7);
     g.out.faces.at(-1).cpuBias=-.12;
 
-    // Blue overhead beam with one yellow lift tab on the escalator side.
+    // Posts sit inboard, beside the two outer handrails (#06 and #07).
     function signBeam(z,y){
-      for(const x of [-4.18,4.16])box(x-.04,.014,z,.075,y+.072,.075,['#173870','#142c56','#495e86'],3);
-      box(-4.18,y+.14,z,8.42,.16,.095,['#234b96','#163165','#45619e'],2);
+      for(const x of beamPosts)box(x-postHalf,0,z,2*postHalf,y-.245,postDepth,['#173870','#142c56','#495e86'],3);
+      box(-4.42,y+.245,z,8.84,.05,.095,['#234b96','#163165','#45619e'],2);
     }
     const beamZ=layout.beamZ+dz,beamY=2.36,frontZ=beamZ-.026,backZ=beamZ+.119;
     signBeam(beamZ,beamY);
+    const postBounds=beamPosts.map(x=>({minX:x-postHalf-.16,maxX:x+postHalf+.16,
+      minZ:beamZ-.16,maxZ:beamZ+postDepth+.16}));
     function waymark(x,z,vn,en,w,yaw=0,size=.166,more={}){sign(x,beamY,z,vn,size,{width:w,height:.418,
-      bg:'#ffcf37',color:'#282a26',secondary:en,secondaryColor:'#252925',yaw,frontOnly:true,...more});}
-    sign(0,beamY,frontZ,'↑  Lối ra',.24,{height:.458,width:2.62,bg:'#ffcf37',color:'#282a26',secondary:'Exit',secondaryColor:'#252925',yaw:0,frontOnly:true});
-    waymark(-2.49,frontZ,'Thang cuốn →','Escalator',1.45);
-    waymark(2.31,frontZ,'← Lối lên','Concourse',1.31);
-    // Legend of the installed board at the stair foot: platform numbers at both
-    // ends of the blue panel, one yellow lift tab at the escalator end.
-    sign(.56,beamY,backZ,'← 2    đi Bến Xe Suối Tiên    1 →',.26,{width:7.64,height:.50,projectPanel:true,depthBias:-.24,bg:'#183a98',color:'#f1f4f1',secondary:'for Suoi Tien Terminal',yaw:Math.PI,frontOnly:true,minPx:2});
-    waymark(-3.84,backZ,'↑ Thang máy','Elevator',1.10,Math.PI,.13,{height:.50,minPx:2,projectPanel:true,depthBias:-.24});
-    // Passenger-information display is intentionally timeless and labelled.
-    for(const x of [3.14,3.97])box(x,beamY+.011,beamZ+.020,.028,.15,.032,['#4d5559','#596265','#666b6a'],3);
-    box(3.02,beamY-.39,beamZ-.028,1.12,.42,.077,['#263133','#353e42','#424e51'],3);
-    sign(3.58,beamY-.18,beamZ-.042,'Tuyến 1',.142,{width:1.10,height:.37,bg:'#2b3033',
-      color:'#ffcb67',secondary:'Mô phỏng',secondaryColor:'#fff1bc',yaw:0,frontOnly:true,minPx:4});
+      bg:'#ffcf37',color:'#282a26',secondary:en,secondaryColor:'#252925',yaw,frontOnly:true,minPx:1,projectPanel:true,depthBias:-.16,...more});}
+    box(-4.42,beamY-.245,beamZ,8.84,.49,.095,['#183879','#173589','#274988'],2);
+    sign(0,beamY,frontZ,'↑  Lối ra',.24,{height:.458,width:2.62,bg:'#ffcf37',color:'#282a26',secondary:'Exit',secondaryColor:'#252925',yaw:0,frontOnly:true,projectPanel:true,minPx:1,depthBias:-.15});
+    waymark(-2.14,frontZ,'Thang cuốn →','Escalator',1.45);
+    waymark(2.14,frontZ,'← Thang cuốn','Escalator',1.45);
+    sign(0,beamY,backZ,'← 2    đi Bến Xe Suối Tiên    1 →',.26,{width:6.54,height:.50,projectPanel:true,depthBias:-.24,bg:'#183a98',color:'#f1f4f1',secondary:'for Suoi Tien Terminal',yaw:Math.PI,frontOnly:true,minPx:2});
+    for(const side of [-1,1])waymark(side*3.84,backZ,'↑ Thang máy','Elevator',1.14,Math.PI,.13,{height:.50,minPx:2,projectPanel:true,depthBias:-.24});
+    // Two aisle displays face people approaching from EV2 (#396/#399).
+    // The freestanding cases sit against the first columns. Keep the
+    // suspended boards out of the span of the yellow overhead directions.
+    const displayBounds=[];
+    for(const {side,near} of pillars.bays){
+      const x=side*pillars.offset, z=near+dz-pillars.radius-.24;
+      const trim=['#233440','#16232a','#56656a'];
+      box(x-.37,.015,z-.17,.74,.10,.34,trim,3);
+      box(x-.33,.11,z-.092,.66,1.62,.184,trim,3);
+      xy(x-.295,.34,x+.295,1.67,z-.10,'#65c3da',5);
+      xy(x-.26,.58,x+.26,1.33,z-.107,'#e1f3ee',5);
+      sign(x,1.49,z-.115,'Tuyến 1',.101,{bg:'#16749a',width:.585,height:.31,
+        color:'#f5ffff',secondary:'Mô phỏng',yaw:0,frontOnly:true,projectPanel:true,minPx:1});
+      xy(x-.20,.70,x-.17,1.23,z-.115,'#136787',3);
+      for(let i=0;i<4;i++){
+        const y=.70+i*.17;
+        xy(x-.22,y-.028,x-.15,y+.028,z-.12,i===3?'#df932a':'#195c86',3);
+        xy(x-.10,y-.012,x+.16-(i%2)*.09,y+.012,z-.119,'#579399',3);
+      }
+      displayBounds.push({minX:x-.51,maxX:x+.51,minZ:z-.32,maxZ:z+.32});
+      const bx=side*3.80,bz=beamZ-2.25;
+      for(const u of [.05,.43])box(bx+side*u,3.04,bz,.028,.44,.032,trim,3);
+      box(bx-.64,2.58,bz-.045,1.28,.48,.10,trim,3);
+      sign(bx,2.82,bz-.057,'Tuyến 1',.15,{width:1.21,height:.41,bg:'#171f26',color:'#ffcb67',
+        secondary:'Mô phỏng',secondaryColor:'#fff1bc',yaw:0,frontOnly:true,minPx:2,projectPanel:true});
+    }
     // Public labels at both regular platform edges; no imported logos or maps.
     const pose=(x,y,z,yaw,pitch,fov,horizontalFov,centerY=.50)=>({x,y,z,yaw,pitch,fov,horizontalFov,centerY});
-    const bottom=pose(.26,1.63,flightStart-2.25,Math.PI,-.015,.94,1.28);
+    const bottom=pose(.26,1.63,escalatorStart-1.25,Math.PI,-.015,.94,1.28);
     const gallery=pose(.75,upper+1.60,flightEnd+2.80,Math.PI,-.105,.90,1.32,.44);
     const upperHead=pose(1.06,upper+1.64,flightEnd+.67,Math.PI,-.42,1.18,1.45,.48);
     // Follow each run and the flat landing without interpolating through
@@ -586,8 +674,8 @@
       stepPose(flightStart-.65,0,-.045),
       bottom,
     ];
-    const platformPhoto=pose(.06,1.63,liftZ+.88,-.009,.161,1.05,1.42,.505);
-    const platformSide=pose(2.86,1.63,liftZ+2.15,1.04,-.028,1.01,1.26,.51);
+    const platformPhoto=pose(.06,1.63,liftZ+1.02,-.009,.095,.98,1.26,.505);
+    const platformSide=pose(1.35,1.63,photoBay.mid,Math.PI/2,.02,1.13,1.38,.50);
     // Photo inspection pose only; not a route or a surveyed relative
     // position. Both levels, guards and door rows use this same atrium.
     const lookout=pose(5.95,upper+1.53,rim+1.65,-.78,-.39,1.03,1.48,.465);
@@ -605,8 +693,10 @@
       },
       platform:{
         floorY:0,scene:g.out,camera:bottom,
-        bounds:{minX:-4.74,maxX:4.60,minZ:shaftBack-3,maxZ:flightStart+5.4},
-        obstacles:[{minX:-3.55,maxX:3.00,minZ:flightStart-.7,maxZ:flightEnd},
+        bounds:{minX:L+.98,maxX:R-.94,minZ:shaftBack-3,maxZ:flightStart+5.4},
+        obstacles:[...postBounds,...displayBounds,...extinguisherBounds,
+          {minX:-3.55,maxX:-.42,minZ:escalatorStart-.62,maxZ:flightEnd},
+          {minX:-.62,maxX:3.00,minZ:flightStart-.22,maxZ:flightEnd},
           {minX:shaftL-.2,maxX:shaftR+.2,minZ:shaftBack-.2,maxZ:liftZ+.45},...columns.map(([x,z,r])=>({minX:x-r-.16,maxX:x+r+.16,minZ:z-r-.16,maxZ:z+r+.16}))],
         checkpoints:[
           {id:'station-sign',label:'Nhìn lại cụm thang từ ke ga',pose:platformPhoto},

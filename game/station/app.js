@@ -663,11 +663,13 @@
     const to=ruleBounds({...from,...(step||{
       x:from.x+Math.sin(from.yaw)*forward+Math.cos(from.yaw)*strafe,
       z:from.z+Math.cos(from.yaw)*forward-Math.sin(from.yaw)*strafe})});
-    // A single B1 tap or reduced-motion key step can span a thin fare
-    // paddle while both ends are clear. Use the same authored obstacles
-    // as manual collision and the photo approach, not a wider gate.
-    const clear=to=>zone.id!=='concourse'||!(segmentBlocked(from,to,zone.obstacles)||
-      !walkSegment(from,to,zone.walkRegions)||!currentFareAllows(from,to,zone));
+    // A key or tap can span a thin fare paddle or B2 post with both
+    // endpoints clear. Keep the fare and walk-region checks local to B1.
+    const clear=to=>{
+      if(zone.id==='platform')return !segmentBlocked(from,to,zone.obstacles);
+      return zone.id!=='concourse'||(!segmentBlocked(from,to,zone.obstacles)&&
+        walkSegment(from,to,zone.walkRegions)&&currentFareAllows(from,to,zone));
+    };
     if(clear(to))return to;
     // A diagonal step that clips a corner still slides along its larger clear axis.
     return slides(from,to,zone).map(([x,z])=>ruleBounds({...to,x,z}))

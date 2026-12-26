@@ -52,7 +52,13 @@ async function checkVistaMesh(page) {
       [h.minZ+.17,(h.minZ+h.maxZ)*.5+.03,h.maxZ-.17].every(z=>hasSolidB1(x,z)));
     const treadCenters=room.faces.filter(f=>['#b4b6b0','#acafa9'].includes(f.fill)&&f.p.every(p=>p[1]<=0))
       .map(f=>({y:f.p[0][1],z:f.p.reduce((sum,p)=>sum+p[2],0)/f.p.length}));
+    const centers=fill=>island.faces.filter(f=>f.fill===fill&&f.p.every(p=>p[0]>0))
+      .map(f=>(Math.min(...f.p.map(p=>p[2]))+Math.max(...f.p.map(p=>p[2])))/2);
     return {
+      arrows:centers('#2f718e'),
+      seams:centers('#3c5260'),
+      screenMarks:centers('#e2dfce'),
+      pillars:island.faces.filter(f=>f.smoothRadial).map(f=>f.smoothRadial),
       apertures: room.b2Apertures || [],
       treadCenters,
       darkEdges:room.faces.filter(f=>f.nosing&&f.fill==='#474f53')
@@ -104,7 +110,10 @@ async function checkVistaMesh(page) {
     mesh.lotus.z-west.maxZ>mesh.lotus.radius && east.minZ-mesh.lotus.z>mesh.lotus.radius,
     'the enlarged solid hall clears the lotus in both directions without increasing the roof diameter');
   assert(feet.west>=west.minZ && Math.abs(span(clearHall)/span(west)-497/225)<.02);
-  assert(Math.abs(span(east)/span(west)-500/225)<.02 &&
+  // The B2F landing now determines the stair end of the long well.
+  // Its lift rim, the west well and the original Gate 2 datum stay fixed.
+  assert(Math.abs((gate2.z-east.minZ)/span(west)-784/225)<.001 &&
+    gate2.z-east.maxZ>5 &&
     transverse(west)>7 && Math.abs(transverse(east)-transverse(west))<.4,
     'the long and compact openings remain distinct');
   assert.equal(flights.west.head,west.maxZ);
@@ -138,7 +147,7 @@ async function checkVistaMesh(page) {
   const {columns,office}=mesh.layout;
   assert(office.minX>west.maxX && office.minX-west.maxX<1.2 && office.maxZ>west.maxZ);
   assert(columns.offset+columns.radius+.35<transverse(east)/2);
-  for(const z of columns.rows)for(const side of [-1,1]){
+  for(const {near,far,side} of columns.bays)for(const z of [near,far]){
     const x=(east.minX+east.maxX)/2+side*columns.offset;
     assert(mesh.columnCenters.some(([cx,cz])=>Math.hypot(cx-x,cz-z)<.001));
   }
@@ -166,9 +175,28 @@ async function checkVistaMesh(page) {
     'the short bank is reached entirely from the solid hall, long bank via its side glazing');
   const playable=mesh.platformLift;
   assert(Math.abs(playable.flightFootZ-playable.shaftMaxZ-(feet.east-lift.maxZ))<1e-6);
-  assert(Math.abs((feet.east-lift.maxZ)/(east.maxZ-feet.east)-1.3)<.1);
-  assert(playable.shaftMinX-playable.islandMinX>2&&playable.islandMaxX-playable.shaftMaxX>2&&
-    playable.columnRows.some(z=>z>playable.shaftMaxZ&&z<playable.flightFootZ),
+  const width=playable.islandMaxX-playable.islandMinX;
+  const close=(a,b)=>Math.abs(a-b)<1e-6;
+  assert(close(playable.shaftMaxX-playable.shaftMinX,1.62)&&close(transverse(lift),1.62));
+  assert(close((playable.flightFootZ-playable.shaftMaxZ)/width,1.19));
+  assert(close((playable.escalatorFootZ-playable.shaftMaxZ)/width,1.05));
+  assert(close(playable.escalatorFootZ-playable.shaftMaxZ,flights.east.escalatorFoot-lift.maxZ));
+  assert.equal(columns.bays.length,2);
+  for(const {side,near,far} of columns.bays){
+    assert(close((far-near)/width,side<0?.67:.44));
+    assert(near>lift.maxZ&&far<flights.east.escalatorFoot);
+    for(const z of [near,far])assert(mesh.pillars.some(([x,pz])=>
+      close(x,side*columns.offset)&&close(pz-playable.shaftMaxZ,z-lift.maxZ)));
+  }
+  assert.equal(mesh.arrows.length,24,'four door pairs on each of three cars');
+  assert.equal(mesh.screenMarks.length,mesh.arrows.length);
+  for(let i=0;i<mesh.arrows.length;i+=2){
+    const mid=(mesh.arrows[i]+mesh.arrows[i+1])/2;
+    assert(mesh.seams.some(z=>Math.abs(z-mid)<.002),'queue faces a train door');
+    assert(Math.abs((mesh.screenMarks[i]+mesh.screenMarks[i+1])/2-mid)<.01,
+      'the two screen-door stickers straddle the same train door');
+  }
+  assert(playable.shaftMinX-playable.islandMinX>2&&playable.islandMaxX-playable.shaftMaxX>2,
     'the playable B2 lift is also flanked by two aisles and separated by a column bay');
   assert.equal(mesh.floatingAccents,0,'floor accents must stop at both edges');
   assert(mesh.lowerEscalatorTrim.length>0&&mesh.lowerEscalatorTrim.every(f=>f.b2Vista&&f.p.every(p=>p[1]<=0)),
@@ -288,7 +316,8 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   const map=await readMap();
   assert(map.clearance.every(gap=>gap>1),'both dots leave the arrowheads visible');
   assert(Math.abs(map.widths.clearHall/map.widths.west-497/225)<.02 &&
-    Math.abs(map.widths.east/map.widths.west-500/225)<.02);
+    Math.abs(map.widths.east/map.widths.clearHall-(1.14+1.19*10.4+.12+29*.192+.52)/15.76)<.001,
+    'the long aperture spans EV2, the B2F landing and all 29 treads');
   for(const [i,d] of map.arrows.entries()){
     const [,start,end]=d.match(/^M ([\d.-]+) [\d.-]+ H ([\d.-]+)/).map(Number);
     assert(end<start,`layout arrow ${i} agrees with the same-direction slopes`);
@@ -520,6 +549,51 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   await descend.click();
   assert.equal(await app.getAttribute('data-zone'), 'platform');
   assert.equal(await app.getAttribute('data-b2-source'), 'continuous');
+  if(engine==='Canvas'){
+    const ties=await page.locator('#view-canvas').evaluate(canvas=>{
+      const {data}=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height);
+      const colors=new Set([0x4b4e4d,0x626564,0x6f716f]);
+      let count=0;
+      for(let i=0;i<data.length;i+=4)if(colors.has(data[i]<<16|data[i+1]<<8|data[i+2]))count++;
+      return count;
+    });
+    assert.equal(ties,0,'the platform hides the track sleepers at arrival');
+  }
+  // Aim across each post with a .75 tap whose two endpoints are clear.
+  const press=async (key,n)=>{
+    await page.locator('#view-canvas').focus();
+    for(let i=0;i<n;i++)await page.keyboard.press(key);
+  };
+  await press('a',6);
+  await press('w',1);
+  const backStep=page.locator('#walk-back');
+  await backStep.click();
+  for(const x of [2.96,-3.34]){
+    if(x<0)await press('d',14);
+    const before=await rendererCamera(page);
+    assert(Math.abs(before.x-x)<.001&&Math.abs(before.z-14.394)<.001);
+    await backStep.click();
+    assert(Math.abs((await rendererCamera(page)).z-before.z)<.001,'step cannot tunnel through a beam post');
+  }
+  await press('d',2);
+  await backStep.click();
+  assert((await rendererCamera(page)).z>15,'the aisle alongside the post is open');
+  await page.locator('#guide-button').click();
+  await page.locator('#guide-button').click();
+  for(const width of [1280,390]){
+    await page.setViewportSize({width,height:width===390?844:800});
+    await page.waitForFunction(()=>{
+      const canvas=document.querySelector('#view-canvas');
+      return Math.abs(canvas.width/canvas.height-canvas.clientWidth/canvas.clientHeight)<.01;
+    });
+    assert(await page.evaluate(()=>{
+      const {scene,checkpoints}=window.MetroStationWorld.zones.find(z=>z.id==='platform');
+      const plaque=scene.signs.find(s=>s.text==='Bến Thành'&&s.x>0&&Math.abs(s.z-checkpoints[1].pose.z)<.01);
+      return plaque&&[-1,1].every(i=>[-1,1].every(j=>window.__testProject(
+        [plaque.x,plaque.y+i*plaque.height/2,plaque.z+j*plaque.width/2]).visible));
+    }),'the whole station plaque fits at the screen-door checkpoint');
+  }
+  await page.setViewportSize({width:1440,height:900});
   await page.locator('#b1-transit-return').click();
   await atB1(app);
   assert.equal(await pose(page), rail);
@@ -529,4 +603,41 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   await grab(page, 'b1-after-b2-return', engine);
   await sideEvidence(page, engine, go, app);
   assert.deepEqual(errors, []);
+});
+
+test('B2 column fixtures block walking and train windows remain visible along the platform',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||undefined,args:['--disable-webgl']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(url);
+  const {fixtures,glass}=await page.evaluate(()=>{
+    const {scene,bounds,obstacles,checkpoints}=window.MetroStationWorld.zones.find(z=>z.id==='platform');
+    // Check both red faces per extinguisher. Its centre is exactly
+    // on the inner boundary of the column's own collision rectangle.
+    const fixtures=scene.faces.filter(f=>f.fill==='#c2382f').map(f=>
+      f.p.every(([x,,z])=>obstacles.some(b=>x>b.minX&&x<b.maxX&&z>b.minZ&&z<b.maxZ)));
+
+    const canvas=document.createElement('canvas');
+    canvas.width=850;canvas.height=512;
+    const renderer=window.MetroStationRenderer(canvas),ctx=canvas.getContext('2d');
+    const stop=checkpoints.find(p=>p.id==='screen-doors').pose;
+    // Sample the middle of the adjacent windows through the platform
+    // glazing in each direction. The opaque car body is much lighter.
+    const edge=scene.platformLift.islandMaxX;
+    const windows=scene.faces.filter(f=>f.fill==='#2e4d60'&&f.p[0][0]>edge&&f.p[0][0]<edge+1)
+      .map(f=>({x:f.p[0][0],z:(f.p[0][2]+f.p[1][2])/2}))
+      .sort((a,b)=>Math.abs(a.z-stop.z)-Math.abs(b.z-stop.z));
+    const glass=[1,-1].map(direction=>{
+      const pane=windows.find(w=>(w.z-stop.z)*direction>1);
+      renderer.render(scene,{...stop,x:bounds.maxX,yaw:direction>0?0:Math.PI,pitch:direction>0?.03:.08});
+      const point=renderer.project([pane.x,.90,pane.z]);
+      if(!point?.visible)return false;
+      const [r,g,b]=ctx.getImageData(point.x,point.y,1,1).data;
+      return r<100&&b>g&&g>r;
+    });
+    return {fixtures,glass};
+  });
+  assert.equal(fixtures.length,8,'four extinguishers with two red faces each');
+  assert(fixtures.every(Boolean),'every extinguisher is fully inside the blocked footprint');
+  assert.deepEqual(glass,[true,true],'the car body must not cover the windows at grazing angles');
 });
