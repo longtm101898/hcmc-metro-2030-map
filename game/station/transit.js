@@ -450,6 +450,7 @@
         face([[x,1.65,a],[carTrack+side*.73,1.78,a],[carTrack+side*.73,1.78,b],[x,1.65,b]],'#d2dcda',3);
         carSideBand(x,-.44,1.65,bays.at(-1).t,b,carLight,3);
         for(const {q,t,door,mid} of bays){
+          const first=g.out.faces.length;
           carSideBand(x,-.44,1.65,q,t,carLight,3);
           carSideBand(x+side*.004,-.28,.07,q,t,'#556975',3);
           carSideBand(x+side*.005,.13,.49,q,t,carBlue,3);
@@ -463,6 +464,16 @@
             carSideBand(x+side*.014,.629,1.294,q+.23,t-.25,carGlass,3);
             carSideBand(x+side*.017,1.159,1.204,q+.24,t-.26,'#b2c8c635',4);
           }
+          // At grazing angles a pane's centroid can be farther away than
+          // the body underneath. Keep the facing bay in paint order and
+          // ahead of the opposite car wall, even when looking along it.
+          if(side<0){
+            const anchor=[x,.60,mid];
+            for(let j=first;j<g.out.faces.length;j++){
+              g.out.faces[j].cpuAnchor=anchor;
+              g.out.faces[j].cpuLayer=-2.4;
+            }
+          }
         }
       }
       if(i===0)trainNose(a,-1);else xy(carTrack-.80,-.33,carTrack+.80,1.62,a,'#46545b',3);
@@ -474,7 +485,7 @@
 
     // Even the nearest car end is beyond the glazing in every playable
     // view. Sort its faces together between the track and the platform.
-    for(const f of g.out.faces.slice(trainStart))f.cpuLayer=-2.5;
+    for(const f of g.out.faces.slice(trainStart))f.cpuLayer??=-2.5;
 
     // Frosted platform doors with measured-sense depth, repeating slim bright
     // frames and subdued interior beyond. Nothing is inferred about hardware.
@@ -577,10 +588,13 @@
       }
     }
     for(const [x,z,r] of columns)cylinder(x,z,r,ceil-.026);
-    // Red extinguishers stand at the foot of the columns nearest the stair foot.
-    for(const [x,z,r] of columns.filter(([,z])=>z>5&&z<20)){
-      const ex=x-Math.sign(x)*(r+.16);
-      box(ex-.07,.012,z-.07,.14,.42,.14,['#c2382f','#96281f','#d9584c'],3);
+    // Each extinguisher projects beyond the column's walk boundary.
+    // Keep a local footprint so the rest of the aisle stays clear.
+    const extinguisherBounds=[];
+    for(const [x,z,r] of columns.filter(([,z])=>z>liftZ&&z<flightStart)){
+      const ex=x-Math.sign(x)*(r+.16),half=.07,pad=half+.16;
+      extinguisherBounds.push({minX:ex-pad,maxX:ex+pad,minZ:z-pad,maxZ:z+pad});
+      box(ex-half,.012,z-half,2*half,.42,2*half,['#c2382f','#96281f','#d9584c'],3);
       box(ex-.025,.43,z-.025,.05,.10,.05,['#2c3133','#1f2325','#4a5153'],3);
     }
 
@@ -680,7 +694,7 @@
       platform:{
         floorY:0,scene:g.out,camera:bottom,
         bounds:{minX:L+.98,maxX:R-.94,minZ:shaftBack-3,maxZ:flightStart+5.4},
-        obstacles:[...postBounds,...displayBounds,
+        obstacles:[...postBounds,...displayBounds,...extinguisherBounds,
           {minX:-3.55,maxX:-.42,minZ:escalatorStart-.62,maxZ:flightEnd},
           {minX:-.62,maxX:3.00,minZ:flightStart-.22,maxZ:flightEnd},
           {minX:shaftL-.2,maxX:shaftR+.2,minZ:shaftBack-.2,maxZ:liftZ+.45},...columns.map(([x,z,r])=>({minX:x-r-.16,maxX:x+r+.16,minZ:z-r-.16,maxZ:z+r+.16}))],

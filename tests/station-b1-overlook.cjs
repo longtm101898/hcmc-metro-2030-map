@@ -604,3 +604,40 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   await sideEvidence(page, engine, go, app);
   assert.deepEqual(errors, []);
 });
+
+test('B2 column fixtures block walking and train windows remain visible along the platform',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||undefined,args:['--disable-webgl']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(url);
+  const {fixtures,glass}=await page.evaluate(()=>{
+    const {scene,bounds,obstacles,checkpoints}=window.MetroStationWorld.zones.find(z=>z.id==='platform');
+    // Check both red faces per extinguisher. Its centre is exactly
+    // on the inner boundary of the column's own collision rectangle.
+    const fixtures=scene.faces.filter(f=>f.fill==='#c2382f').map(f=>
+      f.p.every(([x,,z])=>obstacles.some(b=>x>b.minX&&x<b.maxX&&z>b.minZ&&z<b.maxZ)));
+
+    const canvas=document.createElement('canvas');
+    canvas.width=850;canvas.height=512;
+    const renderer=window.MetroStationRenderer(canvas),ctx=canvas.getContext('2d');
+    const stop=checkpoints.find(p=>p.id==='screen-doors').pose;
+    // Sample the middle of the adjacent windows through the platform
+    // glazing in each direction. The opaque car body is much lighter.
+    const edge=scene.platformLift.islandMaxX;
+    const windows=scene.faces.filter(f=>f.fill==='#2e4d60'&&f.p[0][0]>edge&&f.p[0][0]<edge+1)
+      .map(f=>({x:f.p[0][0],z:(f.p[0][2]+f.p[1][2])/2}))
+      .sort((a,b)=>Math.abs(a.z-stop.z)-Math.abs(b.z-stop.z));
+    const glass=[1,-1].map(direction=>{
+      const pane=windows.find(w=>(w.z-stop.z)*direction>1);
+      renderer.render(scene,{...stop,x:bounds.maxX,yaw:direction>0?0:Math.PI,pitch:direction>0?.03:.08});
+      const point=renderer.project([pane.x,.90,pane.z]);
+      if(!point?.visible)return false;
+      const [r,g,b]=ctx.getImageData(point.x,point.y,1,1).data;
+      return r<100&&b>g&&g>r;
+    });
+    return {fixtures,glass};
+  });
+  assert.equal(fixtures.length,8,'four extinguishers with two red faces each');
+  assert(fixtures.every(Boolean),'every extinguisher is fully inside the blocked footprint');
+  assert.deepEqual(glass,[true,true],'the car body must not cover the windows at grazing angles');
+});
