@@ -58,8 +58,22 @@ async function checkVistaMesh(page) {
     const {shaftMinZ,shaftMaxZ,escalatorFootZ}=island.platformLift;
     const bounds=(fill,include=()=>true)=>island.faces.filter(f=>f.fill===fill&&f.p.every(include))
       .map(({p})=>[0,1,2].flatMap(i=>[Math.min(...p.map(v=>v[i])),Math.max(...p.map(v=>v[i]))]));
+    // Both sloping rail runs must meet the level landing at all three heights.
+    const railJoints=[shared.west,shared.east].map((pit,i)=>{
+      const f=i?shared.flights.east:shared.flights.west;
+      const x=(pit.minX+pit.maxX)/2+f.bank.fixed[1]-.09;
+      const z=f.head-f.lead-(f.landingIndex+1)*f.run-f.landing;
+      return room.faces.filter(face=>face.fill==='#d0d4d0'&&face.p.every(v=>Math.abs(v[0]-x)<.024)&&
+        Math.abs(face.p[0][0]-face.p[1][0])>.04&&Math.abs(face.p[0][2]-face.p[2][2])>.15)
+        .flatMap(face=>face.p.filter(v=>Math.abs(v[2]-z)<1e-5).map(v=>+v[1].toFixed(5)));
+    });
     return {
       obstacles,
+      railJoints,
+      displays:island.signs.filter(s=>s.text==='Tuyến 1'&&s.y===1.49),
+      ribs:bounds('#f2cf6c',([x,,z])=>x>.62&&x<.96&&z>shaftMinZ-1.65&&z<shaftMinZ-.55),
+      chord:bounds('#234b96',([,y])=>y>=2.84),
+      divider:bounds('#d0d4d0',([x,y,z])=>x>.05&&x<.11&&y<.9&&z>escalatorFootZ-.50&&z<escalatorFootZ+1.5),
       panes:bounds('#8ca9ae39'),
       leaves:bounds('#9ca9a9',([,y,z])=>y<2.4&&z>shaftMinZ&&z<shaftMinZ+.2),
       call:island.signs.find(s=>s.text==='B2'&&s.z<shaftMinZ),
@@ -112,9 +126,10 @@ async function checkVistaMesh(page) {
       islandHasClipping: Boolean(island.b2Apertures || island.b2Aperture),
     };
   });
-  assert.equal(mesh.apertures.length, 2, 'one lower island must be visible through two distinct B1 openings');
-  assert(mesh.apertures.every(points=>points.length===4&&points.every(p=>p[1]===0)));
   const {west,east,lift,liftApron,liftBayColumnZ,feet,flights,platformY,gate1,gate2,clearHall}=mesh.layout;
+  assert.deepEqual(mesh.apertures,[east,west,lift].map(({minX,maxX,minZ,maxZ})=>
+    [[minX,0,minZ],[maxX,0,minZ],[maxX,0,maxZ],[minX,0,maxZ]]),
+    'the Canvas mask matches both stair wells and the glass shaft, including the part outside the rim');
   const center=b=>(b.minZ+b.maxZ)/2, span=b=>b.maxZ-b.minZ, transverse=b=>b.maxX-b.minX;
   assert(west.maxZ<mesh.lotus.z && mesh.lotus.z<east.minZ, 'the lotus stays on a solid span between the stair groups');
   assert(mesh.lotusFloor && mesh.westFloor&&mesh.openings.every(Boolean), 'cut the wells and preserve the adjacent floor');
@@ -214,8 +229,24 @@ async function checkVistaMesh(page) {
   assert(close((playable.flightFootZ-playable.shaftMaxZ)/width,1.19));
   assert(close((playable.escalatorFootZ-playable.shaftMaxZ)/width,1.05));
   assert(close(playable.escalatorFootZ-playable.shaftMaxZ,flights.east.escalatorFoot-lift.maxZ));
+  assert(close(east.minZ,15.36)&&close(playable.escalatorFootZ-playable.shaftMaxZ,10.920)&&
+    close(playable.flightFootZ-playable.shaftMaxZ,12.376),'keep the B1 rim and both approved offsets');
+  for(const heights of mesh.railJoints){
+    assert.equal(heights.length,12);
+    for(const h of new Set(heights))assert.equal(heights.filter(v=>v===h).length,4,'rail ends share a height');
+  }
+  assert(mesh.seats.every(([,,,,a,b])=>b-a<=.641),'sort the backrest by seat on Canvas');
+  assert(mesh.divider.length&&mesh.divider.every(([,,,,a,b])=>b-a<=flights.east.run+.001),
+    'divider spans stay short enough to sort against individual steps');
+  assert.equal(mesh.ribs.length,9);
+  assert(mesh.ribs.every(([a,b,,,z,t])=>t-z>b-a),'the guide ribs run toward the call button');
+  assert(mesh.chord.some(([a,b])=>b-a>8),'the upper beam clears the exit sign');
+  assert.equal(mesh.displays.length,4);
   assert.equal(columns.bays.length,2);
   for(const {side,near,far} of columns.bays){
+    const screens=mesh.displays.filter(s=>close(s.x,side*columns.offset));
+    assert.deepEqual(screens.map(s=>s.yaw).sort(),[0,Math.PI]);
+    for(const {x,z} of screens)assert(mesh.obstacles.some(o=>o.minX<x&&x<o.maxX&&o.minZ<z&&z<o.maxZ));
     assert(close((far-near)/width,side<0?.67:.44));
     assert(near>lift.maxZ&&far<flights.east.escalatorFoot);
     for(const z of [near,far])assert(mesh.pillars.some(([x,pz])=>

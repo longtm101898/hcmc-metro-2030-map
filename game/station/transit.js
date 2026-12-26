@@ -7,17 +7,28 @@
   const {left:ISLAND_LEFT,right:ISLAND_RIGHT}=window.MetroStationB1Layout.island;
   const {bank}=window.MetroStationB1Layout.flights.east;
   const beamPosts=[bank.lanes.at(-1)[0]-.24,bank.fixed[1]+.24], postHalf=.04, postDepth=.075;
+  // #155: the top chord sits above the sign, with daylight between ties.
+  const beamTies=[-4.38,...beamPosts,4.38],chordY=2.84;
   const ISLAND_STONE=['#e1ddd3','#d2d0c6','#dbd6cb','#d9d5ca','#d1cfc5','#e2dfd4','#d8d6cc'];
   const stairPath=[1.64,2.05]; // clear of both columns and extinguishers
   const TACTILE_STONE='#d8b145', TACTILE_LIGHT='#e4be4e';
   const PSD_GLASS=['#43515a','#3e4c56'], PSD_FRAME='#cfd3ca', PSD_FASCIA='#183a98';
+
+  // #153: guide bars run toward the call station, studs mark the stop.
+  function guideRibs(l,r,start,end,draw){
+    if(end-start<.04)return;
+    for(let j=1;j<=3;j++){
+      const x=l+(r-l)*j/4;
+      draw(x-.013,start+.015,x+.013,end-.015);
+    }
+  }
 
   // Use the same warning fields and T-junction in both views. Split the
   // long strip at each junction so its tiles never overlap another face.
   function landingTiles(tactile,doorZ,liftZ,foot,escalator,z0){
     const rear=doorZ-2.10, front=liftZ+3.48;
     tactile(rear,rear+.45,ISLAND_LEFT+.97,stairPath[1],true);
-    tactile(.62,.96,rear+.45,doorZ-.55);
+    tactile(.62,.96,rear+.45,doorZ-.55,false,true);
     tactile(doorZ-.55,doorZ-.17,.45,1.13,true);
     tactile(front,front+.45,ISLAND_LEFT+.97,ISLAND_RIGHT-.91,true);
     for(const [a,b] of [[z0,rear],[rear+.45,front],[front+.45,foot-.57]])
@@ -43,13 +54,15 @@
       part(-.38,.01,end,.76,.07,.08);
       part(-.16,.08,end,.32,.32,.08);
     }
-    part(-.045,.38,benchStart,.09,.52,length,['#264670','#203759','#43658a']);
-    for(const side of [-1,1]){
-      const edge=side<0?-benchHalf:.045;
-      for(let i=0;i<4;i++){
-        const start=benchStart+i*length/4;
-        part(edge,.40,start,benchHalf-.045,.075,length/4-.016);
-        part(side<0?-.10:.045,.48,start,.055,.36,length/4-.016);
+    // Give the spine the same depth intervals as the seat backs so it
+    // cannot cover the more distant seats when looking along the row.
+    const pitch=length/4;
+    for(let i=0;i<4;i++){
+      const start=benchStart+i*pitch;
+      part(-.045,.38,start,.09,.52,pitch,['#264670','#203759','#43658a']);
+      for(const side of [-1,1]){
+        part(side<0?-benchHalf:.045,.40,start,benchHalf-.045,.075,pitch-.016);
+        part(side<0?-.10:.045,.48,start,.055,.36,pitch-.016);
       }
     }
   }
@@ -92,10 +105,11 @@
     }
     const {lift,flights}=window.MetroStationB1Layout;
     seating(g,ox,oy,lift.maxZ);
-    landingTiles((l,r,a,b,across)=>{
+    landingTiles((l,r,a,b,across,ribbed)=>{
       for(let u=a;u<b-.01;u+=.43){
         const v=Math.min(u+.43,b);
-        floor(across?u:l,across?l:u,across?v:r,across?r:v,.016,TACTILE_STONE,8,'tactile');
+        floor(across?u:l,across?l:u,across?v:r,across?r:v,.016,TACTILE_STONE,ribbed?7:8,'tactile');
+        if(ribbed)guideRibs(l,r,u,v,(x,z,xx,zz)=>floor(x,z,xx,zz,.024,'#f2cf6c',7,'tactile'));
       }
     },lift.minZ-oz,lift.maxZ-oz,flights.east.foot-oz,flights.east.escalatorFoot-oz,z0);
     // Curved glazed shoulder bowing inward right beneath the B1 opening lip
@@ -152,6 +166,13 @@
         for(const f of g.out.faces.slice(-6))Object.assign(f,{mat:2,b2SlicePart:'beam'});
       }
       const east=deck>eastMinZ;
+      if(east){
+        const first=g.out.faces.length;
+        const navy=['#183879','#173589','#274988'];
+        g.box(ox-4.42,oy+chordY,deck,8.84,.065,.095,navy);
+        for(const x of beamTies)g.box(ox+x-.036,oy+2.62,deck,.072,chordY-2.62,.086,navy);
+        for(const f of g.out.faces.slice(first))Object.assign(f,{mat:2,b2SlicePart:'beam'});
+      }
       const panels=east?[[-4.42,-3.27,'#e5c04b'],[-3.27,3.27,PSD_FASCIA],[3.27,4.42,'#e5c04b']]:[[-4.42,4.42,PSD_FASCIA]];
       for(const [a,b,c] of panels){
         g.xy(ox+a,oy+2.10,ox+b,oy+2.62,oz+beamZ+.09,c);mark(2,'beam');
@@ -265,12 +286,19 @@
 
     for(const f of g.out.faces.slice(trackStart))f.cpuLayer=(f.cpuLayer||0)-3;
 
-    function tactile(l,r,a,b,across=false){
+    function tactile(l,r,a,b,across=false,ribbed=false){
       const step=.43;
       for(let u=a,i=0;u<b-.01;u+=step,i++){
         const end=Math.min(b,u+step);
         xz(across?u:l,across?l:u,across?end:r,across?r:end,.012,
-           i%7===3?TACTILE_LIGHT:TACTILE_STONE,8);
+           i%7===3?TACTILE_LIGHT:TACTILE_STONE,ribbed?7:8);
+        if(ribbed){
+          guideRibs(l,r,u,end,(x,z,xx,zz)=>{
+            xz(x,z,xx,zz,.020,'#f2cf6c',7);
+            Object.assign(g.out.faces.at(-1),{cpuAnchor:[(l+r)/2,.012,(u+end)/2],cpuBias:-.008});
+          });
+          continue;
+        }
         for(const t of [.11,.235,.36]){
           if(u+t>=end-.035)continue;
           for(let j=1;j<5;j++){
@@ -677,7 +705,9 @@
     // Posts sit inboard, beside the two outer handrails (#06 and #07).
     function signBeam(z,y){
       for(const x of beamPosts)box(x-postHalf,0,z,2*postHalf,y-.245,postDepth,['#173870','#142c56','#495e86'],3);
-      box(-4.42,y+.245,z,8.84,.05,.095,['#234b96','#163165','#45619e'],2);
+      const navy=['#234b96','#163165','#45619e'];
+      box(-4.42,chordY,z,8.84,.065,.095,navy,2);
+      for(const x of beamTies)box(x-.036,y+.245,z,.072,chordY-y-.245,.086,navy,2);
     }
     const beamZ=layout.beamZ+dz,beamY=2.36,frontZ=beamZ-.026,backZ=beamZ+.119;
     signBeam(beamZ,beamY);
@@ -689,26 +719,32 @@
     sign(0,beamY,frontZ,'↑  Lối ra',.24,{height:.458,width:4.48,bg:'#ffcf37',color:'#282a26',secondary:'Exit',secondaryColor:'#252925',yaw:0,frontOnly:true,projectPanel:true,minPx:1,depthBias:-.15});
     sign(0,beamY,backZ,'← 2    đi Bến Xe Suối Tiên    1 →',.26,{width:6.54,height:.50,projectPanel:true,depthBias:-.24,bg:'#183a98',color:'#f1f4f1',secondary:'for Suoi Tien Terminal',yaw:Math.PI,frontOnly:true,minPx:2});
     for(const side of [-1,1])waymark(side*3.84,backZ,'↑ Thang máy','Elevator',1.14,Math.PI,.13,{height:.50,minPx:2,projectPanel:true,depthBias:-.24});
-    // Two aisle displays face people approaching from EV2 (#396/#399).
-    // The freestanding cases sit against the first columns. Keep the
-    // suspended boards out of the span of the yellow overhead directions.
+    // Photos #396/#399 and #297/#298 show a display in each direction.
+    // Keep both faces close to the column and clear of the extinguishers.
     const displayBounds=[];
     for(const {side,near} of pillars.bays){
-      const x=side*pillars.offset, z=near+dz-pillars.radius-.24;
+      const x=side*pillars.offset;
       const trim=['#233440','#16232a','#56656a'];
-      box(x-.37,.015,z-.17,.74,.10,.34,trim,3);
-      box(x-.33,.11,z-.092,.66,1.62,.184,trim,3);
-      xy(x-.295,.34,x+.295,1.67,z-.10,'#65c3da',5);
-      xy(x-.26,.58,x+.26,1.33,z-.107,'#e1f3ee',5);
-      sign(x,1.49,z-.115,'Tuyến 1',.101,{bg:'#16749a',width:.585,height:.31,
-        color:'#f5ffff',secondary:'Mô phỏng',yaw:0,frontOnly:true,projectPanel:true,minPx:1});
-      xy(x-.20,.70,x-.17,1.23,z-.115,'#136787',3);
-      for(let i=0;i<4;i++){
-        const y=.70+i*.17;
-        xy(x-.22,y-.028,x-.15,y+.028,z-.12,i===3?'#df932a':'#195c86',3);
-        xy(x-.10,y-.012,x+.16-(i%2)*.09,y+.012,z-.119,'#579399',3);
+      for(const dir of [-1,1]){
+        const z=near+dz+dir*(pillars.radius+.24);
+        box(x-.37,.015,z-.17,.74,.10,.34,trim,3);
+        box(x-.33,.11,z-.092,.66,1.62,.184,trim,3);
+        const panel=(a,y,b,h,d,color)=>{
+          xy(x+a,y,x+b,h,z+dir*d,color,5);
+          g.out.faces.at(-1).cpuAnchor=[x,.92,z+dir*d];
+        };
+        panel(-.295,.34,.295,1.67,.10,'#65c3da');
+        panel(-.26,.58,.26,1.33,.107,'#e1f3ee');
+        sign(x,1.49,z+dir*.115,'Tuyến 1',.101,{bg:'#16749a',width:.585,height:.31,
+          color:'#f5ffff',secondary:'Mô phỏng',yaw:dir<0?0:Math.PI,frontOnly:true,projectPanel:true,minPx:1});
+        panel(-.20,.70,-.17,1.23,.115,'#136787');
+        for(let i=0;i<4;i++){
+          const y=.70+i*.17;
+          panel(-.22,y-.028,-.15,y+.028,.12,i===3?'#df932a':'#195c86');
+          panel(-.10,y-.012,.16-(i%2)*.09,y+.012,.119,'#579399');
+        }
+        displayBounds.push({minX:x-.51,maxX:x+.51,minZ:z-.32,maxZ:z+.32});
       }
-      displayBounds.push({minX:x-.51,maxX:x+.51,minZ:z-.32,maxZ:z+.32});
       const bx=side*3.80,bz=beamZ-2.25;
       for(const u of [.05,.43])box(bx+side*u,3.04,bz,.028,.44,.032,trim,3);
       box(bx-.64,2.58,bz-.045,1.28,.48,.10,trim,3);
