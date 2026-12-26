@@ -17,14 +17,23 @@
   const width=island.right-island.left, liftFace=eastRim+1.14;
   const fixedFoot=liftFace+1.19*width, escalatorFoot=liftFace+1.05*width;
   const risers=29,landingIndex=14,lead=.12;
-  const flight=(head,run,landing,escalatorFoot)=>{
+  // Transverse spans relative to the well centre, in platform coordinates.
+  // B2F long bank: fixed flight ~51/212 and full bank ~108/212 of the island.
+  const bank=(fixed,inner,outer)=>Object.freeze({
+    fixed:Object.freeze(fixed),lanes:Object.freeze([Object.freeze(inner),Object.freeze(outer)]),
+    railReach:.49,
+  });
+  const flight=(head,run,landing,bank,escalatorFoot)=>{
     const direction=-1,foot=head+direction*(lead+risers*run+landing);
-    return Object.freeze({direction,head,foot,run,landing,landingIndex,risers,lead,
+    return Object.freeze({direction,head,foot,run,landing,landingIndex,risers,lead,bank,
       escalatorFoot:escalatorFoot??foot});
   };
   const run=.192,landing=.52;
-  const flights=Object.freeze({west:flight(westHead,.206,.58),
-    east:flight(fixedFoot+lead+risers*run+landing,run,landing,escalatorFoot)});
+  const flights=Object.freeze({
+    west:flight(westHead,.206,.58,bank([-.465,2.795],[-1.865,-.605],[-3.335,-2.045])),
+    east:flight(fixedFoot+lead+risers*run+landing,run,landing,
+      bank([.15,2.65],[-1.23,.01],[-2.65,-1.41]),escalatorFoot),
+  });
   const feet=Object.freeze({west:flights.west.foot,east:flights.east.foot});
   const east=box(-10.48,-2.53,eastRim,flights.east.head);
   const west=box(east.minX,east.maxX,westHead-short,westHead);
@@ -36,14 +45,20 @@
   const liftX=(east.minX+east.maxX)*.5;
   // On the B1F zoning plan and Nikken #05/#132, the glazed EV2 shaft projects
   // into the west end of the long opening with only its west door frame flush on B1.
-  const lift=box(liftX-.81,liftX+.81,east.minZ-.22,liftFace);
+  const lift=box(liftX-1.30,liftX+1.30,east.minZ-.22,liftFace);
   const liftApron=box(east.minX,east.maxX,lift.minZ-2.33,east.minZ);
   // Grid 16 is shared. Grid 17 is staggered on the two sides of
   // the void (1F, 1E). Offsets are relative to the lift centreline.
   const bay=(side,pitch)=>Object.freeze({side,near:liftFace+.18*width,
     far:liftFace+(.18+pitch)*width});
-  const columns=Object.freeze({offset:2.84,radius:.38,
-    bays:Object.freeze([bay(-1,.67),bay(1,.44)])});
+  const offset=2.84, bays=Object.freeze([bay(-1,.67),bay(1,.44)]);
+  // Grid 18 is staggered by ~48 px on B2F. Set the centres slightly
+  // outboard of grids 16–17 to clear the rails and the column bases.
+  const rows=bays.flatMap(({side,near,far})=>[
+    [side*offset,near],[side*offset,far],
+    [side*3.12,liftFace+width*(side<0?342:294)/212],
+  ]);
+  const columns=Object.freeze({offset,radius:.38,bays,rows:Object.freeze(rows.map(Object.freeze))});
   const beamZ=escalatorFoot-.68;
   // B1F, above grid 20. One public opening beyond Gate 2. In this frame
   // t increases to the right on the plan, d measures depth from the hall.

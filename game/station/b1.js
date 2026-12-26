@@ -103,8 +103,8 @@
     // keeps the fixed stair to the visitor's left of the escalators.
     const {platformY,west:westPit,east:stairPit,lift,liftApron,flights}=layout;
     const pits=[stairPit,westPit],liftMidX=(lift.minX+lift.maxX)*.5;
-    // #132: the B1 glass frontage spans about 3.3 door widths. The
-    // underlying shaft and the B2 opening retain their original footprint.
+    // #132: keep the B1 glass frontage at about 3.3 door widths,
+    // independent of the shaft and lower door dimensions.
     const jamb=1.84,doorHalf=.57,frame=doorHalf+.045;
     const wing=jamb-(lift.maxX-lift.minX)/2;
     const flightFor=pit=>pit===stairPit?flights.east:flights.west;
@@ -1748,13 +1748,15 @@
     }
     function descent(pit){
       const {minX:sx0,maxX:sx1,minZ:sz0,maxZ:sz1}=pit, scx=(sx0+sx1)*.5, first=g.out.faces.length, firstSign=g.out.signs.length;
-      const east=pit===stairPit, {direction}=flightFor(pit), fallbackDepth=-2.2;
-      const frontTread=sx0+1.18, stairRight=frontTread+3.26;
+      const east=pit===stairPit, {direction,bank}=flightFor(pit), fallbackDepth=-2.2;
+      // Undo the half turn below when reading the shared platform spans.
+      const local=([a,b])=>direction<0?[scx-b,scx-a]:[scx+a,scx+b];
+      const [frontTread,stairRight]=local(bank.fixed), lanes=bank.lanes.map(local);
       // #123 / #130: a ribbed stem on the fixed stair side and two
       // separate warning fields. All positions are local before the half turn.
       const stem=frontTread+.43;
       tactile([stem,.013,sz0-3.95],[stem,.013,sz0-.56]);
-      for(const [a,b] of [[frontTread+.05,stairRight-.05],[stairRight+.14,stairRight+2.87]]){
+      for(const [a,b] of [[frontTread+.05,stairRight-.05],[lanes[0][0],lanes.at(-1)[1]]]){
         plate(g,a,sz0-.56,b,sz0-.14,.014,'#d9b347',7);
         for(let x=a+.04;x<b-.02;x+=.085)
           plate(g,x,sz0-.54,x+.019,sz0-.16,.017,'#e6c765',7);
@@ -1809,8 +1811,8 @@
       for(let i=0;i<treadCount;i++){
         const zA=treadZ(i), zB=treadZ(i+1), yTop=-drop*(i+1);
         plate(g,stX0,zA,stX1,zB,yTop,
-          i%4?'#b4b6b0':'#acafa9',1);
-        if(i>0)poly(g,[[stX0,yTop,zA],[stX1,yTop,zA],[stX1,yTop+drop,zA],[stX0,yTop+drop,zA]],'#656b68',2);
+          i%4?'#b4b6b0':'#acafa9',1,{tread:true});
+        if(i>0)poly(g,[[stX0,yTop,zA],[stX1,yTop,zA],[stX1,yTop+drop,zA],[stX0,yTop+drop,zA]],'#656b68',2,{riser:true});
         // Contrasting granite + dark anti-slip nosing strips so individual treads read cleanly (photos 388, 404).
         // Local +Z points downhill. The next drop is at zB, including
         // the long landing. Sort both strips ahead of their tread on Canvas.
@@ -1823,10 +1825,26 @@
             rod(g,[x,yTop+h,zA],[x,yTop+h-(i===landingIndex?0:drop),zB],.047,.030,stairPalette,3);
         }
       }
+      // Close the exposed sides and underside of the long flight. Split at
+      // each tread for Canvas depth sorting and level off at the landing.
+      if(east&&hasB2Vista){
+        const soffit=(a,b,top,y0,y1)=>{
+          for(const x of [stX0,stX1])
+            poly(g,[[x,top,a],[x,top,b],[x,y1,b],[x,y0,a]],'#929d9d',2);
+          if(y0>platformY)
+            poly(g,[[stX0,y0,a],[stX1,y0,a],[stX1,y1,b],[stX0,y1,b]],'#778585',2,{cpuLayer:-3.05});
+        };
+        facade(g,stX0,-2*drop,stX1,-drop,treadZ(0),'#929d9d',2);
+        for(let i=0;i<treadCount-1;i++){
+          const a=treadZ(i), top=-(i+1)*drop;
+          const y0=Math.max(platformY,top-drop),y1=Math.max(platformY,top-2*drop);
+          soffit(a,a+run,top,y0,y1);
+          if(i===landingIndex)soffit(a+run,treadZ(i+1),top,y1,y1);
+        }
+      }
       // The lower comb of the long escalator projects past the stairs.
       const rampEndZ=treadZ(treadCount)+(hasB2Vista?Math.abs(flightFor(pit).foot-flightFor(pit).escalatorFoot):0);
       const rampEndY=hasB2Vista?platformY+.027:fallbackDepth+.25;
-      const lanes=[[stX1+.14,stX1+1.40],[stX1+1.58,stX1+2.87]];
       for(const [ex0,ex1] of lanes){
         {
           const a=sz0+.08,b=rampEndZ;
@@ -1856,7 +1874,7 @@
             const turnover=(z,y,dir)=>{
               const profile=i=>[edge,y+.18+.68*Math.cos(i*Math.PI/22),z+dir*.43*Math.sin(i*Math.PI/22)];
               for(let i=0;i<11;i++)rod(g,profile(i),profile(i+1),.056,.042,['#383e40','#22292c','#535c61'],3);
-              box(g,edge-.061,y+.005,dir<0?z-.47:z,.122,.15,.49,['#919ea1','#656f73','#b5bebc'],3);
+              box(g,edge-.061,y+.005,dir<0?z-bank.railReach+.02:z,.122,.15,bank.railReach,['#919ea1','#656f73','#b5bebc'],3);
             };
             turnover(a,0,-1);turnover(b,rampEndY,1);
             // Sloped steel trim against each dark rubber cap, not bare bars.
@@ -1979,18 +1997,15 @@
     }
     // Continue the B2 platform round columns inside the long east opening straight up
     // to the B1 ceiling (photos 132, 404). Split at y=0 so b2Vista stays strictly <= 0.
-    for(const {side,near,far} of columns.bays){
-      const x=liftMidX+side*columns.offset;
-      for(const z of [near,far]){
-        const r=columns.radius, strips=24;
-        const rim=(a,y)=>[x+r*Math.cos(a),y,z+r*Math.sin(a)];
-        for(let j=0;j<strips;j++){
-          const a=j*TAU/strips, b=(j+1)*TAU/strips;
-          const sheen=.52+.38*Math.cos((a+b)*.5-.64);
-          const tint=rgbMix('#a8b1b2','#d4dad8',sheen);
-          poly(g,[rim(a,0),rim(b,0),rim(b,low-.003),rim(a,low-.003)],tint,3,{smoothRadial:[x,z]});
-          if(j%2===0)poly(g,[rim(a,.01),rim(a+.016,.01),rim(a+.016,low-.012),rim(a,low-.012)],'#7f8b8c',3,{alpha:.32});
-        }
+    for(const [dx,z] of columns.rows){
+      const x=liftMidX+dx,r=columns.radius, strips=24;
+      const rim=(a,y)=>[x+r*Math.cos(a),y,z+r*Math.sin(a)];
+      for(let j=0;j<strips;j++){
+        const a=j*TAU/strips, b=(j+1)*TAU/strips;
+        const sheen=.52+.38*Math.cos((a+b)*.5-.64);
+        const tint=rgbMix('#a8b1b2','#d4dad8',sheen);
+        poly(g,[rim(a,0),rim(b,0),rim(b,low-.003),rim(a,low-.003)],tint,3,{smoothRadial:[x,z]});
+        if(j%2===0)poly(g,[rim(a,.01),rim(a+.016,.01),rim(a+.016,low-.012),rim(a,low-.012)],'#7f8b8c',3,{alpha:.32});
       }
     }
     {
@@ -2037,6 +2052,8 @@
         poly(g,[[ax,.02,az],[bx,.02,bz],[bx,low-.04,bz],[ax,low-.04,az]],'#9bb8bb3c',4);
         poly(g,[[ax,platformY+.06,az],[bx,platformY+.06,bz],[bx,-.025,bz],[ax,-.025,az]],'#8ca9ae39',4,{layer:-3.84,b2Vista:true});
       }
+      // Only the lower rear is glazed here. The opposite B1 face has doors.
+      facade(g,vx0,platformY+.06,vx1,-.025,vz0,'#8ca9ae39',4,{layer:-3.84,b2Vista:true});
       for(const x of [vx0,vx1])for(const z of [vz0,vz1]){
         box(g,x-.033,.01,z-.036,.066,low-.035,.072,steel,3);
         box(g,x-.034,platformY,z-.036,.068,-platformY,.072,steel,3,{layer:-3.83,b2Vista:true});
@@ -2044,14 +2061,14 @@
       const plinth={layer:-3.82,b2Vista:true};
       for(const x of [vx0,vx1-.065])
         box(g,x,platformY+.001,vz0,.065,.115,vz1-vz0,steel,3,plinth);
-      box(g,vx0,platformY+.001,vz1-.065,vx1-vx0,.115,.065,steel,3,plinth);
+      for(const z of [vz0,vz1-.065])
+        box(g,vx0+.065,platformY+.001,z,vx1-vx0-.13,.115,.065,steel,3,plinth);
       // Platform-facing doors behind the single yellow elevator sign.
       const door={layer:-3.81,b2Vista:true};
       const detail={layer:-3.80,b2Vista:true,cpuBias:-.06};
       const lowerPanel=(a,y,b,top,d,color,opts=detail)=>
         facade(g,c+a,platformY+y,c+b,platformY+top,vz1+d,color,3,{...opts,liftPanel:d});
-      // B2 reveal, inset brushed leaves and sill stay within the original
-      // 1.62 shaft and the same 1.02 door opening. No change to B1 glazing.
+      // Keep the 1.02 leaf span independent of shaft width and B1 glazing.
       lowerPanel(-.585,.018,.585,2.37,.007,'#394b50',door);
       for(const side of [-1,1]){
         const x=side*.26;
@@ -2076,6 +2093,19 @@
       g.sign(c,platformY+2.62,vz1+.045,'Thang máy',.16,{secondary:'Elevator',
         bg:'#f2cc5e',color:'#242d31',width:1.56,height:.42,yaw:Math.PI,frontOnly:true,
         projectPanel:true,b2Vista:true,layer:-3.80,minPx:2});
+      // Oki #06: a dark inset and two pale squares at the B1 slab line.
+      // Wrap the cheeks back to the rim, clear of the B2 sign and B1 door.
+      const band={layer:-3.78,b2Vista:true}, fasciaZ=vz1+.042;
+      box(g,vx0,-.80,vz1+.006,vx1-vx0,.76,.036,steel,3,band);
+      for(const x of [vx0,vx1-.035])
+        box(g,x,-.80,stairPit.minZ,.035,.76,vz1+.006-stairPit.minZ,steel,3,band);
+      facade(g,c-.78,-.77,c+.78,-.07,fasciaZ+.006,'#263439',2,band);
+      facade(g,c-.72,-.71,c+.72,-.13,fasciaZ+.012,'#34464c',4,band);
+      for(const side of [-1,1]){
+        const x=c+side*1.035;
+        facade(g,x-.123,-.55,x+.123,-.304,fasciaZ+.008,'#647478',3,band);
+        facade(g,x-.084,-.511,x+.084,-.343,fasciaZ+.014,'#e5ebe1',5,band);
+      }
       for(const y of [.12,2.39,3.48,low-.16]){
         for(const z of [vz0+.016,vz1-.067])box(g,vx0,y,z,vx1-vx0,.053,.051,steel,3);
         for(const x of [vx0,vx1-.049])box(g,x,y,vz0+.067,.049,.053,vz1-vz0-.134,steel,3);

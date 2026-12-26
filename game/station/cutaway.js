@@ -134,9 +134,9 @@
       column('B2',x,z,B2,B1-slabDepth);
     }
   }
-  const {bays,offset,radius:postRadius}=layout.columns;
-  for(const {side,near,far} of bays)for(const row of [near,far]){
-    const x=plan({x:0,z:row}).x,z=lift.z+side*offset*planScale;
+  const {rows,radius:postRadius}=layout.columns;
+  for(const [dx,row] of rows){
+    const x=plan({x:0,z:row}).x,z=lift.z+dx*planScale;
     column('atrium',x,z,B2,B1,postRadius*planScale);
     column('B1',x,z,B1,-1.15,postRadius*planScale);
   }
@@ -156,8 +156,8 @@
     const head=plan({x:pit.minX,z:flight.head+flight.direction*flight.lead}).x;
     const foot=plan({x:pit.minX,z:flight.foot}).x;
     const escalator=plan({x:pit.minX,z:flight.escalatorFoot}).x;
-    const across=u=>plan({x:flight.direction>0?pit.minX+u:pit.maxX-u,z:flight.head}).z;
-    const fixed=[across(1.18),across(4.44)].sort((a,b)=>a-b), n=flight.risers;
+    const across=u=>plan({x:(pit.minX+pit.maxX)/2+u,z:flight.head}).z;
+    const fixed=flight.bank.fixed.map(across), n=flight.risers;
     const step=i=>head+flight.direction*planScale*(i*flight.run+(i>flight.landingIndex?flight.landing:0));
     for(let i=0;i<n;i++){
       const a=step(i),b=step(i+1),y=B1-(i+1)*(B1-B2)/n;
@@ -166,8 +166,8 @@
     for(const z of fixed)
       face('atrium',[[head,B1,z],[foot,B2,z],[foot,B2+1.64,z],[head,B1+1.64,z]],
         '#7e9599',{stroke:'#4f686d',opacity:.76});
-    for(const [a,b] of [[4.58,5.84],[6.02,7.31]]){
-      const [za,zb]=[across(a),across(b)].sort((a,b)=>a-b);
+    for(const lane of flight.bank.lanes){
+      const [za,zb]=lane.map(across);
       face('atrium',[[head,B1,za],[escalator,B2,za],[escalator,B2,zb],[head,B1,zb]],
         '#597d7d',{stroke:'#2f5659'});
     }
