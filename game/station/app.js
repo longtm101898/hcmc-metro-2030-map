@@ -477,7 +477,9 @@
     // One mesh and one set of GPU buffers per physical space. The overlay
     // uses projection of the real waypoint, not a duplicate full-room mesh.
     const target = complete||b1OverviewOpen||zone.id==='concourse' ? null : activeCheckpoint();
-    if (target?.pose && !animation?.blocking) {
+    // A floor marker behind the EV2 shaft or the seats must not appear on the door.
+    if (target?.pose && !animation?.blocking &&
+        (zone.id!=='platform'||!segmentBlocked(view,target.pose,zone.obstacles))) {
       window.MetroStationWayfinding?.mark(renderer.project?.([target.pose.x,(zone.floorY??0)+.035,target.pose.z]),target.id,frame);
     } else window.MetroStationWayfinding?.mark(null);
   }

@@ -48,21 +48,29 @@ async function checkVistaMesh(page) {
     const lotus=concourse.b1MapLandmarks.lotus;
     const shared=window.MetroStationB1Layout;
     const h=shared.clearHall;
+    const insideLift=(x,z)=>x>shared.lift.minX&&x<shared.lift.maxX&&z>shared.lift.minZ&&z<shared.lift.maxZ;
     const hallFloor=[-10.27,-8.18,-5.23,-2.17,1.13,4.02,8.16,10.23].every(x=>
-      [h.minZ+.17,(h.minZ+h.maxZ)*.5+.03,h.maxZ-.17].every(z=>hasSolidB1(x,z)));
+      [h.minZ+.17,(h.minZ+h.maxZ)*.5+.03,h.maxZ-.17].every(z=>hasSolidB1(x,z)!==insideLift(x,z)));
     const treadCenters=room.faces.filter(f=>['#b4b6b0','#acafa9'].includes(f.fill)&&f.p.every(p=>p[1]<=0))
       .map(f=>({y:f.p[0][1],z:f.p.reduce((sum,p)=>sum+p[2],0)/f.p.length}));
     const centers=fill=>island.faces.filter(f=>f.fill===fill&&f.p.every(p=>p[0]>0))
       .map(f=>(Math.min(...f.p.map(p=>p[2]))+Math.max(...f.p.map(p=>p[2])))/2);
-    const {shaftMaxZ,escalatorFootZ}=island.platformLift;
+    const {shaftMinZ,shaftMaxZ,escalatorFootZ}=island.platformLift;
     const bounds=(fill,include=()=>true)=>island.faces.filter(f=>f.fill===fill&&f.p.every(include))
       .map(({p})=>[0,1,2].flatMap(i=>[Math.min(...p.map(v=>v[i])),Math.max(...p.map(v=>v[i]))]));
     return {
       obstacles,
       panes:bounds('#8ca9ae39'),
-      leaves:bounds('#9ca9a9',([,y,z])=>y<2.4&&Math.abs(z-shaftMaxZ)<.02),
+      leaves:bounds('#9ca9a9',([,y,z])=>y<2.4&&z>shaftMinZ&&z<shaftMinZ+.2),
+      call:island.signs.find(s=>s.text==='B2'&&s.z<shaftMinZ),
+      exits:island.signs.filter(s=>s.text.includes('Lối ra')),
+      callPad:bounds('#d8b145',([x,,z])=>x>.4&&x<1.2&&z>shaftMinZ-.56&&z<shaftMinZ),
+      seats:bounds('#264670',([,,z])=>z>shaftMaxZ&&z<shaftMaxZ+3),
+      fascia:bounds('#e5ebe1',([,,z])=>z>shaftMinZ&&z<shaftMaxZ),
+      openShaft:!hasSolidB1((shared.lift.minX+shared.lift.maxX)/2,shared.lift.minZ+.50),
       trim:bounds('#919ea1',([,y,z])=>y<.2&&Math.abs(z-escalatorFootZ)<.6),
-      pads:bounds('#d8b145',([x,,z])=>x>-3&&x<0&&z>escalatorFootZ-1.2&&z<escalatorFootZ),
+      pads:['#d8b145','#e4be4e'].flatMap(tint=>bounds(tint,
+        ([x,,z])=>x>-3&&x<0&&z>escalatorFootZ-1.2&&z<escalatorFootZ)),
       soffit:bounds('#778585'),
       arrows:centers('#2f718e'),
       seams:centers('#3c5260'),
@@ -110,7 +118,7 @@ async function checkVistaMesh(page) {
   const center=b=>(b.minZ+b.maxZ)/2, span=b=>b.maxZ-b.minZ, transverse=b=>b.maxX-b.minX;
   assert(west.maxZ<mesh.lotus.z && mesh.lotus.z<east.minZ, 'the lotus stays on a solid span between the stair groups');
   assert(mesh.lotusFloor && mesh.westFloor&&mesh.openings.every(Boolean), 'cut the wells and preserve the adjacent floor');
-  assert(mesh.singleLayout&&mesh.hallFloor, 'the full central hall is solid actual stone from the shared spec');
+  assert(mesh.singleLayout&&mesh.hallFloor, 'the central floor stays solid outside the EV2 shaft');
   assert.equal(clearHall.minZ,west.maxZ);
   assert.equal(clearHall.maxZ,east.minZ);
   assert(west.maxZ<gate1.z && gate1.z<east.minZ && east.maxZ<gate2.z,
@@ -187,12 +195,22 @@ async function checkVistaMesh(page) {
   const width=playable.islandMaxX-playable.islandMinX;
   const close=(a,b)=>Math.abs(a-b)<1e-6;
   assert(close(playable.shaftMaxX-playable.shaftMinX,2.60)&&close(transverse(lift),2.60));
-  assert(close(span(lift),1.36)&&close(playable.shaftMaxZ,4.524));
-  assert.equal(mesh.panes.length,4);
+  assert(close(span(lift),3)&&close(playable.shaftMaxZ,4.524)&&close(playable.shaftMinZ,1.524));
+  assert(mesh.openShaft&&close(east.minZ-lift.minZ,1.86)&&close(lift.minZ-mesh.ev2Entry.z,2.77));
+  assert.equal(mesh.panes.length,6);
+  assert(mesh.panes.every(([a,b,y,,z])=>z>playable.shaftMinZ+.01||y>2.3||b<-.51||a>.51),
+    'glass leaves the opening clear');
   assert(mesh.panes.some(([a,b,,,z,t])=>close(a,-1.30)&&close(b,1.30)&&
-    close(z,playable.shaftMaxZ-span(lift))&&close(z,t)),'the back of the lower shaft is glazed');
+    close(z,playable.shaftMaxZ)&&close(z,t)),'the back of the lower shaft is glazed');
   assert.deepEqual(mesh.leaves.map(([a,b])=>[a,b].map(x=>+x.toFixed(2))),[[-.51,-.01],[.01,.51]]);
   assert(mesh.obstacles.some(r=>close(r.minX,-1.50)&&close(r.maxX,1.50)&&r.minZ<playable.shaftMaxZ));
+  assert(mesh.call.x>0&&mesh.call.yaw===0&&mesh.callPad.some(([a,b])=>a<mesh.call.x&&b>mesh.call.x));
+  assert(mesh.exits.some(s=>s.x<0&&s.z<playable.shaftMinZ&&s.yaw===0));
+  assert.equal(mesh.exits.filter(s=>s.z>playable.shaftMaxZ&&s.width>4).length,1);
+  assert.equal(mesh.fascia.length,2);
+  assert(mesh.fascia.every(([a,b])=>b<playable.shaftMinX||a>playable.shaftMaxX));
+  assert(mesh.seats.length>0&&mesh.parts.includes('seats'));
+  assert(mesh.seats.every(([a,b,,,z,t])=>mesh.obstacles.some(o=>o.minX<a&&o.maxX>b&&o.minZ<z&&o.maxZ>t)));
   assert(close((playable.flightFootZ-playable.shaftMaxZ)/width,1.19));
   assert(close((playable.escalatorFootZ-playable.shaftMaxZ)/width,1.05));
   assert(close(playable.escalatorFootZ-playable.shaftMaxZ,flights.east.escalatorFoot-lift.maxZ));
@@ -221,7 +239,10 @@ async function checkVistaMesh(page) {
   assert(mesh.trim.length>0);
   const railStart=Math.min(...mesh.trim.map(r=>r[4]));
   assert(mesh.pads.every(r=>r[5]<railStart),'warning tiles stop before the handrail bases');
-  for(const [l,r] of lanes)assert(mesh.pads.some(([a,b])=>a>l&&b<r),'both lanes have a warning pad');
+  assert(mesh.pads.length>4&&close(railStart-Math.max(...mesh.pads.map(r=>r[5])),.08));
+  const pads=mesh.pads.sort((a,b)=>a[0]-b[0]);
+  assert(close(pads[0][0],lanes.at(-1)[0]+.10)&&close(pads.at(-1)[1],lanes[0][1]-.10));
+  assert(pads.slice(1).every(([a],i)=>close(a,pads[i][1])),'continuous warning field across both lanes');
   assert.equal(mesh.arrows.length,24,'four door pairs on each of three cars');
   assert.equal(mesh.screenMarks.length,mesh.arrows.length);
   for(let i=0;i<mesh.arrows.length;i+=2){
@@ -602,8 +623,8 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   await press('w',1);
   const backStep=page.locator('#walk-back');
   await backStep.click();
-  for(const x of [2.96,-3.34]){
-    if(x<0)await press('d',14);
+  for(const x of [2.96,-2.89]){
+    if(x<0)await press('d',13);
     const before=await rendererCamera(page);
     assert(Math.abs(before.x-x)<.001&&Math.abs(before.z-14.394)<.001);
     await backStep.click();
@@ -654,19 +675,49 @@ test('Canvas hides stair stripes below the soffit and retains them at the upper 
     const count=pose=>{
       renderer.render(scene,pose);
       const {data}=ctx.getImageData(0,0,canvas.width,canvas.height);
-      let stripes=0, underside=0;
+      let stripes=0, underside=0, yellow=0, pillar=0;
       for(let i=0;i<data.length;i+=4){
         const color=data[i]<<16|data[i+1]<<8|data[i+2];
         if(color===0x474f53||color===0xe1dfd7)stripes++;
         if(color===0x778585)underside++;
+        if(color===0xefc943)yellow++;
+        const x=(i/4)%canvas.width;
+        // Stay inside the right stair edge, clear of the outer rail.
+        if(x>530&&x<725&&i/4<canvas.width*220&&
+          (color===0xe0e3dd||color===0xd9ddd8||color===0xe3e6df||color===0xcfd5d1))pillar++;
       }
-      return {stripes,underside};
+      return {stripes,underside,yellow,pillar};
     };
     const side={...checkpoints.find(c=>c.id==='screen-doors').pose,x:4.1,z:21.05,yaw:-Math.PI/2,pitch:.12};
-    return {below:count(side),above:count(head)};
+    const foot={...zones.find(z=>z.id==='platform').camera,yaw:0,pitch:-.53};
+    return {below:count(side),above:count(head),foot:count(foot)};
   });
+  assert(counts.foot.yellow>800,'yellow step edges visible at the foot');
+  assert.equal(counts.foot.pillar,0,'no column painted across the stair treads');
   assert(counts.below.underside>10000&&counts.below.stripes<20);
   assert(counts.above.stripes>1000&&counts.above.underside<20);
+});
+
+test('Canvas retains the two brushed EV2 leaves when looking down at the B1 call pad',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||undefined,args:['--disable-webgl']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(url);
+  const leaves=await page.evaluate(()=>{
+    const {scene,fare,layout:{lift}}=window.MetroStationWorld.zones[0];
+    const canvas=document.createElement('canvas');
+    canvas.width=850;canvas.height=512;
+    const renderer=window.MetroStationRenderer(canvas),ctx=canvas.getContext('2d');
+    renderer.render(scene,{...fare.ev2Entry,pitch:-.43});
+    return [-1,1].map(side=>{
+      const p=renderer.project([fare.ev2Entry.x+side*.30,.65,lift.minZ-.033]);
+      const pixels=ctx.getImageData(p.x-15,p.y-3,30,6).data;
+      const tones=new Set();
+      for(let i=0;i<pixels.length;i+=4)if(pixels[i]>140)tones.add(pixels[i]);
+      return tones.size;
+    });
+  });
+  assert(leaves.every(n=>n>=2),'steel bands on both leaves remain in front of the reveal');
 });
 
 test('B2 column fixtures block walking and train windows remain visible along the platform',async t=>{

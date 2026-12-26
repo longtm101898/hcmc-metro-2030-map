@@ -32,6 +32,9 @@
   const lotus={...plan(layout.lotus),rx:radius,rz:radius};
   const west=planRect(layout.west), east=planRect(layout.east), lift=planRect(layout.lift);
   const b1Voids=[west,east];
+  // Clip the portion of EV2 before the long opening out of the B1 deck.
+  const doorX=lift.x-lift.rx,rimX=east.x-east.rx;
+  const shaftApron={x:(doorX+rimX)/2,rx:(rimX-doorX)/2,z:lift.z,rz:lift.rz};
   const floorEdge = '#273d3d', softEdge = '#466760';
   const points = (a,b,c,d,y) => [[a,y,c],[b,y,c],[b,y,d],[a,y,d]];
   function face(layer, polygon, fill, {stroke='none', opacity=1, dashed=false, bias=0}={}) {
@@ -98,7 +101,7 @@
   // Along B1 the diagram's two voids are disjoint in X. Build each
   // side as a true hole; the opaque slab remains under the lotus.
   let cursor=lo;
-  for(const {x,z,rx,rz} of b1Voids){
+  for(const {x,z,rx,rz} of [west,shaftApron,east]){
     slab('B1',cursor,x-rx,far,near,B1,slabDepth,b1skin);
     slab('B1',x-rx,x+rx,far,z-rz,B1,slabDepth,b1skin);
     slab('B1',x-rx,x+rx,z+rz,near,B1,slabDepth,b1skin);
