@@ -945,34 +945,58 @@ test('B1F widths continue to the directories in the mesh and walkable footprint'
   const result=await page.evaluate(()=>{
     const {layout,scene,canWalk}=window.MetroStationWorld.zones[0];
     const {two,three,at,axisD,elbow,half}=layout.eastPassage;
-    const check=(arm,d)=>{
-      // Measure the floor mesh itself. The inclined Exit 3 coordinate
-      // across the run is not perpendicular to its direction of travel.
-      const spans=scene.faces.filter(f=>f.mat===1&&f.p.every(p=>p[1]===0))
-        .map(f=>f.p.map(([x,,z])=>arm.local({x,z})))
-        .filter(ps=>ps.some(p=>p.z<=d)&&ps.some(p=>p.z>=d)&&ps.every(p=>Math.abs(p.x)<2.1));
-      const edges=spans.flat().map(p=>p.x);
-      const l=Math.min(...edges),r=Math.max(...edges);
-      const a=arm.point(l,d),b=arm.point(r,d);
-      const width=Math.abs((a.x-b.x)*Math.cos(arm.yaw)-(a.z-b.z)*Math.sin(arm.yaw));
-      return [Math.round(width*112/(2*half)),...[l+.19,l+.21,r-.21,r-.19].map(x=>canWalk(arm.point(x,d)))];
-    };
-    return {two:[1,5.5].map(d=>check(two,d)),three:[1,5.5].map(d=>check(three,d)),
+    const floors=scene.faces.filter(f=>f.mat===1&&f.p.every(p=>p[1]===0));
+    // Intersect in world space. A constant local depth cuts Exit 3 on
+    // a slant and misses wall returns on the far side of a floor tile.
+    function section(arm,d){
+      const origin=arm.point(0,d),s=Math.sin(arm.yaw),c=Math.cos(arm.yaw);
+      const spans=[];
+      for(const {p} of floors){
+        const hits=[];
+        for(let i=0;i<p.length;i++){
+          const [x,,z]=p[i],[X,,Z]=p[(i+1)%p.length];
+          const a=(x-origin.x)*s+(z-origin.z)*c;
+          const b=(X-origin.x)*s+(Z-origin.z)*c;
+          if(a*b>0||a===b)continue;
+          const k=a/(a-b);
+          hits.push((x-origin.x+k*(X-x))*c-(z-origin.z+k*(Z-z))*s);
+        }
+        if(hits.length)spans.push([Math.min(...hits),Math.max(...hits)]);
+      }
+      // Ignore other corridors and disconnected slivers of a recess.
+      const runs=[];
+      for(const [lo,hi] of spans.sort((a,b)=>a[0]-b[0])){
+        const last=runs.at(-1);
+        if(last&&lo<=last[1]+1e-7)last[1]=Math.max(last[1],hi);
+        else runs.push([lo,hi]);
+      }
+      const [l,r]=runs.find(([lo,hi])=>lo<=0&&hi>=0);
+      const walk=t=>canWalk({x:origin.x+t*c,z:origin.z-t*s});
+      return [Math.round((r-l)*112/(2*half)),...[l+.19,l+.21,r-.21,r-.19].map(walk)];
+    }
+    return {two:[1,5.5,6.05].map(d=>section(two,d)),
+      three:[1,5.5,6.05,6.3,6.6].map(d=>section(three,d)),
+      after:section(three,7.2),
+      pier:[-.5,-.29,-.27,0,1.02,1.04].map(t=>canWalk(two.point(t,6.4))),
       turn:[-.65,-.54,.54,.65].map(d=>canWalk(at(elbow-.99,axisD+d)))};
   });
   const narrow=[false,true,true,false];
   for(const [arm,width] of [['two',53],['three',30]])
-    assert.deepEqual(result[arm],[[width,...narrow],[width,...narrow]]);
+    for(const cut of result[arm])assert.deepEqual(cut,[width,...narrow]);
+  assert.deepEqual(result.after,[54,false,false,false,false]);
+  assert.deepEqual(result.pier,[false,false,true,true,true,false]);
   assert.deepEqual(result.turn,narrow);
   assert.deepEqual(errors,[]);
 });
 
 test('Exit 3 return distinguishes alignment from the turn across the link',async t=>{
   const {tap,press,expectCue,errors}=await junctionWalk(t,3,true);
-  await press('w',4);
-  await press('a',2);
+  // The former left recess is now outside the walker footprint.
+  // Approach the same alignment step from the opposite edge.
+  await press('d',2);
   await tap('b1-route-inward');
-  await tap('walk-forward',13);
+  await expectCue(/Đi tiếp về giữa lối/);
+  await tap('walk-forward',6);
   await expectCue(/Quay vào sảnh.*căn hướng.*Tiến/);
   await tap('b1-route-inward');
   await expectCue(/Đi tiếp.*Sắp rẽ phải/);
@@ -980,5 +1004,37 @@ test('Exit 3 return distinguishes alignment from the turn across the link',async
   await expectCue(/Rẽ phải.*Quay vào sảnh/);
   await tap('b1-route-inward');
   await expectCue(/Đi tiếp/);
+  assert.deepEqual(errors,[]);
+});
+
+test('Exit 2 directory clears the left return from the full approach',async t=>{
+  const {page,errors}=await open(t);
+  const check=await page.evaluate(()=>{
+    const {scene,layout,canWalk}=window.MetroStationWorld.zones[0];
+    const {two}=layout.eastPassage;
+    const sign=scene.signs.find(s=>s.panel==='directory'&&s.number===2);
+    const centre=two.local(sign);
+    const edges=[centre.x-sign.width/2,centre.x+sign.width/2];
+    const guide=two.landing.guide;
+    return {edges,depth:centre.z,pier:two.landing.pierDepth,
+      path:[0,5.5,6.2,6.5,7,8.5].every(d=>canWalk(two.point(guide,d))),
+      clearance:guide-.17-two.landing.pierEdge};
+  });
+  // Both the viewer and the entire panel are inside the same convex run.
+  assert(check.edges[0]>-1.225&&check.edges[1]<-.48);
+  assert(check.depth<check.pier&&check.path&&check.clearance>.05);
+  assert.deepEqual(errors,[]);
+});
+
+test('Exit 3 previews the turn before reaching the jamb',async t=>{
+  const {press,turn,expectCue,errors}=await junctionWalk(t,3);
+  await press('s',10);
+  await turn(Math.atan2(1,.18));
+  await press('s',6);
+  await expectCue(/sắp rẽ trái/);
+  await press('w',4);
+  await expectCue(/Đi thêm rồi rẽ trái/);
+  await press('w',2);
+  await expectCue(/Rẽ trái tại đây/);
   assert.deepEqual(errors,[]);
 });

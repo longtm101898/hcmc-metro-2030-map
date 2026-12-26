@@ -251,7 +251,11 @@
     const yaw=normalizeAngle(pose.yaw);
     if(passage.branchAt(pose)===3){
       const local=three.local(pose);
-      if(local.z>=0||pose.z<bend.minZ-2)return '';
+      if(local.z>=0||pose.z<bend.minZ-3.2)return '';
+      // Preview the turn while the hanging arrow is still readable.
+      // Only prompt the actual turn once the assisted step clears the jamb.
+      if(pose.z<bend.minZ-2)
+        return Math.abs(yaw)<=.56?'Lối 3 · Đi thêm, sắp rẽ trái':'';
       const atTurn=canTurnIntoExit3(pose,passage);
       if(enteringExit3(pose,passage)){
         const step=exit3Step(pose,passage,walkTap);
@@ -308,6 +312,10 @@
       const direction=Math.abs(angle)<.25?'Đi tiếp':Math.abs(angle)>2.6?'Quay lại':
         'Rẽ '+(angle>0?'phải':'trái');
       copy='Mô phỏng · '+direction+' về sảnh ngoài';
+      if(arm===3&&Math.abs(angle)<.25){
+        const {x,z}=passage.three.local(pose);
+        if(z>1&&Math.abs(x)>.4)copy='Đi tiếp về giữa lối';
+      }
       // The wall fills the view before the hanging sign is visible.
       // Keep the final turn actionable without steering the camera.
       if(arm===3&&pose.z>=passage.bend.minZ&&pose.x>=passage.link.minX-walkTap){

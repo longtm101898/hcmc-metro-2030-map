@@ -350,3 +350,42 @@ test('phone view picker leaves the EV2 threshold and tactile strip visible',asyn
   }
   assert.deepEqual(errors,[]);
 });
+
+test('Canvas keeps the Exit 2 inset visible when looking down at the pier',async t=>{
+  const {page,errors}=await open(t,1280,800);
+  await page.locator('#b1-exit-route').selectOption('2');
+  await page.locator('#b1-route-go').click();
+  const canvas=page.locator('#view-canvas');
+  await canvas.focus();
+  for(const key of 'wwaa')await page.keyboard.press(key);
+  const r=await canvas.boundingBox(),x=r.x+r.width/2,y=r.y+r.height/2;
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x+29,y-95,{steps:3});
+  await page.mouse.up();
+  const inset=await canvas.evaluate(c=>{
+    const {width:w,height:h}=c;
+    const pixels=c.getContext('2d').getImageData(w*.45,h*.5,w*.25,h*.5).data;
+    let count=0;
+    for(let i=0;i<pixels.length;i+=4)
+      if(pixels[i]===236&&pixels[i+1]===236&&pixels[i+2]===229)count++;
+    return count/(w*h);
+  });
+  assert(inset>.004,'the pale inset should be in front of the tiled pier');
+  assert.deepEqual(errors,[]);
+});
+
+test('EV2 side glass returns to the rail ends without widening the shaft',async t=>{
+  const {page,errors}=await open(t,1280,800);
+  const glass=await page.evaluate(()=>{
+    const {scene,layout:{lift,east}}=window.MetroStationWorld.zones[0];
+    const centre=(lift.minX+lift.maxX)/2;
+    return scene.faces.filter(f=>f.fill==='#a4b6b650').map(({p})=>{
+      const edge=p.find(([,,z])=>Math.abs(z-lift.minZ)<1e-6);
+      const rim=p.find(([,,z])=>Math.abs(z-east.minZ)<1e-6);
+      return [edge[0]-centre,rim[0]-centre].map(n=>Number(n.toFixed(2)));
+    });
+  });
+  assert.deepEqual(glass,[[-1.84,-.81],[1.84,.81]]);
+  assert.deepEqual(errors,[]);
+});

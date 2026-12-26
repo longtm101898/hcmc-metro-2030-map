@@ -103,6 +103,10 @@
     // keeps the fixed stair to the visitor's left of the escalators.
     const {platformY,west:westPit,east:stairPit,lift,liftApron,flights}=layout;
     const pits=[stairPit,westPit],liftMidX=(lift.minX+lift.maxX)*.5;
+    // #132: the B1 glass frontage spans about 3.3 door widths. The
+    // underlying shaft and the B2 opening retain their original footprint.
+    const jamb=1.84,doorHalf=.57,frame=doorHalf+.045;
+    const wing=jamb-(lift.maxX-lift.minX)/2;
     const flightFor=pit=>pit===stairPit?flights.east:flights.west;
     const stairFoot=pit=>flightFor(pit).foot;
     const atApproach=(pit,distance)=>{
@@ -1898,8 +1902,8 @@
           const t=i/posts, px=lerp(ax,bx,t), pz=lerp(az,bz,t);
           box(g,px-.026,.02,pz-.026,.052,1.06,.052,['#9ea7a5','#737f7e','#cfd4d0'],3);
           if(az===sz1&&bz===sz1&&i<posts){
-            const a=Math.max(px+.04,east&&ax>scx?ax+.48:ax);
-            const b=Math.min(px+len/posts-.04,east&&bx<scx?bx-.48:bx);
+            const a=Math.max(px+.04,east&&ax>scx?ax+wing+.06:ax);
+            const b=Math.min(px+len/posts-.04,east&&bx<scx?bx-wing-.06:bx);
             railBand(a,b,az+(east?.016:-.016),east?1:-1);
           }
         }
@@ -2055,8 +2059,7 @@
       facade(g,c-.56,.02,c+.56,2.61,vz1-.095,'#a8b3b4',3);
       facade(g,c-.48,.24,c+.48,2.26,vz1-.078,'#929e9f',3);
       // Photo #132: the pair of leaves is about half as wide as it is
-      // high. Rebalance the B1 sidelights within the existing jambs.
-      const jamb=1.23,doorHalf=.57,frame=doorHalf+.045;
+      // high. Keep the door dimensions independent of the wider sidelights.
       for(const side of [-1,1]){
         const edge=c+side*jamb;
         const a=side<0?edge:c+frame, b=side<0?c-frame:edge;
@@ -2065,7 +2068,8 @@
         box(g,edge-.026,.01,vz0-.028,.052,low-.07,.06,steel,3);
         box(g,a,.014,vz0-.026,b-a,.065,.048,steel,3);
         const outer=side<0?vx0:vx1;
-        poly(g,[[edge,.06,vz0],[outer,.06,vz0+.16],[outer,low-.05,vz0+.16],[edge,low-.05,vz0]],'#a4b6b650',4);
+        // The glass returns meet the ends of the two rail runs at the rim.
+        poly(g,[[edge,.06,vz0],[outer,.06,stairPit.minZ],[outer,low-.05,stairPit.minZ],[edge,low-.05,vz0]],'#a4b6b650',4);
       }
       facade(g,c-frame,.015,c+frame,2.51,vz0-.018,'#687375',3);
       // Layer the shallow details ahead of their own leaves in the Canvas
@@ -2089,8 +2093,8 @@
       box(g,vx0+.38,2.52,vz0+.28,vx1-vx0-.76,.14,.10,beamWhite,3);
       // #132: brushed rectangular plate fixed to the left glazed sidelight.
       for(const [i,tint] of ['#969996','#aaada8','#bdbfb9','#ced0c9','#b9bab4','#a6aaa7'].entries()){
-        const x=c-1.045+i*.046;
-        facade(g,x,.73,x+.046,1.67,vz0-.04,tint,3,{cpuBias:-.18});
+        const x=c-1.19+i*.065;
+        facade(g,x,.73,x+.065,1.67,vz0-.04,tint,3,{cpuBias:-.18});
       }
       // Static call station on the right sidelight. Keep the instruction
       // card beside the controls and the metal details in front of the glass.
