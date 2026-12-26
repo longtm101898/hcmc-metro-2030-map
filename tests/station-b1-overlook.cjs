@@ -40,7 +40,7 @@ async function checkVistaMesh(page) {
     const zones = window.MetroStationWorld.zones;
     const concourse = zones.find(zone => zone.id === 'concourse');
     const room = concourse.scene;
-    const island = zones.find(zone => zone.id === 'platform').scene;
+    const {scene:island,obstacles} = zones.find(zone => zone.id === 'platform');
     const components = room.faces.filter(face => face.b2Vista);
     const hasSolidB1=(x,z)=>room.faces.some(face=>face.p.every(p=>p[1]===0)&&
       Math.min(...face.p.map(p=>p[0]))<x&&Math.max(...face.p.map(p=>p[0]))>x&&
@@ -54,7 +54,16 @@ async function checkVistaMesh(page) {
       .map(f=>({y:f.p[0][1],z:f.p.reduce((sum,p)=>sum+p[2],0)/f.p.length}));
     const centers=fill=>island.faces.filter(f=>f.fill===fill&&f.p.every(p=>p[0]>0))
       .map(f=>(Math.min(...f.p.map(p=>p[2]))+Math.max(...f.p.map(p=>p[2])))/2);
+    const {shaftMaxZ,escalatorFootZ}=island.platformLift;
+    const bounds=(fill,include=()=>true)=>island.faces.filter(f=>f.fill===fill&&f.p.every(include))
+      .map(({p})=>[0,1,2].flatMap(i=>[Math.min(...p.map(v=>v[i])),Math.max(...p.map(v=>v[i]))]));
     return {
+      obstacles,
+      panes:bounds('#8ca9ae39'),
+      leaves:bounds('#9ca9a9',([,y,z])=>y<2.4&&Math.abs(z-shaftMaxZ)<.02),
+      trim:bounds('#919ea1',([,y,z])=>y<.2&&Math.abs(z-escalatorFootZ)<.6),
+      pads:bounds('#d8b145',([x,,z])=>x>-3&&x<0&&z>escalatorFootZ-1.2&&z<escalatorFootZ),
+      soffit:bounds('#778585'),
       arrows:centers('#2f718e'),
       seams:centers('#3c5260'),
       screenMarks:centers('#e2dfce'),
@@ -177,7 +186,13 @@ async function checkVistaMesh(page) {
   assert(Math.abs(playable.flightFootZ-playable.shaftMaxZ-(feet.east-lift.maxZ))<1e-6);
   const width=playable.islandMaxX-playable.islandMinX;
   const close=(a,b)=>Math.abs(a-b)<1e-6;
-  assert(close(playable.shaftMaxX-playable.shaftMinX,1.62)&&close(transverse(lift),1.62));
+  assert(close(playable.shaftMaxX-playable.shaftMinX,2.60)&&close(transverse(lift),2.60));
+  assert(close(span(lift),1.36)&&close(playable.shaftMaxZ,4.524));
+  assert.equal(mesh.panes.length,4);
+  assert(mesh.panes.some(([a,b,,,z,t])=>close(a,-1.30)&&close(b,1.30)&&
+    close(z,playable.shaftMaxZ-span(lift))&&close(z,t)),'the back of the lower shaft is glazed');
+  assert.deepEqual(mesh.leaves.map(([a,b])=>[a,b].map(x=>+x.toFixed(2))),[[-.51,-.01],[.01,.51]]);
+  assert(mesh.obstacles.some(r=>close(r.minX,-1.50)&&close(r.maxX,1.50)&&r.minZ<playable.shaftMaxZ));
   assert(close((playable.flightFootZ-playable.shaftMaxZ)/width,1.19));
   assert(close((playable.escalatorFootZ-playable.shaftMaxZ)/width,1.05));
   assert(close(playable.escalatorFootZ-playable.shaftMaxZ,flights.east.escalatorFoot-lift.maxZ));
@@ -188,6 +203,25 @@ async function checkVistaMesh(page) {
     for(const z of [near,far])assert(mesh.pillars.some(([x,pz])=>
       close(x,side*columns.offset)&&close(pz-playable.shaftMaxZ,z-lift.maxZ)));
   }
+  const {fixed,lanes}=flights.east.bank;
+  assert(close(fixed[1]-fixed[0],2.50)&&close(fixed[1]-lanes.at(-1)[0],5.30));
+  assert(mesh.soffit.length>0&&mesh.soffit.every(([a,b,y])=>close(a,fixed[0])&&close(b,fixed[1])&&y>=-1e-6));
+  assert(mesh.soffit.some(([,,low,high,z,t])=>close(low,high)&&close(t-z,flights.east.landing)),
+    'the stair underside levels out under the landing');
+  const grid18=columns.rows.filter(([,z])=>z>feet.east);
+  assert.equal(grid18.length,2);
+  for(const [x,z] of grid18){
+    assert(close((z-lift.maxZ)/width,(x<0?342:294)/212));
+    const pz=z-lift.maxZ+playable.shaftMaxZ;
+    assert(mesh.columnCenters.some(([cx,cz])=>close(cx,x+(east.minX+east.maxX)/2)&&close(cz,z)));
+    assert(mesh.pillars.some(([cx,cz])=>close(cx,x)&&close(cz,pz)));
+    assert(mesh.obstacles.some(r=>r.minX<x&&x<r.maxX&&r.minZ<pz&&pz<r.maxZ));
+    assert(Math.abs(x)-columns.radius-.021>2.65+.061,'grid 18 clears the outside rails');
+  }
+  assert(mesh.trim.length>0);
+  const railStart=Math.min(...mesh.trim.map(r=>r[4]));
+  assert(mesh.pads.every(r=>r[5]<railStart),'warning tiles stop before the handrail bases');
+  for(const [l,r] of lanes)assert(mesh.pads.some(([a,b])=>a>l&&b<r),'both lanes have a warning pad');
   assert.equal(mesh.arrows.length,24,'four door pairs on each of three cars');
   assert.equal(mesh.screenMarks.length,mesh.arrows.length);
   for(let i=0;i<mesh.arrows.length;i+=2){
@@ -603,6 +637,36 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   await grab(page, 'b1-after-b2-return', engine);
   await sideEvidence(page, engine, go, app);
   assert.deepEqual(errors, []);
+});
+
+test('Canvas hides stair stripes below the soffit and retains them at the upper landing',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||undefined,args:['--disable-webgl']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(url);
+  const counts=await page.evaluate(()=>{
+    const {zones}=window.MetroStationWorld;
+    const {scene,checkpoints}=zones.find(z=>z.id==='platform');
+    const head=zones.find(z=>z.id==='approach').checkpoints[0].pose;
+    const canvas=document.createElement('canvas');
+    canvas.width=850;canvas.height=512;
+    const renderer=window.MetroStationRenderer(canvas), ctx=canvas.getContext('2d');
+    const count=pose=>{
+      renderer.render(scene,pose);
+      const {data}=ctx.getImageData(0,0,canvas.width,canvas.height);
+      let stripes=0, underside=0;
+      for(let i=0;i<data.length;i+=4){
+        const color=data[i]<<16|data[i+1]<<8|data[i+2];
+        if(color===0x474f53||color===0xe1dfd7)stripes++;
+        if(color===0x778585)underside++;
+      }
+      return {stripes,underside};
+    };
+    const side={...checkpoints.find(c=>c.id==='screen-doors').pose,x:4.1,z:21.05,yaw:-Math.PI/2,pitch:.12};
+    return {below:count(side),above:count(head)};
+  });
+  assert(counts.below.underside>10000&&counts.below.stripes<20);
+  assert(counts.above.stripes>1000&&counts.above.underside<20);
 });
 
 test('B2 column fixtures block walking and train windows remain visible along the platform',async t=>{

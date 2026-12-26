@@ -375,7 +375,7 @@ test('Canvas keeps the Exit 2 inset visible when looking down at the pier',async
   assert.deepEqual(errors,[]);
 });
 
-test('EV2 side glass returns to the rail ends without widening the shaft',async t=>{
+test('EV2 side glass joins the preserved B1 frontage to the wider shaft',async t=>{
   const {page,errors}=await open(t,1280,800);
   const glass=await page.evaluate(()=>{
     const {scene,layout:{lift,east}}=window.MetroStationWorld.zones[0];
@@ -386,6 +386,6 @@ test('EV2 side glass returns to the rail ends without widening the shaft',async 
       return [edge[0]-centre,rim[0]-centre].map(n=>Number(n.toFixed(2)));
     });
   });
-  assert.deepEqual(glass,[[-1.84,-.81],[1.84,.81]]);
+  assert.deepEqual(glass,[[-1.84,-1.30],[1.84,1.30]]);
   assert.deepEqual(errors,[]);
 });

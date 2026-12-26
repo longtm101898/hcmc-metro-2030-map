@@ -5,6 +5,7 @@
   'use strict';
   const TAU=Math.PI*2;
   const {left:ISLAND_LEFT,right:ISLAND_RIGHT}=window.MetroStationB1Layout.island;
+  const {bank}=window.MetroStationB1Layout.flights.east;
   const beamPosts=[-3.43,2.89], postHalf=.04, postDepth=.075;
   const ISLAND_STONE=['#e1ddd3','#d2d0c6','#dbd6cb','#d9d5ca','#d1cfc5','#e2dfd4','#d8d6cc'];
   const stairPath=[1.64,2.05]; // clear of both columns and extinguishers
@@ -19,8 +20,10 @@
     tactile(front,front+.45,ISLAND_LEFT+.97,ISLAND_RIGHT-.91,true);
     for(const [a,b] of [[z0,rear],[rear+.45,front],[front+.45,foot-.57]])
       tactile(...stairPath,a,b);
-    tactile(foot-.57,foot-.12,-.36,2.70,true);
-    tactile(escalator-.61,escalator-.16,-3.24,-.72,true);
+    tactile(foot-.57,foot-.12,bank.fixed[0]+.10,bank.fixed[1]-.10,true);
+    // Measure from the projecting handrail bases, not the comb plate.
+    const end=escalator-bank.railReach-.08;
+    for(const [a,b] of bank.lanes)tactile(end-.45,end,a+.10,b-.10,true);
   }
 
   // One shared scenery-only Line 1 island visible through the two B1
@@ -135,10 +138,10 @@
         width:1.10,height:.50,yaw:Math.PI,frontOnly:true,minPx:2,maxPx:14,projectPanel:true,layer:-3.55,b2Vista:true
       });
     }
-    for(const {side,near,far} of columns.bays)for(const z of [.4,9.0,16.4,near-oz,far-oz]){
-      const x=side*columns.offset;
+    const westRows=columns.bays.flatMap(({side})=>[.4,9.0,16.4].map(z=>[side*columns.offset,z+oz]));
+    for(const [x,row] of [...westRows,...columns.rows]){
       const r=columns.radius;
-      const ring=(i,y)=>[ox+x+r*Math.cos(i*TAU/16),oy+y,oz+z+r*Math.sin(i*TAU/16)];
+      const ring=(i,y)=>[ox+x+r*Math.cos(i*TAU/16),oy+y,row+r*Math.sin(i*TAU/16)];
       const tones=['#dce2df','#c4cbca','#a4abac','#bac6c4'];
       for(let i=0;i<16;i++){
         g.face([ring(i,.02),ring(i+1,.02),ring(i+1,-oy),ring(i,-oy)],tones[Math.floor(i/4)]);
@@ -190,8 +193,9 @@
     const rim=east.minZ+dz, halfWidth=(east.maxX-east.minX)/2;
     g.out.light={room:2,height:ceil,pitch:3.1,offset:2.7,phase:1.7};
     // The B1 opening, lower island and cutaway use the same grid.
-    const columns=pillars.bays.flatMap(({side,near,far})=>
-      [flightEnd+2.75,near+dz,far+dz,rim-5,-4].map(z=>[side*pillars.offset,z,pillars.radius]));
+    const columns=pillars.bays.flatMap(({side})=>
+      [flightEnd+2.75,rim-5,-4].map(z=>[side*pillars.offset,z,pillars.radius]));
+    for(const [x,z] of pillars.rows)columns.push([x,z+dz,pillars.radius]);
     g.out.contact=columns.map(([x,z,r])=>[x,z,r,.38]).concat([
       [-1.10,18.1,1.38,.14],[.8,23.2,1.16,.14],...beamPosts.map(x=>[x,layout.beamZ+dz,.18,.12])
     ]);
@@ -376,10 +380,22 @@
     xy(L,.05,R,ceil-.035,z0,'#aebbb9',2);
     // B1 aperture masks and painter layers are specific to a camera above
     // the slab. Copy only geometry and material into the walkable island.
-    for(const {p,fill,mat,alpha,nosing,liftPanel} of eastAssembly.faces){
+    const {lead,risers,run,landing,landingIndex}=flights.east;
+    const landingZ=flightEnd-lead-landingIndex*run;
+    const landingY=upper*(1-(landingIndex+1)/risers);
+    const aboveStair=({y,z})=>{
+      const distance=landingZ-z;
+      const slopeRun=distance-Math.max(0,Math.min(distance,landing));
+      return y>=Math.min(upper,landingY-slopeRun*upper/(risers*run));
+    };
+    for(const {p,fill,mat,alpha,tread,riser,nosing,liftPanel} of eastAssembly.faces){
       face(p.map(([x,y,z])=>[x-center,y+upper,z+dz]),fill,mat);
       const copy=g.out.faces.at(-1);
       if(alpha!=null)copy.alpha=alpha;
+      // The closed stair has one-sided treads and risers. A negative
+      // nosing bias otherwise pulls their stripes through the soffit.
+      if(tread||nosing)copy.cpuVisible=view=>view.y>=copy.p[0][1]&&aboveStair(view);
+      if(riser)copy.cpuVisible=view=>view.z<=copy.p[0][2];
       if(nosing)copy.cpuBias=-.10;
       // The door reveal and its two leaves form one surface. Sorting
       // their different centroids separately hides one leaf at an angle.
@@ -602,14 +618,17 @@
     // near side so descent looks into space rather than at a painted wall.
     floor(-halfWidth,halfWidth,flightEnd,z1,upper,.82);
     deckStructure(-halfWidth,upper-.27,flightEnd,2*halfWidth,.27,z1-flightEnd,'#b3beb9','#9da8a3');
-    for(const [l,r] of [[-halfWidth,-3.39],[2.82,halfWidth]]){
+    const [stairL,stairR]=bank.fixed, rampL=bank.lanes.at(-1)[0], rampR=bank.lanes[0][1];
+    for(const [l,r] of [[-halfWidth,rampL-.05],[stairR+.02,halfWidth]]){
       xy(l,upper+.11,r,upper+1.02,flightEnd+.018,'#8dabb455',4);
       xy(l,upper+.99,r,upper+1.04,flightEnd-.001,'#b9c5c2',3);
       xy(l,upper+.08,r,upper+.14,flightEnd-.014,'#bbc5be',3);
       for(let x=l;x<r;x+=.57)box(x,upper+.03,flightEnd-.016,.043,1.044,.058,['#8c9d9b','#7c8e8b','#d5dcd4'],3);
     }
-    xz(-3.72,flightEnd+.14,2.74,flightEnd+.56,upper+.014,'#d8b154',7);
-    g.out.faces.at(-1).cpuBias=-.12;
+    for(const [l,r] of [[rampL,rampR],[stairL+.05,stairR-.05]]){
+      xz(l,flightEnd+.14,r,flightEnd+.56,upper+.014,'#d8b154',7);
+      g.out.faces.at(-1).cpuBias=-.12;
+    }
 
     // Posts sit inboard, beside the two outer handrails (#06 and #07).
     function signBeam(z,y){
@@ -661,9 +680,6 @@
     const upperHead=pose(1.06,upper+1.64,flightEnd+.67,Math.PI,-.42,1.18,1.45,.48);
     // Follow each run and the flat landing without interpolating through
     // it. The two floors use exactly the same riser count and profile.
-    const {lead,risers,run,landing,landingIndex}=flights.east;
-    const landingZ=flightEnd-lead-landingIndex*run;
-    const landingY=upper*(1-(landingIndex+1)/risers);
     const stepPose=(z,y,pitch)=>pose(1.06,y+1.62,z,Math.PI,pitch,1.12,1.38,.48);
     const descent=[
       stepPose(flightEnd+.32,upper,-.44),
@@ -695,8 +711,8 @@
         floorY:0,scene:g.out,camera:bottom,
         bounds:{minX:L+.98,maxX:R-.94,minZ:shaftBack-3,maxZ:flightStart+5.4},
         obstacles:[...postBounds,...displayBounds,...extinguisherBounds,
-          {minX:-3.55,maxX:-.42,minZ:escalatorStart-.62,maxZ:flightEnd},
-          {minX:-.62,maxX:3.00,minZ:flightStart-.22,maxZ:flightEnd},
+          {minX:rampL-.22,maxX:rampR+.22,minZ:escalatorStart-bank.railReach-.16,maxZ:flightEnd},
+          {minX:stairL-.20,maxX:stairR+.20,minZ:flightStart-.22,maxZ:flightEnd},
           {minX:shaftL-.2,maxX:shaftR+.2,minZ:shaftBack-.2,maxZ:liftZ+.45},...columns.map(([x,z,r])=>({minX:x-r-.16,maxX:x+r+.16,minZ:z-r-.16,maxZ:z+r+.16}))],
         checkpoints:[
           {id:'station-sign',label:'Nhìn lại cụm thang từ ke ga',pose:platformPhoto},

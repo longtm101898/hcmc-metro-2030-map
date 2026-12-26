@@ -359,6 +359,7 @@
         if(face.fareBarrier&&options.fareOpen)continue;
         if(face.b2Vista&&!apertures.length)continue;
         if(face.cpuMinZ!=null&&view.z<face.cpuMinZ)continue;
+        if(face.cpuVisible&&!face.cpuVisible(view))continue;
         if(face.cpuBelow!=null&&view.y>face.cpuBelow)continue;
         let verts = byFace[i].map(idx => localPoints[idx]);
         // Open faces are for small floor details; all filled geometry uses near clipping.
