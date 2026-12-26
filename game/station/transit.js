@@ -6,7 +6,7 @@
   const TAU=Math.PI*2;
   const {left:ISLAND_LEFT,right:ISLAND_RIGHT}=window.MetroStationB1Layout.island;
   const {bank}=window.MetroStationB1Layout.flights.east;
-  const beamPosts=[-3.43,2.89], postHalf=.04, postDepth=.075;
+  const beamPosts=[bank.lanes.at(-1)[0]-.24,bank.fixed[1]+.24], postHalf=.04, postDepth=.075;
   const ISLAND_STONE=['#e1ddd3','#d2d0c6','#dbd6cb','#d9d5ca','#d1cfc5','#e2dfd4','#d8d6cc'];
   const stairPath=[1.64,2.05]; // clear of both columns and extinguishers
   const TACTILE_STONE='#d8b145', TACTILE_LIGHT='#e4be4e';
@@ -14,16 +14,44 @@
 
   // Use the same warning fields and T-junction in both views. Split the
   // long strip at each junction so its tiles never overlap another face.
-  function landingTiles(tactile,liftZ,foot,escalator,z0){
-    const rear=liftZ-2.09, front=liftZ+3.48;
+  function landingTiles(tactile,doorZ,liftZ,foot,escalator,z0){
+    const rear=doorZ-2.10, front=liftZ+3.48;
     tactile(rear,rear+.45,ISLAND_LEFT+.97,stairPath[1],true);
+    tactile(.62,.96,rear+.45,doorZ-.55);
+    tactile(doorZ-.55,doorZ-.17,.45,1.13,true);
     tactile(front,front+.45,ISLAND_LEFT+.97,ISLAND_RIGHT-.91,true);
     for(const [a,b] of [[z0,rear],[rear+.45,front],[front+.45,foot-.57]])
       tactile(...stairPath,a,b);
     tactile(foot-.57,foot-.12,bank.fixed[0]+.10,bank.fixed[1]-.10,true);
     // Measure from the projecting handrail bases, not the comb plate.
     const end=escalator-bank.railReach-.08;
-    for(const [a,b] of bank.lanes)tactile(end-.45,end,a+.10,b-.10,true);
+    tactile(end-.45,end,bank.lanes.at(-1)[0]+.10,bank.lanes[0][1]-.10,true);
+  }
+
+  // #297: low back-to-back seating runs down the middle of the island.
+  // Share the seat ends with the collision footprint and both cameras.
+  const benchStart=.40,benchEnd=2.96,benchHalf=.58;
+  function seating(g,x,y,z){
+    const steel=['#b9c3c2','#899696','#dce2e0'];
+    const part=(dx,h,start,w,t,d,palette=steel)=>{
+      const first=g.out.faces.length;
+      g.box(x+dx,y+h,z+start,w,t,d,palette);
+      for(const f of g.out.faces.slice(first))Object.assign(f,{mat:3,b2SlicePart:'seats'});
+    };
+    const length=benchEnd-benchStart;
+    for(const end of [benchStart+.21,benchEnd-.29]){
+      part(-.38,.01,end,.76,.07,.08);
+      part(-.16,.08,end,.32,.32,.08);
+    }
+    part(-.045,.38,benchStart,.09,.52,length,['#264670','#203759','#43658a']);
+    for(const side of [-1,1]){
+      const edge=side<0?-benchHalf:.045;
+      for(let i=0;i<4;i++){
+        const start=benchStart+i*length/4;
+        part(edge,.40,start,benchHalf-.045,.075,length/4-.016);
+        part(side<0?-.10:.045,.48,start,.055,.36,length/4-.016);
+      }
+    }
   }
 
   // One shared scenery-only Line 1 island visible through the two B1
@@ -63,12 +91,13 @@
       }
     }
     const {lift,flights}=window.MetroStationB1Layout;
+    seating(g,ox,oy,lift.maxZ);
     landingTiles((l,r,a,b,across)=>{
       for(let u=a;u<b-.01;u+=.43){
         const v=Math.min(u+.43,b);
         floor(across?u:l,across?l:u,across?v:r,across?r:v,.016,TACTILE_STONE,8,'tactile');
       }
-    },lift.maxZ-oz,flights.east.foot-oz,flights.east.escalatorFoot-oz,eastMinZ-oz-3);
+    },lift.minZ-oz,lift.maxZ-oz,flights.east.foot-oz,flights.east.escalatorFoot-oz,z0);
     // Curved glazed shoulder bowing inward right beneath the B1 opening lip
     // ONLY along the long east opening (oz + end > eastMinZ - .5); the compact
     // west opening has straight vertical walls without curved side canopies (photos 123, 388, 404).
@@ -189,7 +218,7 @@
     const escalatorStart=flights.east.escalatorFoot+dz;
     const flightEnd=flights.east.head+dz, center=(east.minX+east.maxX)/2;
     const shaftL=lift.minX-center,shaftR=lift.maxX-center;
-    const shaftBack=lift.minZ+dz,liftZ=lift.maxZ+dz;
+    const shaftFront=lift.minZ+dz,liftZ=lift.maxZ+dz;
     const rim=east.minZ+dz, halfWidth=(east.maxX-east.minX)/2;
     g.out.light={room:2,height:ceil,pitch:3.1,offset:2.7,phase:1.7};
     // The B1 opening, lower island and cutaway use the same grid.
@@ -219,6 +248,7 @@
       g.out.faces.at(-1).cpuLayer=-2;
     };
     floor(L,R,z0,z1,0);
+    seating(g,0,0,liftZ);
     // Canvas sorts by layer first. The entire track bed (including its
     // backing, rails and ties) is below the solid platform, even edge-on.
     const trackStart=g.out.faces.length;
@@ -248,14 +278,16 @@
             const x=across?u+t:v,z=across?v:u+t;
             const d=.022;
             face([[x-d,.020,z],[x,.020,z-d],[x+d,.020,z],[x,.020,z+d]],'#f2cf6c',7);
-            g.out.faces.at(-1).gpuSkip=true; // low-cost physical dots for the basic Canvas projection
+            // Paint the raised dots with the tile, even when looking down.
+            Object.assign(g.out.faces.at(-1),{gpuSkip:true,cpuBias:-.008,
+              cpuAnchor:across?[(u+end)/2,.012,(l+r)/2]:[(l+r)/2,.012,(u+end)/2]});
           }
         }
       }
     }
     tactile(L+.52,L+.97,z0,z1);
     tactile(R-.91,R-.49,z0,z1);
-    landingTiles(tactile,liftZ,flightStart,escalatorStart,z0);
+    landingTiles(tactile,shaftFront,liftZ,flightStart,escalatorStart,z0);
     for(const x of [L+.36,R-.42])xz(x,z0,x+.034,z1,.014,'#ab4b37',7);
 
     // The two galleries are open above the door fascias: upper floor slab,
@@ -376,7 +408,7 @@
     }
 
     g.out.platformLift={islandMinX:L,islandMaxX:R,shaftMinX:shaftL,shaftMaxX:shaftR,
-      shaftMaxZ:liftZ,flightFootZ:flightStart,escalatorFootZ:escalatorStart};
+      shaftMinZ:shaftFront,shaftMaxZ:liftZ,flightFootZ:flightStart,escalatorFootZ:escalatorStart};
     xy(L,.05,R,ceil-.035,z0,'#aebbb9',2);
     // B1 aperture masks and painter layers are specific to a camera above
     // the slab. Copy only geometry and material into the walkable island.
@@ -388,8 +420,9 @@
       const slopeRun=distance-Math.max(0,Math.min(distance,landing));
       return y>=Math.min(upper,landingY-slopeRun*upper/(risers*run));
     };
-    for(const {p,fill,mat,alpha,tread,riser,nosing,liftPanel} of eastAssembly.faces){
-      face(p.map(([x,y,z])=>[x-center,y+upper,z+dz]),fill,mat);
+    const toPlatform=([x,y,z])=>[x-center,y+upper,z+dz];
+    for(const {p,fill,mat,alpha,tread,riser,nosing,liftPanel,stepCenter,cpuAnchor} of eastAssembly.faces){
+      face(p.map(toPlatform),fill,mat);
       const copy=g.out.faces.at(-1);
       if(alpha!=null)copy.alpha=alpha;
       // The closed stair has one-sided treads and risers. A negative
@@ -397,15 +430,23 @@
       if(tread||nosing)copy.cpuVisible=view=>view.y>=copy.p[0][1]&&aboveStair(view);
       if(riser)copy.cpuVisible=view=>view.z<=copy.p[0][2];
       if(nosing)copy.cpuBias=-.10;
+      if(cpuAnchor)copy.cpuAnchor=toPlatform(cpuAnchor);
+      if(stepCenter){
+        // The yellow strip and grooves belong just above their own tread.
+        copy.cpuBias=-.009;
+        copy.cpuVisible=view=>view.y>=copy.cpuAnchor[1];
+      }
       // The door reveal and its two leaves form one surface. Sorting
       // their different centroids separately hides one leaf at an angle.
-      if(liftPanel)copy.cpuAnchor=[0,1.18,liftZ+liftPanel];
+      if(liftPanel!=null)copy.cpuAnchor=[0,1.18,shaftFront+liftPanel];
     }
     for(const {x,y,z,layer,b2Vista,...style} of eastAssembly.signs)
       g.out.signs.push({...style,x:x-center,y:y+upper,z:z+dz});
-    // The concourse continues behind the lift, with gaps for its doors.
-    floor(-halfWidth,halfWidth,z0,rim,upper,.93);
-    deckStructure(-halfWidth,upper-.36,z0,2*halfWidth,.36,rim-z0,'#bbc2c0','#c3c6bf');
+    // Carry the B1 slab up to the door, then only along the two wings.
+    for(const [a,b,end] of [[-halfWidth,shaftL,rim],[shaftL,shaftR,shaftFront],[shaftR,halfWidth,rim]]){
+      floor(a,b,z0,end,upper,.93);
+      deckStructure(a,upper-.36,z0,b-a,.36,end-z0,'#bbc2c0','#c3c6bf');
+    }
     for(const [a,b] of [[-halfWidth,shaftL],[shaftR,halfWidth]]){
       xy(a,upper+.105,b,upper+.96,rim,'#b5c7c330',4);
       xy(a,upper+.974,b,upper+1.015,rim,'#d5d9d3',3);
@@ -584,7 +625,10 @@
       // The painter sorts by mean depth. Split any upright near the
       // crossbar so their ceiling ends cannot pull the base over the text.
       const split=Math.abs(z-(layout.beamZ+dz))<1.6;
-      const heights=split?[.091,3.2,h]:[.091,h];
+      // At grid 18 a downward view can project the upper half of a
+      // column over the nearer steps. Keep its depth local to each band.
+      const heights=z>flightStart&&z<flightEnd
+        ? [.091,.55,1,1.5,2,2.6,3.2,4,5,6.5,h] : split?[.091,3.2,h]:[.091,h];
       for(let j=0;j<segments;j++){
         const a=j/segments*TAU,b=(j+1)/segments*TAU,m=(a+b)/2;
         const ring=(rho,t,y)=>[x+rho*Math.cos(t),y,z+rho*Math.sin(t)];
@@ -642,9 +686,7 @@
     function waymark(x,z,vn,en,w,yaw=0,size=.166,more={}){sign(x,beamY,z,vn,size,{width:w,height:.418,
       bg:'#ffcf37',color:'#282a26',secondary:en,secondaryColor:'#252925',yaw,frontOnly:true,minPx:1,projectPanel:true,depthBias:-.16,...more});}
     box(-4.42,beamY-.245,beamZ,8.84,.49,.095,['#183879','#173589','#274988'],2);
-    sign(0,beamY,frontZ,'↑  Lối ra',.24,{height:.458,width:2.62,bg:'#ffcf37',color:'#282a26',secondary:'Exit',secondaryColor:'#252925',yaw:0,frontOnly:true,projectPanel:true,minPx:1,depthBias:-.15});
-    waymark(-2.14,frontZ,'Thang cuốn →','Escalator',1.45);
-    waymark(2.14,frontZ,'← Thang cuốn','Escalator',1.45);
+    sign(0,beamY,frontZ,'↑  Lối ra',.24,{height:.458,width:4.48,bg:'#ffcf37',color:'#282a26',secondary:'Exit',secondaryColor:'#252925',yaw:0,frontOnly:true,projectPanel:true,minPx:1,depthBias:-.15});
     sign(0,beamY,backZ,'← 2    đi Bến Xe Suối Tiên    1 →',.26,{width:6.54,height:.50,projectPanel:true,depthBias:-.24,bg:'#183a98',color:'#f1f4f1',secondary:'for Suoi Tien Terminal',yaw:Math.PI,frontOnly:true,minPx:2});
     for(const side of [-1,1])waymark(side*3.84,backZ,'↑ Thang máy','Elevator',1.14,Math.PI,.13,{height:.50,minPx:2,projectPanel:true,depthBias:-.24});
     // Two aisle displays face people approaching from EV2 (#396/#399).
@@ -690,7 +732,7 @@
       stepPose(flightStart-.65,0,-.045),
       bottom,
     ];
-    const platformPhoto=pose(.06,1.63,liftZ+1.02,-.009,.095,.98,1.26,.505);
+    const platformPhoto=pose(.06,1.63,liftZ+3.84,-.009,.095,.98,1.26,.505);
     const platformSide=pose(1.35,1.63,photoBay.mid,Math.PI/2,.02,1.13,1.38,.50);
     // Photo inspection pose only; not a route or a surveyed relative
     // position. Both levels, guards and door rows use this same atrium.
@@ -709,11 +751,12 @@
       },
       platform:{
         floorY:0,scene:g.out,camera:bottom,
-        bounds:{minX:L+.98,maxX:R-.94,minZ:shaftBack-3,maxZ:flightStart+5.4},
+        bounds:{minX:L+.98,maxX:R-.94,minZ:shaftFront-3,maxZ:flightStart+5.4},
         obstacles:[...postBounds,...displayBounds,...extinguisherBounds,
           {minX:rampL-.22,maxX:rampR+.22,minZ:escalatorStart-bank.railReach-.16,maxZ:flightEnd},
           {minX:stairL-.20,maxX:stairR+.20,minZ:flightStart-.22,maxZ:flightEnd},
-          {minX:shaftL-.2,maxX:shaftR+.2,minZ:shaftBack-.2,maxZ:liftZ+.45},...columns.map(([x,z,r])=>({minX:x-r-.16,maxX:x+r+.16,minZ:z-r-.16,maxZ:z+r+.16}))],
+          {minX:-benchHalf-.16,maxX:benchHalf+.16,minZ:liftZ+.18,maxZ:liftZ+benchEnd+.16},
+          {minX:shaftL-.2,maxX:shaftR+.2,minZ:shaftFront-.45,maxZ:liftZ+.2},...columns.map(([x,z,r])=>({minX:x-r-.16,maxX:x+r+.16,minZ:z-r-.16,maxZ:z+r+.16}))],
         checkpoints:[
           {id:'station-sign',label:'Nhìn lại cụm thang từ ke ga',pose:platformPhoto},
           {id:'screen-doors',label:'Xem cửa chắn ke ga',pose:platformSide},

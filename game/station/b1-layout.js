@@ -43,9 +43,9 @@
   const clearHall=box(paid.minX,paid.maxX,west.maxZ,east.minZ);
   const lotus=Object.freeze({x:-2.0,z:(clearHall.minZ+clearHall.maxZ)*.5,radius:7.55});
   const liftX=(east.minX+east.maxX)*.5;
-  // On the B1F zoning plan and Nikken #05/#132, the glazed EV2 shaft projects
-  // into the west end of the long opening with only its west door frame flush on B1.
-  const lift=box(liftX-1.30,liftX+1.30,east.minZ-.22,liftFace);
+  // B2F shaft envelope. Extend towards the short well so both flight
+  // offsets remain measured from the same stair-facing glass.
+  const lift=box(liftX-1.30,liftX+1.30,liftFace-3.00,liftFace);
   const liftApron=box(east.minX,east.maxX,lift.minZ-2.33,east.minZ);
   // Grid 16 is shared. Grid 17 is staggered on the two sides of
   // the void (1F, 1E). Offsets are relative to the lift centreline.

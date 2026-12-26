@@ -140,7 +140,8 @@
     };
     const b2Portal=headArea(stairPit,2.85),westLook=headArea(westPit,2.95);
 
-    // Floor-only stone inlays and daylight must terminate at either opening.
+    // The shaft is a closed void. Only the two stairs expose B2 scenery.
+    const floorCuts=[...pits,lift];
     function floorAccent(points,color,material,options){
       const clip=(vertices,axis,edge,side)=>{
         if(!vertices.length)return vertices;
@@ -155,7 +156,7 @@
         return clipped;
       };
       let pieces=[points];
-      for(const {minX,maxX,minZ,maxZ} of pits)pieces=pieces.flatMap(piece=>{
+      for(const {minX,maxX,minZ,maxZ} of floorCuts)pieces=pieces.flatMap(piece=>{
         if(piece.every(p=>p[0]<=minX)||piece.every(p=>p[0]>=maxX)||
            piece.every(p=>p[2]<=minZ)||piece.every(p=>p[2]>=maxZ))return [piece];
         const centre=clip(clip(piece,0,minX,1),0,maxX,-1);
@@ -232,20 +233,14 @@
           ['#c6c9c8','#c6c8c7','#cbcdcb'][(i*3+j)%3],publicWest*.86);
         const joint=rgbMix(rgbMix(stone,'#484e49',.31),rgbMix(finish,'#827d75',.16),threshold);
         const seam=lobby?.005:.008;
-        const cutPit=pits.find(p=>xx>p.minX&&x<p.maxX&&zz>p.minZ&&z<p.maxZ);
+        const cutPit=floorCuts.find(p=>xx>p.minX&&x<p.maxX&&zz>p.minZ&&z<p.maxZ);
         if(!cutPit){
           plate(g,x,z,xx,zz,0,finish,lobby?13:1,{layer:-1});
           plate(g,x,z,Math.min(x+seam,xx),zz,.0017,joint,lobby?2:6,{layer:-.98});
           plate(g,x,z,xx,Math.min(z+seam,zz),.0017,joint,lobby?2:6,{layer:-.98});
         }else{
-          // Keep each B1→B2 stair opening cut cleanly through the y=0 slab.
-          const xs=[x,Math.max(x,cutPit.minX),Math.min(xx,cutPit.maxX),xx];
-          const zs=[z,Math.max(z,cutPit.minZ),Math.min(zz,cutPit.maxZ),zz];
-          for(let rz=0;rz<3;rz++)for(let rx=0;rx<3;rx++){
-            if(rx===1&&rz===1)continue;
-            const ax=xs[rx],bx=xs[rx+1],az=zs[rz],bz=zs[rz+1];
-            if(bx-ax>.004&&bz-az>.004)plate(g,ax,az,bx,bz,0,finish,lobby?13:1,{layer:-1});
-          }
+          // A tile at the east lip can intersect both the well and EV2.
+          floorAccent([[x,0,z],[x,0,zz],[xx,0,zz],[xx,0,z]],finish,lobby?13:1,{layer:-1});
         }
       }
     }
@@ -1853,47 +1848,85 @@
             const z=sz0-.25+j*.046;
             plate(g,ex0+.029,z,ex1-.029,z+.014,.014,'#b4bcb9',3);
           }
+          if(east&&hasB2Vista){
+            // #155: a steel apron spans the gap to the warning field.
+            plate(g,ex0,b,ex1,b+bank.railReach+.05,platformY+.018,'#9ba6a6',3);
+            const comb={stepCenter:[(ex0+ex1)/2,platformY+.018,b+(bank.railReach+.05)/2]};
+            for(let j=0;j<5;j++)
+              plate(g,ex0+.08,b+.02+j*.036,ex1-.08,b+.034+j*.036,platformY+.022,'#667377',3,comb);
+          }
           for(let i=0;i<treadCount;i++){
             const k=i/treadCount,v=(i+1)/treadCount,z=lerp(a,b,k),end=lerp(a,b,v);
             const y=lerp(-.045,rampEndY,v);
             plate(g,ex0+.015,z,ex1-.015,end,y,i%4===0?'#333e43':'#424d51',3);
-            plate(g,ex0+.042,z+.022,ex1-.042,z+.068,y+.007,'#efc943',7);
+            const step=east?{stepCenter:[(ex0+ex1)/2,y,(z+end)/2]}:undefined;
+            plate(g,ex0+.042,z+.022,ex1-.042,z+.068,y+.007,'#efc943',7,step);
             poly(g,[[ex0+.015,y,z],[ex1-.015,y,z],[ex1-.015,lerp(-.045,rampEndY,k),z],
               [ex0+.015,lerp(-.045,rampEndY,k),z]],'#313a3f',3);
             for(let j=1;j<=3;j++){
               const zz=lerp(z,end,.22+j*.17);
-              plate(g,ex0+.056,zz,ex1-.056,zz+.010,y+.004,'#687276',3);
+              plate(g,ex0+.056,zz,ex1-.056,zz+.010,y+.004,'#687276',3,step);
             }
           }
           for(const edge of [ex0,ex1]){
             const side=edge===ex0?-1:1;
-            const body=g.out.faces.length;
-            poly(g,[[edge,-.07,a],[edge,rampEndY,b],[edge,rampEndY+.73,b],[edge,.72,a]],'#8eafb637',4);
-            poly(g,[[edge,-.17,a],[edge,rampEndY-.15,b],[edge,rampEndY+.12,b],[edge,.10,a]],'#959e9e',3);
-            splitEscalatorTrim(body);
+            // Keep glass, skirt and trim close in depth to the steps
+            // behind them, including at a grazing angle on Canvas.
+            const parts=east?treadCount:1;
+            for(let i=0;i<parts;i++){
+              const t=i/parts,u=(i+1)/parts;
+              const at=(v,h,k)=>[edge,lerp(h,rampEndY+k,v),lerp(a,b,v)];
+              const body=g.out.faces.length;
+              poly(g,[at(t,-.07,0),at(u,-.07,0),at(u,.72,.73),at(t,.72,.73)],'#8eafb637',4);
+              poly(g,[at(t,-.17,-.15),at(u,-.17,-.15),at(u,.10,.12),at(t,.10,.12)],'#959e9e',3);
+              const top=v=>[edge+side*.018,lerp(.82,rampEndY+.84,v),lerp(a,b,v)];
+              rod(g,top(t),top(u),.032,.027,stairPalette,3);
+              splitEscalatorTrim(body);
+            }
             const turnover=(z,y,dir)=>{
               const profile=i=>[edge,y+.18+.68*Math.cos(i*Math.PI/22),z+dir*.43*Math.sin(i*Math.PI/22)];
               for(let i=0;i<11;i++)rod(g,profile(i),profile(i+1),.056,.042,['#383e40','#22292c','#535c61'],3);
               box(g,edge-.061,y+.005,dir<0?z-bank.railReach+.02:z,.122,.15,bank.railReach,['#919ea1','#656f73','#b5bebc'],3);
             };
             turnover(a,0,-1);turnover(b,rampEndY,1);
-            // Sloped steel trim against each dark rubber cap, not bare bars.
-            const trim=g.out.faces.length;
-            rod(g,[edge+side*.018,.82,a],[edge+side*.018,rampEndY+.84,b],.032,.027,stairPalette,3);
-            splitEscalatorTrim(trim);
+            if(east&&hasB2Vista){
+              const nose={layer:-3,b2Vista:true};
+              const z=b+bank.railReach;
+              // Dark rounded skirt below the curved rubber return.
+              for(const dx of [-.058,.058]){
+                const outline=[[edge+dx,rampEndY+.14,b]];
+                for(let i=0;i<=10;i++){
+                  const t=i*Math.PI/20;
+                  outline.push([edge+dx,rampEndY+.15+.65*Math.cos(t),b+.413*Math.sin(t)]);
+                }
+                poly(g,outline,'#283236',3,nose);
+              }
+              facade(g,edge-.045,rampEndY+.035,edge+.045,rampEndY+.124,z+.002,'#1b292c',3,nose);
+              facade(g,edge-.027,rampEndY+.07,edge+.027,rampEndY+.093,z+.006,'#f28c65',5,nose);
+            }
           }
         }
         // Each handrail is split where it passes the slab, so the canvas fallback can
         // paint the lower run before the floor and the upper run after it.
-        const y0=.88,y1=rampEndY+.90,za=sz0+.08,zb=rampEndZ,zs=za+(zb-za)*(y0+.07)/(y0-y1);
-        for(const rx of [ex0+.06,ex1-.06]){
+        const y0=east?.86:.88,y1=rampEndY+(east?.86:.90);
+        const za=sz0+.08,zb=rampEndZ,zs=za+(zb-za)*(y0+.07)/(y0-y1);
+        for(const rx of east?[ex0,ex1]:[ex0+.06,ex1-.06]){
           const cap=['#343d40','#2a3134','#6b7478'];
           const capWidth=.057,capHeight=.040;
           rod(g,[rx,y0,za],[rx,-.07,zs],capWidth,capHeight,cap,3);
           const low=g.out.faces.length;
-          rod(g,[rx,-.07,zs],[rx,y1,zb],capWidth,capHeight,cap,3);
+          const parts=east?treadCount:1;
+          const point=i=>[rx,lerp(-.07,y1,i/parts),lerp(zs,zb,i/parts)];
+          for(let i=0;i<parts;i++)rod(g,point(i),point(i+1),capWidth,capHeight,cap,3);
           for(const face of g.out.faces.slice(low))face.layer=-3;
         }
+      }
+      if(east&&hasB2Vista){
+        const x=(stairRight+lanes[0][0])/2, end=rampEndZ+bank.railReach;
+        for(const z of [end-.06,rampEndZ-.52,treadZ(treadCount)])
+          box(g,x-.024,platformY,z-.024,.048,.79,.048,stairPalette,3);
+        for(const h of [.33,.82])
+          rod(g,[x,platformY+h,treadZ(treadCount)],[x,platformY+h,end],.046,.045,stairPalette,3);
       }
       // In the canvas fallback, everything below the slab is painted before the
       // floor, so the shaft only shows through its own opening. The shaft shell goes
@@ -1935,7 +1968,14 @@
       g.sign(scx,2.73,boardZ,'\u00a0',.21,{bg:'#8d9396',width,height:.55,yaw:Math.PI,frontOnly:true,minPx:0});
       if(direction<0){
         const half=([x,y,z])=>[sx0+sx1-x,y,sz0+sz1-z];
-        for(const face of g.out.faces.slice(first))face.p=face.p.map(half);
+        for(const face of g.out.faces.slice(first)){
+          face.p=face.p.map(half);
+          if(face.stepCenter){
+            face.stepCenter=half(face.stepCenter);
+            face.cpuAnchor=face.stepCenter;
+            face.cpuBias=-.009;
+          }
+        }
         for(const sign of g.out.signs.slice(firstSign)){[sign.x,sign.y,sign.z]=half([sign.x,sign.y,sign.z]);sign.yaw+=Math.PI;}
       }
       if(east){
@@ -2038,61 +2078,77 @@
       const stone=['#a3a6a1','#abaea8','#a5a6a2','#adafa9'];
       for(let x=liftApron.minX,j=0;x<liftApron.maxX-.01;x+=.72,j++){
         for(let z=liftApron.minZ,i=0;z<liftApron.maxZ-.01;z+=.68,i++){
-          plate(g,x+.006,z+.006,Math.min(x+.713,liftApron.maxX),Math.min(z+.674,liftApron.maxZ),
-            .003,stone[(i*7+j*3)%stone.length],1,{layer:-.96});
+          const a=x+.006,b=z+.006,d=Math.min(x+.713,liftApron.maxX),e=Math.min(z+.674,liftApron.maxZ);
+          floorAccent([[a,.003,b],[a,.003,e],[d,.003,e],[d,.003,b]],
+            stone[(i*7+j*3)%stone.length],1,{layer:-.96});
         }
       }
       const shaftStart=faces.length, shaftSigns=g.out.signs.length;
       const steel=['#a6afae','#859494','#c7cdca'];
+      // The deeper front now extends under the curved lotus soffit.
+      // Finish the frame below its lowest return and tie the blade to it.
+      const liftTop=low-.26;
+      box(g,c-jamb,liftTop-.06,vz0-.035,2*jamb,.06,.11,steel,3);
       // One grounded shaft, visible from above and below, with a light
       // frame and modest glass wings; rear panels never expose B1 door
       // trim through the shaft. No lift movement/controls are modeled.
       const skins=[[vx0,vz0,vx0,vz1],[vx1,vz0,vx1,vz1],[vx0,vz1,vx1,vz1]];
       for(const [ax,az,bx,bz] of skins){
-        poly(g,[[ax,.02,az],[bx,.02,bz],[bx,low-.04,bz],[ax,low-.04,az]],'#9bb8bb3c',4);
+        poly(g,[[ax,.02,az],[bx,.02,bz],[bx,liftTop,bz],[ax,liftTop,az]],'#9bb8bb3c',4);
         poly(g,[[ax,platformY+.06,az],[bx,platformY+.06,bz],[bx,-.025,bz],[ax,-.025,az]],'#8ca9ae39',4,{layer:-3.84,b2Vista:true});
       }
-      // Only the lower rear is glazed here. The opposite B1 face has doors.
-      facade(g,vx0,platformY+.06,vx1,-.025,vz0,'#8ca9ae39',4,{layer:-3.84,b2Vista:true});
+      // Both doors face the short well. Leave a real opening in the
+      // lower glazing for the recessed pair, including at the plinth.
+      const opening=.55;
+      for(const [l,r,h] of [[vx0,c-opening,.06],[c+opening,vx1,.06],[c-opening,c+opening,2.39]])
+        facade(g,l,platformY+h,r,-.025,vz0,'#8ca9ae39',4,{layer:-3.84,b2Vista:true});
       for(const x of [vx0,vx1])for(const z of [vz0,vz1]){
-        box(g,x-.033,.01,z-.036,.066,low-.035,.072,steel,3);
+        box(g,x-.033,.01,z-.036,.066,liftTop-.01,.072,steel,3);
         box(g,x-.034,platformY,z-.036,.068,-platformY,.072,steel,3,{layer:-3.83,b2Vista:true});
       }
       const plinth={layer:-3.82,b2Vista:true};
       for(const x of [vx0,vx1-.065])
         box(g,x,platformY+.001,vz0,.065,.115,vz1-vz0,steel,3,plinth);
-      for(const z of [vz0,vz1-.065])
-        box(g,vx0+.065,platformY+.001,z,vx1-vx0-.13,.115,.065,steel,3,plinth);
-      // Platform-facing doors behind the single yellow elevator sign.
+      box(g,vx0+.065,platformY+.001,vz1-.065,vx1-vx0-.13,.115,.065,steel,3,plinth);
       const door={layer:-3.81,b2Vista:true};
-      const detail={layer:-3.80,b2Vista:true,cpuBias:-.06};
-      const lowerPanel=(a,y,b,top,d,color,opts=detail)=>
-        facade(g,c+a,platformY+y,c+b,platformY+top,vz1+d,color,3,{...opts,liftPanel:d});
-      // Keep the 1.02 leaf span independent of shaft width and B1 glazing.
-      lowerPanel(-.585,.018,.585,2.37,.007,'#394b50',door);
+      const lowerPanel=(a,y,b,top,d,color)=>
+        facade(g,c+a,platformY+y,c+b,platformY+top,vz0+d,color,3,{...door,liftPanel:d});
+      // #153: stainless returns and a shallow sill, with narrow lights
+      // visible through the rear glass. Keep the original 1.02 leaf span.
+      const recess=.14;
+      plate(g,c-opening,vz0-.11,c+opening,vz0+recess,platformY+.012,'#737e7e',3,door);
       for(const side of [-1,1]){
         const x=side*.26;
-        lowerPanel(x-.25,.025,x+.25,2.29,.012,'#9ca9a9');
-        lowerPanel(x-.217,.18,x+.217,2.18,.016,'#829496');
-        lowerPanel(x-.185,.87,x+.185,2.13,.020,'#486569');
-        lowerPanel(x-.18,1.76,x+.18,1.81,.024,'#799597');
-        lowerPanel(x-.25,.03,x+.25,.105,.023,'#607173');
-        const post=side*.556;
-        lowerPanel(post-.035,.02,post+.035,2.37,.026,'#c4ccca');
+        lowerPanel(x-.25,.014,x+.25,2.29,recess,'#9ca9a9');
+        for(const d of [recess-.006,recess+.006]){
+          lowerPanel(x-.074,1.10,x+.074,1.88,d,'#263a41');
+          lowerPanel(x-.25,.026,x+.25,.092,d,'#607173');
+        }
+        const post=side*opening;
+        box(g,c+post-.04,platformY+.012,vz0-.012,.08,2.37,recess+.04,steel,3,door);
+        box(g,side<0?vx0+.065:c+opening,platformY+.001,vz0,vx1-c-opening-.065,.115,.065,steel,3,plinth);
         for(const h of [.86,2.37,3.32]){
           box(g,side<0?vx0:vx1-.048,platformY+h,vz0,.048,.042,vz1-vz0,steel,3,door);
         }
         box(g,side<0?vx0:vx1-.045,platformY+.08,(vz0+vz1)/2,.045,-platformY-.08,.04,steel,3,door);
       }
-      lowerPanel(-.59,2.30,.59,2.39,.028,'#bcc8c6');
-      lowerPanel(-.59,.012,.59,.049,.029,'#d8dedb');
-      lowerPanel(-.75,.89,-.62,1.48,.025,'#253a41');
-      lowerPanel(-.72,1.10,-.65,1.17,.032,'#ffd373');
-      g.sign(c-.685,platformY+1.37,vz1+.034,'B2',.064,{bg:'#253a41',color:'#ffc472',
-        width:.12,height:.13,yaw:Math.PI,frontOnly:true,projectPanel:true,b2Vista:true,layer:-3.79,minPx:1});
-      g.sign(c,platformY+2.62,vz1+.045,'Thang máy',.16,{secondary:'Elevator',
-        bg:'#f2cc5e',color:'#242d31',width:1.56,height:.42,yaw:Math.PI,frontOnly:true,
-        projectPanel:true,b2Vista:true,layer:-3.80,minPx:2});
+      box(g,c-.59,platformY+2.29,vz0-.012,1.18,.10,recess+.04,steel,3,door);
+      lowerPanel(-.012,.014,.012,2.29,recess,'#374547');
+      // The exit panel is on the left wing, opposite the call station.
+      lowerPanel(-1.14,1.11,-.68,1.81,-.026,'#f2cc42');
+      lowerPanel(-1.038,1.52,-.782,1.78,-.031,'#f4f6ec');
+      g.sign(c-.91,platformY+1.65,vz0-.038,'↑↓',.13,{bg:'#f4f6ec',color:'#242d31',
+        width:.23,height:.22,yaw:0,frontOnly:true,projectPanel:true,b2Vista:true,layer:-3.79,minPx:1,depthBias:-.12});
+      g.sign(c-.91,platformY+1.31,vz0-.033,'Lối ra',.106,{secondary:'Exit',
+        bg:'#f2cc42',color:'#242d31',width:.46,height:.39,yaw:0,frontOnly:true,
+        projectPanel:true,b2Vista:true,layer:-3.79,minPx:1,depthBias:-.12});
+      lowerPanel(.69,.82,.87,1.61,-.021,'#bcc6c5');
+      lowerPanel(.71,1.40,.85,1.58,-.027,'#202b30');
+      g.sign(c+.78,platformY+1.49,vz0-.035,'B2',.072,{bg:'#202b30',color:'#ffc472',
+        width:.13,height:.14,yaw:0,frontOnly:true,projectPanel:true,b2Vista:true,layer:-3.79,minPx:1,depthBias:-.12});
+      for(const h of [.96,1.13,1.30])lowerPanel(.747,h,.813,h+.06,-.031,'#33454a');
+      lowerPanel(.67,1.68,1.14,1.89,-.023,'#edf1ec');
+      for(let i=0;i<4;i++)lowerPanel(.704+i*.11,1.73,.756+i*.11,1.83,-.03,'#83585a');
       // Oki #06: a dark inset and two pale squares at the B1 slab line.
       // Wrap the cheeks back to the rim, clear of the B2 sign and B1 door.
       const band={layer:-3.78,b2Vista:true}, fasciaZ=vz1+.042;
@@ -2102,11 +2158,15 @@
       facade(g,c-.78,-.77,c+.78,-.07,fasciaZ+.006,'#263439',2,band);
       facade(g,c-.72,-.71,c+.72,-.13,fasciaZ+.012,'#34464c',4,band);
       for(const side of [-1,1]){
-        const x=c+side*1.035;
-        facade(g,x-.123,-.55,x+.123,-.304,fasciaZ+.008,'#647478',3,band);
-        facade(g,x-.084,-.511,x+.084,-.343,fasciaZ+.014,'#e5ebe1',5,band);
+        const x=c+side*1.99, z=stairPit.minZ+.012;
+        facade(g,side<0?stairPit.minX:vx1,-.80,side<0?vx0:stairPit.maxX,-.002,z,'#919c9f',2,band);
+        facade(g,x-.18,-.62,x+.18,-.26,z+.008,'#e5ebe1',3,band);
+        for(const [r,d,tone] of [[.122,.014,'#879292'],[.083,.021,'#273336']]){
+          poly(g,Array.from({length:18},(_,i)=>[x+r*Math.cos(i*TAU/18),
+            -.44+r*Math.sin(i*TAU/18),z+d]),tone,3,{...band,cpuBias:-d});
+        }
       }
-      for(const y of [.12,2.39,3.48,low-.16]){
+      for(const y of [.12,2.39,3.48,liftTop-.06]){
         for(const z of [vz0+.016,vz1-.067])box(g,vx0,y,z,vx1-vx0,.053,.051,steel,3);
         for(const x of [vx0,vx1-.049])box(g,x,y,vz0+.067,.049,.053,vz1-vz0-.134,steel,3);
       }
@@ -2117,14 +2177,15 @@
       for(const side of [-1,1]){
         const edge=c+side*jamb;
         const a=side<0?edge:c+frame, b=side<0?c-frame:edge;
-        facade(g,a,.067,b,low-.05,vz0-.006,'#849e9f40',4);
+        facade(g,a,.067,b,liftTop,vz0-.006,'#849e9f40',4);
         facade(g,a,2.78,b,3.03,vz0-.014,'#b8c4c1',3);
-        box(g,edge-.026,.01,vz0-.028,.052,low-.07,.06,steel,3);
+        box(g,edge-.026,.01,vz0-.028,.052,liftTop-.01,.06,steel,3);
         box(g,a,.014,vz0-.026,b-a,.065,.048,steel,3);
         const outer=side<0?vx0:vx1;
         // The glass returns meet the ends of the two rail runs at the rim.
-        poly(g,[[edge,.06,vz0],[outer,.06,stairPit.minZ],[outer,low-.05,stairPit.minZ],[edge,low-.05,vz0]],'#a4b6b650',4);
+        poly(g,[[edge,.06,vz0],[outer,.06,stairPit.minZ],[outer,liftTop,stairPit.minZ],[edge,liftTop,vz0]],'#a4b6b650',4);
       }
+      const leafStart=faces.length;
       facade(g,c-frame,.015,c+frame,2.51,vz0-.018,'#687375',3);
       // Layer the shallow details ahead of their own leaves in the Canvas
       // painter. The tall panels' average depth shifts when tilting up.
@@ -2137,12 +2198,18 @@
         facade(g,mid-.067,1.68,mid+.067,1.82,vz0-.050,'#516a75',4,{cpuBias:-.21});
       }
       facade(g,c-frame,2.36,c+frame,2.78,vz0-.027,'#bec4c1',3,{cpuBias:-.14});
+      // Keep the inset, leaves and their vertical windows in the same
+      // depth order when the passenger looks down at the B1 call pad.
+      for(const f of faces.slice(leafStart))f.cpuAnchor=[c,1.18,f.p[0][2]];
       // White vertical interior steel guide beams + call-button strip with glowing
       // red B1 floor indicator inside the glass wings of EV2 (photo 132).
       const beamWhite=['#c9d4d1','#a4b3b0','#dee4de'];
       for(const bx of [vx0+.26,vx1-.38]){
-        box(g,bx,.02,vz0+.28,.12,low-.08,.12,beamWhite,3);
-        box(g,bx,platformY+.06,vz0+.28,.12,-platformY-.08,.12,beamWhite,3,{layer:-3.82,b2Vista:true});
+        box(g,bx,.02,vz0+.28,.12,liftTop-.02,.12,beamWhite,3);
+        // The interior uprights sit behind the passenger controls. Short
+        // sections keep the far ends out of the sign on a downward tilt.
+        for(const [a,b] of [[.06,.8],[.8,2],[2,-platformY-.02]])
+          box(g,bx,platformY+a,vz0+.28,.12,b-a,.12,beamWhite,3,{layer:-3.82,b2Vista:true});
       }
       box(g,vx0+.38,2.52,vz0+.28,vx1-vx0-.76,.14,.10,beamWhite,3);
       // #132: brushed rectangular plate fixed to the left glazed sidelight.
@@ -2175,7 +2242,7 @@
           z+.027*Math.sin(k*TAU/8)]),'#ffe097',7,{layer:-.53});
       }
       // Blade perpendicular to the door, readable from either aisle.
-      box(g,c-.035,2.88,vz0-1.47,.07,low-2.88,1.40,['#17386b','#14438e','#194983'],2);
+      box(g,c-.035,2.88,vz0-1.47,.07,liftTop-2.88,1.49,['#17386b','#14438e','#194983'],2);
       for(const side of [-1,1])g.sign(c+side*.042,3.36,vz0-.77,'EV2',.23,{
         bg:'#14438e',secondary:'Thang máy',width:1.36,height:.78,
         yaw:-side*Math.PI/2,frontOnly:true});
