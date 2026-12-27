@@ -130,6 +130,33 @@ def separate_metro6_reference(lines, stations):
     stations[:] = [f for f in stations if f["properties"]["project_code"] != "H.6a"]
 
 
+def metro6_station_estimates(review, lines):
+    """Add independently reviewed estimates only after removing all legacy H.6a points."""
+    project = next(f["properties"] for f in lines if f["properties"]["project_code"] == "H.6a")
+    if sorted(row["code"] for row in review["stations"]) != ["ST06", "ST12"]:
+        raise ValueError("Unexpected Metro 6 station. Review the reference layer before publishing.")
+    for row in review["stations"]:
+        yield {
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": row["coordinates"]},
+            "properties": {
+                "project_code": project["project_code"],
+                "project_name": project["project_name"],
+                "color": project["color"],
+                "stage": "reference",
+                "station_code": row["code"],
+                "station_name": row["name"],
+                "station_structure": "Ngầm",
+                "station_category": "Tham khảo",
+                "source": f"ĐTM Metro 6 · Hình {row['figure']} · PDF {row['page']}",
+                "source_url": review["source"],
+                "source_quality": "estimated",
+                "position_method": "Đối chiếu bản vẽ với OpenStreetMap",
+                "latest_review_date": review["reviewed_at"],
+            },
+        }
+
+
 PRIORITY_2030_ORDER = {
     "H.1a": 10,
     "H.2a1": 20,
@@ -321,6 +348,7 @@ def main():
         *feature_type_features(latest_data, "station"),
     ]
     separate_metro6_reference(raw_lines, raw_stations)
+    raw_stations.extend(metro6_station_estimates(load_json(args.data_dir / "metro6-reference-stations.json"), raw_lines))
     progress = load_json(args.data_dir / "project-progress.json")
     apply_status_overrides(raw_lines, progress)
 

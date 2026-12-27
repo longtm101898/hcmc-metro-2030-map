@@ -45,7 +45,8 @@ const CAN_GIO_PHASE_ONE = "Giai đoạn 1: ga Bến Thành và ga Cần Giờ.";
 const CAN_GIO_TRANSFER = "Dự kiến kết nối Metro số 1 tại Bến Thành.";
 
 function projectStatus(projectCode, stage) {
-  return AUDITED_PROJECT_STATUS.get(projectCode) ?? (stage === "reference" ? "Lớp tham khảo" : "Chưa xác minh vận hành");
+  if (stage === "reference") return "Lớp tham khảo";
+  return AUDITED_PROJECT_STATUS.get(projectCode) ?? "Chưa xác minh vận hành";
 }
 
 const state = {
@@ -401,7 +402,8 @@ function geometryToLatLngs(geometry) {
   return [];
 }
 
-function progressAllows(code) {
+function progressAllows(code, stage) {
+  if (stage === "reference") return !state.progress.size;
   return !state.progress.size || state.progress.has(ROUTE_PROGRESS.get(AUDITED_PROJECT_STATUS.get(code)));
 }
 
@@ -413,7 +415,7 @@ function visibleWithoutProgress(props) {
 }
 
 function featureVisible(props) {
-  return visibleWithoutProgress(props) && progressAllows(props.project_code);
+  return visibleWithoutProgress(props) && progressAllows(props.project_code, props.stage);
 }
 
 function benthanhInterchangeActive() {
@@ -911,10 +913,17 @@ function stationDetails(props, { share = false, favorite = null } = {}) {
   const connectionNote = plannedConnection
     ? `<p class="popup-note">${plannedConnection} <a href="${connectionSource}" target="_blank" rel="noreferrer">Nguồn kế hoạch</a>.</p>`
     : "";
+  const estimate = props.stage === "reference" && props.source_quality === "estimated";
+  const referenceNote = estimate && props.source_url?.startsWith("https://")
+    ? `<p class="popup-note"><strong data-i18n="Estimated location for reference only.">Vị trí ước tính, chỉ dùng để tham khảo.</strong>
+        <span data-i18n="Based on the consultation drawings and OpenStreetMap.">Đối chiếu bản vẽ tham vấn với OpenStreetMap.</span>
+        <a href="${escapeHtml(props.source_url)}" target="_blank" rel="noreferrer">${escapeHtml(props.source)}</a></p>`
+    : "";
   const note = props.station_name
     ? `${props.source || "Nguồn bổ sung"}; ${props.position_method || "vị trí tham khảo"}.`
     : "Lớp GIS không cung cấp tên ga cho điểm này.";
   return `
+    ${referenceNote}
     <dl class="popup-grid">
       ${rows.map(([key, value, source]) => {
         const text = escapeHtml(value);
@@ -930,7 +939,7 @@ function stationDetails(props, { share = false, favorite = null } = {}) {
     ${share ? '<p class="visually-hidden" role="status" data-station-share-status></p>' : ""}
     ${codeNote}
     ${connectionNote}
-    <p class="popup-note">${escapeHtml(note)}</p>
+    ${referenceNote ? "" : `<p class="popup-note">${escapeHtml(note)}</p>`}
   `;
 }
 
@@ -1294,6 +1303,7 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
       }
       const tooltip = [
         stationLabelText(props),
+        props.stage === "reference" && props.source_quality === "estimated" ? "Tham khảo" : "",
         plannedConnection ? BENTHANH_INTERCHANGE_LABEL : "",
       ].filter(Boolean).join(" · ");
       marker.bindTooltip(escapeHtml(tooltip), {
@@ -2171,7 +2181,7 @@ function groupStationNameResults(results, query) {
 function searchAllowsProject(code, stage) {
   // Places are still searchable in either mode; only route/station matches
   // must respect the rider's explicit choice to see operating service.
-  return progressAllows(code) &&
+  return progressAllows(code, stage) &&
     (state.mode !== "service" || projectStatus(code, stage) === "Đang vận hành");
 }
 
@@ -2377,11 +2387,15 @@ function focusProject(code, { toggle = false, keyboardOrigin = null, reveal = tr
 
 function focusStation(index, { keyboardOrigin = null, reveal = true } = {}) {
   const feature = stationsData.features[index];
-  if (!feature || !progressAllows(feature.properties.project_code)) return;
+  if (!feature || !progressAllows(feature.properties.project_code, feature.properties.stage)) return;
   clearDestinationCard();
   const props = feature.properties;
   rememberCameraBeforeFocus();
-  if (reveal) revealProject(props.project_code);
+  if (reveal) {
+    revealProject(props.project_code);
+    // A reference station can belong to a route in another layer.
+    state.stages[props.stage] = true;
+  }
   if (!state.showStations) {
     state.showStations = true;
     document.getElementById("stationToggle").checked = true;
