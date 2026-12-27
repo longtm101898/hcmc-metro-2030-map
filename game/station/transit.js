@@ -14,29 +14,134 @@
   const TACTILE_STONE='#d8b145', TACTILE_LIGHT='#e4be4e';
   const PSD_GLASS=['#43515a','#3e4c56'], PSD_FRAME='#cfd3ca', PSD_FASCIA='#183a98';
 
-  // #153: guide bars run toward the call station, studs mark the stop.
-  function guideRibs(l,r,start,end,draw){
-    if(end-start<.04)return;
-    for(let j=1;j<=3;j++){
-      const x=l+(r-l)*j/4;
-      draw(x-.013,start+.015,x+.013,end-.015);
-    }
-  }
+  const flightStart=16.9, platformStart=-10, serviceZ=-7.30;
+  const carL=16.36, carGap=.24, carA=-6.35;
+  // One longitudinal grid for the three cars, the screen doors and
+  // queuing marks. Leave fixed glass at the couplers and both ends.
+  const doorPitch=2.04;
+  const cars=Array.from({length:3},(_,i)=>{
+    const a=carA+i*(carL+carGap),b=a+carL;
+    const bays=Array.from({length:8},(_,j)=>{
+      const q=a+j*doorPitch,t=q+doorPitch;
+      return {q,t,mid:(q+t)/2,door:j%2===1};
+    });
+    return {a,b,bays};
+  });
 
-  // Use the same warning fields and T-junction in both views. Split the
-  // long strip at each junction so its tiles never overlap another face.
-  function landingTiles(tactile,doorZ,liftZ,foot,escalator,z0){
-    const rear=doorZ-2.10, front=liftZ+3.48;
-    tactile(rear,rear+.45,ISLAND_LEFT+.97,stairPath[1],true);
-    tactile(.62,.96,rear+.45,doorZ-.55,false,true);
-    tactile(doorZ-.55,doorZ-.17,.45,1.13,true);
-    tactile(front,front+.45,ISLAND_LEFT+.97,ISLAND_RIGHT-.91,true);
-    for(const [a,b] of [[z0,rear],[rear+.45,front],[front+.45,foot-.57]])
-      tactile(...stairPath,a,b);
-    tactile(foot-.57,foot-.12,bank.fixed[0]+.10,bank.fixed[1]-.10,true);
-    // Measure from the projecting handrail bases, not the comb plate.
-    const end=escalator-bank.railReach-.08;
-    tactile(end-.45,end,bank.lanes.at(-1)[0]+.10,bank.lanes[0][1]-.10,true);
+  // Work in platform coordinates even under the B1 openings. The west
+  // landing is outside the playable crop and has its own short strip.
+  function platformPaving(g,ox,oy,oz,z0,z1,west=null){
+    const {lift,flights}=window.MetroStationB1Layout;
+    const dz=flightStart-flights.east.foot;
+    const doorZ=lift.minZ+dz, liftZ=lift.maxZ+dz;
+    const left=ISLAND_LEFT+.97, right=ISLAND_RIGHT-.91;
+    const y=oy+.012;
+    const inSlice=west!==null;
+    function mark(mat){
+      const f=g.out.faces.at(-1);
+      f.mat=mat;
+      if(inSlice)f.b2SlicePart='tactile';
+      return f;
+    }
+    function floor(l,a,r,b,color,mat){
+      g.xz(ox+l,oz+a,ox+r,oz+b,y,color);
+      mark(mat);
+    }
+    // Each guide tile has three bars parallel to travel. Only warnings
+    // use the stud shader and its Canvas counterpart.
+    function strip(l,r,a,b,guideAxis=null){
+      const across=guideAxis==='x'||(!guideAxis&&r-l>b-a);
+      const length=across?r-l:b-a, width=across?b-a:r-l;
+      const count=Math.ceil(length/.43), step=length/count;
+      const point=(u,v,h)=>[ox+l+(across?u:v),y+h,oz+a+(across?v:u)];
+      for(let i=0;i<count;i++){
+        const u=i*step,t=u+step;
+        floor(across?l+u:l,across?a:a+u,across?l+t:r,across?b:a+t,
+          i%7===3?TACTILE_LIGHT:TACTILE_STONE,guideAxis?7:8);
+        const anchor=point(u+step/2,width/2,0);
+        function detail(points,stud=false){
+          g.face(points,'#f2cf6c');
+          Object.assign(mark(7),{cpuAnchor:anchor,cpuBias:-.008,gpuSkip:stud});
+        }
+        if(guideAxis){
+          for(let j=1;j<=3;j++){
+            const v=width*j/4;
+            detail([point(u+.015,v-.013,.008),point(t-.015,v-.013,.008),
+              point(t-.015,v+.013,.008),point(u+.015,v+.013,.008)]);
+          }
+        }else if(!inSlice){
+          const cols=Math.round(width/.11), rows=Math.round(step/.11);
+          for(let j=0;j<rows;j++)for(let k=0;k<cols;k++){
+            const x=u+(j+.5)*step/rows,v=(k+.5)*width/cols,d=.022;
+            detail([point(x-d,v,.008),point(x,v-d,.008),point(x+d,v,.008),point(x,v+d,.008)],true);
+          }
+        }
+      }
+    }
+
+    // Split the horizontal guides at each enlarged decision field.
+    // The approach ends flush with the field, with no overlapping tiles.
+    const crossings=[];
+    function junction(z,x,toRight=true){
+      const l=x-.41,r=x+.41;
+      strip(left,l,z,z+.45,'x');
+      strip(l,r,z,z+(toRight ? .82 : .45));
+      if(toRight)strip(r,right,z,z+.45,'x');
+      crossings.push([z,z+.45]);
+    }
+    // #397–398: the guide ends at a T in front of the bins. The short
+    // link to the call station is illustrative where the photos stop.
+    const wall=serviceZ+.65, call=doorZ-2.10, callX=.79;
+    junction(wall,callX);
+    strip(.62,.96,wall+.82,call,'z');
+    junction(call,callX,false);
+    strip(.62,.96,call+.45,doorZ-.55,'z');
+    strip(.45,1.13,doorZ-.55,doorZ-.17);
+    // #07 and #298: the stair branch stops at the cross aisle. No
+    // longitudinal guidance runs down the glass side of the shaft.
+    const cross=liftZ+3.48;
+    junction(cross,(stairPath[0]+stairPath[1])/2);
+    strip(...stairPath,cross+.82,flightStart-.57,'z');
+    strip(bank.fixed[0]+.10,bank.fixed[1]-.10,flightStart-.57,flightStart-.12);
+    const end=flights.east.escalatorFoot+dz-bank.railReach-.08;
+    strip(bank.lanes.at(-1)[0]+.10,bank.lanes[0][1]-.10,end-.45,end);
+    if(inSlice)strip(...stairPath,west-1.2,west+1.1,'z');
+
+    // #151–152: wide warning fields at the doors, red on the passenger
+    // side between doors. Stop the paint where a guide crosses it.
+    for(const side of [-1,1]){
+      const edge=side<0?left:right;
+      const at=d=>edge+side*d;
+      const band=(a,b,width)=>strip(Math.min(edge,at(width)),Math.max(edge,at(width)),a,b);
+      // The longer B1 crop must not change the tile pitch on B2.
+      const narrow=side<0 ? .45 : .42;
+      if(z0<platformStart)band(z0,platformStart,narrow);
+      let start=Math.max(z0,platformStart);
+      for(const {bays} of cars)for(const {door,q,t,mid} of bays){
+        if(!door||t<=z0||q>=z1)continue;
+        if(q>start)band(start,q,narrow);
+        band(Math.max(q,z0),Math.min(t,z1),.75);
+        let from=Math.max(start,q-1.54);
+        const paint=to=>{
+          if(to>from+.01)floor(Math.min(edge,at(-.15)),from,Math.max(edge,at(-.15)),to,'#b63836',7);
+        };
+        for(const [a,b] of crossings){
+          if(b<=from||a>=q)continue;
+          paint(a);
+          from=b;
+        }
+        paint(q);
+        for(const z of [mid-.34,mid+.34]){
+          if(z-.12<z0||z+.12>z1)continue;
+          const arrow=(d,h)=>[ox+at(-d),y,oz+z+h];
+          g.face([arrow(.05,0),arrow(.23,-.115),arrow(.23,-.045),arrow(.38,-.045),
+            arrow(.38,.045),arrow(.23,.045),arrow(.23,.115)],'#fffdf4');
+          mark(7);
+        }
+        start=t;
+      }
+      if(start<z1)band(start,z1,narrow);
+    }
   }
 
   // #297: low back-to-back seating runs down the middle of the island.
@@ -152,25 +257,10 @@
           ISLAND_STONE[(i*17+j*23+i*j*7)%ISLAND_STONE.length],1,'deck');
       }
     }
-    // Scenic crop: the existing platform's door/stone palette and tactile
-    // cue at the stair landing; no added operating signs, train, lift or path.
-    for(const [a,b,start,end] of [
-      [left+.52,left+.97,z0,z1],[right-.91,right-.49,z0,z1],
-      [...stairPath,decks[0]-oz-1.2,decks[0]-oz+1.1],
-    ]){
-      for(let z=start,i=0;z<end-.012;z+=.43,i++){
-        floor(a,z,b,Math.min(z+.43,end),.016,i%7===3?TACTILE_LIGHT:TACTILE_STONE,8,'tactile');
-      }
-    }
     const {lift,flights}=window.MetroStationB1Layout;
+    const offset=flights.east.foot-flightStart;
     seating(g,ox,oy,lift.maxZ);
-    landingTiles((l,r,a,b,across,ribbed)=>{
-      for(let u=a;u<b-.01;u+=.43){
-        const v=Math.min(u+.43,b);
-        floor(across?u:l,across?l:u,across?v:r,across?r:v,.016,TACTILE_STONE,ribbed?7:8,'tactile');
-        if(ribbed)guideRibs(l,r,u,v,(x,z,xx,zz)=>floor(x,z,xx,zz,.024,'#f2cf6c',7,'tactile'));
-      }
-    },lift.minZ-oz,lift.maxZ-oz,flights.east.foot-oz,flights.east.escalatorFoot-oz,z0);
+    platformPaving(g,ox,oy,offset,minZ-offset,maxZ-offset,decks[0]-offset);
     // Curved glazed shoulder bowing inward right beneath the B1 opening lip
     // ONLY along the long east opening (oz + end > eastMinZ - .5); the compact
     // west opening has straight vertical walls without curved side canopies (photos 123, 388, 404).
@@ -302,8 +392,8 @@
     };
     // A translation only: the same B1 mesh is seen from both directions.
     const {east,lift,flights,platformY,columns:pillars}=layout;
-    const L=ISLAND_LEFT,R=ISLAND_RIGHT,z0=-10,z1=44,upper=-platformY,ceil=upper+4.06;
-    const flightStart=16.9, dz=flightStart-flights.east.foot;
+    const L=ISLAND_LEFT,R=ISLAND_RIGHT,z0=platformStart,z1=44,upper=-platformY,ceil=upper+4.06;
+    const dz=flightStart-flights.east.foot;
     const escalatorStart=flights.east.escalatorFoot+dz;
     const flightEnd=flights.east.head+dz, center=(east.minX+east.maxX)/2;
     const shaftL=lift.minX-center,shaftR=lift.maxX-center;
@@ -354,37 +444,7 @@
 
     for(const f of g.out.faces.slice(trackStart))f.cpuLayer=(f.cpuLayer||0)-3;
 
-    function tactile(l,r,a,b,across=false,ribbed=false){
-      const step=.43;
-      for(let u=a,i=0;u<b-.01;u+=step,i++){
-        const end=Math.min(b,u+step);
-        xz(across?u:l,across?l:u,across?end:r,across?r:end,.012,
-           i%7===3?TACTILE_LIGHT:TACTILE_STONE,ribbed?7:8);
-        if(ribbed){
-          guideRibs(l,r,u,end,(x,z,xx,zz)=>{
-            xz(x,z,xx,zz,.020,'#f2cf6c',7);
-            Object.assign(g.out.faces.at(-1),{cpuAnchor:[(l+r)/2,.012,(u+end)/2],cpuBias:-.008});
-          });
-          continue;
-        }
-        for(const t of [.11,.235,.36]){
-          if(u+t>=end-.035)continue;
-          for(let j=1;j<5;j++){
-            const v=l+(r-l)*j/5;
-            const x=across?u+t:v,z=across?v:u+t;
-            const d=.022;
-            face([[x-d,.020,z],[x,.020,z-d],[x+d,.020,z],[x,.020,z+d]],'#f2cf6c',7);
-            // Paint the raised dots with the tile, even when looking down.
-            Object.assign(g.out.faces.at(-1),{gpuSkip:true,cpuBias:-.008,
-              cpuAnchor:across?[(u+end)/2,.012,(l+r)/2]:[(l+r)/2,.012,(u+end)/2]});
-          }
-        }
-      }
-    }
-    tactile(L+.52,L+.97,z0,z1);
-    tactile(R-.91,R-.49,z0,z1);
-    landingTiles(tactile,shaftFront,liftZ,flightStart,escalatorStart,z0);
-    for(const x of [L+.36,R-.42])xz(x,z0,x+.034,z1,.014,'#ab4b37',7);
+    platformPaving(g,0,0,0,z0,z1);
 
     // The two galleries are open above the door fascias: upper floor slab,
     // balcony rails, structural glazing and recessed public circulation beyond.
@@ -515,7 +575,7 @@
     const underside=upper-.36;
     function serviceBay(z){
       const start=g.out.faces.length;
-      const l=-1.94,r=stairPath[0]-.14;
+      const l=-2.28,r=1.50;
       const panel=(a,b,y,h,offset,fill,mat=2)=>{
         xy(a,y,b,y+h,z+offset,fill,mat);
         // Thin decals stay with the vertical panel they belong to.
@@ -530,7 +590,7 @@
         panel(a+.005,a+(r-l)/6-.005,.08,underside-.08,.005,i%2?'#cbd0cb':'#ced3ce');
       }
       // Flush double doors with metal jambs, handles and safety plaques.
-      panel(l+.07,-.49,0,2.46,.014,'#788588',3);
+      panel(l+.07,l+1.45,0,2.46,.014,'#788588',3);
       for(const x of [l+.11,l+.76]){
         panel(x,x+.64,.018,2.39,.024,'#d9ddd6');
         panel(x+.23,x+.41,1.88,.132,.032,'#994549');
@@ -548,6 +608,21 @@
         for(let j=0;j<3;j++)panel(x+.035,x+.24,1.48+j*.052,.015,.024,'#83908f');
       }
       for(const f of g.out.faces.slice(start))f.cpuLayer=-.92;
+      // #398: the white AED cabinet stands between the bins and the
+      // double doors. Keep the plaques and the face on the same depth key.
+      const aed=-.55, front=z+.34;
+      box(aed-.17,0,z+.04,.34,1.66,.30,['#eef1ec','#a1aca9','#d8dedb'],3);
+      const badge=(x,y,w,h,d,color)=>{
+        xy(aed+x,y,aed+x+w,y+h,front+d,color,3);
+        Object.assign(g.out.faces.at(-1),{cpuAnchor:[aed,.83,front],cpuBias:-d});
+      };
+      badge(-.14,1.16,.28,.36,.006,'#244e51');
+      badge(-.11,1.20,.22,.26,.012,'#95ba51');
+      badge(-.025,1.24,.05,.18,.018,'#f5faf3');
+      badge(-.085,1.30,.17,.055,.019,'#f5faf3');
+      badge(-.14,.51,.022,.16,.006,'#657572');
+      sign(aed,1.81,front+.01,'AED',.125,{width:.35,height:.20,yaw:Math.PI,
+        bg:'#f5f6ed',color:'#a93439',frontOnly:true,projectPanel:true,minPx:1});
       const steel=['#96a19e','#818d8b','#aeb6ab'],lid=['#39444a','#323d41','#555f5e'];
       for(const x of [-.085,.36,.805]){
         const yellow=x===.36,h=yellow ? .87 : .61,w=yellow ? .42 : .38;
@@ -557,7 +632,7 @@
         g.out.faces.at(-1).cpuAnchor=[x,h/2+.02,z+.50];
       }
     }
-    serviceBay(z0+2.70);
+    serviceBay(serviceZ);
 
     // B1 aperture masks and painter layers are specific to a camera above
     // the slab. Copy only geometry and material into the walkable island.
@@ -638,18 +713,7 @@
     // stationary set has no timing, machinery or operational behavior.
     // The scene compresses length along the rails; real set length 61.5 m
     // is reference context, not a claim that these are as-built coordinates.
-    const carTrack=R+1.36, carHalf=.93, carL=16.36, carGap=.24, carA=-6.35;
-    // One longitudinal grid for the three cars, the screen doors and
-    // queuing marks. Leave fixed glass at the couplers and both ends.
-    const pitch=2.04;
-    const cars=Array.from({length:3},(_,i)=>{
-      const a=carA+i*(carL+carGap),b=a+carL;
-      const bays=Array.from({length:8},(_,j)=>{
-        const q=a+j*pitch,t=q+pitch;
-        return {q,t,mid:(q+t)/2,door:j%2===1};
-      });
-      return {a,b,bays};
-    });
+    const carTrack=R+1.36, carHalf=.93;
     const photoBay=cars[0].bays.at(-1);
     const screens=[];
     let start=z0;
@@ -784,15 +848,6 @@
           for(let i=0;i<7;i++){
             const q=lineZ+(lineEnd-lineZ)*i/6;
             yz(3.072,q-.012,3.145,q+.012,at(-.092),i===0?'#e9ae48':'#40638b',5);
-          }
-        }
-        if(trainBay&&door){
-          // Separate original queue chevrons sit inboard of the tactile strip.
-          for(const q of [mid-.26,mid+.26]){
-            const x=ex-.99,y=.017;
-            face([[x,y,q],[x-.29,y,q-.105],[x-.29,y,q-.042],[x-.17,y,q],
-                  [x-.29,y,q+.042],[x-.29,y,q+.105]],'#2f718e',7);
-            xz(x-.55,q-.046,x-.405,q+.046,y,'#d1a245',7);
           }
         }
         yz(3.262,z,3.313,t,at(-.012),'#b6c2b8',3);
