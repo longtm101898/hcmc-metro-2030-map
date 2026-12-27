@@ -67,8 +67,20 @@ async function checkVistaMesh(page) {
         Math.abs(face.p[0][0]-face.p[1][0])>.04&&Math.abs(face.p[0][2]-face.p[2][2])>.15)
         .flatMap(face=>face.p.filter(v=>Math.abs(v[2]-z)<1e-5).map(v=>+v[1].toFixed(5)));
     });
+    const westExtent=part=>components.filter(f=>f.b2SlicePart===part&&f.p.every(v=>v[2]<shared.west.minZ))
+      .flatMap(f=>f.p.map(v=>v[2]));
+    const fixtures=(scene,dx,dy,dz)=>scene.faces
+      .filter(f=>['#65c3da','#c2382f','#d9b347'].includes(f.fill)&&f.p.every(v=>v[2]-dz>0))
+      .map(f=>[f.fill,...f.p.flatMap(([x,y,z])=>[x-dx,y-dy,z-dz].map(v=>v.toFixed(4)))].join(',')).sort();
+    const offset=shared.lift.maxZ-shaftMaxZ;
     return {
       obstacles,
+      westBeam:westExtent('beam'),westColumns:westExtent('column'),
+      landingAbove:fixtures(room,(shared.lift.minX+shared.lift.maxX)/2,shared.platformY,offset),
+      landingBelow:fixtures(island,0,0,0),
+      exitAbove:room.signs.find(s=>s.text==='Lối ra'&&s.z>shared.east.maxZ&&s.x<shared.east.maxX),
+      localLights:bounds('#fffbe8'),
+      cabinet:bounds('#b73d40'),
       railJoints,
       displays:island.signs.filter(s=>s.text==='Tuyến 1'&&s.y===1.49),
       ribs:bounds('#f2cf6c',([x,,z])=>x>.62&&x<.96&&z>shaftMinZ-1.65&&z<shaftMinZ-.55),
@@ -241,6 +253,17 @@ async function checkVistaMesh(page) {
   assert.equal(mesh.ribs.length,9);
   assert(mesh.ribs.every(([a,b,,,z,t])=>t-z>b-a),'the guide ribs run toward the call button');
   assert(mesh.chord.some(([a,b])=>b-a>8),'the upper beam clears the exit sign');
+  assert(mesh.westBeam.length&&mesh.westColumns.length);
+  assert(Math.min(...mesh.westBeam)>Math.max(...mesh.westColumns),'west beam clears both columns');
+  assert.equal(mesh.landingBelow.length,14,'four screens, eight extinguisher faces and two pads');
+  assert.deepEqual(mesh.landingAbove,mesh.landingBelow,'screens, extinguishers and upper pads survive descent');
+  assert(mesh.exitAbove);
+  assert(mesh.exits.some(s=>s.yaw===0&&close(s.y,mesh.exitAbove.y-platformY)&&
+    close(s.z,mesh.exitAbove.z-lift.maxZ+playable.shaftMaxZ)),'upper exit board in both scenes');
+  assert(mesh.localLights.length&&mesh.localLights.every(([l,r,y,,,z])=>y>4&&y<-platformY&&
+    (z<playable.shaftMinZ||l>playable.shaftMaxX||r<playable.shaftMinX)),'lights stop at the shaft');
+  assert(mesh.cabinet.length&&mesh.cabinet.every(([,,,,,z])=>z<playable.shaftMinZ-3),
+    'the service cabinet is outside the walking area');
   assert.equal(mesh.displays.length,4);
   assert.equal(columns.bays.length,2);
   for(const {side,near,far} of columns.bays){
@@ -786,4 +809,43 @@ test('B2 column fixtures block walking and train windows remain visible along th
   assert.equal(fixtures.length,8,'four extinguishers with two red faces each');
   assert(fixtures.every(Boolean),'every extinguisher is fully inside the blocked footprint');
   assert.deepEqual(glass,[true,true],'the car body must not cover the windows at grazing angles');
+});
+
+test('Canvas keeps the two EV2 displays, call indicator and stair edges visible',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||undefined,args:['--disable-webgl']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(url);
+  const samples=await page.evaluate(()=>{
+    const {scene,camera}=window.MetroStationWorld.zones.find(z=>z.id==='platform');
+    const canvas=document.createElement('canvas');
+    canvas.width=850;canvas.height=512;
+    const renderer=window.MetroStationRenderer(canvas),ctx=canvas.getContext('2d');
+    const render=(x,z,yaw,pitch)=>renderer.render(scene,{...camera,x,z,yaw,pitch});
+    const count=(point,width,height,match)=>{
+      const {x,y}=renderer.project(point);
+      const data=ctx.getImageData(x-width/2,y-height/2,width,height).data;
+      let n=0;
+      for(let i=0;i<data.length;i+=4)if(match(data[i],data[i+1],data[i+2]))n++;
+      return n;
+    };
+    const displays=[],backs=[];
+    for(const x of [2.06,-1.99]){
+      const side=Math.sign(x);
+      render(x,9.244,Math.PI,-.13);
+      displays.push(count([side*2.84,.89,7.123],32,32,(r,g,b)=>g>200&&b>200));
+      backs.push(count([side*.10,.65,6.50],14,14,(r,g,b)=>r>90&&g>100&&b>100));
+    }
+    render(2.06,-1.476,0,-.19);
+    displays.push(count([2.84,.89,5.669],16,16,(r,g,b)=>g>200&&b>200));
+    render(.26,.174,.44,-.20);
+    const label=count([.78,1.49,1.489],48,34,(r,g,b)=>r>210&&g>145&&b<160);
+    render(1.16,16.394,0,.24);
+    const edges=count([1.38,3.1,21.2],36,120,(r,g,b)=>r===63&&g===71&&b===73);
+    return {displays,backs,label,edges};
+  });
+  assert(samples.displays.every(n=>n>150),'column hides the lit display');
+  assert(samples.backs.every(n=>n>120),'bench spine hides a steel back');
+  assert(samples.label>25,'B2 call panel text lost against its backing');
+  assert(samples.edges>30,'upper risers merge when viewed from below');
 });

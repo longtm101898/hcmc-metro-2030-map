@@ -389,9 +389,11 @@
       for (let i = 0; i < lastSigns.length; i++) {
         const sign = lastSigns[i];
         if (sign.b2Vista && !apertures.length) continue;
+        if (sign.cpuVisible && !sign.cpuVisible(view)) continue;
         const center = cameraSpace([sign.x, sign.y, sign.z]);
         if (!Number.isFinite(center[2]) || center[2] < NEAR || center[2] > numeric(sign.maxDistance, 80)) continue;
-        queue.push({sign, center, pos: screen(center), depth: center[2] + numeric(sign.depthBias, -.02), layer: numeric(sign.layer), order: lastFaces.length + i});
+        const depth=(sign.cpuAnchor?cameraSpace(sign.cpuAnchor):center)[2]+numeric(sign.depthBias,-.02);
+        queue.push({sign, center, pos: screen(center), depth, layer: numeric(sign.layer), order: lastFaces.length + i});
       }
       queue.sort((a, b) => a.layer - b.layer || b.depth - a.depth || a.order - b.order);
       let clipped=false;
