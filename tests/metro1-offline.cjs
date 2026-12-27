@@ -14,7 +14,7 @@ let server;
 let browser;
 let origin;
 let requests = [];
-let version = 2;
+let version = 3;
 let guideStatus = 200;
 let broken;
 let plain = false;
@@ -36,9 +36,9 @@ before(async () => {
       let body = await readFile(file);
       if (version === 1) {
         if (url.pathname === path + 'sw.js') body = body.toString()
-          .replace('CACHE_PREFIX + "2"', 'CACHE_PREFIX + "1"').replace('guide.js?v=2', 'guide.js?v=1');
+          .replace('CACHE_PREFIX + "3"', 'CACHE_PREFIX + "1"').replace('guide.js?v=3', 'guide.js?v=1');
         if (url.pathname === path + 'guide') body = body.toString()
-          .replace('guide.js?v=2', 'guide.js?v=1').replace('/tin-tuc?', '/lich-chay-tau?')
+          .replace('guide.js?v=3', 'guide.js?v=1').replace('/tin-tuc?', '/lich-chay-tau?')
           .replace('Xem thông báo Metro 1 tại HURC', 'Tra giờ và vé tại HURC');
         if (url.pathname === path + 'guide.js') body = body.toString()
           .replace('See Metro Line 1 updates from HURC', 'Check hours and fares with HURC');
@@ -84,7 +84,7 @@ async function save(page, touch = false) {
   assert.equal(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL), origin + path + 'sw.js');
 }
 
-async function packageKeys(page, name = 'hcmc-metro1-offline-v2') {
+async function packageKeys(page, name = 'hcmc-metro1-offline-v3') {
   return page.evaluate(async n => (await (await caches.open(n)).keys()).map(r => r.url), name);
 }
 
@@ -138,7 +138,7 @@ test('desktop keyboard saves from the actual map guide link and isolation preser
   assert.equal(await page.evaluate(() => document.activeElement.id), 'saveStatus');
   const keys = await packageKeys(page);
   assert.deepEqual(keys.map(k => k.slice(origin.length + path.length)).sort(), [
-    'guide', 'guide.css?v=1', 'guide.js?v=2', 'icon-192.png', 'icon-512.png', 'icon.svg', 'manifest.webmanifest',
+    'guide', 'guide.css?v=1', 'guide.js?v=3', 'icon-192.png', 'icon-512.png', 'icon.svg', 'manifest.webmanifest',
   ]);
   await context.addCookies([{ name: 'test_auth', value: 'do-not-package', url: origin }]);
   const from = requests.length;
@@ -160,6 +160,7 @@ test('warmed standalone opens at 390×844 without network and keeps sources iner
   const { context, page, errors, appConsole } = await session(t, {
     viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
   });
+  await page.clock.setFixedTime(new Date('2026-12-31T16:59:59Z'));
   await startGuide(page, 'guide#vi');
   await save(page, true);
   assert.equal(await page.locator('#onlineSources').isVisible(), true);
@@ -183,6 +184,15 @@ test('warmed standalone opens at 390×844 without network and keeps sources iner
   await startGuide(newPage, 'guide#en');
   assert.match(await newPage.locator('#saveStatus').textContent(), /Viewing the copy saved on/);
   assert.equal(await newPage.locator('#onlineSources').isVisible(), false);
+  await page.clock.setFixedTime(new Date('2026-12-31T17:00:00Z'));
+  await page.reload();
+  assert.match(await page.locator('#saveStatus').textContent(), /Đang xem bản lưu ngày/);
+  assert.equal(await page.locator('#decemberHours').isVisible(), false);
+  assert.match(await page.locator('#newYear').innerText(), /276 lượt.*00:30.*02:00/);
+  assert.match(await page.locator('[data-copy=half]').innerText(), /50% vé tháng/);
+  await page.clock.setFixedTime(new Date('2027-01-01T17:00:00Z'));
+  await page.reload();
+  assert.equal(await page.locator('#newYear').isVisible(), false);
   await context.setOffline(false);
   await page.locator('#save').tap();
   await page.waitForFunction(() => !document.getElementById('onlineSources').hidden);
@@ -229,7 +239,7 @@ test('network-first serves fresh pages and auth/removal statuses, with an explic
 test('incomplete first install fails softly and retries; new worker waits then only prunes its older package', async t => {
   const { context, page } = await session(t);
   version = 1;
-  t.after(() => { broken = undefined; version = 2; changed = false; });
+  t.after(() => { broken = undefined; version = 3; changed = false; });
   await startGuide(page);
   await page.evaluate(async () => { await caches.open('neighbor-v1'); });
   broken = path + 'icon-512.png';
@@ -241,15 +251,15 @@ test('incomplete first install fails softly and retries; new worker waits then o
   await save(page);
   assert.equal((await packageKeys(page, 'hcmc-metro1-offline-v1')).length, 7);
   assert.match(await page.locator('[data-copy=operator]').getAttribute('href'), /\/lich-chay-tau\?/);
-  version = 2;
+  version = 3;
   changed = true;
   await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
   await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration()).waiting);
-  assert.deepEqual((await page.evaluate(() => caches.keys())).sort(), ['hcmc-metro1-offline-v1', 'hcmc-metro1-offline-v2', 'neighbor-v1']);
+  assert.deepEqual((await page.evaluate(() => caches.keys())).sort(), ['hcmc-metro1-offline-v1', 'hcmc-metro1-offline-v3', 'neighbor-v1']);
   const control = await context.newPage();
   await control.goto(origin + '/assets/icon.svg');
   await page.close();
-  await control.waitForFunction(async () => (await caches.keys()).sort().join(',') === 'hcmc-metro1-offline-v2,neighbor-v1');
+  await control.waitForFunction(async () => (await caches.keys()).sort().join(',') === 'hcmc-metro1-offline-v3,neighbor-v1');
   const latest = await context.newPage();
   await context.setOffline(true);
   await startGuide(latest);
@@ -269,7 +279,7 @@ test('short landscape has no horizontal scroll and an explicit save can restore 
   await startGuide(page);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 568);
   await save(page, true);
-  await page.evaluate(() => caches.delete('hcmc-metro1-offline-v2'));
+  await page.evaluate(() => caches.delete('hcmc-metro1-offline-v3'));
   await startGuide(page);
   assert.equal(await page.locator('#save').isVisible(), true);
   await save(page, true);

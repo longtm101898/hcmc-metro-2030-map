@@ -107,6 +107,8 @@ test('mobile saves an exact shared station, revisits it and preserves its code a
   assert.deepEqual(await saved(page), ['station:H.1a:L101']);
   assert.match(resultHash(page).get('detail'), /H\.1a:L101/);
   await popup.locator('.leaflet-popup-close-button').tap();
+  // Leaflet keeps the closing popup in the DOM until its fade-out completes.
+  await popup.waitFor({ state: 'detached' });
   if (await page.locator('#panelToggle').isVisible()) await page.locator('#panelToggle').tap();
   await openDisclosure(page, '#sidebarUtilities');
   await page.locator('#metroFavorites > summary').tap();

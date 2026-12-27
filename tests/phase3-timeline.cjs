@@ -128,7 +128,7 @@ for (const viewport of [desktop, phone]) {
     assert.equal(now.focus, "H.1a");
     assert.equal(now.hash.stages, "2030,2035,2045", "preserve manual planning scope behind operating mode");
     assert.deepEqual([...new Set(now.lines.map(x => x.route))], ["H.1a"]);
-    assert.match(await status(page).innerText(), /2026.*chỉ tuyến đang vận hành/);
+    assert.match(await status(page).innerText(), /Hiện tại: chỉ tuyến đang vận hành/);
     assert.equal(await page.locator("#planningLayers").isVisible(), false);
     const boxes = await timeline(page).locator("button").evaluateAll(buttons => {
       const parent = document.getElementById("networkTimeline").getBoundingClientRect();

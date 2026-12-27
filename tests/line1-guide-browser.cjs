@@ -431,3 +431,37 @@ test('last-mile cards keep both Suối Tiên endpoints distinct and do not conta
     await noOverflow(page);
   }
 });
+
+test('English guide refreshes Vietnam holiday service and eligibility when reopened across midnight', async t => {
+  const { page } = await setup(t, undefined, { hash: '#lang=en&base=none' });
+  for (const [date, oldPass, holiday] of [
+    ['2026-12-31T16:59:59Z', true, true],
+    ['2026-12-31T17:00:00Z', false, true],
+    ['2027-01-01T17:00:00Z', false, false],
+  ]) {
+    await page.clock.setFixedTime(new Date(date));
+    await page.locator('#line1GuideOpen').click();
+    await page.locator('#line1GuideService summary').click();
+    const text = await page.locator('#line1GuideService').innerText();
+    assert.equal(text.includes('150.000'), oldPass);
+    assert.equal(text.includes('276 train trips'), holiday);
+    assert.match(text, /Full fare support.*school pupils/s);
+    assert.match(text, /50% off monthly passes/);
+    await page.locator('#line1GuideClose').click();
+  }
+});
+
+test('an open guide rolls over at midnight in Vietnam without closing the disclosure', async t => {
+  const { page } = await setup(t);
+  await page.clock.install({ time: new Date('2026-12-31T16:59:50Z') });
+  await page.locator('#line1GuideOpen').click();
+  await page.locator('#line1GuideService summary').click();
+  const info = page.locator('#line1GuideService');
+  assert.match(await info.innerText(), /150.000/);
+  await page.clock.fastForward(11000);
+  assert.doesNotMatch(await info.innerText(), /150.000|05:00/);
+  assert.match(await info.innerText(), /276 lượt/);
+  await page.clock.fastForward(86400000);
+  assert.doesNotMatch(await info.innerText(), /276 lượt/);
+  assert.match(await info.innerText(), /Hỗ trợ 50%/);
+});

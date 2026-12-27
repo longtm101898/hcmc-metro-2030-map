@@ -43,8 +43,6 @@
     let toward = "east";
     let current = null;
 
-    const info = reference?.createServiceDetails(document);
-    if (info) service.append(info);
     const sequence = () => toward === "east" ? stops : [...stops].reverse();
 
     function render() {
@@ -105,13 +103,29 @@
       }
       stationTitle.focus();
     });
+    let serviceTimer;
+    function refreshService() {
+      clearTimeout(serviceTimer);
+      const info = reference?.createServiceDetails(document);
+      if (!info) return;
+      const previous = service.querySelector("details");
+      const focused = previous?.contains(document.activeElement);
+      info.open = !!previous?.open && dialog.open;
+      service.replaceChildren(info);
+      if (focused) info.querySelector("summary").focus({ preventScroll: true });
+      // Refresh even when the guide stays open across midnight in Vietnam.
+      const now = Date.now();
+      const change = ["2027-01-01", "2027-01-02"]
+        .map(day => Date.parse(day + "T00:00:00+07:00")).find(time => time > now);
+      if (change && change - now < 2 ** 31) serviceTimer = setTimeout(refreshService, change - now);
+    }
+
     launcher.addEventListener("click", () => {
       toward = "east";
       current = null;
       trip?.reset();
       access.replaceChildren();
-      const disclosure = service.querySelector("details");
-      if (disclosure) disclosure.open = false;
+      refreshService();
       render();
       dialog.showModal();
       scroller.scrollTop = 0;
@@ -124,6 +138,7 @@
       onMap(current.index);
     });
     dialog.addEventListener("close", () => {
+      clearTimeout(serviceTimer);
       if (dialog.returnValue !== "map") launcher.focus({ preventScroll: true });
       dialog.returnValue = "";
     });

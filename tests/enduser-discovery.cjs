@@ -242,7 +242,7 @@ test('keyboard disclosure reads Metro 1 stops and distinguishes progress links f
   const { page } = await setup(t);
   await open(page);
   for (const [code, progressLabel, domain] of [
-    ['H.6a', 'HTV', 'htv.vn'], ['H.12', 'Tuổi Trẻ', 'tuoitre.vn'], ['TT.LT', 'Thanh Niên', 'thanhnien.vn'],
+    ['H.6a', 'HĐND TP.HCM', 'hdnd.hochiminhcity.gov.vn'], ['H.12', 'Tuổi Trẻ', 'tuoitre.vn'], ['TT.LT', 'Dân trí', 'dantri.com.vn'],
   ]) {
     const route = page.locator(`.project-item[data-project="${code}"]`);
     await route.locator('.project-details > summary').press('Enter');

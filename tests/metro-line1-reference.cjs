@@ -45,7 +45,12 @@ test("the December schedule is suppressed before its start and after it ends, in
   assert.match(at("2026-12-31T16:59:59Z"), /05:00/);
   const expired = at("2026-12-31T17:00:00Z");
   assert.doesNotMatch(expired, /05:00|31\/12\/2026/);
-  assert.match(expired, /Chưa có lịch đang áp dụng.*HURC/);
+  assert.match(expired, /276 lượt tàu.*5 phút.*00:30.*02:00.*Bến Thành.*Nhà hát Thành phố.*Ba Son/);
+  assert.match(expired, /Chưa xác minh được lịch cả ngày.*HURC/);
+  assert.match(at("2027-01-01T16:59:59Z"), /276 lượt/);
+  const after = at("2027-01-01T17:00:00Z");
+  assert.doesNotMatch(after, /05:00|276 lượt|00:30|02:00/);
+  assert.match(after, /Chưa có lịch đang áp dụng.*HURC/);
   assert.match(expired, /300\.000 ₫/);
 });
 
@@ -93,5 +98,19 @@ test("all shown sources are HTTPS links named in text and use safe new-tab behav
     assert.equal(a.target, "_blank");
     assert.equal(a.rel, "noopener noreferrer");
     assert.match(a.attributes["aria-label"], /mở tab mới/);
+  }
+});
+
+test("Vietnam midnight retires the old pass while keeping base prices and eligibility distinct", () => {
+  const at = stamp => createServiceDetails(document, new Date(stamp));
+  const before = at("2026-12-31T16:59:59Z");
+  assert.match(before.textContent, /đến 31\/12\/2026.*150.000 ₫/);
+  assert.match(before.textContent, /276 lượt tàu/);
+  const after = at("2026-12-31T17:00:00Z");
+  assert.doesNotMatch(after.textContent, /150.000|Vé tháng học sinh/);
+  for (const el of [before, after]) {
+    assert.match(el.textContent, /100% giá vé cho học sinh.*50% vé tháng cho sinh viên.*người lao động.*mức cao nhất/);
+    assert.match(el.textContent, /7.000–20.000.*6.000–19.000.*300.000/);
+    assert.ok(elements(el, "a").some(a => a.href.includes("141-2026-nq-hdnd")));
   }
 });

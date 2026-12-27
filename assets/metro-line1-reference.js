@@ -14,6 +14,8 @@
   ]);
   const MULTIGO = "https://multigo.golabs.vn/huong-dan-su-dung/tra-cuu-thong-tin-tuyen-xe/";
   const sources = {
+    holidaySource: ["Kế hoạch của HURC1 trên HTV", "https://htv.vn/metro-so-1-tang-chuyen-giam-thoi-gian-cho-dip-tet-duong-lich-2027-222261207103152794.htm"],
+    resolution: ["Nghị quyết 141/2026/NQ-HĐND · Điều 3 và 8", "https://luatvietnam.vn/chinh-sach/nghi-quyet-141-2026-nq-hdnd-tp-hcm-phat-trien-van-tai-hanh-khach-cong-cong-461843-d2.html"],
     hours: ["Lịch tuyến công bố 02/12/2026", "https://tphcm.chinhphu.vn/metro-so-1-keo-dai-thoi-gian-hoat-dong-den-23h-vao-cuoi-tuan-101261201214943929.htm"],
     fares: ["Bảng giá công bố 21/11/2024", "https://tphcm.chinhphu.vn/chot-gia-ve-di-tau-dien-metro-so-1-101241121125611214.htm"],
     operator: ["HURC", HURC_HOME],
@@ -34,7 +36,7 @@
     ...singleFareBands,
     ["Vé ngày / vé 3 ngày", "40.000 / 90.000 ₫"],
     ["Vé tháng phổ thông", "300.000 ₫"],
-    ["Vé tháng học sinh, sinh viên", "150.000 ₫"],
+
   ];
 
   function node(document, tag, value) {
@@ -75,19 +77,25 @@
     timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit",
   });
 
-  function hasDecemberSchedule(date) {
+  function serviceDay(date) {
     const parts = Object.fromEntries(vietnamDate.formatToParts(date).map(({ type, value }) => [type, value]));
-    return parts.year === "2026" && parts.month === "12" && Number(parts.day) >= 2;
+    return [parts.year, parts.month, parts.day].join("-");
   }
 
   function createServiceDetails(document, date = new Date()) {
     const details = node(document, "details");
     details.className = "line1-reference line1-reference--service";
-    details.append(
-      node(document, "summary", "Giờ tàu & vé"),
-      node(document, "h3", "Giờ hoạt động của tuyến"),
-    );
-    if (hasDecemberSchedule(date)) {
+    details.append(node(document, "summary", "Giờ tàu & vé"));
+    const day = serviceDay(date);
+    if (day >= "2026-12-27" && day <= "2027-01-01") {
+      details.append(
+        node(document, "h3", "Tết Dương lịch · 01/01/2027"),
+        node(document, "p", "Dự kiến 276 lượt tàu, cách nhau 5 phút vào giờ cao điểm. Từ 00:30 đến 02:00, dự kiến có tàu chờ tại Bến Thành, Nhà hát Thành phố và Ba Son."),
+        citation(document, ["holidaySource"]),
+      );
+    }
+    details.append(node(document, "h3", "Giờ hoạt động của tuyến"));
+    if (day >= "2026-12-02" && day <= "2026-12-31") {
       details.append(
         node(document, "p", "Lịch áp dụng 02–31/12/2026 (giờ Việt Nam)."),
         pairs(document, hours),
@@ -95,14 +103,30 @@
         node(document, "p", "Đây là khung chạy cả tuyến, không phải giờ chuyến đầu/cuối tại từng ga. Lịch dịp lễ có thể thay đổi."),
         citation(document, ["hours"]),
       );
+    } else if (day === "2027-01-01") {
+      details.append(node(document, "p", "Chưa xác minh được lịch cả ngày. Tra giờ theo ga tại HURC."));
     } else {
       details.append(node(document, "p", "Chưa có lịch đang áp dụng được xác minh tại đây. Tra giờ theo ga và ngày đi tại HURC."));
     }
     details.append(
       node(document, "h3", "Giá vé niêm yết"),
-      pairs(document, fares),
+      pairs(document, day < "2027-01-01"
+        ? [...fares, ["Vé tháng học sinh, sinh viên đến 31/12/2026", "150.000 ₫"]]
+        : fares),
       node(document, "p", "Vé lượt thay đổi theo chặng; mức trên không phải giá giữa hai ga cụ thể."),
       citation(document, ["fares"]),
+    );
+    if (day >= "2026-12-27") {
+      details.append(
+        node(document, "h3", "Hỗ trợ giá vé từ 01/01/2027"),
+        node(document, "p", "Hỗ trợ 100% giá vé cho học sinh phổ thông, học viên giáo dục thường xuyên và học sinh trung học nghề học tại TP.HCM."),
+        node(document, "p", "Các nhóm khác được hỗ trợ 100% gồm người có công với cách mạng, người khuyết tật, người cao tuổi, trẻ dưới 6 tuổi và người thuộc hộ nghèo theo chuẩn thành phố."),
+        node(document, "p", "Hỗ trợ 50% vé tháng cho sinh viên đại học, cao đẳng học tại TP.HCM và người lao động tại các khu, cảng thuộc khoản 3 Điều 3."),
+        node(document, "p", "Nếu thuộc nhiều diện, bạn hưởng mức cao nhất. Hỏi HURC về giấy tờ cần xuất trình."),
+        citation(document, ["resolution"]),
+      );
+    }
+    details.append(
       link(document, "Xem thông báo Metro 1 tại HURC", HURC_UPDATES),
       node(document, "p", "Để biết giá theo cặp ga, chọn ga trong ứng dụng HCMC Metro HURC hoặc hỏi tại ga."),
       ...officialFareLinks.map(([label, href]) => {

@@ -1,0 +1,97 @@
+{
+  "reviewed_at": "2026-12-27",
+  "projects": {
+    "B.1": {
+      "status": "Đã chấp thuận phương án tuyến và vị trí công trình. Dự kiến làm lễ khởi công ngày 04/01/2027, phấn đấu thi công quý III/2027 khi đủ điều kiện.",
+      "status_en": "The alignment and facility locations have been accepted. A groundbreaking ceremony is planned for 4 January 2027. Construction is targeted for Q3 2027 if requirements are met.",
+      "progress_sources": [
+        [
+          "HĐND TP.HCM",
+          "https://hdnd.hochiminhcity.gov.vn/tin-tuc/tin-tong-hop/tp-hcm-du-kien-khoi-cong-cung-luc-3-tuyen-metro-vao-ngay-4-1-2027"
+        ]
+      ]
+    },
+    "B.2": {
+      "status": "Đã chấp thuận phương án tuyến và vị trí công trình. Dự kiến làm lễ khởi công ngày 04/01/2027, phấn đấu thi công quý III/2027 khi đủ điều kiện.",
+      "status_en": "The alignment and facility locations have been accepted. A groundbreaking ceremony is planned for 4 January 2027. Construction is targeted for Q3 2027 if requirements are met.",
+      "progress_sources": [
+        [
+          "HĐND TP.HCM",
+          "https://hdnd.hochiminhcity.gov.vn/tin-tuc/tin-tong-hop/tp-hcm-du-kien-khoi-cong-cung-luc-3-tuyen-metro-vao-ngay-4-1-2027"
+        ]
+      ]
+    },
+    "H.2b": {
+      "status": "Đang chuẩn bị đầu tư đoạn Tham Lương – An Hạ – Khu đô thị Tây Bắc. Mục tiêu trình phê duyệt dự án trong quý I/2027. Chưa có ngày khởi công trong báo cáo.",
+      "status_en": "The Tham Lương – An Hạ – Northwest Urban Area project is being prepared for submission for approval in Q1 2027. The report gives no groundbreaking date.",
+      "progress_sources": [
+        [
+          "Dân trí",
+          "https://dantri.com.vn/thoi-su/tphcm-lui-moc-khoi-cong-loat-du-an-metro-sang-2027-20261226080226684.htm"
+        ]
+      ]
+    },
+    "H.6a": {
+      "status": "Đoạn qua sân bay còn chờ thống nhất. MAUR dự kiến làm lễ khởi công ngày 04/01/2027 và phấn đấu thi công quý III/2027. Sở Xây dựng nêu mốc khởi công chậm nhất quý II/2027.",
+      "status_en": "The airport alignment is still under review. MAUR plans a ceremony on 4 January 2027 and targets construction in Q3 2027. The Department of Construction separately targets groundbreaking by Q2 2027.",
+      "scope_note": "Giai đoạn 1 dự kiến có 17 ga. Đường tuyến và 19 điểm GIS trên bản đồ theo quy hoạch cũ, chưa khớp hoàn toàn với phương án này.",
+      "scope_note_en": "Phase 1 proposes 17 stations. The mapped route and 19 GIS points reflect an earlier plan and do not fully match this proposal.",
+      "progress_sources": [
+        [
+          "HĐND TP.HCM",
+          "https://hdnd.hochiminhcity.gov.vn/tin-tuc/tin-tong-hop/tp-hcm-du-kien-khoi-cong-cung-luc-3-tuyen-metro-vao-ngay-4-1-2027"
+        ],
+        [
+          "Dân trí",
+          "https://dantri.com.vn/thoi-su/tphcm-lui-moc-khoi-cong-loat-du-an-metro-sang-2027-20261226080226684.htm"
+        ],
+        [
+          "Cổng Chính phủ",
+          "https://tphcm.baochinhphu.vn/ban-quan-ly-duong-sat-do-thi-day-nhanh-tien-do-cac-du-an-metro-101260618150932804.htm"
+        ]
+      ]
+    },
+    "TT.LT": {
+      "status": "Dự kiến khởi công quý I/2027. Phương án tài chính còn vướng mắc.",
+      "status_en": "Groundbreaking is targeted for Q1 2027. Financing is still under review.",
+      "progress_sources": [
+        [
+          "Dân trí",
+          "https://dantri.com.vn/thoi-su/tphcm-lui-moc-khoi-cong-loat-du-an-metro-sang-2027-20261226080226684.htm"
+        ]
+      ]
+    },
+    "H.4": {
+      "status": "Dự kiến khởi công quý II/2027. Nhà đầu tư đề xuất khoảng 45 km, 31 ga, giai đoạn 2027–2032.",
+      "status_en": "Groundbreaking is targeted for Q2 2027. The investor proposes about 45 km and 31 stations over 2027–2032.",
+      "scope_note": "Bản đồ giữ lớp quy hoạch 2035 với 47,3 km và 41 điểm GIS. Vị trí ga theo đề xuất mới chưa được xác minh.",
+      "scope_note_en": "The 2035 planning layer still shows 47.3 km and 41 GIS points. Station locations in the proposal have not been verified.",
+      "progress_sources": [
+        [
+          "Dân trí",
+          "https://dantri.com.vn/thoi-su/tphcm-lui-moc-khoi-cong-loat-du-an-metro-sang-2027-20261226080226684.htm"
+        ],
+        [
+          "Bộ Xây dựng",
+          "https://dangcongsan.org.vn/boxaydung/tin-tuc-hoat-dong/metro-so-4-dai-45km-de-xuat-tach-du-an-boi-thuong-gpmb.html"
+        ]
+      ]
+    },
+    "H.2a2": {
+      "status": "Đã khởi công ngày 29/04/2026.",
+      "status_en": "Groundbreaking took place on 29 April 2026.",
+      "scope_note": "Hồ sơ bồi thường ghi khoảng 6,78 km. Bản đồ giữ 6,2 km theo hồ sơ tuyến do chưa xác minh được phạm vi hai số đo.",
+      "scope_note_en": "Compensation records cite about 6.78 km. The map retains 6.2 km from the route records until the scope of both measurements can be verified.",
+      "progress_sources": [
+        [
+          "Dân trí",
+          "https://dantri.com.vn/thoi-su/tphcm-lui-moc-khoi-cong-loat-du-an-metro-sang-2027-20261226080226684.htm"
+        ],
+        [
+          "HĐND TP.HCM",
+          "https://hdnd.hochiminhcity.gov.vn/tin-tuc/tin-tong-hop/1-832-ti-dong-boi-thuong-giai-phong-mat-bang-metro-so-2-ben-thanh-thu-thiem"
+        ]
+      ]
+    }
+  }
+}

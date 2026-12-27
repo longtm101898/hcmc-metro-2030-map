@@ -18,11 +18,21 @@
     east: "Toward Bến xe Suối Tiên",
     west: "Toward Bến Thành",
     reference: "Hours and fares for reference",
-    referenceDate: "Sources checked on 16 December 2026. Information may change; check before traveling.",
+    referenceDate: "Sources checked on 27 December 2026. Information may change; check before traveling.",
     fare: "Published single-ride fare ranges",
     cash: "Cash",
     cashless: "Cashless",
     fareCaution: "Decision dated 21 November 2024. This guide does not show station-pair fares.",
+    holiday: "New Year’s Day · 1 January 2027",
+    holidayPlan: "276 train trips are planned, with 5-minute peak intervals. Trains are expected to wait at Bến Thành, Nhà hát Thành phố and Ba Son between 00:30 and 02:00.",
+    holidaySource: "HURC1 service plan via HTV",
+    checkHours: "Check HURC for your station and travel date when online.",
+    policy: "Fare support from 1 January 2027",
+    free: "Full fare support for school pupils, continuing education learners and vocational secondary students studying in HCMC.",
+    freeOther: "Full support also covers people with meritorious service to the revolution, people with disabilities, older adults, children under 6 and members of households classified as poor by the city.",
+    half: "University and college students studying in HCMC and workers at the zones and ports listed in Article 3(3) receive 50% off monthly passes.",
+    conditions: "If you qualify for several benefits, the highest one applies. Check with HURC about required documents.",
+    resolution: "Resolution 141/2026/NQ-HĐND · Articles 3 and 8",
     timetable: "December 2026 schedule (reference)",
     oldSchedule: "Whole-line hours for 2–31 December 2026, Vietnam time. This is not the first or last train at each station or a live schedule for your travel date.",
     early: "Monday–Thursday",
@@ -42,6 +52,28 @@
     document.querySelector(".directions").setAttribute("aria-label", "Direction");
     $("fullMap").hash = "lang=en";
   }
+
+  let expiryTimer;
+  function refreshDates() {
+    clearTimeout(expiryTimer);
+    const date = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit",
+    });
+    const parts = Object.fromEntries(date.formatToParts(new Date()).map(({ type, value }) => [type, value]));
+    const day = [parts.year, parts.month, parts.day].join("-");
+    const holiday = day >= "2026-12-27" && day <= "2027-01-01";
+    $("newYear").hidden = !holiday;
+    document.querySelector('[data-copy="holidaySource"]').closest("li").hidden = !holiday;
+    $("decemberHours").hidden = day < "2026-12-02" || day > "2026-12-31";
+    $("checkHours").hidden = $("decemberHours").hidden;
+    if (holiday) {
+      const next = day === "2027-01-01" ? "2027-01-02" : "2027-01-01";
+      expiryTimer = setTimeout(refreshDates, Date.parse(next + "T00:00:00+07:00") - Date.now());
+    }
+  }
+  refreshDates();
+  window.addEventListener("pageshow", refreshDates);
+  document.addEventListener("visibilitychange", refreshDates);
 
   const stations = [...$("stops").children];
   for (const id of ["east", "west"]) {

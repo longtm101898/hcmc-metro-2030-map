@@ -35,7 +35,7 @@
         if (document.getElementById("loading")) showFailure();
         else window.addEventListener("DOMContentLoaded", showFailure, { once: true });
       };
-      window.METRO_NETWORK_BUNDLE_URL = "./data/metro-network-bundle.geojson?v=ca7274578ca7";
+      window.METRO_NETWORK_BUNDLE_URL = "./data/metro-network-bundle.geojson?v=55ab1990c482";
       window.metroBundlePromise = fetch(window.METRO_NETWORK_BUNDLE_URL).then((response) => {
         if (!response.ok) throw new Error("Không tải được dữ liệu GeoJSON");
         return response.json();
@@ -44,7 +44,7 @@
       window.metroBundlePromise.catch(() => {});
     </script>
     <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" onerror="window.showMetroStartupFailure()" />
-    <link rel="stylesheet" href="./assets/styles.css?v=c7458c7f2aed" onerror="window.showMetroStartupFailure()" />
+    <link rel="stylesheet" href="./assets/styles.css?v=7d43fab5b10a" onerror="window.showMetroStartupFailure()" />
   </head>
   <body>
     <div id="map" role="region" aria-label="Bản đồ metro TP.HCM"></div>
@@ -286,12 +286,12 @@
         <h1 id="metroTitle" tabindex="-1">Metro đến 2030</h1>
         <p class="summary">
           Dữ liệu kết hợp GIS <strong>HCM/GTCC</strong> của Sở Quy hoạch - Kiến trúc TP.HCM,
-          hồ sơ FEED/ĐTM công bố 2026 và geometry OpenStreetMap được đối chiếu theo thông tin mới nhất.
+          hồ sơ FEED/ĐTM công bố 2026 và dữ liệu OpenStreetMap. Hướng tuyến và vị trí ga giữ theo bản ngày 11/12/2026.
         </p>
       </header>
 
       <section class="notice" aria-label="Lưu ý dữ liệu">
-        <strong>Đối chiếu 11/12/2026:</strong> Trong lớp 2030, chỉ Metro số 1 đoạn Bến Thành–Suối Tiên đang chở khách.
+        <strong>Tiến độ đối chiếu 27/12/2026:</strong> Trong lớp 2030, chỉ Metro số 1 đoạn Bến Thành–Suối Tiên đang chở khách.
         Tám tuyến/đoạn còn lại là dự án ưu tiên; 2030 là mốc quy hoạch, không phải ngày mở cửa.
         Hướng tuyến và vị trí ga trên bản đồ chỉ để tham khảo.
       </section>
@@ -301,7 +301,7 @@
           <h3 id="networkTimelineTitle" data-i18n="Network timeline">Mốc mạng lưới</h3>
           <div id="networkTimeline" class="network-timeline__steps" role="group" aria-labelledby="networkTimelineTitle" aria-describedby="networkTimelineNotice">
             <button id="serviceMode" class="network-timeline__step" type="button" data-network-year="current" aria-pressed="false" disabled>
-              <span data-i18n="Now">Hiện tại</span><small>2026</small>
+              <span data-i18n="Now">Hiện tại</span><small data-i18n="In service">Vận hành</small>
             </button>
             <button id="planningMode" class="network-timeline__step" type="button" data-network-year="2030" aria-pressed="true" disabled>2030</button>
             <button class="network-timeline__step" type="button" data-network-year="2035" aria-pressed="false" disabled>2035</button>
@@ -325,7 +325,7 @@
             <button type="button" class="map-action" data-progress="operating" aria-pressed="false" disabled>Đang vận hành</button>
             <button type="button" class="map-action" data-progress="construction" aria-pressed="false" disabled>Đang thi công</button>
             <button type="button" class="map-action" data-progress="started" aria-pressed="false" disabled>Đã khởi công</button>
-            <button type="button" class="map-action" data-progress="preparation" aria-pressed="false" disabled>Chuẩn bị khởi công</button>
+            <button type="button" class="map-action" data-progress="preparation" aria-pressed="false" disabled>Đang chuẩn bị</button>
           </div>
           <p id="progressHelp" class="layer-caption" data-i18n="Filters the selected mode and layers. Unverified and reference routes appear only with no progress filter.">Lọc trong chế độ và lớp đang bật. Tuyến chưa xác minh hoặc tham khảo chỉ hiện khi không lọc tiến độ.</p>
           <button id="progressClear" type="button" class="map-action progress-quick__clear" data-i18n="Clear progression filter" hidden>Bỏ lọc tiến độ</button>
@@ -581,14 +581,14 @@
     <script src="./assets/metro-address-provider.js?v=92f377587b04" defer></script>
     <script src="./assets/metro-address-search.js?v=45faf22bccc8" defer></script>
     <script src="./assets/metro-line1-last-mile.js?v=036a6a3445de" defer></script>
-    <script src="./assets/metro-line1-reference.js?v=80ee846aa7aa" defer></script>
+    <script src="./assets/metro-line1-reference.js?v=05bbb3674264" defer></script>
     <script src="./assets/metro-line1-trip.js?v=a440671860e9" defer></script>
     <script src="./assets/metro-journey.js?v=aca425bd53ff" defer></script>
-    <script src="./assets/metro-line1-guide.js?v=8d2e24f0d662" defer></script>
+    <script src="./assets/metro-line1-guide.js?v=4c63bdb4f44f" defer></script>
     <script src="./assets/metro-landmark-art.js?v=46b322bc8c60" defer></script>
     <script src="./assets/metro-destination-reference.js?v=08fced2353b3" defer></script>
-    <script src="./assets/metro-i18n.js?v=d2b59d01ab00" defer></script>
+    <script src="./assets/metro-i18n.js?v=fbd958043627" defer></script>
     <script src="./assets/metro-favorites.js?v=c2708a9b3172" defer></script>
-    <script src="./assets/app.js?v=608fd803cbe5" defer onerror="window.showMetroStartupFailure()"></script>
+    <script src="./assets/app.js?v=ea7901b3d383" defer onerror="window.showMetroStartupFailure()"></script>
   </body>
 </html>
