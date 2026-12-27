@@ -26,7 +26,7 @@
   let inwardExit1=false, returnArm=null, b1PriorGaze=null;
   const b1FareTransition=$('b1-fare-transition'),textFareOut=$('b1-text-fare-out');
   let transitResume=null,b1Fare='public',b2Source='separate';
-  const b1Names={home:'sảnh ngoài',lotus:'giếng trời hoa sen',gates:'cổng soát vé 1','gate-out':'mặt trong cổng soát vé 1','paid-view':'góc nhìn từ giếng trời','b2-stairs':'cụm thang B2 gần Cổng soát vé 2','b2-west':'cụm thang B2 gần Cổng soát vé 1',ev2:'sảnh trước thang máy EV2',
+  const b1Names={home:'sảnh ngoài',lotus:'giếng trời hoa sen',gates:'cổng soát vé 1','gate-out':'mặt trong cổng soát vé 1','paid-view':'góc nhìn từ giếng trời','b2-stairs':'cụm thang B2 gần Cổng soát vé 2','b2-west':'cụm thang B2 gần Cổng soát vé 1',ev1:'sảnh trước thang máy EV1',ev2:'sảnh trước thang máy EV2',
     1:'lối 1',2:'lối 2',3:'lối 3',6:'lối 6'};
   const isExit=id=>/^[1236]$/.test(id);
   const fallback = [
@@ -191,6 +191,7 @@
     if(id==='paid-view')return paid?zone.fare?.lookBack:null;
     if(id==='b2-stairs')return paid?zone.fare?.b2Entry:null;
     if(id==='b2-west')return paid?zone.fare?.westEntry:null;
+    if(id==='ev1')return paid?null:zone.fare?.ev1Entry;
     if(id==='ev2')return paid?zone.fare?.ev2Entry:null;
     if(id==='home')return paid?gatePose():zone.home;
     return paid?null:zone.exitStops?.[id];
@@ -354,11 +355,13 @@
     const common=zone.layout.eastPassage.inCommon(pose);
     const lotus=zone.b1MapLandmarks?.lotus;
     const nearGates=atModeledGates(false),nearLotus=lotus&&Math.hypot(pose.x-lotus.x,pose.z-lotus.z)<8.3;
+    const {ev1}=zone.layout;
+    const nearEV1=pose.x>=ev1.x-4&&pose.x<=ev1.x&&Math.abs(pose.z-ev1.z)<1.45;
     const nearEV2=facingEV2();
     const paid=b1Fare==='paid';
     const place=paid?(nearEV2?'sảnh trước thang máy EV2 · chỉ quan sát':
       atB2Portal()?'cụm thang B2 gần Cổng soát vé 2':atWestB2()?'cụm thang B2 gần Cổng soát vé 1 · chỉ quan sát':nearGates?'phía trong cổng soát vé 1':nearLotus?'góc ngắm giếng trời · trong khu soát vé':'sảnh trong khu soát vé'):
-      branch?'nhánh lối ra '+branch:common?'hành lang chung lối 2–3':nearGates?'trước cổng soát vé 1':'sảnh ngoài · chưa qua cổng';
+      nearEV1?'sảnh trước thang máy EV1 · chỉ quan sát':branch?'nhánh lối ra '+branch:common?'hành lang chung lối 2–3':nearGates?'trước cổng soát vé 1':'sảnh ngoài · chưa qua cổng';
     app.dataset.b1Fare=b1Fare;
     for(const choice of b1RouteSelect.options){
       const paidOnly=['lotus','paid-view','b2-stairs','b2-west','ev2','gate-out'].includes(choice.value);
@@ -393,7 +396,7 @@
         ? 'Đã đến điểm dừng trong nhà của '+targetName+'. Không đi tiếp lên mặt đất.'
         : 'Vị trí: '+place+(reducesMotion()?' · Có thể tự đi từng bước.':'.');
     if(b1RouteReadout.textContent!==text)b1RouteReadout.textContent=text;
-    if(liftNote)liftNote.hidden=String(branch)!=='1';
+    if(liftNote)liftNote.hidden=paid||(!nearEV1&&String(branch)!=='1');
     b1Map?.paint(zone,pose,{routePath:animation?.b1Route?animation.path:null,routeId,
       selectId:b1RouteSelect?.value,inspecting:Boolean(b1OverviewOpen),fareTarget:fareDestination(b1RouteSelect.value)});
     for(const [key,value] of Object.entries({b1Route:routeId,b1RouteStop:routePhase,b1Branch:String(branch),b1Common:String(common)}))

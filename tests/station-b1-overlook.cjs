@@ -412,7 +412,7 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   const readMap = () => page.locator('#b1-map-svg').evaluate(svg => {
     const widths=Object.fromEntries(['west','clearHall','east'].map(id=>[id,
       Number(svg.querySelector(`[data-b1-map-area="${id}"]`)?.getAttribute('width'))]));
-    const positions=['west','lotus','ev2','east'].map(id=>
+    const positions=['ev1','west','lotus','ev2','east'].map(id=>
       Number(svg.querySelector(`[data-b1-map-point="${id}"]`)?.getAttribute('cx')));
     const arrows=['west','east'].map(id=>svg.querySelector(`[data-b1-map-flight="${id}"]`)?.getAttribute('d'));
     const clearance=['west','east'].map(id=>{
@@ -436,9 +436,15 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
   await page.locator('#cutaway-labels [data-b1-landmark="east"] circle').waitFor();
   assert.match(await page.locator('#cutaway-help').textContent(),/ô ngắn từ sảnh giếng trời.+ô dài từ phía Cổng soát vé 2.+cùng chiều dọc ga/);
   assert.equal(await page.locator('#cutaway-model').getAttribute('aria-describedby'),'cutaway-help');
-  const cut=await page.locator('#cutaway-labels').evaluate(group=>['west','lotus','ev2','east'].map(id=>
+  const cut=await page.locator('#cutaway-labels').evaluate(group=>['ev1','west','lotus','ev2','east'].map(id=>
     Number(group.querySelector(`[data-b1-landmark="${id}"] circle`)?.getAttribute('cx'))));
   assert(cut.every((x,i,a)=>i===0||x>a[i-1]), 'section leader locations have the same orientation as the map');
+  const upper=page.locator('[data-b1-landmark="ev1"] circle');
+  const ground=page.locator('[data-cut-layer="G"]');
+  await ground.uncheck();
+  await upper.waitFor({state:'detached'});
+  await ground.check();
+  await upper.waitFor();
   const anchor=page.locator('[data-b1-landmark="ev2"] circle');
   for(let i=0;i<=4;i++){
     if(i){
@@ -451,6 +457,10 @@ for (const [engine, args] of renderers) test(`paid B1 look-down stays on B1 unti
       return [...document.querySelectorAll('#cutaway-faces polygon')].filter(p=>p.isPointInFill(point)).at(-1)?.getAttribute('fill');
     });
     assert.equal(fill,'#a9d8de','EV2 guide lands on shaft glass');
+    assert(await upper.evaluate(c=>{
+      const point=new DOMPoint(c.cx.baseVal.value,c.cy.baseVal.value);
+      return [...document.querySelectorAll('#cutaway-faces polygon[fill="#d6eae6"]')].some(p=>p.isPointInFill(point));
+    }), 'EV1 guide follows the G–B1 shaft roof');
   }
   await page.locator('#station-mode-walk').click();
   const action = page.locator('#b1-fare-transition');

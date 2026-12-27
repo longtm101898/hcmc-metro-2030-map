@@ -276,6 +276,45 @@ test('B1 map exit badges do not overlap, B2 trail does not claim fare-gate passa
   assert.deepEqual(errors, []);
 });
 
+test('EV1 follows B1F from the west end wall to the first Exit 1 riser', async t => {
+  const {page} = await open(t);
+  const {ratio,pier,call,pad,mat,entry,door} = await page.evaluate(() => {
+    const {layout:{ev1,hall},scene, fare} = window.MetroStationWorld.zones.find(z=>z.id==='concourse');
+    const first=scene.faces.find(f=>f.fill==='#777d79'&&f.p.every(v=>v[2]<hall.minZ&&v[1]<.2));
+    const span=Math.min(...first.p.map(v=>v[2]))-ev1.wallZ;
+    const extent=fill=>{
+      const zs=scene.faces.filter(f=>f.fill===fill&&f.p.every(([x,,z])=>x>ev1.x-1&&z<hall.minZ))
+        .flatMap(f=>f.p.map(v=>v[2]));
+      return [Math.min(...zs),Math.max(...zs)];
+    };
+    return {ratio:(ev1.z-ev1.wallZ)/span,pier:(ev1.pierZ-ev1.wallZ)/span,
+      call:extent('#39464a'),pad:extent('#d9b347'),mat:extent('#454846'),entry:fare.ev1Entry,door:ev1};
+  });
+  const mid=([a,b])=>(a+b)/2;
+  assert(ratio>.47&&ratio<.50&&pier>.74&&pier<.80);
+  assert(Math.abs(mid(call)-mid(pad))<.001&&pad[1]<mat[0]);
+  assert(Math.abs(mid(mat)-door.z)<.001&&entry.x<door.x&&entry.z===door.z&&entry.yaw===Math.PI/2);
+});
+
+test('EV1 board clears the Exit 1 column from both corridor approaches', async t => {
+  const {page} = await open(t);
+  const {board,column} = await page.evaluate(() => {
+    const {scene} = window.MetroStationWorld.zones.find(z=>z.id==='concourse');
+    const board=scene.signs.find(s=>s.text==='← Thang máy'&&s.z<0);
+    const column=scene.faces.find(f=>f.smoothRadial?.[1]<-26&&f.smoothRadial[0]<-10).smoothRadial;
+    return {board,column};
+  });
+  for(const z of [-21.87,-26.82]){
+    const x=-13.76, [cx,cz]=column;
+    for(const end of [-.5,0,.5]){
+      const dx=board.x+end*board.width*Math.cos(board.yaw)-x;
+      const dz=board.z-end*board.width*Math.sin(board.yaw)-z;
+      const clearance=Math.abs((cx-x)*dz-(cz-z)*dx)/Math.hypot(dx,dz);
+      assert(clearance>.51, `sightline at z=${z} clears the column`);
+    }
+  }
+});
+
 for (const mobile of [false, true]) test(`movement controls are labelled 44px targets and EV1 sits beside Exit 1 on ${mobile?'mobile':'desktop'}`, {timeout:45000}, async t => {
   const {page, errors} = await open(t, mobile);
   for (const id of ['look-left','look-right','walk-back','walk-forward','b1-route-go','b1-fare-transition','b1-public-view','motion-toggle']) {
@@ -283,17 +322,40 @@ for (const mobile of [false, true]) test(`movement controls are labelled 44px ta
     assert.ok(box.width >= 44 && box.height >= 44, `${id} is ${box.width}×${box.height}`);
   }
   assert.deepEqual(await page.locator('.movement .control-label').allTextContents(), ['Nhìn trái','Nhìn phải','Lùi','Tiến']);
-  const lift = await page.evaluate(() => {
-    const labels = [...document.querySelectorAll('#b1-map-svg .b1-map-label')];
-    const text = labels.find(el => el.textContent === 'Thang máy');
-    const dot = text?.previousElementSibling, exit = document.querySelector('[data-exit-badge="1"]');
-    return dot && exit ? {lx:+dot.getAttribute('cx'), ly:+dot.getAttribute('cy')} : null;
-  });
-  assert.ok(lift, 'the B1 map marks lift EV1');
+  assert.equal(await page.locator('[data-b1-map-landmark="ev1"]').textContent(), 'EV1');
+  const go = async id => {
+    await page.locator('#b1-exit-route').selectOption(id);
+    await page.locator('#b1-route-go').click();
+  };
   await page.locator('[data-b1-exit-walk="1"]').click();
   await page.waitForFunction(() => document.querySelector('#station-app').dataset.b1Branch === '1');
   assert.equal(await page.locator('#b1-lift-note').isVisible(), true);
   assert.match(await page.locator('#b1-lift-note').textContent(), /tường nam sảnh tây/);
+  await go('ev1');
+  const stop = await pose(page);
+  assert.match(await page.locator('#b1-route-readout').textContent(), /EV1 · chỉ quan sát/);
+  assert.equal(await branch(page), '');
+  assert.equal(await page.locator('#station-app').getAttribute('data-b1-fare'), 'public');
+  for(let i=0;i<5;i++)await page.locator('#walk-forward').click();
+  assert.notEqual(await pose(page), stop);
+  await page.locator('#look-left').click();
+  assert.equal(await page.locator('#b1-lift-note').isVisible(), true);
+  const clear = await page.locator('#b1-map-svg').evaluate(svg => {
+    const marker = key => svg.querySelector('[data-b1-map-'+key+'="ev1"]');
+    const door = marker('point'), shaft = marker('area'), tip = marker('callout');
+    const player = svg.querySelector('.b1-map-position').transform.baseVal.getItem(0).matrix;
+    return Math.abs(door.cx.baseVal.value-shaft.x.baseVal.value-shaft.width.baseVal.value/2)<.01 &&
+      door.cy.baseVal.value===shaft.y.baseVal.value &&
+      Math.hypot(player.e-tip.cx.baseVal.value,player.f-tip.cy.baseVal.value)>13;
+  });
+  assert(clear, 'EV1 is anchored on the shaft face with a callout clear of the player');
+  await go('gates');
+  assert.equal(await page.locator('#b1-lift-note').isVisible(), false);
+  await go('ev1');
+  assert.equal(await pose(page), stop);
+  await go('gates');
+  await page.locator('#b1-fare-transition').click();
+  assert.equal(await page.locator('#b1-exit-route option[value="ev1"]').evaluate(o=>o.disabled&&o.hidden), true);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(errors, []);
 });
