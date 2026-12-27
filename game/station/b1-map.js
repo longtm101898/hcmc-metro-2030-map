@@ -53,6 +53,7 @@
         const area=layout[key];
         layers.append(rect(area,'b1-map-area '+key,{'data-b1-map-area':key,'clip-path':'url(#b1-paid-outline)'}));
       }
+      layers.append(rect(layout.ev1.shaft,'b1-map-area lift',{'data-b1-map-area':'ev1'}));
       // The arrows label the direction of descent in the simulated space,
       // not a real sign or a route to follow through the opening.
       for(const key of ['west','east']){
@@ -78,11 +79,16 @@
         [marker(layout.west),'Ô ngắn',-7,17,'west'],
         [marker(layout.east),'Ô dài',0,26,'east'],
         [midpoint(layout.lift),'EV2',0,-9,'ev2'],
-        ...(zone.b1MapLandmarks.lift?[[zone.b1MapLandmarks.lift,'Thang máy',0,17,'ev1']]:[]),
+        [layout.ev1,'EV1',0,29,'ev1'],
       ];
       for(const [p,label,dx,dy,key] of landmarks){
         const [x,y]=project(p);
         layers.append(shape('circle',{cx:x,cy:y,r:2.7,class:'b1-map-landmark','data-b1-map-point':key}));
+        if(key==='ev1'){
+          // Preserve the door anchor even when the live position covers it.
+          layers.append(shape('line',{x1:x,y1:y,x2:x,y2:y+15,stroke:'#b8d4d5'}),
+            shape('circle',{cx:x,cy:y+15,r:2.7,class:'b1-map-landmark','data-b1-map-callout':key}));
+        }
         const node=shape('text',{x:x+dx,y:y+dy,class:'b1-map-label','text-anchor':'middle','data-b1-map-landmark':key});
         if(key==='gate2'){
           // Leave the walkable east gallery clear for the live route and arrow.

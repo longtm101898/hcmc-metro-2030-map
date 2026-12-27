@@ -361,15 +361,14 @@
     // Depth of hall floor in front of the stair foot that counts as standing at Exit 1.
     // It spans the foot only: the recess corner beside the escalator is not Exit 1.
     const exit1Apron=3.0;
-    // Hall floor just in front of the middle of the fixed flight.
-    const exit1Stair=(([x,,z])=>({x,z}))(stairEnd([left-.46,0,mouths[0].a+exit1Span/2-.77]));
     // Service block in the south-west corner; the hall is the L around it.
     // Its north face runs on west past the stair foot, where the hall keeps a bay
     // south of the flight that ends in a wall with a double door (B1F plan, grid 5-6;
     // photos 245, 99). The strip from the stair foot to the block's east end is
     // longer than it is wide, as on that plan; depths are illustrative.
-    const westBlock={x:-6.9,z:-18.4};
-    const westBay={x:exit1End.maxX,z:near-6};
+    const {ev1}=layout;
+    const westBlock={x:ev1.x,z:-18.4};
+    const westBay={x:exit1End.maxX,z:ev1.wallZ};
     // Bay-side edge of the Exit 1 flight at a depth behind the foot line; foot1 is its foot corner.
     const side1=depth=>skew([exit1End.minX+exit1Span,0,near-depth]);
     const foot1=side1(0);
@@ -388,10 +387,11 @@
       {minX:left+.18,maxX:right-.18,minZ:paidInterior.maxZ-.15,maxZ:far-.23}
     ];
     const exitStops={};
-    const navPoints=[];
+    const navPoints=[{x:tactileX,z:near+.5}];
     // This simulated point minimizes exposure to lightwell columns, and
     // stays the physical reset and optical scene origin.
     const home={x:-4.55,y:1.64,z:-17.6,yaw:.145,pitch:.012,fov:1.03,horizontalFov:1.42,centerY:.49};
+    const ev1Entry={...home,x:ev1.x-3.45,z:ev1.z,yaw:Math.PI/2,pitch:-.085,fov:1.08,horizontalFov:1.40,centerY:.5};
     // Same mesh, separate eye-level photographs to compare. These poses do
     // not name a route, move the walker or change the simulated fare side.
     const publicViews={
@@ -1501,11 +1501,11 @@
     // left of a walker coming from Gate 1 (plan grid 6-7; photos 245, 99).
     // Form follows the station's glass-and-stainless lifts; dimensions are illustrative.
     {
-      const x=westBlock.x, z1=near-1.85, z0=z1-2.30, zm=(z0+z1)*.5;
+      const {x,z:zm,callZ,shaft:{minZ:z0,maxZ:z1}}=ev1;
       const wallFace=(y,a,Y,b,d,tone,mat=3)=>{g.yz(y,a,Y,b,x-d,tone);last(g,mat,d?{depthBias:-.05-d*3}:undefined);};
       // Wall bays stop either side of the lift surround, so the painter-ordered
       // fallback renderer never draws a wall bay over the doors or the cabinet.
-      for(const [a,b] of [[westBay.z,z0-.74],[z1+.12,westBlock.z]])for(let z=a;z<b-.01;z+=2.25){
+      for(const [a,b] of [[westBay.z,z0-1.28],[z1+.12,westBlock.z]])for(let z=a;z<b-.01;z+=2.25){
         const zz=Math.min(b,z+2.25);
         wallFace(.125,z,low,zz,0,'#cfc9bd',2);
         wallFace(0,z,.125,zz,0,'#737f7b');
@@ -1518,15 +1518,15 @@
       // The surround and everything on it share one grid of cells, so each fixture
       // cell sits exactly over the cell behind it and a small bias orders them
       // from any angle.
-      const parts=[[0,z0-.74,low,z1+.12,0,'#aab3b1',3],
+      const parts=[[0,z0-1.28,low,z1+.12,0,'#aab3b1',3],
         ...[z0,z0+.50,z1-.50,z1].map(z=>[.04,z-.012,low,z+.012,.012,'#8f9997',3]),
         [.04,z0+.53,2.24,z1-.53,.016,'#a6aeac',3],[.04,zm-.016,2.24,zm+.016,.024,'#384447',3],
         [.70,zm-.36,1.92,zm-.15,.024,'#2f3b3e',4],[.70,zm+.15,1.92,zm+.36,.024,'#2f3b3e',4],
-        [.98,z0+.27,1.30,z0+.40,.03,'#39464a',6],
+        [.98,callZ-.065,1.30,callZ+.065,.03,'#39464a',6],
         // Small yellow exit plate beside the call button; there is no board over the doors (photo 99).
         [.95,z0-.16,1.72,z0+.20,.03,'#ecce43',5],
         // Red fire cabinet on the far side of the doors (photos 99, 245).
-        [.30,z0-.62,1.85,z0-.20,.03,'#b5352c',2]];
+        [.30,z0-1.18,1.85,z0-.74,.03,'#b5352c',2]];
       const cuts=k=>[...new Set(parts.flatMap(q=>[q[k],q[k+2]]).map(v=>+v.toFixed(3)))].sort((a,b)=>a-b);
       const ys=cuts(0), zs=cuts(1);
       for(const [y,a,Y,b,d,tone,mat] of parts)for(let i=1;i<ys.length;i++)for(let j=1;j<zs.length;j++){
@@ -1536,17 +1536,21 @@
         width:.34,height:.30,yaw:Math.PI/2,frontOnly:true,maxPx:12,minPx:3,depthBias:-.3});
       // A stone-clad pier stands out from the wall on the hall side of the doors (B1F plan, photo 99).
       {
-        const pz=near-1.15;
+        const pz=ev1.pierZ-.35;
         box(g,x-.35,0,pz,.70,low,.70,['#d3cdc1','#c6c0b4','#ddd8cd'],2);
         obstacles.push({minX:x-.35-.17,maxX:x,minZ:pz-.17,maxZ:pz+.70+.17});
       }
       // Yellow hanging board seen on the walk in from Gate 1 (photo 245).
-      overheadSign(g,x-2.1,2.78,near+.9,'← Thang máy',.20,'Elevator',{top:low,span:.9,bg:'#ecce43',color:'#25261c',
-        width:1.80,height:.42,yaw:Math.PI,frontOnly:true,maxPx:16,minPx:4});
-      // Warning pad at the doors, joined to the tactile line that passes them (photo 99).
-      plate(g,x-.95,zm-.55,x-.40,zm+.55,.013,'#d9b347',7);
-      plate(g,tactileX+.14,zm-.14,x-.95,zm+.14,.011,'#d4ae45',7);
-      westBlock.lift={x:x-.4,z:zm};
+      overheadSign(g,x-.74,2.44,near-1.47,'← Thang máy',.18,'Elevator',{top:low,span:.9,bg:'#ecce43',color:'#25261c',
+        width:1.40,height:.40,yaw:Math.PI-.55,projectPanel:true,depthBias:-.48,frontOnly:true,maxPx:16,minPx:2});
+      // Photo 99: a dark mat under the leaves, a separate stop at the call panel.
+      plate(g,x-.62,zm-.51,x-.03,zm+.51,.012,'#454846',2,{layer:-.55});
+      tactile([tactileX+.30,.013,callZ],[x-.94,.013,callZ]);
+      plate(g,x-.94,callZ-.27,x-.40,callZ+.27,.013,'#d9b347',7,{layer:-.55});
+      for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+        const u=x-.67+i*.105,v=callZ+j*.105;
+        plate(g,u-.025,v-.025,u+.025,v+.025,.017,'#f3ce6c',7,{layer:-.53});
+      }
     }
     // Yellow tactile guidance: from the corridor past Fare Gate 1 (photos 411, 348) the
     // line crosses to the south side of the directory column, runs on into the bay to
@@ -1556,7 +1560,7 @@
     // It carries on east past the gate, where a warning pad marks the junction
     // and a spur turns in to the gate bank (photos 246, 309, 402).
     {
-      const zj=gateZ, zb=westBlock.z+1.9, zs=zb-4.3, zw=westBlock.lift.z, w=.14;
+      const zj=gateZ, zb=westBlock.z+1.9, zs=zb-4.3, zw=ev1.callZ, w=.14;
       // End each short spur in front of its actual window (#126, #129).
       const serviceStops=westCounter.parts.map(([,a,b])=>gateZ-westCounter.x-(a+b)/2);
       plate(g,exit1X-w,zb,exit1X+w,Math.max(...serviceStops),.011,'#d4ae45',7);
@@ -1567,16 +1571,21 @@
           plate(g,x-w,z-h,x+w,z+h,.019,'#e6bf58',7,{layer:-.52});
       }
       poly(g,[[exit1X-w,.0112,zb+.02],[exit1X+w,.0112,zb+.02],[tactileX+w,.0112,zs-.02],[tactileX-w,.0112,zs-.02]],'#d4ae45',7);
-      plate(g,tactileX-w,zw-.30,tactileX+w,zs,.011,'#d4ae45',7);
       plate(g,tactileX-.30,zw-.30,tactileX+.30,zw+.30,.013,'#d9b347',7);
       // Branch to the fixed flight's warning strip: it runs along the stair foot from the
       // lift line, across the open floor beside the flight (photos 245, 95).
       {
-        const ex=exit1Stair.x, ez=exit1Stair.z, bz=ez-(tactileX-ex)*skS/skC, n=w/skC;
-        plate(g,tactileX-.30,bz-.30,tactileX+.30,bz+.30,.013,'#d9b347',7);
-        // The lift line carries on to this junction.
-        plate(g,tactileX-w,Math.min(bz,zw),tactileX+w,Math.max(bz,zw),.011,'#d4ae45',7);
-        poly(g,[[tactileX-.30,.0112,bz+n+.30*skS/skC],[tactileX-.30,.0112,bz-n+.30*skS/skC],[ex,.0112,ez-n],[ex,.0112,ez+n]],'#d4ae45',7);
+        // Stay on the hall side of the kerb. Turn toward the warning
+        // strip only opposite the middle of the fixed flight.
+        const turn=(u,d,y=.013)=>stairEnd([left+.95+d,y,mouths[0].a+exit1Span/2-.77-u]);
+        const [ex,,ez]=turn(0,0), bz=ez-(tactileX-ex)*skS/skC, n=w/skC;
+        plate(g,tactileX-.30,bz-.36,tactileX+.30,bz+.36,.013,'#d9b347',7);
+        // Reach the stair junction first, then turn at the separate EV1 pad.
+        plate(g,tactileX-w,bz+.36,tactileX+w,zs,.011,'#d4ae45',7);
+        tactile([tactileX,.013,bz-.36],[tactileX,.013,zw+.30]);
+        poly(g,[[tactileX-.30,.0112,bz+n+.30*skS/skC],[tactileX-.30,.0112,bz-n+.30*skS/skC],turn(.26,-w,.0112),turn(.26,w,.0112)],'#d4ae45',7);
+        poly(g,[turn(-.26,-.26),turn(.26,-.26),turn(.26,.26),turn(-.26,.26)],'#d9b347',7,{layer:-.55});
+        tactile(turn(0,-.26),turn(0,-1.41));
       }
       plate(g,exit1X-.30,zj-.30,exit1X+.30,zj+.30,.013,'#d9b347',7);
       plate(g,exit1X+.30,zj-.14,-paidEdgeX-1.44,zj+.14,.011,'#d4ae45',7);
@@ -2371,9 +2380,9 @@
       walkRegions,canWalk,navPoints,exitStops,home,publicViews,
       // Used only as a simulated wayfinding cue; actual geometry stays untouched.
       exit1Inward:{mouthZ:near+2.6,turn:{x:exit1X,z:boundaryZ},clearZ:near+4.2},
-      b1MapLandmarks:{lift:westBlock.lift,lotus:layout.lotus,gates:layout.gate1,b2Stairs:{x:b2Entry.x,z:atApproach(stairPit,.6)}},
+      b1MapLandmarks:{lotus:layout.lotus,gates:layout.gate1,b2Stairs:{x:b2Entry.x,z:atApproach(stairPit,.6)}},
       layout,paidInterior,b1RouteAnchors,
-      fare:{barrier,publicGate,paidGate,firstPaid,lotusStop,lookBack,b2Entry,b2Portal,b2Sight,westEntry,westLook,westSight,ev2Entry,exitYaw:Math.PI},
+      fare:{barrier,publicGate,paidGate,firstPaid,lotusStop,lookBack,b2Entry,b2Portal,b2Sight,westEntry,westLook,westSight,ev1Entry,ev2Entry,exitYaw:Math.PI},
       branchAt:p=>passage.branchAt(p)||mouths.find(m=>m.end?(q=>near-q.z>-exit1Apron&&q.x>=m.end.minX-.2&&q.x<=m.end.minX+exit1Span)(stairLocal(p)):!m.shared&&m.side*(p.x-m.wall)>.12&&p.z>=m.a&&p.z<=m.b)?.number||null,
       gateObservationArea:{minX:left,maxX:-paidEdgeX+3.01,minZ:gateZ-3.5,maxZ:gateZ+4.25},
       camera:home,

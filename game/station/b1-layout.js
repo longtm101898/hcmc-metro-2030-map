@@ -39,6 +39,14 @@
   const west=box(east.minX,east.maxX,westHead-short,westHead);
   const paid=box(-12.65,12.65,-10.11,eastRim+(500+284)*unit);
   const hall=box(-18.7,16.9,-31.2,paid.maxZ+12.5);
+  // B1F along the west bay: end wall → EV1 door → pier → nearest
+  // bottom riser of Exit 1, about 0 : 127 : 203 : 258–271 on plan.
+  // The door faces -X. The depth behind the wall is illustrative.
+  const wallZ=hall.minZ-8.60, doorZ=wallZ+2.65, doorX=-6.90;
+  const ev1=Object.freeze({
+    x:doorX,z:doorZ,wallZ,pierZ:wallZ+4.23,callZ:doorZ-.815,
+    shaft:box(doorX,doorX+2.55,doorZ-1.15,doorZ+1.15),
+  });
   const office=box(west.maxX+1.08,paid.maxX,paid.minZ,west.maxZ+.18);
   const clearHall=box(paid.minX,paid.maxX,west.maxZ,east.minZ);
   const lotus=Object.freeze({x:-2.0,z:(clearHall.minZ+clearHall.maxZ)*.5,radius:7.55});
@@ -182,7 +190,7 @@
       branchAt,inCommon,inward,maxZ};
   }
   window.MetroStationB1Layout=Object.freeze({
-    eastPassage:eastPassage(),hall,paid,office,clearHall,island,columns,beamZ,lotus,west,east,lift,liftApron,flights,feet,platformY:-4.67,
+    eastPassage:eastPassage(),hall,ev1,paid,office,clearHall,island,columns,beamZ,lotus,west,east,lift,liftApron,flights,feet,platformY:-4.67,
     gate1:Object.freeze({x:paid.minX,z:lotus.z}),
     gate2:Object.freeze({x:0,z:paid.maxZ}),
     // The plan and section read the same opening order left to right.

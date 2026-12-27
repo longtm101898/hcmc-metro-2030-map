@@ -14,7 +14,7 @@
   const diagram = [], solids = [];
   const W = 124, D = 58, lo = -W/2, hi = W/2, far = -D/2, near = D/2;
   const G = 0, B1 = -19;
-  const {hall}=layout, {u:u0,v:v0}=layout.toPlan({x:hall.minX,z:hall.minZ});
+  const {hall}=layout, {u:u0,v:v0}=layout.toPlan({x:hall.minX,z:layout.ev1.wallZ});
   const {u:u1,v:v1}=layout.toPlan({x:hall.maxX,z:hall.maxZ});
   const planScale=Math.min((W-6)/(u1-u0),(D-6)/(v1-v0));
   // Use the same scale along the flight and down to the platform.
@@ -31,6 +31,7 @@
   const radius=layout.lotus.radius*planScale;
   const lotus={...plan(layout.lotus),rx:radius,rz:radius};
   const west=planRect(layout.west), east=planRect(layout.east), lift=planRect(layout.lift);
+  const ev1=planRect(layout.ev1.shaft);
   const b1Voids=[west,east];
   // Clip the portion of EV2 before the long opening out of the B1 deck.
   const doorX=lift.x-lift.rx,rimX=east.x-east.rx;
@@ -51,12 +52,16 @@
     face(layer,[[a,bot,c],[b,bot,c],[b,top,c],[a,top,c]],back,opts);
     face(layer,[[a,bot,c],[a,bot,d],[a,top,d],[a,top,c]],back,opts);
   }
-  function plateWithOpening(layer,y,t,opening,palette) {
-    const {x,z,rx,rz}=opening;
-    slab(layer,lo,x-rx,far,near,y,t,palette);
-    slab(layer,x+rx,hi,far,near,y,t,palette);
-    slab(layer,x-rx,x+rx,far,z-rz,y,t,palette);
-    slab(layer,x-rx,x+rx,z+rz,near,y,t,palette);
+  // Both decks have disjoint openings ordered along the station axis.
+  function deck(layer,y,t,openings,palette) {
+    let cursor=lo;
+    for(const {x,z,rx,rz} of openings){
+      slab(layer,cursor,x-rx,far,near,y,t,palette);
+      slab(layer,x-rx,x+rx,far,z-rz,y,t,palette);
+      slab(layer,x-rx,x+rx,z+rz,near,y,t,palette);
+      cursor=x+rx;
+    }
+    slab(layer,cursor,hi,far,near,y,t,palette);
   }
   function column(layer,x,z,y0,y1,r=.95) {
     const n=8;
@@ -67,7 +72,7 @@
     }
   }
 
-  plateWithOpening('G',G,1.15,lotus,['#bdd1b7','#7f9b83','#93ae96','#77917d']);
+  deck('G',G,1.15,[ev1,lotus],['#bdd1b7','#7f9b83','#93ae96','#77917d']);
   // Close the square collar into its round opening before adding the folds.
   // The quadrants also preserve the silhouette when G is exposed by the cut.
   for(let i=0;i<16;i++){
@@ -98,16 +103,8 @@
     lotus.z+Math.sin(i*Math.PI/12)*radius*.65,
   ]),'#f4df9d',{opacity:.48,bias:.025});
   const b1skin=['#aac3b7','#739a90','#83a99e','#658982'];
-  // Along B1 the diagram's two voids are disjoint in X. Build each
-  // side as a true hole; the opaque slab remains under the lotus.
-  let cursor=lo;
-  for(const {x,z,rx,rz} of [west,shaftApron,east]){
-    slab('B1',cursor,x-rx,far,near,B1,slabDepth,b1skin);
-    slab('B1',x-rx,x+rx,far,z-rz,B1,slabDepth,b1skin);
-    slab('B1',x-rx,x+rx,z+rz,near,B1,slabDepth,b1skin);
-    cursor=x+rx;
-  }
-  slab('B1',cursor,hi,far,near,B1,slabDepth,b1skin);
+  // EV1 terminates on solid B1. Only the street deck has a hole for it.
+  deck('B1',B1,slabDepth,[west,shaftApron,east],b1skin);
   // Straight B1 guards, not fare rails nor the curved lower canopy.
   for(const {x,z,rx,rz} of b1Voids)for(const line of [z-rz,z+rz]){
     face('B1',[[x-rx,B1,line],[x+rx,B1,line],[x+rx,B1+2.5,line],[x-rx,B1+2.5,line]],
@@ -175,6 +172,21 @@
         '#597d7d',{stroke:'#2f5659'});
     }
   }
+  // EV1 beside Exit 1 connects G and B1 only. The head enclosure is
+  // schematic; no ground-level door orientation is implied.
+  const ev1Top=G+3.8;
+  {
+    const {x,z,rx,rz}=ev1;
+    const base=points(x-rx,x+rx,z-rz,z+rz,B1);
+    for(const [i,a] of base.entries()){
+      const b=base[(i+1)%4];
+      for(const [layer,y0,y1] of [['ev1',B1,G],['ev1Roof',G,ev1Top]]){
+        face(layer,[[a[0],y0,a[2]],[b[0],y0,b[2]],[b[0],y1,b[2]],[a[0],y1,a[2]]],
+          '#9cccd2',{opacity:.78,stroke:'#446e77'});
+      }
+    }
+    face('ev1Roof',points(x-rx,x+rx,z-rz,z+rz,ev1Top),'#d6eae6',{stroke:'#446e77'});
+  }
   // The shaft projects into the central-facing rim of the longer opening and
   // rises from the B2 platform to the B1 ceiling (B1F plan; Nikken #06 / photo 132).
   {
@@ -201,10 +213,15 @@
   // Looking down means a solid upper floor always occludes lower geometry
   // along the same ray. Depth sort only within each group, otherwise the
   // average depth of a long slab lets far column tops poke through it.
-  const paintBand={reserve:0,B2:1,atrium:2,B1:3,daylight:4,liftTop:4.5,G:5};
+  const paintBand={reserve:0,B2:1,atrium:2,B1:3,daylight:4,ev1:4.5,liftTop:4.5,G:5,ev1Roof:6};
   const enabled = {G:true,B1:true,B2:true,reserve:true};
   const layerText = {G:'G, mặt đất',B1:'B1, sảnh',B2:'B2, ke đảo',reserve:'B3 đến B4, lớp minh họa'};
-  const visibleLayer = l => l==='atrium'||l==='liftTop' ? enabled.B1&&enabled.B2 : l==='daylight' ? enabled.G&&enabled.B1 : enabled[l];
+  function visibleLayer(layer){
+    if(layer==='atrium'||layer==='liftTop')return enabled.B1&&enabled.B2;
+    if(layer==='daylight'||layer==='ev1')return enabled.G&&enabled.B1;
+    if(layer==='ev1Roof')return enabled.G;
+    return enabled[layer];
+  }
   const opts = {axis:'length',yaw:.49,open:42};
   const compactMedia=window.matchMedia?.('(max-width:680px)');
   const axisButtons = [...panel.querySelectorAll('[data-cut-direction]')];
@@ -291,6 +308,7 @@
     }
     if(opts.axis==='length'){
       const guides=[
+        {key:'ev1',name:'EV1',x:113,p:[ev1.x,ev1Top,ev1.z],visible:enabled.G&&enabled.B1},
         {key:'west',name:'Ô ngắn',x:217,p:[west.x,B1+.10,west.z],visible:enabled.B1&&enabled.B2},
         {key:'lotus',name:'Giếng trời',x:350,p:[lotus.x,4.32,lotus.z],visible:enabled.G},
         {key:'ev2',name:'EV2',x:478,p:[lift.x,B1+5,lift.z+lift.rz],visible:enabled.B1&&enabled.B2},
@@ -300,7 +318,7 @@
         if(!visible||p[axis]>edge)continue;
         const [a,b]=pt(project(p));
         // A shallower cut may still put the street in front of a guide.
-        if(key!=='lotus'&&street.some(poly=>poly.isPointInFill(new DOMPoint(a,b))))continue;
+        if(p[1]<G&&street.some(poly=>poly.isPointInFill(new DOMPoint(a,b))))continue;
         const group=make('g',{'data-b1-landmark':key,'aria-hidden':'true'});
         group.append(make('path',{d:`M ${x} 33 V 44 L ${a.toFixed(1)} ${b.toFixed(1)}`,stroke:'#b7d8cb',fill:'none','stroke-opacity':'.62','stroke-width':'1.2','stroke-dasharray':'3 4'}));
         group.append(make('circle',{cx:a,cy:b,r:'2.5',fill:'#d5eadc'}));
