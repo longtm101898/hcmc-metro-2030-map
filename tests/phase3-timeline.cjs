@@ -201,22 +201,30 @@ test("current preset clears only incompatible focus and retains hidden-route cho
   await quiet(page, errors);
 });
 
-test("Metro 6 excludes unverified stops and keeps the southwest section behind Reference", async t => {
+test("Metro 6 shows only reviewed station estimates in Reference and keeps the southwest section behind Reference", async t => {
   const { page, errors } = await open(t);
   const metro6 = () => page.evaluate(() => ({
     lines: routeLayers.filter(({ props }) => props.project_code.startsWith("H.6"))
       .map(({ props, layer }) => [props.project_code, props.stage, props.geometry_length_km, layer.getLatLngs().length]),
     points: stationsData.features.filter(({ properties }) =>
-      ["H.6a", "H.6-REF"].includes(properties.project_code)).length,
+      ["H.6a", "H.6-REF"].includes(properties.project_code) && featureVisible(properties))
+      .map(({ properties, geometry }) => [properties.station_code, properties.stage, geometry.coordinates]),
   }));
+  const estimates = [
+    ["ST06", "reference", [106.69281, 10.82037]],
+    ["ST12", "reference", [106.76465, 10.83192]],
+  ];
+  assert.deepEqual(await page.evaluate(() => stationsData.features
+    .filter(f => f.properties.project_code === "H.6a")
+    .map(f => [f.properties.station_code, f.properties.stage, f.geometry.coordinates])), estimates);
   const phaseOne = ["H.6a", "2030", 22.35, 4];
   const reference = ["H.6-REF", "reference", 10.07, 59];
-  assert.deepEqual(await metro6(), { lines: [phaseOne], points: 0 });
+  assert.deepEqual(await metro6(), { lines: [phaseOne], points: [] });
   await openDisclosure(page, "#advancedFilters");
   await stage(page, "reference").click();
-  assert.deepEqual(await metro6(), { lines: [phaseOne, reference], points: 0 });
+  assert.deepEqual(await metro6(), { lines: [phaseOne, reference], points: estimates });
   await stage(page, "2030").click();
-  assert.deepEqual(await metro6(), { lines: [reference], points: 0 });
+  assert.deepEqual(await metro6(), { lines: [reference], points: estimates });
   const card = page.locator('.project-item[data-project="H.6-REF"]');
   await card.locator("summary").press("Enter");
   assert.match(await card.innerText(), /10,07 km/);
@@ -224,8 +232,22 @@ test("Metro 6 excludes unverified stops and keeps the southwest section behind R
   await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get("stages") === "reference");
   await page.reload();
   await page.locator("#loading").waitFor({ state: "hidden" });
-  assert.deepEqual(await metro6(), { lines: [reference], points: 0 });
+  assert.deepEqual(await metro6(), { lines: [reference], points: estimates });
   await step(page, "2030").press("Enter");
-  assert.deepEqual(await metro6(), { lines: [phaseOne], points: 0 });
+  assert.deepEqual(await metro6(), { lines: [phaseOne], points: [] });
+  await quiet(page, errors);
+});
+
+test("Metro 6 station search exposes Reference with a caveat, separate from Metro 1", async t => {
+  const { page, errors } = await open(t);
+  await page.locator("#projectSearch").fill("Bình Thái");
+  await page.locator("#searchResults [role=option]").filter({ hasText: "ST12" }).click();
+  const popup = page.locator(".leaflet-popup-content");
+  await popup.waitFor();
+  assert.match(await popup.innerText(), /Vị trí ước tính, chỉ dùng để tham khảo/);
+  assert.match(await popup.innerText(), /ST12/);
+  assert.equal(await page.evaluate(() => state.stages.reference), true);
+  assert.equal(await page.evaluate(() => stationsData.features.some(f =>
+    f.properties.project_code === "H.1a" && f.properties.station_name === "Ga Bình Thái")), true);
   await quiet(page, errors);
 });

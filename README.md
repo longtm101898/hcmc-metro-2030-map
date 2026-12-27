@@ -78,6 +78,8 @@ Status labels describe the December 27, 2026 review, separately from the plannin
 
 H.6a retains four parts in the 2030 layer. The approximately 10.07 km southwest part is available only in the optional Reference layer under the local identifier `H.6-REF`. This does not assign it to H.6b. The GIS source retains all five parts and 19 unnamed stations. The builder excludes those station records from the runtime bundle, including search and nearby results. The [consultation report, printed page 88](https://static1.cafeland.vn/cafelandnew/hinh-anh/2026/12/11/191/Bao-cao-DTM-tuyen-6-day-du.pdf#page=105) lists 17 planned stations from Bà Quẹo to Phú Hữu. Chainage alone cannot locate them on the older GIS geometry. Recheck the split and station identities if the source snapshot changes.
 
+Two estimates in `data/metro6-reference-stations.json` belong to H.6a but use the Reference layer. ST06 uses the chainage mark in Figure 1.19 at the Phạm Văn Đồng / Phan Văn Trị junction. ST12 uses the platform axis in Figure 1.37 relative to the existing Metro 1 footbridge. The estimates were measured from the [consultation drawings](https://sonnmt.hochiminhcity.gov.vn/draftdocument?item=78eeb187a9e568790f5b3847cbee6946) against OpenStreetMap on 27 December 2026. They are approximate and remain offset from the older GIS route. ST17 Phú Hữu remains hidden.
+
 ### Metro 1 rider information
 
 The [December hours](https://htv.vn/chi-tiet-lich-chay-tau-metro-so-1-tp-ho-chi-minh-dip-giang-sinh-va-tet-duong-lich-2027-222261224103035775.htm) expire at midnight in Vietnam on 1 January 2027. The separate [New Year's Day plan](https://htv.vn/metro-so-1-tang-chuyen-giam-thoi-gian-cho-dip-tet-duong-lich-2027-222261207103152794.htm) is visible 27 December through 1 January. Trains waiting at three stations do not establish continuous overnight service. After the holiday, check HURC for current times.
@@ -99,7 +101,7 @@ The browser loads one standardized bundle, `data/metro-network-bundle.geojson`, 
 - rounds runtime coordinates to 5 decimal places (about 1 m at this latitude);
 - refreshes the content-hash query string in `index.html` so the browser can cache the immutable bundle safely.
 
-The bundle currently contains 70 line features, 477 station features and about 5,700 line vertices across all stages. Source GeoJSON files remain in `data/` as the auditable, less-compressed inputs.
+The bundle currently contains 70 line features, 479 station features and about 5,700 line vertices across all stages. Source GeoJSON files remain in `data/` as the auditable, less-compressed inputs.
 
 ## Important caveats
 
