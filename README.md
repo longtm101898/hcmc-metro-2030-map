@@ -1,6 +1,6 @@
 # HCMC Metro 2030 Map
 
-Interactive reference map of Ho Chi Minh City's priority urban-rail/metro network toward 2030, with project progress and Metro 1 rider information reviewed on 2026-12-27. Route and station geometry remains at the 2026-12-11 snapshot.
+Interactive reference map of Ho Chi Minh City's priority urban-rail/metro network toward 2030, with project progress and Metro 1 rider information reviewed on 2026-12-27. The 2026-12-11 source geometry is preserved with the Metro 6 display adjustments below.
 
 ## Production
 
@@ -72,7 +72,11 @@ Status labels describe the December 27, 2026 review, separately from the plannin
 - **Groundbreaking held (H.2a2):** [HCMC Investment Hub, April 29, 2026 milestone](https://investhub.hochiminhcity.gov.vn/vi/projects/9fd91bfc-3562-447c-99d9-91c1dad0ff66). This does not imply all works have begun.
 - **In preparation (H.2b, B.1, B.2, H.6a, TT.LT)** retains the shared filter value `preparation`. [MAUR via the city council, 26 December](https://hdnd.hochiminhcity.gov.vn/tin-tuc/tin-tong-hop/tp-hcm-du-kien-khoi-cong-cung-luc-3-tuyen-metro-vao-ngay-4-1-2027) describes a proposed ceremony on 4 January 2027 for B.1, B.2 and H.6a, with works targeted for Q3 subject to readiness. The airport alignment remains under review. [Dân trí reporting the construction department’s assessment, 26 December](https://dantri.com.vn/thoi-su/tphcm-lui-moc-khoi-cong-loat-du-an-metro-sang-2027-20261226080226684.htm) separately gives Q2 as the latest target for H.6a groundbreaking and Q1 for TT.LT. H.2b targets submission for approval in Q1 without a confirmed groundbreaking date. Review actual events before updating status labels.
 
-`data/project-progress.json` holds bilingual milestone text and dated review sources for the route cards and popups. The historical schedule and geometry sources remain separate. The notes flag 19 mapped H.6a points versus 17 proposed stations, H.4's 2035 planning layer versus the investor proposal, and the different scopes still to verify for H.2a2. Raw OSM supplements retain their snapshot dates and historical status text.
+`data/project-progress.json` holds bilingual milestone text and dated review sources for the route cards and popups. The historical schedule and geometry sources remain separate. The notes flag 19 hidden H.6a points versus 17 proposed stations, H.4's 2035 planning layer versus the investor proposal, and the different scopes still to verify for H.2a2. Raw OSM supplements retain their snapshot dates and historical status text.
+
+### Metro 6 display scope
+
+H.6a retains four parts in the 2030 layer. The approximately 10.07 km southwest part is available only in the optional Reference layer under the local identifier `H.6-REF`. This does not assign it to H.6b. The GIS source retains all five parts and 19 unnamed stations. The builder excludes those station records from the runtime bundle, including search and nearby results. The [consultation report, printed page 88](https://static1.cafeland.vn/cafelandnew/hinh-anh/2026/12/11/191/Bao-cao-DTM-tuyen-6-day-du.pdf#page=105) lists 17 planned stations from Bà Quẹo to Phú Hữu. Chainage alone cannot locate them on the older GIS geometry. Recheck the split and station identities if the source snapshot changes.
 
 ### Metro 1 rider information
 
@@ -95,7 +99,7 @@ The browser loads one standardized bundle, `data/metro-network-bundle.geojson`, 
 - rounds runtime coordinates to 5 decimal places (about 1 m at this latitude);
 - refreshes the content-hash query string in `index.html` so the browser can cache the immutable bundle safely.
 
-The bundle currently contains 69 line features, 496 station features and about 5,700 line vertices across all stages. Source GeoJSON files remain in `data/` as the auditable, less-compressed inputs.
+The bundle currently contains 70 line features, 477 station features and about 5,700 line vertices across all stages. Source GeoJSON files remain in `data/` as the auditable, less-compressed inputs.
 
 ## Important caveats
 

@@ -391,7 +391,7 @@ function stationLabelText(props, { detailed = true } = {}) {
 
 function projectLength(code) {
   const feature = linesData.features.find((item) => item.properties.project_code === code);
-  return feature?.properties?.length_km_source;
+  return code === "H.6-REF" ? feature?.properties?.geometry_length_km : feature?.properties?.length_km_source;
 }
 
 function geometryToLatLngs(geometry) {
@@ -800,6 +800,9 @@ function lineDetails(props) {
     rows.splice(3, 0, ["Chiều dài vẽ đoạn chở khách", `≈${fmtKm.format(props.passenger_geometry_length_km)} km`]);
     rows.splice(4, 0, ["Nhánh depot", `≈${fmtKm.format(props.depot_connection_length_km)} km`]);
   }
+  const referenceNote = props.project_code === "H.6-REF"
+    ? `<p class="popup-note" data-i18n="This GIS segment is shown separately from phase 1. Its planning phase is unconfirmed. H.6-REF is a map label only.">Đoạn GIS này được tách khỏi giai đoạn 1. Chưa xác minh phân kỳ đầu tư. H.6-REF chỉ là mã trên bản đồ.</p>`
+    : "";
   const phaseNote = props.project_code === CAN_GIO_PROJECT
     ? `<p class="popup-note">${CAN_GIO_PHASE_ONE} ${CAN_GIO_TRANSFER} Bốn điểm GIS không tên chưa đối chiếu được với hồ sơ dự án nên không hiển thị. <a href="https://tphcm.baochinhphu.vn/tphcm-chap-thuan-nha-dau-tu-tuyen-metro-ben-thanh-can-gio-101251208152338709.htm" target="_blank" rel="noreferrer">Phạm vi đầu tư</a> · <a href="https://tphcm.baochinhphu.vn/tang-toc-thi-cong-tuyen-duong-sat-ben-thanh-can-gio-101261030163133862.htm" target="_blank" rel="noreferrer">Kết nối Bến Thành</a>.</p>`
     : "";
@@ -816,6 +819,7 @@ function lineDetails(props) {
     <dl class="popup-grid">
       ${rows.map(([key, value]) => `<dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd>`).join("")}
     </dl>
+    ${referenceNote}
     ${projectUpdate(props)}
     ${attributedSource}
     ${sourceLink}

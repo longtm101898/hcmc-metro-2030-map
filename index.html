@@ -35,7 +35,7 @@
         if (document.getElementById("loading")) showFailure();
         else window.addEventListener("DOMContentLoaded", showFailure, { once: true });
       };
-      window.METRO_NETWORK_BUNDLE_URL = "./data/metro-network-bundle.geojson?v=55ab1990c482";
+      window.METRO_NETWORK_BUNDLE_URL = "./data/metro-network-bundle.geojson?v=f4370d67c212";
       window.metroBundlePromise = fetch(window.METRO_NETWORK_BUNDLE_URL).then((response) => {
         if (!response.ok) throw new Error("Không tải được dữ liệu GeoJSON");
         return response.json();
@@ -286,7 +286,7 @@
         <h1 id="metroTitle" tabindex="-1">Metro đến 2030</h1>
         <p class="summary">
           Dữ liệu kết hợp GIS <strong>HCM/GTCC</strong> của Sở Quy hoạch - Kiến trúc TP.HCM,
-          hồ sơ FEED/ĐTM công bố 2026 và dữ liệu OpenStreetMap. Hướng tuyến và vị trí ga giữ theo bản ngày 11/12/2026.
+          hồ sơ FEED/ĐTM công bố 2026 và dữ liệu OpenStreetMap. Dữ liệu nền ngày 11/12/2026. Phạm vi hiển thị Metro 6 được điều chỉnh ngày 27/12/2026.
         </p>
       </header>
 
@@ -587,8 +587,8 @@
     <script src="./assets/metro-line1-guide.js?v=4c63bdb4f44f" defer></script>
     <script src="./assets/metro-landmark-art.js?v=46b322bc8c60" defer></script>
     <script src="./assets/metro-destination-reference.js?v=08fced2353b3" defer></script>
-    <script src="./assets/metro-i18n.js?v=fbd958043627" defer></script>
+    <script src="./assets/metro-i18n.js?v=c8d45ca57dae" defer></script>
     <script src="./assets/metro-favorites.js?v=c2708a9b3172" defer></script>
-    <script src="./assets/app.js?v=ea7901b3d383" defer onerror="window.showMetroStartupFailure()"></script>
+    <script src="./assets/app.js?v=410eebc0deca" defer onerror="window.showMetroStartupFailure()"></script>
   </body>
 </html>

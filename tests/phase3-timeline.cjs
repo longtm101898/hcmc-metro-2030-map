@@ -200,3 +200,32 @@ test("current preset clears only incompatible focus and retains hidden-route cho
   assert.equal(planned.focus, null);
   await quiet(page, errors);
 });
+
+test("Metro 6 excludes unverified stops and keeps the southwest section behind Reference", async t => {
+  const { page, errors } = await open(t);
+  const metro6 = () => page.evaluate(() => ({
+    lines: routeLayers.filter(({ props }) => props.project_code.startsWith("H.6"))
+      .map(({ props, layer }) => [props.project_code, props.stage, props.geometry_length_km, layer.getLatLngs().length]),
+    points: stationsData.features.filter(({ properties }) =>
+      ["H.6a", "H.6-REF"].includes(properties.project_code)).length,
+  }));
+  const phaseOne = ["H.6a", "2030", 22.35, 4];
+  const reference = ["H.6-REF", "reference", 10.07, 59];
+  assert.deepEqual(await metro6(), { lines: [phaseOne], points: 0 });
+  await openDisclosure(page, "#advancedFilters");
+  await stage(page, "reference").click();
+  assert.deepEqual(await metro6(), { lines: [phaseOne, reference], points: 0 });
+  await stage(page, "2030").click();
+  assert.deepEqual(await metro6(), { lines: [reference], points: 0 });
+  const card = page.locator('.project-item[data-project="H.6-REF"]');
+  await card.locator("summary").press("Enter");
+  assert.match(await card.innerText(), /10,07 km/);
+  assert.match(await card.innerText(), /Chưa xác minh phân kỳ/);
+  await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get("stages") === "reference");
+  await page.reload();
+  await page.locator("#loading").waitFor({ state: "hidden" });
+  assert.deepEqual(await metro6(), { lines: [reference], points: 0 });
+  await step(page, "2030").press("Enter");
+  assert.deepEqual(await metro6(), { lines: [phaseOne], points: 0 });
+  await quiet(page, errors);
+});

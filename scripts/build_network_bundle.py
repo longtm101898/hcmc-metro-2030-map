@@ -92,6 +92,44 @@ STATUS_OVERRIDES = {
     },
 }
 
+# Local display code only. This segment has no confirmed planning phase.
+H6_REFERENCE = {
+    "code": "H.6-REF",
+    "name": "Metro số 6 · Đoạn tham khảo phía tây nam",
+    "stage": "reference",
+    "color": "#b76619",
+}
+
+
+def separate_metro6_reference(lines, stations):
+    """Split only the reviewed southwest part. Fail closed on a changed GIS snapshot."""
+    (route,) = [f for f in lines if f["properties"]["project_code"] == "H.6a"]
+    parts = route["geometry"]["coordinates"]
+    endpoints = {(106.727544, 10.752647), (106.79253, 10.797684)}
+    matches = [part for part in parts if {tuple(part[0]), tuple(part[-1])} == endpoints]
+    points = [f for f in stations if f["properties"]["project_code"] == "H.6a"]
+    if (route["geometry"]["type"] != "MultiLineString" or len(parts) != 5 or len(matches) != 1
+            or len(points) != 19 or any(f["properties"].get("station_name") for f in points)):
+        raise ValueError("Metro 6 GIS scope changed. Review the reference section and stations.")
+    reference = matches[0]
+    route["geometry"]["coordinates"] = [part for part in parts if part is not reference]
+    # Do not copy the length, timetable or approval of the 2030 project to this section.
+    lines.append({
+        "type": "Feature",
+        "geometry": {"type": "LineString", "coordinates": reference},
+        "properties": {
+            "feature_type": "line",
+            "project_code": H6_REFERENCE["code"],
+            "project_name": H6_REFERENCE["name"],
+            "stage": H6_REFERENCE["stage"],
+            "color": H6_REFERENCE["color"],
+            "source": route["properties"]["source"],
+        },
+    })
+    # Keep the source GeoJSON intact. Every station consumer reads the runtime bundle.
+    stations[:] = [f for f in stations if f["properties"]["project_code"] != "H.6a"]
+
+
 PRIORITY_2030_ORDER = {
     "H.1a": 10,
     "H.2a1": 20,
@@ -210,6 +248,7 @@ def build_projects(lines_data, latest_data):
             seen.add(item["code"])
     if "DSQG" not in seen:
         projects.append({"code": "DSQG", "name": "Đường sắt quốc gia/depot", "stage": "reference", "color": "#616161"})
+    projects.append(H6_REFERENCE.copy())
     for index, project in enumerate(projects, 1):
         project["display_order"] = PRIORITY_2030_ORDER.get(project["code"], 100 + index)
     return projects
@@ -281,6 +320,7 @@ def main():
         *enrich_metro1_stations(feature_type_features(h1a_data, "station"), h1a_reference),
         *feature_type_features(latest_data, "station"),
     ]
+    separate_metro6_reference(raw_lines, raw_stations)
     progress = load_json(args.data_dir / "project-progress.json")
     apply_status_overrides(raw_lines, progress)
 

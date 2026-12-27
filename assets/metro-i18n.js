@@ -94,7 +94,7 @@
     "TP.HCM · tham khảo quy hoạch": "Ho Chi Minh City · planning reference",
     "Metro đến 2030": "Metro to 2030",
     "Dữ liệu kết hợp GIS": "The map combines",
-    "của Sở Quy hoạch - Kiến trúc TP.HCM, hồ sơ FEED/ĐTM công bố 2026 và dữ liệu OpenStreetMap. Hướng tuyến và vị trí ga giữ theo bản ngày 11/12/2026.": "GIS data from the city planning department, published 2026 FEED and environmental assessment records, and OpenStreetMap data. Routes and station locations remain as mapped on 11 December 2026.",
+    "của Sở Quy hoạch - Kiến trúc TP.HCM, hồ sơ FEED/ĐTM công bố 2026 và dữ liệu OpenStreetMap. Dữ liệu nền ngày 11/12/2026. Phạm vi hiển thị Metro 6 được điều chỉnh ngày 27/12/2026.": "GIS data from the city planning department, published 2026 FEED and environmental assessment records, and OpenStreetMap data. The map uses the 11 December 2026 dataset with revised Metro 6 display coverage as of 27 December 2026.",
     "Lưu ý dữ liệu": "Data notes",
     "Tiến độ đối chiếu 27/12/2026:": "Progress reviewed December 27, 2026:",
     "Trong lớp 2030, chỉ Metro số 1 đoạn Bến Thành–Suối Tiên đang chở khách. Tám tuyến/đoạn còn lại là dự án ưu tiên; 2030 là mốc quy hoạch, không phải ngày mở cửa. Hướng tuyến và vị trí ga trên bản đồ chỉ để tham khảo.": "In the 2030 layer, only Metro Line 1 between Bến Thành and Suối Tiên is carrying passengers. The eight other routes or sections are priority projects. 2030 is a planning milestone, not an opening date. Alignments and station positions are indicative.",
@@ -239,6 +239,7 @@
     "Đã khởi công": "Construction launched",
     "Đang chuẩn bị": "In preparation",
     "Tham khảo": "Reference",
+    "Metro số 6 · Đoạn tham khảo phía tây nam": "Metro Line 6 · Southwest reference section",
     "Lớp tham khảo": "Reference layer",
     "Chưa xác minh vận hành": "Service not verified",
     "Chi tiết tuyến": "Route details",
@@ -435,7 +436,7 @@
     [/^(.+) · (.+)\. (\d+) ga đang vận hành, (\d+) ga quy hoạch hoặc chưa vận hành hiển thị\.(.*)$/,
       (place, distance, active, planned, outside) => fallback(place) + " · " + distance + ". " + active + " operating, " + planned + " planned or not operating." + (outside.trim() ? " This point is outside the current map view." : "")],
     [/^(.+) – Xem ga gần đây$/, (v) => v + " – Show nearby stations"],
-    [/^(Đang vận hành|Đang thi công|Đã khởi công|Đang chuẩn bị|Quy hoạch|Tham khảo)( · .+)$/,
+    [/^(Đang vận hành|Đang thi công|Đã khởi công|Đang chuẩn bị|Quy hoạch|Lớp tham khảo|Tham khảo)( · .+)$/,
       (state, rest) => fallback(state) + rest.replace(" · mục tiêu ", " · planning target ")],
   ];
 
