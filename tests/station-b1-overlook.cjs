@@ -98,7 +98,7 @@ async function checkVistaMesh(page) {
       pads:['#d8b145','#e4be4e'].flatMap(tint=>bounds(tint,
         ([x,,z])=>x>-3&&x<0&&z>escalatorFootZ-1.2&&z<escalatorFootZ)),
       soffit:bounds('#778585'),
-      arrows:centers('#2f718e'),
+      arrows:centers('#fffdf4'),
       seams:centers('#3c5260'),
       screenMarks:centers('#e2dfce'),
       pillars:island.faces.filter(f=>f.smoothRadial).map(f=>f.smoothRadial),
@@ -848,4 +848,66 @@ test('Canvas keeps the two EV2 displays, call indicator and stair edges visible'
   assert(samples.backs.every(n=>n>120),'bench spine hides a steel back');
   assert(samples.label>25,'B2 call panel text lost against its backing');
   assert(samples.edges>30,'upper risers merge when viewed from below');
+});
+
+test('B2 tactile junctions stop at EV2 and match the landing seen from B1',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||undefined,args:['--disable-webgl']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(url);
+  const {above,below,aed,bins,doors}=await page.evaluate(()=>{
+    const {zones}=window.MetroStationWorld;
+    const {scene}=zones.find(z=>z.id==='platform');
+    const b1=zones.find(z=>z.id==='concourse').scene;
+    const {lift}=window.MetroStationB1Layout;
+    const rect=(f,x=0,z=0)=>{
+      const xs=f.p.map(p=>p[0]-x),zs=f.p.map(p=>p[2]-z);
+      return [Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)].map(v=>+v.toFixed(5));
+    };
+    const paving=(room,dx,dz)=>room.faces.filter(f=>
+      ['#d8b145','#e4be4e','#b63836','#fffdf4'].includes(f.fill) &&
+      (room===scene||f.b2SlicePart==='tactile'))
+      .map(f=>[...rect(f,dx,dz),f.mat,f.fill]);
+    return {
+      above:paving(b1,(lift.minX+lift.maxX)/2,lift.maxZ-scene.platformLift.shaftMaxZ),
+      below:paving(scene,0,0),
+      aed:scene.signs.find(s=>s.text==='AED'),
+      bins:scene.faces.filter(f=>f.fill==='#dfad32').map(f=>rect(f)),
+      doors:scene.faces.filter(f=>f.fill==='#d9ddd6'&&f.p.every(p=>p[2]<-7)).map(f=>rect(f)),
+    };
+  });
+  const shared=tiles=>tiles.filter(([, ,z,t])=>z>=-7&&t<=18);
+  assert.deepEqual(shared(above),shared(below),'same floor markings across the descent');
+  const at=(x,z)=>below.find(([l,r,a,b])=>l<=x&&x<r&&a<=z&&z<b)?.[4];
+  assert(!below.some(([l,r,a,b])=>r>1.3&&l<2.4&&b>-.126&&a<8.004),
+    'no strip along the glass between the two cross aisles');
+  for(const [x,z] of [[.79,-6.65],[1.845,8.004]]){
+    for(const dx of [-.35,.35])assert.equal(at(x+dx,z+.70),8,'expanded stud field');
+    for(const dx of [-1,1])assert.equal(at(x+dx,z+.20),7,'guide on each side of T');
+    assert.equal(at(x,z+1),7);
+    assert.equal(at(x,z-.20),undefined,'no fourth arm');
+  }
+  assert.equal(at(.79,.9),7);
+  assert.equal(at(.79,1.1),8,'stop at the call station');
+  assert.equal(at(1.845,16.50),8,'stop at the stair foot');
+  const stem=below.filter(([l,r,a,b])=>l>1&&r<2.5&&a>=8.824&&b<=16.33);
+  assert(stem.length>0&&stem.every(([l,r,,,mat])=>l===1.64&&r===2.05&&mat===7),
+    'retain the approved lateral position of the stair guide');
+  for(const [i,[l,r,a,b]] of below.entries()){
+    assert(!below.slice(i+1).some(([x,y,z,t])=>x<r&&y>l&&z<b&&t>a),
+      'no coplanar overlap of tiles, queue arrows or red paint');
+  }
+  for(const edge of [-4.39,4.13]){
+    const side=Math.sign(edge);
+    const marks=color=>below.filter(([l,r,,,m,c])=>c===color&&m===7&&
+      [l,r].every(x=>side*x>3&&side*x<=Math.abs(edge)));
+    assert.equal(marks('#fffdf4').length,24,'two white arrows at each door');
+    assert(marks('#b63836').length>=12,'interrupted red paint on the passenger side');
+    for(const [l,r,a,b] of marks('#fffdf4')){
+      assert.equal(at(edge+side*.65,(a+b)/2),8,'wider warning surface at each door');
+    }
+  }
+  assert(aed&&aed.z< -6.65&&doors.length===2&&bins.length);
+  assert(aed.x-aed.width/2>Math.max(...doors.map(d=>d[1]))&&aed.x+aed.width/2<bins[0][0],
+    'AED stands between the service doors and the yellow bin');
 });
