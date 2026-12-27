@@ -11,6 +11,25 @@
       "anchor": "Phạm Văn Đồng × Phan Văn Trị"
     },
     {
+      "code": "ST07",
+      "name": "Ga Nguyễn Xí",
+      "coordinates": [106.70309, 10.82308],
+      "figure": "1.22",
+      "page": 115,
+      "anchor": "Phạm Văn Đồng × Nguyễn Xí",
+      "method": "Midpoint of the two track centres at Km9+100. Assumed VN-2000 / TM-3 105-45 (EPSG:9210), cross-checked with OSM.",
+      "track_xy_north_east_m": [
+        [
+          1197057.94,
+          604018.4417
+        ],
+        [
+          1197044.044,
+          604022.2183
+        ]
+      ]
+    },
+    {
       "code": "ST12",
       "name": "Ga Bình Thái",
       "coordinates": [106.76465, 10.83192],

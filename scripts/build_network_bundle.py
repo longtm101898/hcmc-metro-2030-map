@@ -133,7 +133,7 @@ def separate_metro6_reference(lines, stations):
 def metro6_station_estimates(review, lines):
     """Add independently reviewed estimates only after removing all legacy H.6a points."""
     project = next(f["properties"] for f in lines if f["properties"]["project_code"] == "H.6a")
-    if sorted(row["code"] for row in review["stations"]) != ["ST06", "ST12"]:
+    if sorted(row["code"] for row in review["stations"]) != ["ST06", "ST07", "ST12"]:
         raise ValueError("Unexpected Metro 6 station. Review the reference layer before publishing.")
     for row in review["stations"]:
         yield {

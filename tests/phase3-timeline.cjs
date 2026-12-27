@@ -212,6 +212,7 @@ test("Metro 6 shows only reviewed station estimates in Reference and keeps the s
   }));
   const estimates = [
     ["ST06", "reference", [106.69281, 10.82037]],
+    ["ST07", "reference", [106.70309, 10.82308]],
     ["ST12", "reference", [106.76465, 10.83192]],
   ];
   assert.deepEqual(await page.evaluate(() => stationsData.features
@@ -249,5 +250,17 @@ test("Metro 6 station search exposes Reference with a caveat, separate from Metr
   assert.equal(await page.evaluate(() => state.stages.reference), true);
   assert.equal(await page.evaluate(() => stationsData.features.some(f =>
     f.properties.project_code === "H.1a" && f.properties.station_name === "Ga Bình Thái")), true);
+  await quiet(page, errors);
+});
+
+test("Nguyễn Xí reveals the Metro 6 estimate and links to the drawing source", async t => {
+  const { page, errors } = await open(t);
+  await page.locator("#projectSearch").fill("Nguyễn Xí");
+  await page.locator("#searchResults [role=option]").filter({ hasText: "ST07" }).click();
+  const popup = page.locator(".leaflet-popup-content");
+  await popup.waitFor();
+  assert.match(await popup.innerText(), /Vị trí ước tính/);
+  assert.match(await popup.innerText(), /Hình 1\.22 · PDF 115/);
+  assert.equal(await page.evaluate(() => state.stages.reference), true);
   await quiet(page, errors);
 });
