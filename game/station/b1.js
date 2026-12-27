@@ -1697,7 +1697,7 @@
       for(const face of g.out.faces.slice(vistaFirst)){
         face.b2Vista=true;
         face.cpuLayer=face.b2SlicePart==='backing'?-4.2:face.b2SlicePart==='deck'?-4.1:
-          face.b2SlicePart==='column'?-3.7:face.b2SlicePart==='beam'?-3.6:-4;
+          ['column','fixture'].includes(face.b2SlicePart)?-3.7:face.b2SlicePart==='beam'?-3.6:-4;
       }
     }
     // Reuse the physical bank and lift in the playable scene. Do not copy
@@ -1749,6 +1749,7 @@
       const [frontTread,stairRight]=local(bank.fixed), lanes=bank.lanes.map(local);
       // #123 / #130: a ribbed stem on the fixed stair side and two
       // separate warning fields. All positions are local before the half turn.
+      const warningStart=g.out.faces.length;
       const stem=frontTread+.43;
       tactile([stem,.013,sz0-3.95],[stem,.013,sz0-.56]);
       for(const [a,b] of [[frontTread+.05,stairRight-.05],[lanes[0][0],lanes.at(-1)[1]]]){
@@ -1756,6 +1757,7 @@
         for(let x=a+.04;x<b-.02;x+=.085)
           plate(g,x,sz0-.54,x+.019,sz0-.16,.017,'#e6c765',7);
       }
+      const warningEnd=g.out.faces.length;
       if(!hasB2Vista)plate(g,sx0,sz0,sx1,sz1,fallbackDepth,'#31484f',2);
       const fascia=hasB2Vista?-.25:fallbackDepth;
       poly(g,[[sx0,fascia,sz0],[sx0,fascia,sz1],[sx0,0,sz1],[sx0,0,sz0]],'#59676a',2);
@@ -1810,7 +1812,13 @@
         const zA=treadZ(i), zB=treadZ(i+1), yTop=-drop*(i+1);
         plate(g,stX0,zA,stX1,zB,yTop,
           i%4?'#b4b6b0':'#acafa9',1,{tread:true});
-        if(i>0)poly(g,[[stX0,yTop,zA],[stX1,yTop,zA],[stX1,yTop+drop,zA],[stX0,yTop+drop,zA]],'#656b68',2,{riser:true});
+        if(i>0){
+          // The vertical edge remains visible from below eye level even
+          // when the horizontal nosing is hidden behind the next riser.
+          const cap=yTop+drop-.021;
+          for(const [lo,hi,tint] of [[yTop,cap,'#656b68'],[cap,yTop+drop,'#3f4749']])
+            poly(g,[[stX0,lo,zA],[stX1,lo,zA],[stX1,hi,zA],[stX0,hi,zA]],tint,2,{riser:true});
+        }
         // Contrasting granite + dark anti-slip nosing strips so individual treads read cleanly (photos 388, 404).
         // Local +Z points downhill. The next drop is at zB, including
         // the long landing. Sort both strips ahead of their tread on Canvas.
@@ -1994,9 +2002,21 @@
         for(const sign of g.out.signs.slice(firstSign)){[sign.x,sign.y,sign.z]=half([sign.x,sign.y,sign.z]);sign.yaw+=Math.PI;}
       }
       if(east){
-        // Include the stair and escalators but leave the balcony to the
-        // platform scene, which also needs its underside and reverse rail.
-        eastAssembly.faces.push(...faces.slice(shaftEnd,bankEnd));
+        // Carry both warning fields and the head sign through the descent.
+        // The platform scene builds its own balcony and reverse rail.
+        // #155 and Nikken #07 show a separate yellow strip above the
+        // flight. Keep the blue platform board facing arriving B1 visitors.
+        const signStart=faces.length,z=sz1+1.65;
+        const trim=['#434f55','#364449','#6b787d'];
+        for(const x of [scx-1.76,scx+1.76])box(g,x-.017,2.97,z,.034,low-2.97,.034,trim,3);
+        box(g,scx-2.32,2.47,z-.044,4.64,.50,.12,trim,3);
+        facade(g,scx-2.29,2.49,scx+2.29,2.95,z-.05,'#ffcf37',5,{cpuBias:-.025});
+        g.sign(scx,2.72,z-.058,'Lối ra',.19,{secondary:'Exit',bg:'#ffcf37',color:'#292b24',
+          secondaryColor:'#292b24',width:2.10,height:.44,yaw:0,frontOnly:true,
+          projectPanel:true,minPx:1,depthBias:-.09});
+        eastAssembly.faces.push(...faces.slice(signStart));
+        eastAssembly.signs.push(g.out.signs.at(-1));
+        eastAssembly.faces.push(...faces.slice(warningStart,warningEnd),...faces.slice(shaftEnd,bankEnd));
       }
       obstacles.push({minX:sx0-.16,maxX:sx1+.16,minZ:sz0-.16,maxZ:sz1+.16});
     }

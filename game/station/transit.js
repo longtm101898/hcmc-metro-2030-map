@@ -54,17 +54,76 @@
       part(-.38,.01,end,.76,.07,.08);
       part(-.16,.08,end,.32,.32,.08);
     }
-    // Give the spine the same depth intervals as the seat backs so it
-    // cannot cover the more distant seats when looking along the row.
-    const pitch=length/4;
+    // One steel back with exposed navy edges. A full-height inner wall
+    // can otherwise paint over the visible side at a grazing angle.
+    const pitch=length/4,navy=['#264670','#203759','#43658a'];
     for(let i=0;i<4;i++){
       const start=benchStart+i*pitch;
-      part(-.045,.38,start,.09,.52,pitch,['#264670','#203759','#43658a']);
-      for(const side of [-1,1]){
+      part(-.045,.38,start,.09,.10,pitch,navy);
+      part(-.10,.48,start,.20,.36,pitch-.016);
+      part(-.045,.84,start,.09,.06,pitch,navy);
+      for(const side of [-1,1])
         part(side<0?-benchHalf:.045,.40,start,benchHalf-.045,.075,pitch-.016);
-        part(side<0?-.10:.045,.48,start,.055,.36,pitch-.016);
-      }
     }
+  }
+
+  // Positions are authored in B1 coordinates. Only the playable platform
+  // translates z. Share visible fixtures across the descent handoff.
+  function platformFixtures(g,ox,oy,dz){
+    const {columns:pillars,feet,beamZ:beam}=window.MetroStationB1Layout;
+    const beamZ=beam+dz;
+    const box=(x,y,z,w,h,d,colors,mat)=>{
+      const start=g.out.faces.length;
+      g.box(ox+x,oy+y,z,w,h,d,colors);
+      for(let i=start;i<g.out.faces.length;i++)g.out.faces[i].mat=mat;
+    };
+    // Each extinguisher projects beyond the column's walk boundary.
+    // Keep a local footprint so the rest of the aisle stays clear.
+    const extinguisherBounds=[];
+    for(const [x,row] of pillars.rows.filter(([,z])=>z<feet.east)){
+      const z=row+dz,ex=x-Math.sign(x)*(pillars.radius+.16),half=.07,pad=half+.16;
+      extinguisherBounds.push({minX:ex-pad,maxX:ex+pad,minZ:z-pad,maxZ:z+pad});
+      box(ex-half,.012,z-half,2*half,.42,2*half,['#c2382f','#96281f','#d9584c'],3);
+      box(ex-.025,.43,z-.025,.05,.10,.05,['#2c3133','#1f2325','#4a5153'],3);
+    }
+
+    // Photos #396/#399 and #297/#298 show a display in each direction.
+    // Keep both faces close to the column and clear of the extinguishers.
+    const displayBounds=[];
+    for(const {side,near} of pillars.bays){
+      const x=side*pillars.offset;
+      const trim=['#233440','#16232a','#56656a'];
+      for(const dir of [-1,1]){
+        const z=near+dz+dir*(pillars.radius+.24);
+        box(x-.37,.015,z-.17,.74,.10,.34,trim,3);
+        box(x-.33,.11,z-.092,.66,1.62,.184,trim,3);
+        // The artwork and label belong to one plane. Sort them with the
+        // case even when looking up or down along the column.
+        const cpuAnchor=[ox+x,oy+.92,z+dir*.10];
+        const panel=(a,y,b,h,d,color)=>{
+          g.xy(ox+x+a,oy+y,ox+x+b,oy+h,z+dir*d,color);
+          Object.assign(g.out.faces.at(-1),{mat:5,cpuAnchor,cpuBias:.10-d,
+            cpuVisible:view=>(view.z-z)*dir>.092});
+        };
+        panel(-.295,.34,.295,1.67,.10,'#65c3da');
+        panel(-.26,.58,.26,1.33,.107,'#e1f3ee');
+        g.sign(ox+x,oy+1.49,z+dir*.115,'Tuyến 1',.101,{bg:'#16749a',width:.585,height:.31,
+          cpuAnchor,depthBias:-.02,color:'#f5ffff',secondary:'Mô phỏng',yaw:dir<0?0:Math.PI,frontOnly:true,projectPanel:true,minPx:1});
+        panel(-.20,.70,-.17,1.23,.115,'#136787');
+        for(let i=0;i<4;i++){
+          const y=.70+i*.17;
+          panel(-.22,y-.028,-.15,y+.028,.12,i===3?'#df932a':'#195c86');
+          panel(-.10,y-.012,.16-(i%2)*.09,y+.012,.119,'#579399');
+        }
+        displayBounds.push({minX:x-.51,maxX:x+.51,minZ:z-.32,maxZ:z+.32});
+      }
+      const bx=side*3.80,bz=beamZ-2.25;
+      for(const u of [.05,.43])box(bx+side*u,3.04,bz,.028,.44,.032,trim,3);
+      box(bx-.64,2.58,bz-.045,1.28,.48,.10,trim,3);
+      g.sign(ox+bx,oy+2.82,bz-.057,'Tuyến 1',.15,{width:1.21,height:.41,bg:'#171f26',color:'#ffcb67',
+        secondary:'Mô phỏng',secondaryColor:'#fff1bc',yaw:0,frontOnly:true,minPx:2,projectPanel:true});
+    }
+    return {extinguisherBounds,displayBounds};
   }
 
   // One shared scenery-only Line 1 island visible through the two B1
@@ -159,7 +218,10 @@
     // The blue crossbar with small yellow ends is the most distinctive
     // depth cue in the architect's photograph. It is scenery, not live
     // directions; the position follows the illustrative stair foot.
-    for(const deck of decks){
+    // Keep the complete west beam on the stair side of the column pair.
+    const firstRow=oz+.4;
+    for(const target of decks){
+      const deck=target>eastMinZ?target:Math.max(target,firstRow+columns.radius+.14);
       const beamZ=deck-oz;
       for(const x of deck>eastMinZ?beamPosts:[-4.25,4.25]){
         g.box(ox+x-postHalf,oy,deck,2*postHalf,2.55,postDepth,['#274782','#17305a','#365b99']);
@@ -188,13 +250,19 @@
         width:1.10,height:.50,yaw:Math.PI,frontOnly:true,minPx:2,maxPx:14,projectPanel:true,layer:-3.55,b2Vista:true
       });
     }
-    const westRows=columns.bays.flatMap(({side})=>[.4,9.0,16.4].map(z=>[side*columns.offset,z+oz]));
+    const start=g.out.faces.length,signStart=g.out.signs.length;
+    platformFixtures(g,ox,oy,0);
+    for(const sign of g.out.signs.slice(signStart))Object.assign(sign,{b2Vista:true,layer:-3.7});
+    for(const f of g.out.faces.slice(start))f.b2SlicePart='fixture';
+    const westRows=columns.bays.flatMap(({side})=>[firstRow,oz+9,oz+16.4].map(z=>[side*columns.offset,z]));
     for(const [x,row] of [...westRows,...columns.rows]){
       const r=columns.radius;
       const ring=(i,y)=>[ox+x+r*Math.cos(i*TAU/16),oy+y,row+r*Math.sin(i*TAU/16)];
       const tones=['#dce2df','#c4cbca','#a4abac','#bac6c4'];
-      for(let i=0;i<16;i++){
-        g.face([ring(i,.02),ring(i+1,.02),ring(i+1,-oy),ring(i,-oy)],tones[Math.floor(i/4)]);
+      const stops=columns.bays.some(b=>b.near===row)?[.02,.92,1.74,2.8,-oy]:[.02,-oy];
+      for(let j=1;j<stops.length;j++)for(let i=0;i<16;i++){
+        const a=stops[j-1],b=stops[j];
+        g.face([ring(i,a),ring(i+1,a),ring(i+1,b),ring(i,b)],tones[Math.floor(i/4)]);
         mark(3,'column');
       }
     }
@@ -215,14 +283,14 @@
       for(let i=first;i<g.out.faces.length;i++)g.out.faces[i].mat=m;
     };
     const {sign}=g;
-    function deckStructure(x,y,z,w,h,d,front,side){
+    function deckStructure(x,y,z,w,h,d,front,side,leftStart=z,rightStart=z){
       // The tile-and-grout surface above is the only deck top. Drawing a
       // second coplanar cap here competes with the tiles in WebKit's depth
       // buffer; keep the original four fascia faces and the underside.
       xy(x,y,x+w,y+h,z,front);
       xy(x,y,x+w,y+h,z+d,front);
-      yz(y,z,y+h,z+d,x,side);
-      yz(y,z,y+h,z+d,x+w,side);
+      if(leftStart<z+d-.001)yz(y,leftStart,y+h,z+d,x,side);
+      if(rightStart<z+d-.001)yz(y,rightStart,y+h,z+d,x+w,side);
       xz(x,z,x+w,z+d,y,side);
       // A CPU painter sorts a broad slab by mean depth; from above its
       // physically hidden underside must not paint over the visible tiles.
@@ -260,7 +328,7 @@
           const gap=.005;
           xz(x+gap,z+gap,dx-gap,dz-gap,y,stones[(i*17+j*23+i*j*7)%stones.length],1,0);
           // Keep platform floor tiles behind the shorter tactile strips.
-          if(y===0)g.out.faces.at(-1).cpuLayer=-1;
+          g.out.faces.at(-1).cpuLayer=-1;
         }
       }
       xz(l,start,r,end,y-.013,'#9b9d96',1);
@@ -412,6 +480,7 @@
     // in both cameras. The outer ceiling panes retain actual scale through joints.
     xz(L-2.66,z0,R+2.67,z1,ceil+.085,'#8d9090',2);
     g.out.faces.at(-1).cpuLayer=-2;
+    const roofStart=g.out.faces.length;
     for(let z=z0,i=0;z<z1-.01;z+=1.55,i++){
       const end=Math.min(z+1.55,z1);
       const recess=(i%2===1), slotA=z+.51, slotB=Math.min(end,z+1.13);
@@ -435,9 +504,61 @@
       }
     }
 
+    // Paint the high roof before the ceiling under the B1 slab.
+    for(const f of g.out.faces.slice(roofStart))f.cpuLayer=-.96;
     g.out.platformLift={islandMinX:L,islandMaxX:R,shaftMinX:shaftL,shaftMaxX:shaftR,
       shaftMinZ:shaftFront,shaftMaxZ:liftZ,flightFootZ:flightStart,escalatorFootZ:escalatorStart};
-    xy(L,.05,R,ceil-.035,z0,'#aebbb9',2);
+    xy(L,0,R,ceil-.035,z0,'#aebbb9',2);
+    g.out.faces.at(-1).cpuLayer=-.95;
+    // #397–398, facing away from EV2. This service bay is scenery beyond
+    // the walk boundary. Both side aisles and the tactile strip stay clear.
+    const underside=upper-.36;
+    function serviceBay(z){
+      const start=g.out.faces.length;
+      const l=-1.94,r=stairPath[0]-.14;
+      const panel=(a,b,y,h,offset,fill,mat=2)=>{
+        xy(a,y,b,y+h,z+offset,fill,mat);
+        // Thin decals stay with the vertical panel they belong to.
+        const f=g.out.faces.at(-1);
+        f.cpuAnchor=[(l+r)/2,1.50,z];
+        f.cpuBias=-offset;
+      };
+      for(const x of [l,r])yz(0,z0,underside,z,x,'#9fa6a4',2);
+      panel(l,r,0,underside,0,'#848e8e');
+      for(let i=0;i<6;i++){
+        const a=l+(r-l)*i/6;
+        panel(a+.005,a+(r-l)/6-.005,.08,underside-.08,.005,i%2?'#cbd0cb':'#ced3ce');
+      }
+      // Flush double doors with metal jambs, handles and safety plaques.
+      panel(l+.07,-.49,0,2.46,.014,'#788588',3);
+      for(const x of [l+.11,l+.76]){
+        panel(x,x+.64,.018,2.39,.024,'#d9ddd6');
+        panel(x+.23,x+.41,1.88,.132,.032,'#994549');
+        panel(x+.15,x+.49,1.48,.25,.032,'#edece4');
+        for(let j=0;j<3;j++)panel(x+.19,x+.44,1.54+j*.058,.017,.038,'#737e7f');
+      }
+      for(const x of [l+.70,l+.80])panel(x,x+.025,.88,.22,.042,'#545d60',3);
+      panel(.81,1.43,.08,1.96,.018,'#82383b');
+      panel(.84,1.40,.12,1.87,.027,'#b73d40');
+      panel(.89,.93,1.1,.17,.036,'#ccd2ce',3);
+      panel(1.02,1.24,1.78,.073,.036,'#f4e8d7');
+      for(const x of [-.32,.035,.39]){
+        panel(x,x+.28,1.41,.35,.014,'#e9ece6');
+        panel(x,x+.28,1.68,.08,.022,x>.3?'#ad5445':'#345f83');
+        for(let j=0;j<3;j++)panel(x+.035,x+.24,1.48+j*.052,.015,.024,'#83908f');
+      }
+      for(const f of g.out.faces.slice(start))f.cpuLayer=-.92;
+      const steel=['#96a19e','#818d8b','#aeb6ab'],lid=['#39444a','#323d41','#555f5e'];
+      for(const x of [-.085,.36,.805]){
+        const yellow=x===.36,h=yellow ? .87 : .61,w=yellow ? .42 : .38;
+        box(x-w/2,.02,z+.09,w,h,.40,yellow?['#dfad32','#c28b26','#f1c63f']:steel,3);
+        box(x-w/2-.012,h+.02,z+.078,w+.024,.075,.424,lid,3);
+        xy(x-.105,h-.125,x+.105,h-.03,z+.496,'#454d4d',3);
+        g.out.faces.at(-1).cpuAnchor=[x,h/2+.02,z+.50];
+      }
+    }
+    serviceBay(z0+2.70);
+
     // B1 aperture masks and painter layers are specific to a camera above
     // the slab. Copy only geometry and material into the walkable island.
     const {lead,risers,run,landing,landingIndex}=flights.east;
@@ -448,11 +569,15 @@
       const slopeRun=distance-Math.max(0,Math.min(distance,landing));
       return y>=Math.min(upper,landingY-slopeRun*upper/(risers*run));
     };
+    const apronVisible=view=>view.y>=upper||view.z>rim;
     const toPlatform=([x,y,z])=>[x-center,y+upper,z+dz];
     for(const {p,fill,mat,alpha,tread,riser,nosing,liftPanel,stepCenter,cpuAnchor} of eastAssembly.faces){
       face(p.map(toPlatform),fill,mat);
       const copy=g.out.faces.at(-1);
       if(alpha!=null)copy.alpha=alpha;
+      // Looking up from the low lobby, the slab hides the B1 lift apron.
+      if(copy.p.every(v=>v[1]>=upper&&v[2]<liftZ+.1))
+        copy.cpuVisible=apronVisible;
       // The closed stair has one-sided treads and risers. A negative
       // nosing bias otherwise pulls their stripes through the soffit.
       if(tread||nosing)copy.cpuVisible=view=>view.y>=copy.p[0][1]&&aboveStair(view);
@@ -466,14 +591,43 @@
       }
       // The door reveal and its two leaves form one surface. Sorting
       // their different centroids separately hides one leaf at an angle.
-      if(liftPanel!=null)copy.cpuAnchor=[0,1.18,shaftFront+liftPanel];
+      if(liftPanel!=null){
+        // Local groups keep the button label and exit pictogram attached
+        // to their own panels in oblique views, independent of the leaves.
+        const xs=copy.p.map(v=>v[0]);
+        const anchor=Math.min(...xs)>.62?[.78,1.49]:Math.max(...xs)<-.62?[-.91,1.46]:[0,1.18];
+        copy.cpuAnchor=[...anchor,shaftFront+liftPanel];
+      }
     }
-    for(const {x,y,z,layer,b2Vista,...style} of eastAssembly.signs)
-      g.out.signs.push({...style,x:x-center,y:y+upper,z:z+dz});
+    for(const {x,y,z,layer,b2Vista,...style} of eastAssembly.signs){
+      const sign={...style,x:x-center,y:y+upper,z:z+dz};
+      if(y>=0&&z<=lift.maxZ)sign.cpuVisible=apronVisible;
+      g.out.signs.push(sign);
+    }
     // Carry the B1 slab up to the door, then only along the two wings.
     for(const [a,b,end] of [[-halfWidth,shaftL,rim],[shaftL,shaftR,shaftFront],[shaftR,halfWidth,rim]]){
       floor(a,b,z0,end,upper,.93);
-      deckStructure(a,upper-.36,z0,b-a,.36,end-z0,'#bbc2c0','#c3c6bf');
+      deckStructure(a,underside,z0,b-a,.36,end-z0,'#bbc2c0','#c3c6bf',
+        a===shaftR?shaftFront:end,b===shaftL?shaftFront:end);
+      // Local ceiling in photos #153 and #397. Clip each panel to the
+      // three slab edges, including the recessed opening over the doors.
+      g.out.faces.at(-1).cpuLayer=-.84;
+      const ceiling=(l,u,r,v,drop,tint,mat,layer)=>{
+        xz(l,u,r,v,underside-drop,tint,mat);
+        Object.assign(g.out.faces.at(-1),{cpuBelow:underside,cpuLayer:layer});
+      };
+      for(let z=z0,i=0;z<end-.02;z+=1.25,i++){
+        const back=Math.min(z+1.25,end);
+        for(let j=0;j<2;j++){
+          const x=a+(b-a)*j/2;
+          ceiling(x+.007,z+.007,x+(b-a)/2-.007,back-.007,.012,
+            (i+j)%2?'#d2d3cc':'#dadbd3',2,-.83);
+        }
+        if(i%2||back-z<.96)continue;
+        ceiling(a,z+.49,b,z+.75,.022,'#252b2f',6,-.82);
+        const x=(a+b)/2;
+        ceiling(x-.46,z+.518,x+.46,z+.722,.032,'#fffbe8',5,-.81);
+      }
     }
     for(const [a,b] of [[-halfWidth,shaftL],[shaftR,halfWidth]]){
       xy(a,upper+.105,b,upper+.96,rim,'#b5c7c330',4);
@@ -655,8 +809,13 @@
       const split=Math.abs(z-(layout.beamZ+dz))<1.6;
       // At grid 18 a downward view can project the upper half of a
       // column over the nearer steps. Keep its depth local to each band.
-      const heights=z>flightStart&&z<flightEnd
-        ? [.091,.55,1,1.5,2,2.6,3.2,4,5,6.5,h] : split?[.091,3.2,h]:[.091,h];
+      // A tall face centred above the viewer can hide a nearer display
+      // on a downward look. Bound the depth error at the display bays.
+      const displayBay=pillars.bays.some(b=>Math.abs(z-b.near-dz)<.001);
+      let heights=[.091,h];
+      if(displayBay)heights=[.091,.92,1.74,2.8,4.35,6.5,h];
+      else if(z>flightStart&&z<flightEnd)heights=[.091,.55,1,1.5,2,2.6,3.2,4,5,6.5,h];
+      else if(split)heights=[.091,3.2,h];
       for(let j=0;j<segments;j++){
         const a=j/segments*TAU,b=(j+1)/segments*TAU,m=(a+b)/2;
         const ring=(rho,t,y)=>[x+rho*Math.cos(t),y,z+rho*Math.sin(t)];
@@ -676,15 +835,7 @@
       }
     }
     for(const [x,z,r] of columns)cylinder(x,z,r,ceil-.026);
-    // Each extinguisher projects beyond the column's walk boundary.
-    // Keep a local footprint so the rest of the aisle stays clear.
-    const extinguisherBounds=[];
-    for(const [x,z,r] of columns.filter(([,z])=>z>liftZ&&z<flightStart)){
-      const ex=x-Math.sign(x)*(r+.16),half=.07,pad=half+.16;
-      extinguisherBounds.push({minX:ex-pad,maxX:ex+pad,minZ:z-pad,maxZ:z+pad});
-      box(ex-half,.012,z-half,2*half,.42,2*half,['#c2382f','#96281f','#d9584c'],3);
-      box(ex-.025,.43,z-.025,.05,.10,.05,['#2c3133','#1f2325','#4a5153'],3);
-    }
+    const {extinguisherBounds,displayBounds}=platformFixtures(g,0,0,dz);
 
     // Approach deck stands over the lower island, correctly open on the
     // near side so descent looks into space rather than at a painted wall.
@@ -697,11 +848,6 @@
       xy(l,upper+.08,r,upper+.14,flightEnd-.014,'#bbc5be',3);
       for(let x=l;x<r;x+=.57)box(x,upper+.03,flightEnd-.016,.043,1.044,.058,['#8c9d9b','#7c8e8b','#d5dcd4'],3);
     }
-    for(const [l,r] of [[rampL,rampR],[stairL+.05,stairR-.05]]){
-      xz(l,flightEnd+.14,r,flightEnd+.56,upper+.014,'#d8b154',7);
-      g.out.faces.at(-1).cpuBias=-.12;
-    }
-
     // Posts sit inboard, beside the two outer handrails (#06 and #07).
     function signBeam(z,y){
       for(const x of beamPosts)box(x-postHalf,0,z,2*postHalf,y-.245,postDepth,['#173870','#142c56','#495e86'],3);
@@ -719,38 +865,6 @@
     sign(0,beamY,frontZ,'↑  Lối ra',.24,{height:.458,width:4.48,bg:'#ffcf37',color:'#282a26',secondary:'Exit',secondaryColor:'#252925',yaw:0,frontOnly:true,projectPanel:true,minPx:1,depthBias:-.15});
     sign(0,beamY,backZ,'← 2    đi Bến Xe Suối Tiên    1 →',.26,{width:6.54,height:.50,projectPanel:true,depthBias:-.24,bg:'#183a98',color:'#f1f4f1',secondary:'for Suoi Tien Terminal',yaw:Math.PI,frontOnly:true,minPx:2});
     for(const side of [-1,1])waymark(side*3.84,backZ,'↑ Thang máy','Elevator',1.14,Math.PI,.13,{height:.50,minPx:2,projectPanel:true,depthBias:-.24});
-    // Photos #396/#399 and #297/#298 show a display in each direction.
-    // Keep both faces close to the column and clear of the extinguishers.
-    const displayBounds=[];
-    for(const {side,near} of pillars.bays){
-      const x=side*pillars.offset;
-      const trim=['#233440','#16232a','#56656a'];
-      for(const dir of [-1,1]){
-        const z=near+dz+dir*(pillars.radius+.24);
-        box(x-.37,.015,z-.17,.74,.10,.34,trim,3);
-        box(x-.33,.11,z-.092,.66,1.62,.184,trim,3);
-        const panel=(a,y,b,h,d,color)=>{
-          xy(x+a,y,x+b,h,z+dir*d,color,5);
-          g.out.faces.at(-1).cpuAnchor=[x,.92,z+dir*d];
-        };
-        panel(-.295,.34,.295,1.67,.10,'#65c3da');
-        panel(-.26,.58,.26,1.33,.107,'#e1f3ee');
-        sign(x,1.49,z+dir*.115,'Tuyến 1',.101,{bg:'#16749a',width:.585,height:.31,
-          color:'#f5ffff',secondary:'Mô phỏng',yaw:dir<0?0:Math.PI,frontOnly:true,projectPanel:true,minPx:1});
-        panel(-.20,.70,-.17,1.23,.115,'#136787');
-        for(let i=0;i<4;i++){
-          const y=.70+i*.17;
-          panel(-.22,y-.028,-.15,y+.028,.12,i===3?'#df932a':'#195c86');
-          panel(-.10,y-.012,.16-(i%2)*.09,y+.012,.119,'#579399');
-        }
-        displayBounds.push({minX:x-.51,maxX:x+.51,minZ:z-.32,maxZ:z+.32});
-      }
-      const bx=side*3.80,bz=beamZ-2.25;
-      for(const u of [.05,.43])box(bx+side*u,3.04,bz,.028,.44,.032,trim,3);
-      box(bx-.64,2.58,bz-.045,1.28,.48,.10,trim,3);
-      sign(bx,2.82,bz-.057,'Tuyến 1',.15,{width:1.21,height:.41,bg:'#171f26',color:'#ffcb67',
-        secondary:'Mô phỏng',secondaryColor:'#fff1bc',yaw:0,frontOnly:true,minPx:2,projectPanel:true});
-    }
     // Public labels at both regular platform edges; no imported logos or maps.
     const pose=(x,y,z,yaw,pitch,fov,horizontalFov,centerY=.50)=>({x,y,z,yaw,pitch,fov,horizontalFov,centerY});
     const bottom=pose(.26,1.63,escalatorStart-1.25,Math.PI,-.015,.94,1.28);
