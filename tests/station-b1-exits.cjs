@@ -296,6 +296,60 @@ test('EV1 follows B1F from the west end wall to the first Exit 1 riser', async t
   assert(Math.abs(mid(mat)-door.z)<.001&&entry.x<door.x&&entry.z===door.z&&entry.yaw===Math.PI/2);
 });
 
+test('EV1 bay preserves the door axis, pier clearance and paired end doors',async t=>{
+  const {page}=await open(t);
+  const bay=await page.evaluate(()=>{
+    const {scene,layout:{ev1},obstacles,walkRegions}=window.MetroStationWorld.zones.find(z=>z.id==='concourse');
+    const west=walkRegions.find(r=>!r.local&&Math.abs(r.minZ-ev1.wallZ-.23)<.001);
+    const width=ev1.x-(west.minX-.23);
+    const frame=scene.faces.filter(f=>f.fill==='#8f9997'&&f.p.every(v=>v[2]===ev1.wallZ));
+    const xs=frame.flatMap(f=>f.p.map(v=>v[0]));
+    const pier=obstacles.find(o=>o.maxX===ev1.x&&ev1.pierZ>o.minZ&&ev1.pierZ<o.maxZ);
+    const glass=scene.faces.filter(f=>f.fill==='#273436'&&f.p.every(v=>Math.abs(v[2]-ev1.z)<.62));
+    return {ratio:(Math.max(...xs)-Math.min(...xs))/width,leaves:frame.length,
+      projection:ev1.x-pier.minX-.17,axis:ev1.z,windows:glass.map(f=>f.p[0][0]-ev1.x),
+      panels:scene.signs.filter(s=>s.z<-31&&s.panel).map(s=>s.panel)};
+  });
+  assert.equal(bay.axis,-37.15);
+  assert.equal(bay.leaves,2);
+  assert(bay.ratio>.23&&bay.ratio<.25);
+  assert(Math.abs(bay.projection-.70)<.001);
+  assert.equal(bay.windows.length,2);
+  assert(bay.windows.every(d=>d>.10),'both EV1 leaves sit behind the cladding');
+  assert(bay.panels.includes('lift-direction')&&bay.panels.includes('lift-exit'));
+});
+
+test('Canvas keeps the Exit 1 notice, rail and EV1 board back visible',async t=>{
+  const {page}=await open(t);
+  const pixels=await page.evaluate(()=>{
+    const {scene,exitStops,fare}=window.MetroStationWorld.zones.find(z=>z.id==='concourse');
+    const canvas=document.createElement('canvas');
+    canvas.width=850;canvas.height=512;
+    const renderer=window.MetroStationRenderer(canvas),ctx=canvas.getContext('2d');
+    const count=(point,colors)=>{
+      const {x,y}=renderer.project(point);
+      const {data}=ctx.getImageData(Math.round(x)-6,Math.round(y)-6,13,13);
+      let hits=0;
+      for(let i=0;i<data.length;i+=4)
+        if(colors.includes(data[i]<<16|data[i+1]<<8|data[i+2]))hits++;
+      return hits;
+    };
+    const notice=scene.signs.find(s=>s.bg==='#e3c463'&&s.z<-31);
+    const sign=scene.signs.find(s=>s.panel==='lift-direction');
+    const samples=[];
+    for(const [yaw,pitch] of [[2.30,.05],[2.15,-.62]]){
+      renderer.render(scene,{...exitStops[1],yaw,pitch});
+      // At the downward limit only the bottom strip of the notice is on screen.
+      samples.push(count([notice.x,notice.y-.31,notice.z],[0xe3c463]),
+        count([-11.60,.96,-34.31],[0x7b8886,0xd6d9d0]));
+    }
+    renderer.render(scene,{...fare.ev1Entry,yaw:.62,pitch:.19});
+    samples.push(count(sign,[0x334855,0x455760]));
+    return samples;
+  });
+  assert(pixels.every(n=>n>10), 'notice, rail and back panel samples: '+pixels.join(', '));
+});
+
 test('EV1 board clears the Exit 1 column from both corridor approaches', async t => {
   const {page} = await open(t);
   const {board,column} = await page.evaluate(() => {

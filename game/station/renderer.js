@@ -86,6 +86,29 @@
         lettering('Buýt · Bus',7,30,5.5,30);
         lettering('Bến xe buýt Sài Gòn',7,38,4.6,32);
       }
+    }else if(sign.panel==='lift-direction'||sign.panel==='lift-exit'){
+      const hanging=sign.panel==='lift-direction';
+      ctx.save();
+      ctx.translate(hanging?-w*.21:0,hanging?0:-20);
+      const scale=hanging?1:.51;
+      ctx.scale(scale,scale);
+      ctx.fillStyle='#fffef2';ctx.fillRect(-30,-35,60,70);
+      ctx.strokeStyle=ctx.fillStyle=sign.color;
+      ctx.lineWidth=3;ctx.strokeRect(-23,-8,46,36);
+      lettering('↑↓',0,-21,23,40);
+      for(const x of [-12,0,12]){
+        ctx.beginPath();ctx.arc(x,0,3.4,0,Math.PI*2);ctx.fill();
+        ctx.fillRect(x-3,5,6,17);
+      }
+      ctx.restore();
+      if(hanging){
+        lettering('←',-w*.39,0,65,48);
+        lettering(sign.text.replace(/^← /,''),w*.17,-15,38,w*.51);
+        lettering(sign.secondary,w*.17,23,25,w*.50);
+      }else{
+        lettering(sign.text,0,10,12,w*.87);
+        lettering(sign.secondary,0,24,9,w*.8);
+      }
     }else if(sign.panel==='exit-arrow'){
       const x=-w*.19;
       ctx.beginPath();

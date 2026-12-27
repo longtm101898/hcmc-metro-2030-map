@@ -486,18 +486,27 @@
       poly(g,[[foot1[0],branch.H,foot1[2]],[room1[0],branch.H,room1[2]],[room1[0],low,room1[2]],[foot1[0],low,foot1[2]]],'#a4aba4');
       poly(g,[[room1[0],.125,room1[2]],[T[0],.125,T[2]],[T[0],low,T[2]],[room1[0],low,room1[2]]],'#d1d0c8',2);
       poly(g,[[room1[0],0,room1[2]],[T[0],0,T[2]],[T[0],.125,T[2]],[room1[0],.125,room1[2]]],'#737f7b',3);
-      // East face of the plant room, with the notice posted on it (photo 95).
-      facade(g,room1[0],.125,B[0],low,room1[2],'#d3cdc1');
-      facade(g,room1[0],0,B[0],.125,room1[2],'#737f7b',3);
+      // Keep the notice and its backing on the same grid. Short courses
+      // behind the rail avoid sorting a floor-to-ceiling face by its midpoint
+      // when the Canvas camera looks down from the stair.
       {
-        // A front-only sign, so the painter-ordered fallback never shows it through the room from the bay.
-        g.sign((room1[0]+B[0])/2+.25,1.50,room1[2]+.014,'\u00a0',.2,{bg:'#e3c463',width:.52,height:.74,yaw:Math.PI,frontOnly:true,minPx:0});
+        const x=(room1[0]+B[0])/2+.25,z=room1[2];
+        const xs=[room1[0],room1[0]+.49,x-.26,x+.26,B[0]];
+        const ys=[0,.125,.42,.78,1.13,1.87,low];
+        for(let i=1;i<xs.length;i++)for(let j=1;j<ys.length;j++)
+          facade(g,xs[i-1],ys[j-1],xs[i],ys[j],z,j===1?'#737f7b':'#d3cdc1',j===1?3:2,
+            {cpuBias:.22,cpuVisible:view=>view.z>=z});
+        g.sign(x,1.50,z+.014,'\u00a0',.2,{bg:'#e3c463',width:.52,height:.74,yaw:Math.PI,
+          frontOnly:true,projectPanel:true,minPx:0});
       }
       // Railing on its kerb, along the foot line from the flight's corner.
       {
         const steel=['#a1a8a5','#7b8886','#d6d9d0'],at=(t,y)=>[foot1[0]+(rail1[0]-foot1[0])*t,y,foot1[2]+(rail1[2]-foot1[2])*t];
-        rod(g,at(0,.28),at(1,.28),.20,.28,['#a9a79e','#b9b7ae','#c6c4bb'],2);
-        for(const y of [.62,.98])rod(g,at(.03,y),at(.97,y),.045,.04,steel,3);
+        for(let i=0;i<4;i++){
+          const a=i/4,b=(i+1)/4;
+          rod(g,at(a,.28),at(b,.28),.20,.28,['#a9a79e','#b9b7ae','#c6c4bb'],2);
+          for(const y of [.62,.98])rod(g,at(Math.max(.03,a),y),at(Math.min(.97,b),y),.045,.04,steel);
+        }
         for(const t of [.03,.5,.97]){const [x,,z]=at(t);box(g,x-.025,.28,z-.025,.05,.70,.05,steel,3);}
       }
       // Floor in front of that railing, in the stair's own frame so steps slide along it.
@@ -608,28 +617,57 @@
     }
     {
       const {x:x0,z}=westBay,x1=westBlock.x;
-      for(let u=x0;u<x1-.01;u+=1.28)for(let v=z;v<near-.01;v+=1.28){
-        const uu=Math.min(x1,u+1.28),vv=Math.min(near,v+1.28);
-        plate(g,u,v,uu,vv,0,warmTile[Math.abs(Math.round(u/1.28)*3+Math.round(v/1.28)*7)%warmTile.length],1,{layer:-1});
-        plate(g,u,v,uu,vv,low,'#c6c7c0',2,{cpuLayer:-.6});
+      // Photo 99: pale stone along the lift wall, darker field tile beyond it.
+      const border=x1-1.48;
+      for(const [start,end,tones] of [[x0,border,['#928d85','#96918a']],[border,x1,['#d1d1c8','#c9cbc4']]]){
+        for(let u=start,i=0;u<end-.01;u+=.74,i++)for(let v=z,j=0;v<near-.01;v+=.92,j++)
+          plate(g,u,v,Math.min(u+.74,end),Math.min(v+.92,near),0,tones[(i+j)%2],1,{layer:-1});
+      }
+      // Recessed ceiling modules, with a warm reflection over the yellow board.
+      for(let u=x0;u<x1-.01;u+=.89)for(let v=z;v<near-.01;v+=.86){
+        const du=Math.min(x1,u+.89),dv=Math.min(near,v+.86);
+        const glow=Math.exp(-((u+.445-(x1-.83))**2+(v+.43-(near-1.47))**2)/1.15);
+        plate(g,u,v,du,dv,low,rgbMix('#d4d4cd','#f6dc70',glow),2,{cpuLayer:-.6});
+        plate(g,u,v,u+.012,dv,low-.005,'#989e99',3,{cpuLayer:-.59});
+        plate(g,u,v,du,v+.012,low-.005,'#989e99',3,{cpuLayer:-.59});
+      }
+      for(const u of [x0+1.335,x1-.445])for(const v of [z+1.29,z+3.87,z+6.45]){
+        for(const [r,d,color,mat] of [[.117,.012,'#737a76',3],[.09,.018,'#fffbe9',5]])
+          poly(g,Array.from({length:12},(_,i)=>[u+r*Math.cos(i*TAU/12),low-d,v+r*Math.sin(i*TAU/12)]),
+            color,mat,{cpuLayer:-.58+d});
+      }
+      for(const v of [z+2.15,z+6.45]){
+        const u=x0+2.225;
+        for(let i=0;i<6;i++){
+          const r=.31-.046*i;
+          plate(g,u-r,v-r,u+r,v+r,low-.012-.004*i,i%2?'#545e5e':'#a5aba6',3,{cpuLayer:-.57+i*.004});
+        }
       }
       // North wall of the bay: the south face of the plant room beside the flight (B1F plan, photo 245).
+      // Viewed from the steps, the end face hides this return completely.
+      // Its reverse side must not overpaint the last rail section in Canvas.
+      const baySide={cpuVisible:view=>view.x>=x0};
       for(let v=z;v<room1[2]-.01;v+=2.25){
         const vv=Math.min(room1[2],v+2.25);
-        g.yz(.125,v,low,vv,x0,'#cfc9bd');last(g,2);
-        g.yz(0,v,.125,vv,x0,'#737f7b');last(g,3);
+        g.yz(.125,v,low,vv,x0,'#cfc9bd');last(g,2,baySide);
+        g.yz(0,v,.125,vv,x0,'#737f7b');last(g,3,baySide);
       }
       // End wall in stone cladding with a white double door (photos 245, 99).
-      const door=x0+1.75,panels=[[x0,door-.98],[door+.98,x1]];
-      for(const [a,b] of panels){
+      // The two leaves together occupy about a quarter of the end wall on B1F.
+      const door=x0+1.75,half=(x1-x0)*.12;
+      for(const [a,b] of [[x0,door-half],[door+half,x1]]){
         facade(g,a,.125,b,low,z,'#d3cdc1');
         facade(g,a,0,b,.125,z,'#737f7b',3);
       }
-      facade(g,door-.98,2.16,door+.98,low,z,'#d3cdc1');
-      // One frame panel per leaf, so the painter-ordered fallback sorts each leaf with its own panel.
-      for(const k of [-1,0])facade(g,door+k*.98,0,door+(k+1)*.98,2.16,z,'#8f9997',3);
-      for(const k of [-1,1])facade(g,door+Math.min(k*.90,k*.02),.02,door+Math.max(k*.90,k*.02),2.08,z+.012,'#e9ebe6',2,{depthBias:-.2});
-      for(const k of [-1,1])facade(g,door+Math.min(k*.16,k*.10),.95,door+Math.max(k*.16,k*.10),1.12,z+.02,'#59636a',3,{depthBias:-.9});
+      facade(g,door-half,2.16,door+half,low,z,'#d3cdc1');
+      for(const k of [-1,1]){
+        const a=door+Math.min(0,k*half),b=a+half;
+        const cpuAnchor=[(a+b)/2,1.08,z];
+        facade(g,a,0,b,2.16,z,'#8f9997',3,{cpuAnchor});
+        facade(g,a+(k<0?.045:.012),.02,b-(k>0?.045:.012),2.11,z+.012,'#e9ebe6',2,{cpuAnchor,cpuBias:-.02});
+        const handle=door+k*.085;
+        facade(g,handle-.021,.95,handle+.021,1.12,z+.02,'#59636a',3,{cpuAnchor,cpuBias:-.04});
+      }
     }
     // Pale cladding and recessed joints, not invented doors or corridors.
     facade(g,left,0,right,low,far,'#b8b8ae');
@@ -1502,47 +1540,92 @@
     // Form follows the station's glass-and-stainless lifts; dimensions are illustrative.
     {
       const {x,z:zm,callZ,shaft:{minZ:z0,maxZ:z1}}=ev1;
-      const wallFace=(y,a,Y,b,d,tone,mat=3)=>{g.yz(y,a,Y,b,x-d,tone);last(g,mat,d?{depthBias:-.05-d*3}:undefined);};
+      const wallFace=(y,a,Y,b,d,tone,mat=3)=>{g.yz(y,a,Y,b,x-d,tone);last(g,mat,d>0?{cpuBias:-.05-d*3}:undefined);};
       // Wall bays stop either side of the lift surround, so the painter-ordered
       // fallback renderer never draws a wall bay over the doors or the cabinet.
-      for(const [a,b] of [[westBay.z,z0-1.28],[z1+.12,westBlock.z]])for(let z=a;z<b-.01;z+=2.25){
-        const zz=Math.min(b,z+2.25);
-        wallFace(.125,z,low,zz,0,'#cfc9bd',2);
-        wallFace(0,z,.125,zz,0,'#737f7b');
+      // Short bays behind the hanging board keep both supports in front in Canvas.
+      for(const [a,b,step] of [[westBay.z,z0-1.28,2.25],[z1+.12,near,.48],[near,westBlock.z,2.25]]){
+        for(let z=a;z<b-.01;z+=step){
+          const zz=Math.min(b,z+step);
+          wallFace(.125,z,low,zz,0,'#cfc9bd',2);
+          wallFace(0,z,.125,zz,0,'#737f7b');
+        }
       }
       for(let u=x;u<right-.01;u+=2.25){
         const uu=Math.min(right,u+2.25);
         facade(g,u,.125,uu,low,westBlock.z,'#cfc9bd',2);
         facade(g,u,0,uu,.125,westBlock.z,'#737f7b',3);
       }
-      // The surround and everything on it share one grid of cells, so each fixture
-      // cell sits exactly over the cell behind it and a small bias orders them
-      // from any angle.
-      const parts=[[0,z0-1.28,low,z1+.12,0,'#aab3b1',3],
-        ...[z0,z0+.50,z1-.50,z1].map(z=>[.04,z-.012,low,z+.012,.012,'#8f9997',3]),
-        [.04,z0+.53,2.24,z1-.53,.016,'#a6aeac',3],[.04,zm-.016,2.24,zm+.016,.024,'#384447',3],
-        [.70,zm-.36,1.92,zm-.15,.024,'#2f3b3e',4],[.70,zm+.15,1.92,zm+.36,.024,'#2f3b3e',4],
-        [.98,callZ-.065,1.30,callZ+.065,.03,'#39464a',6],
-        // Small yellow exit plate beside the call button; there is no board over the doors (photo 99).
-        [.95,z0-.16,1.72,z0+.20,.03,'#ecce43',5],
-        // Red fire cabinet on the far side of the doors (photos 99, 245).
-        [.30,z0-1.18,1.85,z0-.74,.03,'#b5352c',2]];
-      const cuts=k=>[...new Set(parts.flatMap(q=>[q[k],q[k+2]]).map(v=>+v.toFixed(3)))].sort((a,b)=>a-b);
-      const ys=cuts(0), zs=cuts(1);
-      for(const [y,a,Y,b,d,tone,mat] of parts)for(let i=1;i<ys.length;i++)for(let j=1;j<zs.length;j++){
-        if(ys[i-1]>=y-.001&&ys[i]<=Y+.001&&zs[j-1]>=a-.001&&zs[j]<=b+.001)wallFace(ys[i-1],zs[j-1],ys[i],zs[j],d,tone,mat);
+      // A real opening in the cladding, with two recessed steel leaves.
+      // Keep the threshold on the existing EV1 plan anchor.
+      const jamb=.62,head=2.24,recess=.145;
+      const cladding=(a,b,bottom=0)=>{
+        wallFace(bottom||.10,a,low,b,0,'#aab3b1');
+        if(!bottom)wallFace(0,a,.10,b,0,'#737d7c');
+      };
+      cladding(z0-1.28,z0-.66);
+      cladding(z0-.66,z0);
+      cladding(z0,zm-jamb);
+      cladding(zm-jamb,zm+jamb,head);
+      cladding(zm+jamb,z1+.12);
+      for(const z of [z0-.66,z0,z1])wallFace(.1,z-.009,low,z+.009,.01,'#858f8d');
+      for(const side of [-1,1]){
+        const edge=zm+side*jamb;
+        facade(g,x,0,x+recess,head,edge,side<0?'#59605e':'#717873',3,
+          {cpuVisible:view=>(view.z-edge)*side<0});
+        wallFace(.03,Math.min(edge,edge+side*.038),head+.04,Math.max(edge,edge+side*.038),.009,'#646e6d');
       }
-      g.sign(x-.04,1.30,z0+.02,'Lối ra',.085,{color:'#25261c',secondary:'Exit',
-        width:.34,height:.30,yaw:Math.PI/2,frontOnly:true,maxPx:12,minPx:3,depthBias:-.3});
+      plate(g,x,zm-jamb,x+recess,zm+jamb,head,'#424947',3);
+      plate(g,x-.035,zm-jamb,x+recess,zm+jamb,.03,'#7b8280',3);
+      wallFace(head,zm-jamb,head+.04,zm+jamb,.009,'#646e6d');
+      // Split at the windows and seam so the fallback never paints a
+      // whole leaf over a window, even at a glancing angle.
+      for(const side of [-1,1]){
+        const strip=(a,b,Y0,Y1,tone)=>{
+          const l=zm+side*a,r=zm+side*b;
+          wallFace(Y0,Math.min(l,r),Y1,Math.max(l,r),-recess,tone);
+        };
+        strip(0,.012,.03,head,'#303a3d');
+        const steel=side<0?'#888e89':'#949991';
+        strip(.012,.145,.03,head,steel);
+        strip(.145,.355,.03,1.07,steel);
+        strip(.145,.355,1.07,1.78,'#273436');
+        strip(.145,.355,1.78,head,steel);
+        strip(.355,jamb,.03,head,steel);
+      }
+      // The call panel and the tactile stop use the same centreline.
+      wallFace(.84,callZ-.083,1.66,callZ+.083,.021,'#717a7b');
+      wallFace(.87,callZ-.066,1.63,callZ+.066,.027,'#b9c2be');
+      wallFace(1.41,callZ-.06,1.62,callZ+.06,.034,'#39464a');
+      for(const [radius,depth,tone] of [[.053,.036,'#273435'],[.039,.041,'#eceddf']])
+        poly(g,Array.from({length:16},(_,i)=>[x-depth,1.10+radius*Math.cos(i*TAU/16),callZ+radius*Math.sin(i*TAU/16)]),
+          tone,3,{cpuBias:-.31-depth*3});
+      g.sign(x-.04,1.335,z0+.02,'Lối ra',.085,{color:'#25261c',secondary:'Exit',bg:'#ecce43',
+        width:.36,height:.77,yaw:Math.PI/2,frontOnly:true,panel:'lift-exit',projectPanel:true,depthBias:-.38});
+      wallFace(.1,z0-1.18,1.85,z0-.74,.03,'#b5352c',2);
       // A stone-clad pier stands out from the wall on the hall side of the doors (B1F plan, photo 99).
       {
-        const pz=ev1.pierZ-.35;
-        box(g,x-.35,0,pz,.70,low,.70,['#d3cdc1','#c6c0b4','#ddd8cd'],2);
-        obstacles.push({minX:x-.35-.17,maxX:x,minZ:pz-.17,maxZ:pz+.70+.17});
+        const side=.70,pz=ev1.pierZ-side/2;
+        box(g,x-side,0,pz,side,low,side,['#d3cdc1','#c6c0b4','#ddd8cd'],2);
+        obstacles.push({minX:x-side-.17,maxX:x,minZ:pz-.17,maxZ:pz+side+.17});
       }
-      // Yellow hanging board seen on the walk in from Gate 1 (photo 245).
-      overheadSign(g,x-.74,2.44,near-1.47,'← Thang máy',.18,'Elevator',{top:low,span:.9,bg:'#ecce43',color:'#25261c',
-        width:1.40,height:.40,yaw:Math.PI-.55,projectPanel:true,depthBias:-.48,frontOnly:true,maxPx:16,minPx:2});
+      // Solid housing seen from inside the bay. Only the approach face
+      // carries an arrow. The hangers enter the top of the housing.
+      {
+        const yaw=Math.PI-.55,width=1.40,height=.40,depth=.075;
+        const face=[x-.74,2.44,near-1.482];
+        const offset=depth/2+.005;
+        const at=(u,y)=>[face[0]+u*Math.cos(yaw)+offset*Math.sin(yaw),y,
+          face[2]-u*Math.sin(yaw)+offset*Math.cos(yaw)];
+        const top=face[1]+height/2;
+        rod(g,at(-width/2,top),at(width/2,top),depth,height,['#37434b','#334855','#455760']);
+        for(const u of [-.45,.45]){
+          const [a,,b]=at(u,top);
+          box(g,a-.012,top,b-.012,.024,low-top,.024,['#535b60','#747c7e','#949b99'],3,{cpuBias:-.22});
+        }
+        g.sign(...face,'← Thang máy',.18,{panel:'lift-direction',secondary:'Elevator',bg:'#ecce43',color:'#25261c',
+          width,height,yaw,projectPanel:true,depthBias:-.48,frontOnly:true,maxPx:16,minPx:2});
+      }
       // Photo 99: a dark mat under the leaves, a separate stop at the call panel.
       plate(g,x-.62,zm-.51,x-.03,zm+.51,.012,'#454846',2,{layer:-.55});
       tactile([tactileX+.30,.013,callZ],[x-.94,.013,callZ]);
