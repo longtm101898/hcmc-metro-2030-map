@@ -17,7 +17,7 @@ from pathlib import Path
 from geo_utils import line_length, rdp, round_coordinates
 from pyproj import Transformer
 
-GENERATED_AT = "2026-12-11"
+ORIGINAL_REVIEW_DATE = "2026-12-11"
 SCHEMA_VERSION = "hcmc-metro-network/v1"
 COORDINATE_PRECISION_DIGITS = 5
 SIMPLIFY_TOLERANCE_M = 1.0
@@ -40,6 +40,10 @@ LINE_PROPERTIES = {
     "depot_connection_length_km",
     "schedule",
     "status",
+    "status_en",
+    "progress_sources",
+    "scope_note",
+    "scope_note_en",
     "approval_decision",
     "source",
     "source_url",
@@ -80,19 +84,51 @@ STATUS_OVERRIDES = {
     },
     "H.6a": {
         "schedule": "2026 - 2030",
-        "status": "Đang hoàn thiện thủ tục và giải phóng mặt bằng; hướng khởi công cuối 2026/đầu 2027",
-        "source_url": "https://htv.vn/metro-so-6-day-nhanh-giai-phong-mat-bang-huong-den-khoi-cong-dong-loat-222261203121836595.htm",
     },
     "H.12": {
         "schedule": "2026 - 2030",
         "status": "Đã động thổ 19/12/2025; thi công đồng loạt các hạng mục trọng điểm từ 30/10/2026",
         "source_url": "https://tuoitre.vn/vinspeed-thong-bao-khoi-cong-duong-sat-ben-thanh-can-gio-ngay-30-10-100261024160139434.htm",
     },
-    "TT.LT": {
-        "status": "Hồ sơ FEED/tham vấn 04/2026; dự kiến khởi công cuối 2026/đầu 2027 theo phương thức PPP",
-        "source_url": "https://thanhnien.vn/tphcm-khoi-cong-nhieu-tuyen-duong-sat-do-thi-trong-thang-12-185261127113151681.htm",
-    },
 }
+
+# Local display code only. This segment has no confirmed planning phase.
+H6_REFERENCE = {
+    "code": "H.6-REF",
+    "name": "Metro số 6 · Đoạn tham khảo phía tây nam",
+    "stage": "reference",
+    "color": "#b76619",
+}
+
+
+def separate_metro6_reference(lines, stations):
+    """Split only the reviewed southwest part. Fail closed on a changed GIS snapshot."""
+    (route,) = [f for f in lines if f["properties"]["project_code"] == "H.6a"]
+    parts = route["geometry"]["coordinates"]
+    endpoints = {(106.727544, 10.752647), (106.79253, 10.797684)}
+    matches = [part for part in parts if {tuple(part[0]), tuple(part[-1])} == endpoints]
+    points = [f for f in stations if f["properties"]["project_code"] == "H.6a"]
+    if (route["geometry"]["type"] != "MultiLineString" or len(parts) != 5 or len(matches) != 1
+            or len(points) != 19 or any(f["properties"].get("station_name") for f in points)):
+        raise ValueError("Metro 6 GIS scope changed. Review the reference section and stations.")
+    reference = matches[0]
+    route["geometry"]["coordinates"] = [part for part in parts if part is not reference]
+    # Do not copy the length, timetable or approval of the 2030 project to this section.
+    lines.append({
+        "type": "Feature",
+        "geometry": {"type": "LineString", "coordinates": reference},
+        "properties": {
+            "feature_type": "line",
+            "project_code": H6_REFERENCE["code"],
+            "project_name": H6_REFERENCE["name"],
+            "stage": H6_REFERENCE["stage"],
+            "color": H6_REFERENCE["color"],
+            "source": route["properties"]["source"],
+        },
+    })
+    # Keep the source GeoJSON intact. Every station consumer reads the runtime bundle.
+    stations[:] = [f for f in stations if f["properties"]["project_code"] != "H.6a"]
+
 
 PRIORITY_2030_ORDER = {
     "H.1a": 10,
@@ -174,12 +210,18 @@ def normalize_feature(feature, feature_type, transformer, inverse_transformer, s
     return normalized
 
 
-def apply_status_overrides(features):
+def apply_status_overrides(features, progress):
     for feature in features:
-        override = STATUS_OVERRIDES.get(feature["properties"].get("project_code"))
+        props = feature["properties"]
+        code = props["project_code"]
+        override = STATUS_OVERRIDES.get(code)
         if override:
-            feature["properties"].update(override)
-            feature["properties"]["latest_review_date"] = GENERATED_AT
+            props.update(override)
+            props["latest_review_date"] = ORIGINAL_REVIEW_DATE
+        if code in progress["projects"]:
+            # Keep geometry sources and historical schedules separate from the latest review.
+            props.update(progress["projects"][code])
+            props["latest_review_date"] = progress["reviewed_at"]
 
 
 def feature_type_features(collection, feature_type):
@@ -206,6 +248,7 @@ def build_projects(lines_data, latest_data):
             seen.add(item["code"])
     if "DSQG" not in seen:
         projects.append({"code": "DSQG", "name": "Đường sắt quốc gia/depot", "stage": "reference", "color": "#616161"})
+    projects.append(H6_REFERENCE.copy())
     for index, project in enumerate(projects, 1):
         project["display_order"] = PRIORITY_2030_ORDER.get(project["code"], 100 + index)
     return projects
@@ -254,6 +297,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", type=Path, default=repo_root / "data")
     parser.add_argument("--output", type=Path, default=repo_root / "data/metro-network-bundle.geojson")
+    parser.add_argument("--progress-only", action="store_true",
+                        help="Reuse the existing bundle's geometry and stations for a status-only review")
     parser.add_argument("--simplify-tolerance-m", type=float, default=SIMPLIFY_TOLERANCE_M)
     args = parser.parse_args()
 
@@ -275,7 +320,29 @@ def main():
         *enrich_metro1_stations(feature_type_features(h1a_data, "station"), h1a_reference),
         *feature_type_features(latest_data, "station"),
     ]
-    apply_status_overrides(raw_lines)
+    separate_metro6_reference(raw_lines, raw_stations)
+    progress = load_json(args.data_dir / "project-progress.json")
+    apply_status_overrides(raw_lines, progress)
+
+    if args.progress_only:
+        collection = load_json(args.output)
+        lines = feature_type_features(collection, "line")
+        if [f["properties"].get("project_code") for f in lines] != [f["properties"]["project_code"] for f in raw_lines]:
+            raise ValueError("Project list changed. Review geometry before a full rebuild.")
+        for line, source in zip(lines, raw_lines):
+            props = line["properties"]
+            if props["project_code"] not in progress["projects"]:
+                continue
+            # Restore the original reference link when it used to point at a progress report.
+            for key in ("status", "status_en", "scope_note", "scope_note_en", "progress_sources",
+                        "latest_review_date", "source_url"):
+                props.pop(key, None)
+                if source["properties"].get(key):
+                    props[key] = source["properties"][key]
+        collection["metadata"]["generated_at"] = progress["reviewed_at"]
+        validate_bundle(collection["features"], collection["metadata"]["projects"])
+        write_bundle(collection, args.output, repo_root)
+        return
 
     transformer = Transformer.from_crs("EPSG:4326", "EPSG:32648", always_xy=True)
     inverse_transformer = Transformer.from_crs("EPSG:32648", "EPSG:4326", always_xy=True)
@@ -292,7 +359,7 @@ def main():
         "type": "FeatureCollection",
         "metadata": {
             "schema_version": SCHEMA_VERSION,
-            "generated_at": GENERATED_AT,
+            "generated_at": progress["reviewed_at"],
             "coordinate_precision_digits": COORDINATE_PRECISION_DIGITS,
             "simplify_tolerance_m": args.simplify_tolerance_m,
             "feature_counts": {
@@ -312,12 +379,17 @@ def main():
         },
         "features": features,
     }
-    args.output.parent.mkdir(parents=True, exist_ok=True)
+    write_bundle(collection, args.output, repo_root)
+
+
+def write_bundle(collection, output, repo_root):
+    output.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(collection, ensure_ascii=False, separators=(",", ":"))
-    args.output.write_text(text)
+    output.write_text(text)
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
     update_index_bundle_url(repo_root / "index.html", digest)
-    print(f"bundle={args.output} bytes={len(text.encode('utf-8'))} lines={len(line_features)} stations={len(station_features)} vertices={vertex_count} digest={digest}")
+    counts = collection["metadata"]["feature_counts"]
+    print(f"bundle={output} bytes={len(text.encode('utf-8'))} counts={counts} digest={digest}")
 
 
 if __name__ == "__main__":

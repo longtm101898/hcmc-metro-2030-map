@@ -915,6 +915,23 @@ h2 {
   font-size: 11px;
 }
 
+.project-update {
+  margin-block: 10px;
+  padding: 10px;
+  border-left: 3px solid var(--accent-ink);
+  background: var(--panel-strong);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.project-update .popup-note {
+  border: 0;
+  margin: 6px 0 0;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
 .station-label {
   border: 1px solid rgba(29, 29, 31, 0.09);
   border-radius: 999px;

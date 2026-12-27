@@ -10,7 +10,7 @@
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="stylesheet" href="./guide.css?v=1" />
-  <script src="./guide.js?v=2" defer></script>
+  <script src="./guide.js?v=3" defer></script>
 </head>
 <body>
   <main>
@@ -55,14 +55,19 @@
 
     <section class="panel">
       <h2 data-copy="reference">Giờ &amp; vé tham khảo</h2>
-      <p data-copy="referenceDate">Nguồn kiểm tra ngày 16/12/2026. Thông tin có thể thay đổi; hãy kiểm tra lại trước khi đi.</p>
+      <p data-copy="referenceDate">Nguồn kiểm tra ngày 27/12/2026. Thông tin có thể thay đổi; hãy kiểm tra lại trước khi đi.</p>
       <h3 data-copy="fare">Khoảng giá vé lượt đã công bố</h3>
       <dl class="pairs">
         <dt data-copy="cash">Tiền mặt</dt><dd>7.000–20.000 ₫</dd>
         <dt data-copy="cashless">Không tiền mặt</dt><dd>6.000–19.000 ₫</dd>
       </dl>
       <p data-copy="fareCaution">Theo quyết định ngày 21/11/2024. Giá từng chặng không có trong bản này.</p>
-      <details>
+      <section id="newYear" hidden>
+        <h3 data-copy="holiday">Tết Dương lịch · 01/01/2027</h3>
+        <p data-copy="holidayPlan">Dự kiến 276 lượt tàu, cách nhau 5 phút vào giờ cao điểm. Từ 00:30 đến 02:00, dự kiến có tàu chờ tại Bến Thành, Nhà hát Thành phố và Ba Son.</p>
+      </section>
+      <p id="checkHours" hidden data-copy="checkHours">Tra giờ theo ga và ngày đi tại HURC khi có mạng.</p>
+      <details id="decemberHours">
         <summary data-copy="timetable">Lịch tháng 12/2026 (tham khảo)</summary>
         <p data-copy="oldSchedule">Khung chạy cả tuyến áp dụng 02–31/12/2026, giờ Việt Nam. Không phải giờ chuyến đầu/cuối tại mỗi ga và không xác nhận lịch ngày bạn đi.</p>
         <dl class="pairs">
@@ -71,11 +76,18 @@
           <dt data-copy="holidays">Riêng 24 và 31/12/2026</dt><dd>05:00–23:00</dd>
         </dl>
       </details>
+      <h3 data-copy="policy">Hỗ trợ giá vé từ 01/01/2027</h3>
+      <p data-copy="free">Hỗ trợ 100% giá vé cho học sinh phổ thông, học viên giáo dục thường xuyên và học sinh trung học nghề học tại TP.HCM.</p>
+      <p data-copy="freeOther">Các nhóm khác được hỗ trợ 100% gồm người có công với cách mạng, người khuyết tật, người cao tuổi, trẻ dưới 6 tuổi và người thuộc hộ nghèo theo chuẩn thành phố.</p>
+      <p data-copy="half">Hỗ trợ 50% vé tháng cho sinh viên đại học, cao đẳng học tại TP.HCM và người lao động tại các khu, cảng thuộc khoản 3 Điều 3.</p>
+      <p data-copy="conditions">Nếu thuộc nhiều diện, bạn hưởng mức cao nhất. Hỏi HURC về giấy tờ cần xuất trình.</p>
       <p id="offlineSources" data-copy="onlineOnly">Cần kết nối mạng để mở nguồn chính thức hoặc bản đồ đầy đủ.</p>
       <ul id="onlineSources" class="links" hidden>
         <li><a href="https://hurc.metrohcm.ttgt.vn/tin-tuc?lang=vi-vn&amp;tenant=hurc" data-copy="operator">Xem thông báo Metro 1 tại HURC</a></li>
         <li><a href="https://tphcm.chinhphu.vn/chot-gia-ve-di-tau-dien-metro-so-1-101241121125611214.htm" data-copy="fareSource">Nguồn mức giá · Cổng Chính phủ</a></li>
         <li><a href="https://tphcm.chinhphu.vn/metro-so-1-keo-dai-thoi-gian-hoat-dong-den-23h-vao-cuoi-tuan-101261201214943929.htm" data-copy="timeSource">Nguồn lịch 12/2026 · Cổng Chính phủ</a></li>
+        <li><a href="https://htv.vn/metro-so-1-tang-chuyen-giam-thoi-gian-cho-dip-tet-duong-lich-2027-222261207103152794.htm" data-copy="holidaySource">Kế hoạch của HURC1 trên HTV</a></li>
+        <li><a href="https://luatvietnam.vn/chinh-sach/nghi-quyet-141-2026-nq-hdnd-tp-hcm-phat-trien-van-tai-hanh-khach-cong-cong-461843-d2.html" data-copy="resolution">Nghị quyết 141/2026/NQ-HĐND · Điều 3 và 8</a></li>
         <li><a href="../" id="fullMap" data-copy="fullMap">Trở lại bản đồ metro TP.HCM</a></li>
       </ul>
     </section>

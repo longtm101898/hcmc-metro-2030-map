@@ -257,3 +257,27 @@ test("bilingual status controls preserve filtering and Nearby qualifies its empt
   assert.equal(currentHash(page).progress, "construction");
   await quiet(page, errors);
 });
+
+test("reviewed milestones and geometry notes follow the language and retain the preparation URL", async t => {
+  const { page, errors } = await open(t, { hash: initialHash + "&progress=preparation&lang=en" });
+  const details = async code => {
+    const row = page.locator(`.project-item[data-project="${code}"] .project-details`);
+    await row.locator("summary").press("Enter");
+    return row.locator(".project-update");
+  };
+  for (const code of ["B.1", "B.2"]) {
+    assert.match(await (await details(code)).innerText(), /4 January 2027.*Q3 2027/);
+  }
+  const airport = await details("H.6a");
+  assert.match(await airport.innerText(), /4 January 2027.*Q3 2027.*Q2 2027/);
+  assert.match(await airport.innerText(), /17 stations.*19 GIS points are hidden.*10.07 km/);
+  assert.match(await (await details("TT.LT")).innerText(), /Q1 2027/);
+  assert.match(await (await details("H.2b")).innerText(), /approval in Q1 2027.*no groundbreaking date/);
+  await openDisclosure(page, "#sidebarUtilities");
+  await page.locator("[data-metro-lang=vi]").click();
+  assert.match(await airport.innerText(), /17 ga.*Tạm ẩn 19 điểm GIS.*10,07 km/);
+  await page.locator("#projectSearch").fill("khu do thi tay bac");
+  assert.match(await page.locator("#searchResults").innerText(), /Đang chuẩn bị.*H\.2b/);
+  assert.equal(currentHash(page).progress, "preparation");
+  await quiet(page, errors);
+});

@@ -1,6 +1,6 @@
 # HCMC Metro 2030 Map
 
-Interactive reference map of Ho Chi Minh City's priority urban-rail/metro network toward 2030, reviewed against public information available on 2026-12-11.
+Interactive reference map of Ho Chi Minh City's priority urban-rail/metro network toward 2030, with project progress and Metro 1 rider information reviewed on 2026-12-27. The 2026-12-11 source geometry is preserved with the Metro 6 display adjustments below.
 
 ## Production
 
@@ -65,12 +65,24 @@ Additional project references:
 
 ## Status and station evidence
 
-Status labels describe the December 11, 2026 snapshot, separately from the planning horizons. Labels are shown in project cards, search results and station popups:
+Status labels describe the December 27, 2026 review, separately from the planning horizons. Labels are shown in project cards, search results and station popups:
 
 - **Operating (H.1a):** [HURC operator site and December 2026 timetable notice](https://hurc.metrohcm.ttgt.vn/trang-chu?lang=vi-vn&tenant=hurc).
 - **Under construction (H.2a1, H.12):** [HCMC Council site visit to Bến Thành–Tham Lương, April 3, 2026](https://hdnd.hochiminhcity.gov.vn/tin-tuc/ban-kinh-te-ngan-sach/khao-sat-tuyen-metro-so-2-day-nhanh-tien-do-bao-dam-tinh-dong-bo-he-thong); [Government Portal account of construction works for Bến Thành–Cần Giờ, October 30, 2026](https://tphcm.baochinhphu.vn/tang-toc-thi-cong-tuyen-duong-sat-ben-thanh-can-gio-101261030163133862.htm).
 - **Groundbreaking held (H.2a2):** [HCMC Investment Hub, April 29, 2026 milestone](https://investhub.hochiminhcity.gov.vn/vi/projects/9fd91bfc-3562-447c-99d9-91c1dad0ff66). This does not imply all works have begun.
-- **Preparing to break ground (H.2b, B.1, B.2, H.6a, TT.LT):** [December 10, 2026 update on the HCMC Council portal](https://hdnd.hochiminhcity.gov.vn/tin-tuc/tin-tong-hop/ky-luc-chua-tung-co-tp-hcm-du-kien-khoi-cong-5-tuyen-metro-trong-thang-nay). Planning horizons and targets are not passenger opening guarantees.
+- **In preparation (H.2b, B.1, B.2, H.6a, TT.LT)** retains the shared filter value `preparation`. [MAUR via the city council, 26 December](https://hdnd.hochiminhcity.gov.vn/tin-tuc/tin-tong-hop/tp-hcm-du-kien-khoi-cong-cung-luc-3-tuyen-metro-vao-ngay-4-1-2027) describes a proposed ceremony on 4 January 2027 for B.1, B.2 and H.6a, with works targeted for Q3 subject to readiness. The airport alignment remains under review. [Dân trí reporting the construction department’s assessment, 26 December](https://dantri.com.vn/thoi-su/tphcm-lui-moc-khoi-cong-loat-du-an-metro-sang-2027-20261226080226684.htm) separately gives Q2 as the latest target for H.6a groundbreaking and Q1 for TT.LT. H.2b targets submission for approval in Q1 without a confirmed groundbreaking date. Review actual events before updating status labels.
+
+`data/project-progress.json` holds bilingual milestone text and dated review sources for the route cards and popups. The historical schedule and geometry sources remain separate. The notes flag 19 hidden H.6a points versus 17 proposed stations, H.4's 2035 planning layer versus the investor proposal, and the different scopes still to verify for H.2a2. Raw OSM supplements retain their snapshot dates and historical status text.
+
+### Metro 6 display scope
+
+H.6a retains four parts in the 2030 layer. The approximately 10.07 km southwest part is available only in the optional Reference layer under the local identifier `H.6-REF`. This does not assign it to H.6b. The GIS source retains all five parts and 19 unnamed stations. The builder excludes those station records from the runtime bundle, including search and nearby results. The [consultation report, printed page 88](https://static1.cafeland.vn/cafelandnew/hinh-anh/2026/12/11/191/Bao-cao-DTM-tuyen-6-day-du.pdf#page=105) lists 17 planned stations from Bà Quẹo to Phú Hữu. Chainage alone cannot locate them on the older GIS geometry. Recheck the split and station identities if the source snapshot changes.
+
+### Metro 1 rider information
+
+The [December hours](https://htv.vn/chi-tiet-lich-chay-tau-metro-so-1-tp-ho-chi-minh-dip-giang-sinh-va-tet-duong-lich-2027-222261224103035775.htm) expire at midnight in Vietnam on 1 January 2027. The separate [New Year's Day plan](https://htv.vn/metro-so-1-tang-chuyen-giam-thoi-gian-cho-dip-tet-duong-lich-2027-222261207103152794.htm) is visible 27 December through 1 January. Trains waiting at three stations do not establish continuous overnight service. After the holiday, check HURC for current times.
+
+[Resolution 141/2026/NQ-HĐND, Articles 3 and 8](https://luatvietnam.vn/chinh-sach/nghi-quyet-141-2026-nq-hdnd-tp-hcm-phat-trien-van-tai-hanh-khach-cong-cong-461843-d2.html) takes effect on 1 January 2027. The guide separates full fare support for eligible groups from half-price monthly passes for qualifying students and workers. Base fare bands remain unchanged. The December school and university pass row expires at the effective date.
 
 **Bến Thành–Cần Giờ (H.12):** The phase-one passenger endpoints are Bến Thành and Cần Giờ. The four named intermediate stations in phase two are conditional. Sources: [government report of the investment approval, December 8, 2025](https://tphcm.baochinhphu.vn/tphcm-chap-thuan-nha-dau-tu-tuyen-metro-ben-thanh-can-gio-101251208152338709.htm), [VinSpeed public EIA consultation, November 2025, §5.1.2](https://thamvan.mae.gov.vn/Uploads/07112025/C87.11.2025.%C4%90TM%20%C4%90%C6%B0%E1%BB%9Dng%20s%E1%BA%AFt%20HCM-C%E1%BA%A7n%20Gi%E1%BB%9D%20V3.pdf#page=42), and [HCMC media center report on the May 2026 alignment approval](https://ttbc-hcm.gov.vn/tphcm-phe-duyet-huong-tuyen-metro-ben-thanh-can-gio-1021372.html). The [October government update](https://tphcm.baochinhphu.vn/tang-toc-thi-cong-tuyen-duong-sat-ben-thanh-can-gio-101261030163133862.htm) identifies the planned connection to Metro 1 at Bến Thành. The map retains the generalized GIS corridor rather than substituting unverified design geometry. It does not plot the four anonymous GIS points as stations or infer their identities or endpoint coordinates.
 
@@ -87,7 +99,7 @@ The browser loads one standardized bundle, `data/metro-network-bundle.geojson`, 
 - rounds runtime coordinates to 5 decimal places (about 1 m at this latitude);
 - refreshes the content-hash query string in `index.html` so the browser can cache the immutable bundle safely.
 
-The bundle currently contains 69 line features, 496 station features and about 5,700 line vertices across all stages. Source GeoJSON files remain in `data/` as the auditable, less-compressed inputs.
+The bundle currently contains 70 line features, 477 station features and about 5,700 line vertices across all stages. Source GeoJSON files remain in `data/` as the auditable, less-compressed inputs.
 
 ## Important caveats
 
@@ -134,6 +146,8 @@ Open **Ga gần đây** in the filter drawer. Pick a point on the map, use the c
 Choose 500 m or 1 km. Results use the active route and stage filters, and show at most three operating and three planned or not-yet-operating stops. Distances are straight lines to mapped station points, not walking distances or station entrances; planned locations are approximate. If the device reports an accuracy radius at least as large as the selected search radius, or does not provide a usable accuracy radius, the app cautions that the nearby results may change. Manual and address pins are not labeled as device fixes.
 
 ## Rebuild the data
+
+For progress edits only, update `data/project-progress.json` and run `python scripts/build_network_bundle.py --progress-only` in the environment below. This preserves the existing bundle coordinates, station records and historical geometry metadata. Verify that a second run is byte-identical. Use the full sequence below only for a reviewed geometry refresh.
 
 ```bash
 python3 -m venv .venv

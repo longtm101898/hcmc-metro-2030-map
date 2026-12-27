@@ -12,7 +12,7 @@ const timelineStages = Object.freeze({
   "2045": Object.freeze(["2030", "2035", "2045"]),
 });
 const timelineCaptions = {
-  current: ["Hiện tại (2026): chỉ tuyến đang vận hành.", "Now (2026): operating routes only."],
+  current: ["Hiện tại: chỉ tuyến đang vận hành.", "Now: operating routes only."],
   "2030": ["Mốc 2030: lớp 2030.", "2030: the 2030 layer."],
   "2035": ["Mốc 2035: cộng dồn lớp 2030 và 2035.", "2035: the 2030 and 2035 layers."],
   "2045": ["Mốc 2045: cộng dồn lớp 2030, 2035 và 2045.", "2045: the 2030, 2035 and 2045 layers."],
@@ -25,18 +25,18 @@ const AUDITED_PROJECT_STATUS = new Map([
   ["H.2a1", "Đang thi công"],
   ["H.2a2", "Đã khởi công"],
   ["H.12", "Đang thi công"],
-  ["H.2b", "Chuẩn bị khởi công"],
-  ["B.1", "Chuẩn bị khởi công"],
-  ["B.2", "Chuẩn bị khởi công"],
-  ["H.6a", "Chuẩn bị khởi công"],
-  ["TT.LT", "Chuẩn bị khởi công"],
+  ["H.2b", "Đang chuẩn bị"],
+  ["B.1", "Đang chuẩn bị"],
+  ["B.2", "Đang chuẩn bị"],
+  ["H.6a", "Đang chuẩn bị"],
+  ["TT.LT", "Đang chuẩn bị"],
 ]);
 
 const ROUTE_PROGRESS = new Map([
   ["Đang vận hành", "operating"],
   ["Đang thi công", "construction"],
   ["Đã khởi công", "started"],
-  ["Chuẩn bị khởi công", "preparation"],
+  ["Đang chuẩn bị", "preparation"],
 ]);
 const progressKeys = [...ROUTE_PROGRESS.values()];
 
@@ -322,6 +322,7 @@ const METRO_1_SEARCH_ALIASES = new Map([
   ["L114", ["Ga Suối Tiên"]],
 ]);
 const ROUTE_SEARCH_ALIASES = new Map([
+  ["H.2b", ["Khu đô thị Tây Bắc"]],
   ["H.6a", ["Sân bay Tân Sơn Nhất", "Tan Son Nhat Airport"]],
   ["TT.LT", ["Sân bay Long Thành", "Long Thanh Airport"]],
   ["H.12", ["Bến Thành Cần Giờ", "Ga Cần Giờ"]],
@@ -337,9 +338,7 @@ function projectDisplayName(code, fallback) {
 }
 
 const PROGRESS_SOURCE_LABELS = new Map([
-  ["H.6a", "HTV"],
   ["H.12", "Tuổi Trẻ"],
-  ["TT.LT", "Thanh Niên"],
 ]);
 
 const fmtKm = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
@@ -392,7 +391,7 @@ function stationLabelText(props, { detailed = true } = {}) {
 
 function projectLength(code) {
   const feature = linesData.features.find((item) => item.properties.project_code === code);
-  return feature?.properties?.length_km_source;
+  return code === "H.6-REF" ? feature?.properties?.geometry_length_km : feature?.properties?.length_km_source;
 }
 
 function geometryToLatLngs(geometry) {
@@ -773,6 +772,21 @@ function openNearbyRouteOnTouch(event) {
   if (best) best.record.layer.openPopup(map.layerPointToLatLng(best.point));
 }
 
+function projectUpdate(props) {
+  if (!props.status_en || !props.progress_sources?.length) return "";
+  const date = props.latest_review_date.split("-").reverse().join("/");
+  const text = (vi, en) => `<p class="popup-note" data-i18n="${escapeHtml(en)}">${escapeHtml(vi)}</p>`;
+  const links = props.progress_sources
+    .filter(([, url]) => url.startsWith("https://"))
+    .map(([name, url]) => `<a href="${escapeHtml(url)}" target="_blank" rel="noreferrer">${escapeHtml(name)}</a>`);
+  return `<section class="project-update">
+    <strong data-i18n="Reviewed ${escapeHtml(date)}">Đối chiếu ${escapeHtml(date)}</strong>
+    ${text(props.status, props.status_en)}
+    ${props.scope_note ? text(props.scope_note, props.scope_note_en) : ""}
+    <p class="popup-note"><span data-i18n="Sources">Nguồn</span> · ${links.join(" · ")}</p>
+  </section>`;
+}
+
 function lineDetails(props) {
   const rows = [
     ["Mã tuyến", props.project_code],
@@ -786,6 +800,9 @@ function lineDetails(props) {
     rows.splice(3, 0, ["Chiều dài vẽ đoạn chở khách", `≈${fmtKm.format(props.passenger_geometry_length_km)} km`]);
     rows.splice(4, 0, ["Nhánh depot", `≈${fmtKm.format(props.depot_connection_length_km)} km`]);
   }
+  const referenceNote = props.project_code === "H.6-REF"
+    ? `<p class="popup-note" data-i18n="This GIS segment is shown separately from phase 1. Its planning phase is unconfirmed. H.6-REF is a map label only.">Đoạn GIS này được tách khỏi giai đoạn 1. Chưa xác minh phân kỳ đầu tư. H.6-REF chỉ là mã trên bản đồ.</p>`
+    : "";
   const phaseNote = props.project_code === CAN_GIO_PROJECT
     ? `<p class="popup-note">${CAN_GIO_PHASE_ONE} ${CAN_GIO_TRANSFER} Bốn điểm GIS không tên chưa đối chiếu được với hồ sơ dự án nên không hiển thị. <a href="https://tphcm.baochinhphu.vn/tphcm-chap-thuan-nha-dau-tu-tuyen-metro-ben-thanh-can-gio-101251208152338709.htm" target="_blank" rel="noreferrer">Phạm vi đầu tư</a> · <a href="https://tphcm.baochinhphu.vn/tang-toc-thi-cong-tuyen-duong-sat-ben-thanh-can-gio-101261030163133862.htm" target="_blank" rel="noreferrer">Kết nối Bến Thành</a>.</p>`
     : "";
@@ -802,6 +819,8 @@ function lineDetails(props) {
     <dl class="popup-grid">
       ${rows.map(([key, value]) => `<dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd>`).join("")}
     </dl>
+    ${referenceNote}
+    ${projectUpdate(props)}
     ${attributedSource}
     ${sourceLink}
     ${phaseNote}
