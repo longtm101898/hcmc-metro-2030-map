@@ -390,9 +390,13 @@ function stationLabelText(props, { detailed = true } = {}) {
     : stationDisplayName(props);
 }
 
-function projectLength(code) {
-  const feature = linesData.features.find((item) => item.properties.project_code === code);
-  return code === "H.6-REF" ? feature?.properties?.geometry_length_km : feature?.properties?.length_km_source;
+function lengthLabel(props, includeGeometry = false) {
+  if (props?.project_code === "H.6-TURN") return "≈447 m";
+  if (props?.length_km_source) return fmtKm.format(props.length_km_source) + " km";
+  if (props?.geometry_length_km && (includeGeometry || props.project_code === "H.6-REF")) {
+    return "≈" + fmtKm.format(props.geometry_length_km) + " km";
+  }
+  return "";
 }
 
 function geometryToLatLngs(geometry) {
@@ -793,7 +797,7 @@ function lineDetails(props) {
   const rows = [
     ["Mã tuyến", props.project_code],
     ["Mốc quy hoạch", props.stage === "reference" ? "Tham khảo" : `Đến ${props.stage}`],
-    ["Chiều dài", props.length_km_source ? `${fmtKm.format(props.length_km_source)} km` : props.geometry_length_km ? `≈${fmtKm.format(props.geometry_length_km)} km` : "—"],
+    ["Chiều dài", lengthLabel(props, true) || "—"],
     ["Tiến độ trong hồ sơ", props.schedule || "—"],
     ["Trạng thái tuyến", projectStatus(props.project_code, props.stage)],
     ["Quyết định", props.approval_decision || "—"],
@@ -802,7 +806,9 @@ function lineDetails(props) {
     rows.splice(3, 0, ["Chiều dài vẽ đoạn chở khách", `≈${fmtKm.format(props.passenger_geometry_length_km)} km`]);
     rows.splice(4, 0, ["Nhánh depot", `≈${fmtKm.format(props.depot_connection_length_km)} km`]);
   }
-  const referenceNote = props.project_code === "H.6-REF"
+  const referenceNote = props.project_code === "H.6-TURN"
+    ? `<p class="popup-note" data-i18n="This 447 m turn is from the older GIS route. Its connection to the Thủ Thiêm–Long Thành railway is unconfirmed.">Đoạn rẽ 447 m thuộc nét GIS cũ. Chưa xác minh đây là nhánh nối đường sắt Thủ Thiêm–Long Thành.</p>`
+    : props.project_code === "H.6-REF"
     ? `<p class="popup-note" data-i18n="This GIS segment is shown separately from phase 1. Its planning phase is unconfirmed. H.6-REF is a map label only.">Đoạn GIS này được tách khỏi giai đoạn 1. Chưa xác minh phân kỳ đầu tư. H.6-REF chỉ là mã trên bản đồ.</p>`
     : "";
   const phaseNote = props.project_code === CAN_GIO_PROJECT
@@ -1235,6 +1241,15 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
     const props = feature.properties;
 
     const latLngs = geometryToLatLngs(feature.geometry);
+    if (props.project_code === "H.6-REF") {
+      // The final GIS edge runs alongside phase 1 for 313 m north of ST17.
+      // Trim only the rendered copy when both layers are visible.
+      const phaseOne = visibleLineFeatures.find(f => f.properties.project_code === "H.6a");
+      if (phaseOne) {
+        const [lon, lat] = phaseOne.geometry.coordinates.at(-1);
+        latLngs[latLngs.length - 1] = [lat, lon];
+      }
+    }
     const outline = lineStyle(props, true);
     const line = lineStyle(props);
     const casing = L.polyline(latLngs, outline);
@@ -2577,7 +2592,7 @@ function renderProjectList() {
     swatch.setAttribute("aria-hidden", "true");
 
     const content = document.createElement("span");
-    const length = projectLength(project.code);
+    const length = lengthLabel(linesData.features.find(f => f.properties.project_code === project.code)?.properties);
     const statusText = projectStatus(project.code, project.stage);
     content.innerHTML = `
       <span class="project-title">${escapeHtml(displayName)}</span>
@@ -2586,8 +2601,9 @@ function renderProjectList() {
         <span class="pill pill--muted" id="project-status-${escapeHtml(project.code)}">${escapeHtml(statusText)}</span>
         ${project.stage !== "reference" ? `<span class="pill pill--muted">lớp ${escapeHtml(project.stage)}</span>` : ""}
         ${isOffstage ? `<span class="pill pill--muted">Lớp đang tắt</span>` : ""}
-        ${length ? `<span class="pill pill--muted">${fmtKm.format(length)} km</span>` : ""}
+        ${length ? `<span class="pill pill--muted">${length}</span>` : ""}
       </span>
+      ${project.code === "H.6a" ? `<small class="project-meta" data-i18n="Estimated alignment from the consultation report · Figure 1.1">Hướng tuyến ước tính theo hồ sơ tham vấn · Hình 1.1</small>` : ""}
       ${project.code === CAN_GIO_PROJECT ? `<small class="project-meta">${CAN_GIO_PHASE_ONE} ${CAN_GIO_TRANSFER}</small>` : ""}
     `;
 

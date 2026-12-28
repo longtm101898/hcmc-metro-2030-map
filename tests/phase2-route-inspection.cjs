@@ -342,14 +342,17 @@ test("route metadata is English in both disclosure and map popup, with original 
   await quiet(page, errors);
 });
 
-for (const [code, zoom, lat, lon] of [
-  ["H.2a1", 10, 10.79793, 106.58],
+for (const [code, zoom, lat, lon, stages = allStages] of [
+  // At z10 the new airport alignment leaves no isolated H.2a1 hover sample
+  // among all future routes. Keep the same hit thresholds and test both lines.
+  ["H.2a1", 10, 10.79793, 106.58, "stages=2030,reference"],
+  ["H.6a", 10, 10.79793, 106.58],
   ["H.1a", 15, 10.79268, 106.71],
   ["H.12", 14, 10.7470, 106.7090],
   ["H.9", 13, 10.78089, 106.65],
 ]) {
   test(`desktop nearby hover at zoom ${zoom} previews ${code}, but does not enlarge exact clicks`, async t => {
-    const hash = `#z=${zoom}&lat=${lat}&lng=${lon}&` + allStages + "&fit=0&base=none";
+    const hash = `#z=${zoom}&lat=${lat}&lng=${lon}&` + stages + "&fit=0&base=none";
     const { page, errors } = await open(t, { hash });
     const point = await page.evaluate(code => {
       const box = routeSafeBox();
