@@ -133,7 +133,7 @@ def separate_metro6_reference(lines, stations):
 def metro6_station_estimates(review, lines):
     """Add independently reviewed estimates only after removing all legacy H.6a points."""
     project = next(f["properties"] for f in lines if f["properties"]["project_code"] == "H.6a")
-    if sorted(row["code"] for row in review["stations"]) != ["ST05", "ST06", "ST07", "ST09", "ST12"]:
+    if sorted(row["code"] for row in review["stations"]) != ["ST05", "ST06", "ST07", "ST09", "ST10", "ST12", "ST15"]:
         raise ValueError("Unexpected Metro 6 station. Review the reference layer before publishing.")
     for row in review["stations"]:
         yield {
@@ -146,13 +146,13 @@ def metro6_station_estimates(review, lines):
                 "stage": "reference",
                 "station_code": row["code"],
                 "station_name": row["name"],
-                "station_structure": "Ngầm",
+                "station_structure": row["structure"],
                 "station_category": "Tham khảo",
                 "source": f"ĐTM Metro 6 · Hình {row['figure']} · PDF {row['page']}",
                 "source_url": review["source"],
                 "source_quality": "estimated",
                 "position_method": "Đối chiếu bản vẽ với OpenStreetMap",
-                "latest_review_date": review["reviewed_at"],
+                "latest_review_date": row.get("reviewed_at", review["reviewed_at"]),
             },
         }
 
@@ -367,7 +367,7 @@ def main():
                 props.pop(key, None)
                 if source["properties"].get(key):
                     props[key] = source["properties"][key]
-        collection["metadata"]["generated_at"] = progress["reviewed_at"]
+        collection["metadata"]["generated_at"] = max(collection["metadata"]["generated_at"], progress["reviewed_at"])
         validate_bundle(collection["features"], collection["metadata"]["projects"])
         write_bundle(collection, args.output, repo_root)
         return
@@ -387,7 +387,10 @@ def main():
         "type": "FeatureCollection",
         "metadata": {
             "schema_version": SCHEMA_VERSION,
-            "generated_at": progress["reviewed_at"],
+            "generated_at": max(
+                progress["reviewed_at"],
+                max((f["properties"].get("latest_review_date") or "" for f in station_features), default=""),
+            ),
             "coordinate_precision_digits": COORDINATE_PRECISION_DIGITS,
             "simplify_tolerance_m": args.simplify_tolerance_m,
             "feature_counts": {
