@@ -9,7 +9,8 @@
       "figure": "1.16",
       "page": 112,
       "anchor": "Phạm Văn Đồng · phía tây đường sắt Bắc–Nam",
-      "method": "Estimated at Km6+919.800 using the southern half of Phạm Văn Đồng and the apparent Nguyễn Tuân and Hẻm 12 intersections on OSM. The side streets are unlabelled on the drawing."
+      "method": "Estimated at Km6+919.800 using the southern half of Phạm Văn Đồng and the apparent Nguyễn Tuân and Hẻm 12 intersections on OSM. The side streets are unlabelled on the drawing.",
+      "structure": "Ngầm"
     },
     {
       "code": "ST06",
@@ -17,7 +18,8 @@
       "coordinates": [106.69281, 10.82037],
       "figure": "1.19",
       "page": 114,
-      "anchor": "Phạm Văn Đồng × Phan Văn Trị"
+      "anchor": "Phạm Văn Đồng × Phan Văn Trị",
+      "structure": "Ngầm"
     },
     {
       "code": "ST07",
@@ -36,7 +38,8 @@
           1197044.044,
           604022.2183
         ]
-      ]
+      ],
+      "structure": "Ngầm"
     },
     {
       "code": "ST09",
@@ -45,7 +48,29 @@
       "figure": "1.28",
       "page": 118,
       "anchor": "Phạm Văn Đồng × Đường số 26",
-      "method": "Estimated at Km12+226, about 149 m northeast of footbridge 5 along Phạm Văn Đồng. Cross-checked with Đường số 26 on OSM."
+      "method": "Estimated at Km12+226, about 149 m northeast of footbridge 5 along Phạm Văn Đồng. Cross-checked with Đường số 26 on OSM.",
+      "structure": "Ngầm"
+    },
+    {
+      "code": "ST10",
+      "name": "Ga Cầu Gò Dưa",
+      "coordinates": [106.73745, 10.83896],
+      "figure": "1.31",
+      "page": 120,
+      "anchor": "Phía tây rạch Gò Dưa · Phạm Văn Đồng",
+      "structure": "Ngầm",
+      "reviewed_at": "2026-12-28",
+      "method": "Midpoint of the two track centres at Km13+341.300. Assumed VN-2000 / TM-3 105-45 (EPSG:9210), converted via EPSG:6960 and cross-checked against OSM landmarks.",
+      "track_xy_north_east_m": [
+        [
+          1198826.7111,
+          607771.2915
+        ],
+        [
+          1198812.4369,
+          607773.1909
+        ]
+      ]
     },
     {
       "code": "ST12",
@@ -53,7 +78,29 @@
       "coordinates": [106.76465, 10.83192],
       "figure": "1.37",
       "page": 122,
-      "anchor": "Cầu đi bộ ga Bình Thái · Metro 1"
+      "anchor": "Cầu đi bộ ga Bình Thái · Metro 1",
+      "structure": "Ngầm"
+    },
+    {
+      "code": "ST15",
+      "name": "Ga Cầu Phú Hữu",
+      "coordinates": [106.79242, 10.81279],
+      "figure": "1.46",
+      "page": 127,
+      "anchor": "Phía đông đường Võ Chí Công · phía nam cầu Phú Hữu",
+      "structure": "Trên cao",
+      "reviewed_at": "2026-12-28",
+      "method": "Midpoint of the two track centres at Km21+249.000. Assumed VN-2000 / TM-3 105-45 (EPSG:9210), converted via EPSG:6960 and cross-checked against OSM landmarks.",
+      "track_xy_north_east_m": [
+        [
+          1195945.5604,
+          613795.4522
+        ],
+        [
+          1195945.4613,
+          613791.4534
+        ]
+      ]
     }
   ]
 }

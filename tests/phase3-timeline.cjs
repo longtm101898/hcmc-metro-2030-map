@@ -215,11 +215,16 @@ test("Metro 6 shows only reviewed station estimates in Reference and keeps the s
     ["ST06", "reference", [106.69281, 10.82037]],
     ["ST07", "reference", [106.70309, 10.82308]],
     ["ST09", "reference", [106.72876, 10.83408]],
+    ["ST10", "reference", [106.73745, 10.83896]],
     ["ST12", "reference", [106.76465, 10.83192]],
+    ["ST15", "reference", [106.79242, 10.81279]],
   ];
   assert.deepEqual(await page.evaluate(() => stationsData.features
     .filter(f => f.properties.project_code === "H.6a")
     .map(f => [f.properties.station_code, f.properties.stage, f.geometry.coordinates])), estimates);
+  assert.deepEqual(await page.evaluate(() => stationsData.features
+    .filter(f => f.properties.project_code === "H.6a")
+    .map(f => f.properties.station_structure)), estimates.map(([code]) => code === "ST15" ? "Trên cao" : "Ngầm"));
   const phaseOne = ["H.6a", "2030", 22.35, 4];
   const reference = ["H.6-REF", "reference", 10.07, 59];
   assert.deepEqual(await metro6(), { lines: [phaseOne], points: [] });
@@ -259,6 +264,8 @@ for (const [name, code, source] of [
   ["Gò Vấp", "ST05", "Hình 1.16 · PDF 112"],
   ["Nguyễn Xí", "ST07", "Hình 1.22 · PDF 115"],
   ["Bình Triệu", "ST09", "Hình 1.28 · PDF 118"],
+  ["Cầu Gò Dưa", "ST10", "Hình 1.31 · PDF 120"],
+  ["Cầu Phú Hữu", "ST15", "Hình 1.46 · PDF 127"],
 ]) {
   test(`${name} reveals the Metro 6 estimate and links to the drawing source`, async t => {
     const { page, errors } = await open(t);
