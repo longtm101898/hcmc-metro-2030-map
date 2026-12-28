@@ -235,14 +235,32 @@ test("Metro 6 shows only reviewed station estimates in Reference and keeps the s
   assert.deepEqual(await page.evaluate(() => stationsData.features
     .filter(f => f.properties.project_code === "H.6a")
     .map(f => f.properties.station_structure)), estimates.map(([code]) => ["ST14", "ST15", "ST16", "ST17"].includes(code) ? "Trên cao" : "Ngầm"));
-  const phaseOne = ["H.6a", "2030", 22.35, 4];
+  const phaseOne = ["H.6a", "2030", 22.2, 632];
+  const turn = ["H.6-TURN", "reference", 0.45, 17];
+  const route = await page.evaluate(() => routeLayers.find(r => r.props.project_code === "H.6a")
+    .layer.getLatLngs().map(p => [p.lng, p.lat]));
+  const anchors = estimates.map(([, , point]) => point);
+  assert.deepEqual(route[0], anchors[0]);
+  assert.deepEqual(route.at(-1), anchors.at(-1));
+  assert.deepEqual(route.filter(([x,y]) => anchors.some(([u,v]) => x === u && y === v)), anchors);
+  const endOf = code => page.evaluate(code => {
+    const point = routeLayers.find(r => r.props.project_code === code).layer.getLatLngs().at(-1);
+    return [point.lng, point.lat];
+  }, code);
   const reference = ["H.6-REF", "reference", 10.07, 59];
   assert.deepEqual(await metro6(), { lines: [phaseOne], points: [] });
   await openDisclosure(page, "#advancedFilters");
   await stage(page, "reference").click();
-  assert.deepEqual(await metro6(), { lines: [phaseOne, reference], points: estimates });
+  assert.deepEqual(await metro6(), { lines: [phaseOne, reference, turn], points: estimates });
+  assert.deepEqual(await endOf("H.6-REF"), anchors.at(-1));
+  assert.deepEqual(await endOf("H.6-TURN"), [106.79253, 10.79768]);
+  const turnCard = page.locator('.project-item[data-project="H.6-TURN"]');
+  await turnCard.locator("summary").press("Enter");
+  assert.match(await turnCard.innerText(), /447 m/);
+  assert.match(await turnCard.innerText(), /Chưa xác minh đây là nhánh nối/);
   await stage(page, "2030").click();
-  assert.deepEqual(await metro6(), { lines: [reference], points: estimates });
+  assert.deepEqual(await metro6(), { lines: [reference, turn], points: estimates });
+  assert.deepEqual(await endOf("H.6-REF"), [106.79253, 10.79768]);
   const card = page.locator('.project-item[data-project="H.6-REF"]');
   await card.locator("summary").press("Enter");
   assert.match(await card.innerText(), /10,07 km/);
@@ -250,7 +268,7 @@ test("Metro 6 shows only reviewed station estimates in Reference and keeps the s
   await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get("stages") === "reference");
   await page.reload();
   await page.locator("#loading").waitFor({ state: "hidden" });
-  assert.deepEqual(await metro6(), { lines: [reference], points: estimates });
+  assert.deepEqual(await metro6(), { lines: [reference, turn], points: estimates });
   await step(page, "2030").press("Enter");
   assert.deepEqual(await metro6(), { lines: [phaseOne], points: [] });
   await quiet(page, errors);

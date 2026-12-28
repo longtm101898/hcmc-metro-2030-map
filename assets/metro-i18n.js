@@ -239,6 +239,7 @@
     "Đã khởi công": "Construction launched",
     "Đang chuẩn bị": "In preparation",
     "Tham khảo": "Reference",
+    "Metro số 6 · Đoạn rẽ GIS cũ tại Phú Hữu": "Metro Line 6 · Legacy GIS turn at Phú Hữu",
     "Metro số 6 · Đoạn tham khảo phía tây nam": "Metro Line 6 · Southwest reference section",
     "Lớp tham khảo": "Reference layer",
     "Chưa xác minh vận hành": "Service not verified",

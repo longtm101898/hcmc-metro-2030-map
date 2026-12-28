@@ -35,7 +35,7 @@
         if (document.getElementById("loading")) showFailure();
         else window.addEventListener("DOMContentLoaded", showFailure, { once: true });
       };
-      window.METRO_NETWORK_BUNDLE_URL = "./data/metro-network-bundle.geojson?v=aa9ae2ded83d";
+      window.METRO_NETWORK_BUNDLE_URL = "./data/metro-network-bundle.geojson?v=574211a162fe";
       window.metroBundlePromise = fetch(window.METRO_NETWORK_BUNDLE_URL).then((response) => {
         if (!response.ok) throw new Error("Không tải được dữ liệu GeoJSON");
         return response.json();
@@ -587,8 +587,8 @@
     <script src="./assets/metro-line1-guide.js?v=4c63bdb4f44f" defer></script>
     <script src="./assets/metro-landmark-art.js?v=46b322bc8c60" defer></script>
     <script src="./assets/metro-destination-reference.js?v=08fced2353b3" defer></script>
-    <script src="./assets/metro-i18n.js?v=c8d45ca57dae" defer></script>
+    <script src="./assets/metro-i18n.js?v=68253e348034" defer></script>
     <script src="./assets/metro-favorites.js?v=c2708a9b3172" defer></script>
-    <script src="./assets/app.js?v=25b0dfcc041e" defer onerror="window.showMetroStartupFailure()"></script>
+    <script src="./assets/app.js?v=6ef63d11f903" defer onerror="window.showMetroStartupFailure()"></script>
   </body>
 </html>

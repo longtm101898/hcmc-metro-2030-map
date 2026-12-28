@@ -101,32 +101,52 @@ H6_REFERENCE = {
 }
 
 
-def separate_metro6_reference(lines, stations):
-    """Split only the reviewed southwest part. Fail closed on a changed GIS snapshot."""
+H6_TURN = {
+    "code": "H.6-TURN",
+    "name": "Metro số 6 · Đoạn rẽ GIS cũ tại Phú Hữu",
+    "stage": "reference",
+    "color": "#9962ae",
+}
+
+
+def apply_metro6_alignment(lines, stations, alignment, review):
+    """Keep the two legacy GIS references separate from the estimated ST01–ST17 line."""
     (route,) = [f for f in lines if f["properties"]["project_code"] == "H.6a"]
     parts = route["geometry"]["coordinates"]
-    endpoints = {(106.727544, 10.752647), (106.79253, 10.797684)}
-    matches = [part for part in parts if {tuple(part[0]), tuple(part[-1])} == endpoints]
     points = [f for f in stations if f["properties"]["project_code"] == "H.6a"]
-    if (route["geometry"]["type"] != "MultiLineString" or len(parts) != 5 or len(matches) != 1
+    if (route["geometry"]["type"] != "MultiLineString" or len(parts) != 5
             or len(points) != 19 or any(f["properties"].get("station_name") for f in points)):
-        raise ValueError("Metro 6 GIS scope changed. Review the reference section and stations.")
-    reference = matches[0]
-    route["geometry"]["coordinates"] = [part for part in parts if part is not reference]
-    # Do not copy the length, timetable or approval of the 2030 project to this section.
-    lines.append({
-        "type": "Feature",
-        "geometry": {"type": "LineString", "coordinates": reference},
-        "properties": {
-            "feature_type": "line",
-            "project_code": H6_REFERENCE["code"],
-            "project_name": H6_REFERENCE["name"],
-            "stage": H6_REFERENCE["stage"],
-            "color": H6_REFERENCE["color"],
-            "source": route["properties"]["source"],
-        },
-    })
-    # Keep the source GeoJSON intact. Every station consumer reads the runtime bundle.
+        raise ValueError("Metro 6 GIS scope changed. Review the reference sections and stations.")
+
+    junction = [106.79253, 10.797684]
+    for label, end in [(H6_REFERENCE, [106.727544, 10.752647]), (H6_TURN, [106.795115, 10.795017])]:
+        # Orient each section toward the junction, including the southwest overlap at ST17.
+        matches = [part if part[0] == end else part[::-1] for part in parts
+                   if [part[0], part[-1]] in ([end, junction], [junction, end])]
+        if len(matches) != 1:
+            raise ValueError(f"Review changed GIS endpoints for {label['code']}")
+        lines.append({
+            "type": "Feature",
+            "geometry": {"type": "LineString", "coordinates": matches[0]},
+            "properties": {
+                "feature_type": "line",
+                "project_code": label["code"],
+                "project_name": label["name"],
+                "stage": label["stage"],
+                "color": label["color"],
+                "source": route["properties"]["source"],
+            },
+        })
+
+    path = alignment["geometry"]["coordinates"]
+    anchors = [row["coordinates"] for row in sorted(review["stations"], key=lambda row: row["code"])]
+    if (alignment["geometry"]["type"] != "LineString" or alignment["properties"]["project_code"] != "H.6a"
+            or path[0] != anchors[0] or path[-1] != anchors[-1]
+            or [point for point in path if point in anchors] != anchors):
+        raise ValueError("The Metro 6 estimate must visit ST01–ST17 in order at the reviewed coordinates.")
+    route["geometry"] = alignment["geometry"]
+    route["properties"].pop("approval_decision", None)
+    route["properties"].update(alignment["properties"])
     stations[:] = [f for f in stations if f["properties"]["project_code"] != "H.6a"]
 
 
@@ -229,8 +249,9 @@ def normalize_feature(feature, feature_type, transformer, inverse_transformer, s
     if feature_type == "line":
         props["line_code"] = props.get("line_code") or props.get("project_code")
         props["line_name"] = props.get("line_name") or props.get("project_name")
-        normalized["geometry"] = simplify_line_geometry(normalized["geometry"], transformer, inverse_transformer, simplify_tolerance_m)
-    if feature_type == "line":
+        # Figure 1.1 was simplified per station pair. A second pass could drop station anchors.
+        if props["project_code"] != "H.6a":
+            normalized["geometry"] = simplify_line_geometry(normalized["geometry"], transformer, inverse_transformer, simplify_tolerance_m)
         # Measure the simplified geometry before reducing precision for display.
         normalized["properties"]["geometry_length_km"] = geometry_length_km(normalized["geometry"], transformer)
     normalized["geometry"]["coordinates"] = round_coordinates(normalized["geometry"]["coordinates"], COORDINATE_PRECISION_DIGITS)
@@ -276,6 +297,7 @@ def build_projects(lines_data, latest_data):
     if "DSQG" not in seen:
         projects.append({"code": "DSQG", "name": "Đường sắt quốc gia/depot", "stage": "reference", "color": "#616161"})
     projects.append(H6_REFERENCE.copy())
+    projects.append(H6_TURN.copy())
     for index, project in enumerate(projects, 1):
         project["display_order"] = PRIORITY_2030_ORDER.get(project["code"], 100 + index)
     return projects
@@ -347,8 +369,9 @@ def main():
         *enrich_metro1_stations(feature_type_features(h1a_data, "station"), h1a_reference),
         *feature_type_features(latest_data, "station"),
     ]
-    separate_metro6_reference(raw_lines, raw_stations)
-    raw_stations.extend(metro6_station_estimates(load_json(args.data_dir / "metro6-reference-stations.json"), raw_lines))
+    review = load_json(args.data_dir / "metro6-reference-stations.json")
+    apply_metro6_alignment(raw_lines, raw_stations, load_json(args.data_dir / "metro6-figure-1-1.geojson"), review)
+    raw_stations.extend(metro6_station_estimates(review, raw_lines))
     progress = load_json(args.data_dir / "project-progress.json")
     apply_status_overrides(raw_lines, progress)
 
