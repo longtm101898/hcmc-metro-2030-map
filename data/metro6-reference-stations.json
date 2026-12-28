@@ -25,6 +25,17 @@
       "method": "Estimated platform centre on Figures 1.6 and 1.7, about 46 m east of the station box midpoint. Matched against Esri World Imagery and checked with OSM. Airport alignment under review."
     },
     {
+      "code": "ST03",
+      "name": "Ga Tân Sơn Nhất",
+      "coordinates": [106.66430, 10.81473],
+      "figure": "1.10",
+      "page": 109,
+      "anchor": "Bãi xe ngoài trời · phía đông T1, phía nam T2",
+      "structure": "Ngầm",
+      "reviewed_at": "2026-12-28",
+      "method": "Estimated island platform centre on Figure 1.10 at Km4+575, transferred via Figure 1.9 using the 216.7 m station length. Cross-checked against Figure 1.11, Esri World Imagery and the OSM parking garage. Airport alignment under review."
+    },
+    {
       "code": "ST04",
       "name": "Ga Công viên Gia Định",
       "coordinates": [106.67652, 10.81382],
