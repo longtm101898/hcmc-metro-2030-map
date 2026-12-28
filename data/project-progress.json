@@ -34,8 +34,8 @@
     "H.6a": {
       "status": "Đoạn qua sân bay còn chờ thống nhất. MAUR dự kiến làm lễ khởi công ngày 04/01/2027 và phấn đấu thi công quý III/2027. Sở Xây dựng nêu mốc khởi công chậm nhất quý II/2027.",
       "status_en": "The airport alignment is still under review. MAUR plans a ceremony on 4 January 2027 and targets construction in Q3 2027. The Department of Construction separately targets groundbreaking by Q2 2027.",
-      "scope_note": "Giai đoạn 1 dự kiến có 17 ga. Tạm ẩn 19 điểm GIS chưa xác minh. Đoạn phía tây nam dài khoảng 10,07 km chỉ hiện khi bật lớp Tham khảo. Lớp này cũng hiển thị vị trí ước tính của 15 trong số 17 ga dự kiến. Ga T3 và ga Tân Sơn Nhất đang chờ xác minh vị trí. Một số điểm nằm lệch khỏi nét tuyến GIS cũ.",
-      "scope_note_en": "Phase 1 proposes 17 stations. The 19 GIS points are hidden pending verification. The southwest section (about 10.07 km) appears only in the Reference layer. That layer also shows estimated positions for 15 of the 17 planned stations. T3 and Tân Sơn Nhất station locations are pending verification. Some estimates lie off the older GIS alignment.",
+      "scope_note": "Giai đoạn 1 dự kiến có 17 ga. Tạm ẩn 19 điểm GIS chưa xác minh. Đoạn phía tây nam dài khoảng 10,07 km chỉ hiện khi bật lớp Tham khảo. Lớp này cũng hiển thị vị trí ước tính của 16 trong số 17 ga dự kiến. Vị trí ga T3 theo phương án tham vấn. Ga Tân Sơn Nhất vẫn ẩn để chờ xác minh. Một số điểm nằm lệch khỏi nét tuyến GIS cũ.",
+      "scope_note_en": "Phase 1 proposes 17 stations. The 19 GIS points are hidden pending verification. The southwest section (about 10.07 km) appears only in the Reference layer. That layer also shows estimated positions for 16 of the 17 planned stations. T3 follows the consultation proposal. Tân Sơn Nhất remains hidden pending verification. Some estimates lie off the older GIS alignment.",
       "progress_sources": [
         [
           "HĐND TP.HCM",

@@ -14,6 +14,17 @@
       "method": "Platform centre on Figure 1.4 transferred to Figure 1.3. Use ST01 per Table 1.6 and the caption, despite the conflicting ST02 image label. Distinct from Metro 2. Matched against Esri World Imagery and checked with OSM."
     },
     {
+      "code": "ST02",
+      "name": "Ga T3",
+      "coordinates": [106.64966, 10.81111],
+      "figure": "1.7",
+      "page": 108,
+      "anchor": "Phía tây nhà ga T3 · phía bắc cầu vượt Ga T3",
+      "structure": "Ngầm",
+      "reviewed_at": "2026-12-28",
+      "method": "Estimated platform centre on Figures 1.6 and 1.7, about 46 m east of the station box midpoint. Matched against Esri World Imagery and checked with OSM. Airport alignment under review."
+    },
+    {
       "code": "ST04",
       "name": "Ga Công viên Gia Định",
       "coordinates": [106.67652, 10.81382],

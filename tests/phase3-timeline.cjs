@@ -212,6 +212,7 @@ test("Metro 6 shows only reviewed station estimates in Reference and keeps the s
   }));
   const estimates = [
     ["ST01", "reference", [106.63545, 10.80443]],
+    ["ST02", "reference", [106.64966, 10.81111]],
     ["ST04", "reference", [106.67652, 10.81382]],
     ["ST05", "reference", [106.68434, 10.81672]],
     ["ST06", "reference", [106.69281, 10.82037]],
@@ -278,6 +279,7 @@ for (const [name, code, source] of [
   ["Cầu Bình Lợi", "ST08", "Hình 1.25 · PDF 117"],
   ["Liên Phường", "ST16", "Hình 1.50 · PDF 129"],
   ["Phú Hữu", "ST17", "Hình 1.53 · PDF 131"],
+  ["T3", "ST02", "Hình 1.7 · PDF 108"],
   ["Bà Quẹo", "ST01", "Hình 1.4 · PDF 106"],
   ["Linh Đông", "ST11", "Hình 1.34 · PDF 121"],
   ["Tăng Nhơn Phú", "ST13", "Hình 1.40 · PDF 124"],
