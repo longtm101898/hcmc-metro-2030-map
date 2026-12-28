@@ -317,3 +317,26 @@ for (const [name, code, source] of [
     await quiet(page, errors);
   });
 }
+
+test("TT.LT S04 is a single searchable reference point, independent of S05 and ST17", async t => {
+  const { page, errors } = await open(t);
+  const stations = () => page.evaluate(() => stationsData.features
+    .filter(({ properties: p }) => p.project_code === "TT.LT" && ["S04", "S05"].includes(p.station_code))
+    .map(({ properties: p, geometry }) => [p.station_code, p.station_name, p.stage, geometry.coordinates, featureVisible(p)]));
+  const s04 = ["S04", "Ga Vành đai 2", "reference", [106.79153, 10.79553]];
+  const s05 = ["S05", "Ga Phú Hữu", "2030", [106.79840, 10.79443], true];
+  assert.deepEqual(await stations(), [[...s04, false], s05]);
+  const search = page.locator("#projectSearch");
+  const result = page.locator("#searchResults [role=option]").filter({ hasText: "S04" });
+  await search.fill("Ba Hien");
+  await result.waitFor();
+  assert.match(await result.innerText(), /Vành đai 2/);
+  await search.fill("Vanh dai 2");
+  await result.click();
+  const popup = page.locator(".leaflet-popup-content");
+  await popup.waitFor();
+  assert.match(await popup.innerText(), /Vị trí ước tính/);
+  assert.match(await popup.innerText(), /Hình 1\.51 · PDF 130/);
+  assert.deepEqual(await stations(), [[...s04, true], s05]);
+  await quiet(page, errors);
+});

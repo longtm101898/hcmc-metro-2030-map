@@ -45,6 +45,8 @@ The generalized GIS geometry for Thủ Thiêm–Long Thành is replaced by the n
 - Source CRS: VN-2000 / TM-3 105-45 (EPSG:9210), converted to WGS84 / EPSG:4326
 - Extractor: `scripts/extract_ttlt_feed.py`
 
+The bundle replaces only TT.LT S04 with the Vành đai 2 estimate in `data/ttlt-s04-reference.json` (28 December 2026). The Reference layer uses the midpoint of the station symbol in [Metro 6 Figure 1.51](https://static1.cafeland.vn/cafelandnew/hinh-anh/2026/12/11/191/Bao-cao-DTM-tuyen-6-day-du.pdf#page=130), checked against Figure 1.53 and the [consultant overview published by Tuổi Trẻ](https://tuoitre.vn/quy-mo-tong-the-duong-sat-thu-thiem-long-thanh-14-nha-ga-se-xay-dung-truoc-100260820150836314.htm). S04 remains distinct from Metro 6 ST17. The original CAD extract retains Bà Hiện for auditing. S05 and the railway alignment still follow the April files.
+
 ### OSM-derived supplement for the newest 2030 projects
 
 Open, detailed design geometry is not yet published for every priority project. For Bến Thành–Tham Lương, Bến Thành–Thủ Thiêm, B.1 and B.2, the app uses community-maintained OpenStreetMap track/station geometry cross-checked against the newest public reports and environmental consultation documents. For Tham Lương–An Hạ/2S, it uses a routed OSM road reference along Trường Chinh–QL22 fitted to the station chainages published in the November 2026 environmental consultation dossier.
