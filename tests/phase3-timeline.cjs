@@ -211,8 +211,10 @@ test("Metro 6 shows only reviewed station estimates in Reference and keeps the s
       .map(({ properties, geometry }) => [properties.station_code, properties.stage, geometry.coordinates]),
   }));
   const estimates = [
+    ["ST05", "reference", [106.68434, 10.81672]],
     ["ST06", "reference", [106.69281, 10.82037]],
     ["ST07", "reference", [106.70309, 10.82308]],
+    ["ST09", "reference", [106.72876, 10.83408]],
     ["ST12", "reference", [106.76465, 10.83192]],
   ];
   assert.deepEqual(await page.evaluate(() => stationsData.features
@@ -253,14 +255,20 @@ test("Metro 6 station search exposes Reference with a caveat, separate from Metr
   await quiet(page, errors);
 });
 
-test("Nguyễn Xí reveals the Metro 6 estimate and links to the drawing source", async t => {
-  const { page, errors } = await open(t);
-  await page.locator("#projectSearch").fill("Nguyễn Xí");
-  await page.locator("#searchResults [role=option]").filter({ hasText: "ST07" }).click();
-  const popup = page.locator(".leaflet-popup-content");
-  await popup.waitFor();
-  assert.match(await popup.innerText(), /Vị trí ước tính/);
-  assert.match(await popup.innerText(), /Hình 1\.22 · PDF 115/);
-  assert.equal(await page.evaluate(() => state.stages.reference), true);
-  await quiet(page, errors);
-});
+for (const [name, code, source] of [
+  ["Gò Vấp", "ST05", "Hình 1.16 · PDF 112"],
+  ["Nguyễn Xí", "ST07", "Hình 1.22 · PDF 115"],
+  ["Bình Triệu", "ST09", "Hình 1.28 · PDF 118"],
+]) {
+  test(`${name} reveals the Metro 6 estimate and links to the drawing source`, async t => {
+    const { page, errors } = await open(t);
+    await page.locator("#projectSearch").fill(name);
+    await page.locator("#searchResults [role=option]").filter({ hasText: code }).click();
+    const popup = page.locator(".leaflet-popup-content");
+    await popup.waitFor();
+    assert.match(await popup.innerText(), /Vị trí ước tính/);
+    assert.ok((await popup.innerText()).includes(source));
+    assert.equal(await page.evaluate(() => state.stages.reference), true);
+    await quiet(page, errors);
+  });
+}
