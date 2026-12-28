@@ -3,6 +3,15 @@
   "source": "https://sonnmt.hochiminhcity.gov.vn/draftdocument?item=78eeb187a9e568790f5b3847cbee6946",
   "stations": [
     {
+      "code": "ST05",
+      "name": "Ga Gò Vấp",
+      "coordinates": [106.68434, 10.81672],
+      "figure": "1.16",
+      "page": 112,
+      "anchor": "Phạm Văn Đồng · phía tây đường sắt Bắc–Nam",
+      "method": "Estimated at Km6+919.800 using the southern half of Phạm Văn Đồng and the apparent Nguyễn Tuân and Hẻm 12 intersections on OSM. The side streets are unlabelled on the drawing."
+    },
+    {
       "code": "ST06",
       "name": "Ga Phan Văn Trị",
       "coordinates": [106.69281, 10.82037],
@@ -28,6 +37,15 @@
           604022.2183
         ]
       ]
+    },
+    {
+      "code": "ST09",
+      "name": "Ga Bình Triệu",
+      "coordinates": [106.72876, 10.83408],
+      "figure": "1.28",
+      "page": 118,
+      "anchor": "Phạm Văn Đồng × Đường số 26",
+      "method": "Estimated at Km12+226, about 149 m northeast of footbridge 5 along Phạm Văn Đồng. Cross-checked with Đường số 26 on OSM."
     },
     {
       "code": "ST12",
