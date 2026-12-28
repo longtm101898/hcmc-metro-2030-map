@@ -35,7 +35,7 @@
         if (document.getElementById("loading")) showFailure();
         else window.addEventListener("DOMContentLoaded", showFailure, { once: true });
       };
-      window.METRO_NETWORK_BUNDLE_URL = "./data/metro-network-bundle.geojson?v=5c23b4133dae";
+      window.METRO_NETWORK_BUNDLE_URL = "./data/metro-network-bundle.geojson?v=aa9ae2ded83d";
       window.metroBundlePromise = fetch(window.METRO_NETWORK_BUNDLE_URL).then((response) => {
         if (!response.ok) throw new Error("Không tải được dữ liệu GeoJSON");
         return response.json();
