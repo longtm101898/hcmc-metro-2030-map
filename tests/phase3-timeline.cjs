@@ -211,6 +211,7 @@ test("Metro 6 shows only reviewed station estimates in Reference and keeps the s
       .map(({ properties, geometry }) => [properties.station_code, properties.stage, geometry.coordinates]),
   }));
   const estimates = [
+    ["ST01", "reference", [106.63545, 10.80443]],
     ["ST04", "reference", [106.67652, 10.81382]],
     ["ST05", "reference", [106.68434, 10.81672]],
     ["ST06", "reference", [106.69281, 10.82037]],
@@ -218,7 +219,10 @@ test("Metro 6 shows only reviewed station estimates in Reference and keeps the s
     ["ST08", "reference", [106.71525, 10.82657]],
     ["ST09", "reference", [106.72876, 10.83408]],
     ["ST10", "reference", [106.73745, 10.83896]],
+    ["ST11", "reference", [106.75272, 10.83475]],
     ["ST12", "reference", [106.76465, 10.83192]],
+    ["ST13", "reference", [106.77896, 10.82943]],
+    ["ST14", "reference", [106.78991, 10.82135]],
     ["ST15", "reference", [106.79242, 10.81279]],
     ["ST16", "reference", [106.79230, 10.80367]],
     ["ST17", "reference", [106.79250, 10.79485]],
@@ -228,7 +232,7 @@ test("Metro 6 shows only reviewed station estimates in Reference and keeps the s
     .map(f => [f.properties.station_code, f.properties.stage, f.geometry.coordinates])), estimates);
   assert.deepEqual(await page.evaluate(() => stationsData.features
     .filter(f => f.properties.project_code === "H.6a")
-    .map(f => f.properties.station_structure)), estimates.map(([code]) => ["ST15", "ST16", "ST17"].includes(code) ? "Trên cao" : "Ngầm"));
+    .map(f => f.properties.station_structure)), estimates.map(([code]) => ["ST14", "ST15", "ST16", "ST17"].includes(code) ? "Trên cao" : "Ngầm"));
   const phaseOne = ["H.6a", "2030", 22.35, 4];
   const reference = ["H.6-REF", "reference", 10.07, 59];
   assert.deepEqual(await metro6(), { lines: [phaseOne], points: [] });
@@ -274,6 +278,10 @@ for (const [name, code, source] of [
   ["Cầu Bình Lợi", "ST08", "Hình 1.25 · PDF 117"],
   ["Liên Phường", "ST16", "Hình 1.50 · PDF 129"],
   ["Phú Hữu", "ST17", "Hình 1.53 · PDF 131"],
+  ["Bà Quẹo", "ST01", "Hình 1.4 · PDF 106"],
+  ["Linh Đông", "ST11", "Hình 1.34 · PDF 121"],
+  ["Tăng Nhơn Phú", "ST13", "Hình 1.40 · PDF 124"],
+  ["Khu Công nghệ cao", "ST14", "Hình 1.43 · PDF 125"],
 ]) {
   test(`${name} reveals the Metro 6 estimate and links to the drawing source`, async t => {
     const { page, errors } = await open(t);
