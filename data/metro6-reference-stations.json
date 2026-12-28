@@ -3,6 +3,17 @@
   "source": "https://sonnmt.hochiminhcity.gov.vn/draftdocument?item=78eeb187a9e568790f5b3847cbee6946",
   "stations": [
     {
+      "code": "ST04",
+      "name": "Ga Công viên Gia Định",
+      "coordinates": [106.67652, 10.81382],
+      "figure": "1.13",
+      "page": 111,
+      "anchor": "Hồng Hà · phía tây nam vòng xoay Nguyễn Thái Sơn",
+      "structure": "Ngầm",
+      "reviewed_at": "2026-12-28",
+      "method": "Platform centre in Figure 1.13 matched to Figure 1.12 using the Nguyễn Thái Sơn roundabout and the two ends of the Hồng Hà – Bạch Đằng connector."
+    },
+    {
       "code": "ST05",
       "name": "Ga Gò Vấp",
       "coordinates": [106.68434, 10.81672],
@@ -40,6 +51,17 @@
         ]
       ],
       "structure": "Ngầm"
+    },
+    {
+      "code": "ST08",
+      "name": "Ga Cầu Bình Lợi",
+      "coordinates": [106.71525, 10.82657],
+      "figure": "1.25",
+      "page": 117,
+      "anchor": "Phạm Văn Đồng · phía đông bắc nút Bình Triệu",
+      "structure": "Ngầm",
+      "reviewed_at": "2026-12-28",
+      "method": "Station chainage Km10+493 relative to the junction near Quốc lộ 13, checked against Kha Vạn Cân and the railway."
     },
     {
       "code": "ST09",
@@ -101,6 +123,28 @@
           613791.4534
         ]
       ]
+    },
+    {
+      "code": "ST16",
+      "name": "Ga Liên Phường",
+      "coordinates": [106.7923, 10.80367],
+      "figure": "1.50",
+      "page": 129,
+      "anchor": "Võ Chí Công · phía nam vòng xoay Liên Phường",
+      "structure": "Trên cao",
+      "reviewed_at": "2026-12-28",
+      "method": "Median about 116 m south of the roundabout, using Figures 1.48 and 1.50. The 90 m discrepancy between YCK22+174 and Km22+264 is unresolved."
+    },
+    {
+      "code": "ST17",
+      "name": "Ga Phú Hữu",
+      "coordinates": [106.7925, 10.79485],
+      "figure": "1.53",
+      "page": 131,
+      "anchor": "Võ Chí Công · phía nam cao tốc TP.HCM – Long Thành – Dầu Giây",
+      "structure": "Trên cao",
+      "reviewed_at": "2026-12-28",
+      "method": "Median about 138 m south of the expressway crossing. Cross-checked against ST15 and ST16. About 140 m from the legacy GIS alignment."
     }
   ]
 }
