@@ -318,14 +318,14 @@ for (const [name, code, source] of [
   });
 }
 
-test("TT.LT S04 is a single searchable reference point, independent of S05 and ST17", async t => {
+test("TT.LT S04 and S05 are unique reference stations distinct from Metro 6 ST17", async t => {
   const { page, errors } = await open(t);
   const stations = () => page.evaluate(() => stationsData.features
     .filter(({ properties: p }) => p.project_code === "TT.LT" && ["S04", "S05"].includes(p.station_code))
     .map(({ properties: p, geometry }) => [p.station_code, p.station_name, p.stage, geometry.coordinates, featureVisible(p)]));
   const s04 = ["S04", "Ga Vành đai 2", "reference", [106.79153, 10.79553]];
-  const s05 = ["S05", "Ga Phú Hữu", "2030", [106.79840, 10.79443], true];
-  assert.deepEqual(await stations(), [[...s04, false], s05]);
+  const s05 = ["S05", "Ga Phú Hữu", "reference", [106.80641, 10.79308]];
+  assert.deepEqual(await stations(), [[...s04, false], [...s05, false]]);
   const search = page.locator("#projectSearch");
   const result = page.locator("#searchResults [role=option]").filter({ hasText: "S04" });
   await search.fill("Ba Hien");
@@ -337,6 +337,14 @@ test("TT.LT S04 is a single searchable reference point, independent of S05 and S
   await popup.waitFor();
   assert.match(await popup.innerText(), /Vị trí ước tính/);
   assert.match(await popup.innerText(), /Hình 1\.51 · PDF 130/);
-  assert.deepEqual(await stations(), [[...s04, true], s05]);
+  assert.deepEqual(await stations(), [[...s04, true], [...s05, true]]);
+  await page.locator(".leaflet-popup-close-button").click();
+  await popup.waitFor({ state: "detached" });
+  await search.fill("Phu Huu");
+  await page.locator("#searchResults [role=option]").filter({ hasText: "S05" }).click();
+  await popup.getByText(/Đo 1.650 m/).waitFor();
+  assert.match(await popup.innerText(), /Nguyễn Duy Trinh/);
+  assert.match(await popup.innerText(), /Vị trí ước tính/);
+  assert.doesNotMatch(await popup.innerText(), /ST17|Hình 1.51/);
   await quiet(page, errors);
 });

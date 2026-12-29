@@ -922,7 +922,9 @@ function stationDetails(props, { share = false, favorite = null } = {}) {
   const estimate = props.stage === "reference" && props.source_quality === "estimated";
   const referenceNote = estimate && props.source_url?.startsWith("https://")
     ? `<p class="popup-note"><strong data-i18n="Estimated location for reference only.">Vị trí ước tính, chỉ dùng để tham khảo.</strong>
-        <span data-i18n="Based on the consultation drawings and OpenStreetMap.">Đối chiếu bản vẽ tham vấn với OpenStreetMap.</span>
+        ${props.project_code === "TT.LT"
+          ? `<span>${escapeHtml(props.position_method)}</span>`
+          : '<span data-i18n="Based on the consultation drawings and OpenStreetMap.">Đối chiếu bản vẽ tham vấn với OpenStreetMap.</span>'}
         <a href="${escapeHtml(props.source_url)}" target="_blank" rel="noreferrer">${escapeHtml(props.source)}</a></p>`
     : "";
   const note = props.station_name
