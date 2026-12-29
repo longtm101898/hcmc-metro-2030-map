@@ -150,6 +150,25 @@ def apply_metro6_alignment(lines, stations, alignment, review):
     stations[:] = [f for f in stations if f["properties"]["project_code"] != "H.6a"]
 
 
+def apply_ttlt_references(stations, reviews):
+    """Keep each station ID and order, replacing only the reviewed April CAD points."""
+    expected = {"S04": "Ga Bà Hiện", "S05": "Ga Phú Hữu"}
+    if reviews.keys() != expected.keys():
+        raise ValueError("Expected exactly S04 and S05 in the TT.LT reference data.")
+    for code, review in reviews.items():
+        matches = [f for f in stations if f["properties"]["project_code"] == "TT.LT"
+                   and f["properties"].get("station_code") == code]
+        if len(matches) != 1 or matches[0]["properties"].get("station_name") != expected[code]:
+            raise ValueError(f"The TT.LT source for {code} changed. Recheck the estimate.")
+        station = matches[0]
+        station["geometry"] = {"type": "Point", "coordinates": review["coordinates"]}
+        station["properties"].update(
+            stage="reference", station_category="Tham khảo", source_quality="estimated",
+            **{k: review[k] for k in ("station_name", "station_structure", "location_note",
+                                      "source", "source_url", "position_method", "latest_review_date")},
+        )
+
+
 def metro6_station_estimates(review, lines):
     """Add independently reviewed estimates only after removing all legacy H.6a points."""
     project = next(f["properties"] for f in lines if f["properties"]["project_code"] == "H.6a")
@@ -369,6 +388,7 @@ def main():
         *enrich_metro1_stations(feature_type_features(h1a_data, "station"), h1a_reference),
         *feature_type_features(latest_data, "station"),
     ]
+    apply_ttlt_references(raw_stations, load_json(args.data_dir / "ttlt-reference-stations.json"))
     review = load_json(args.data_dir / "metro6-reference-stations.json")
     apply_metro6_alignment(raw_lines, raw_stations, load_json(args.data_dir / "metro6-figure-1-1.geojson"), review)
     raw_stations.extend(metro6_station_estimates(review, raw_lines))
