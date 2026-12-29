@@ -880,6 +880,10 @@ function projectStationCode(props) {
     : null);
 }
 
+function isReferenceStation(props) {
+  return props.stage === "reference" && ["estimated", "drawing"].includes(props.source_quality);
+}
+
 function stationDetails(props, { share = false, favorite = null } = {}) {
   const code = projectStationCode(props);
   const rows = [
@@ -919,12 +923,11 @@ function stationDetails(props, { share = false, favorite = null } = {}) {
   const connectionNote = plannedConnection
     ? `<p class="popup-note">${plannedConnection} <a href="${connectionSource}" target="_blank" rel="noreferrer">Nguồn kế hoạch</a>.</p>`
     : "";
-  const estimate = props.stage === "reference" && props.source_quality === "estimated";
-  const referenceNote = estimate && props.source_url?.startsWith("https://")
-    ? `<p class="popup-note"><strong data-i18n="Estimated location for reference only.">Vị trí ước tính, chỉ dùng để tham khảo.</strong>
-        ${props.project_code === "TT.LT"
-          ? `<span>${escapeHtml(props.position_method)}</span>`
-          : '<span data-i18n="Based on the consultation drawings and OpenStreetMap.">Đối chiếu bản vẽ tham vấn với OpenStreetMap.</span>'}
+  const referenceNote = isReferenceStation(props) && props.source_url?.startsWith("https://")
+    ? `<p class="popup-note">${props.source_quality === "drawing"
+          ? `<strong data-i18n="For reference only.">Chỉ dùng để tham khảo.</strong> <span>${escapeHtml(props.position_method)}</span>`
+          : `<strong data-i18n="Estimated location for reference only.">Vị trí ước tính, chỉ dùng để tham khảo.</strong>
+             <span data-i18n="Based on the consultation drawings and OpenStreetMap.">Đối chiếu bản vẽ tham vấn với OpenStreetMap.</span>`}
         <a href="${escapeHtml(props.source_url)}" target="_blank" rel="noreferrer">${escapeHtml(props.source)}</a></p>`
     : "";
   const note = props.station_name
@@ -1320,7 +1323,7 @@ function renderMap({ skipFit = false, forceFit = false } = {}) {
       }
       const tooltip = [
         stationLabelText(props),
-        props.stage === "reference" && props.source_quality === "estimated" ? "Tham khảo" : "",
+        isReferenceStation(props) ? "Tham khảo" : "",
         plannedConnection ? BENTHANH_INTERCHANGE_LABEL : "",
       ].filter(Boolean).join(" · ");
       marker.bindTooltip(escapeHtml(tooltip), {

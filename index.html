@@ -35,7 +35,7 @@
         if (document.getElementById("loading")) showFailure();
         else window.addEventListener("DOMContentLoaded", showFailure, { once: true });
       };
-      window.METRO_NETWORK_BUNDLE_URL = "./data/metro-network-bundle.geojson?v=5b5e99a35fcc";
+      window.METRO_NETWORK_BUNDLE_URL = "./data/metro-network-bundle.geojson?v=01a673ddd22c";
       window.metroBundlePromise = fetch(window.METRO_NETWORK_BUNDLE_URL).then((response) => {
         if (!response.ok) throw new Error("Không tải được dữ liệu GeoJSON");
         return response.json();
@@ -387,7 +387,7 @@
         <h2 id="notes-title">Nguồn & giới hạn</h2>
         <ul>
           <li>Nguồn dữ liệu hình học chính: Sở QHKT TP.HCM (<code>HCM/GTCC</code>).</li>
-          <li>Thủ Thiêm–Long Thành (TT.LT) dùng hồ sơ FEED tháng 4/2026 của Đồng Nai (47,7 km). Lớp Tham khảo hiển thị S04 Vành đai 2 theo Hình 1.51 của ĐTM Metro 6 và S05 Phú Hữu theo cự ly từ S04 trên trục CAD cũ. Nét đứt nâu sau S20 là nhánh depot.</li>
+          <li>Thủ Thiêm–Long Thành (TT.LT) dùng hồ sơ FEED tháng 4/2026 của Đồng Nai (47,7 km). Lớp Tham khảo hiển thị tâm quy ước của S04 Vành đai 2 và S05 Phú Hữu theo bản vẽ FEED v3 tháng 5/2026. Nét đứt nâu sau S20 là nhánh depot.</li>
           <li>Tuyến đường sắt Bến Thành–Cần Giờ (H.12): <a href="https://tphcm.baochinhphu.vn/tphcm-chap-thuan-nha-dau-tu-tuyen-metro-ben-thanh-can-gio-101251208152338709.htm" target="_blank" rel="noreferrer">Giai đoạn 1 gồm ga Bến Thành và ga Cần Giờ</a>. Dự kiến <a href="https://tphcm.baochinhphu.vn/tang-toc-thi-cong-tuyen-duong-sat-ben-thanh-can-gio-101261030163133862.htm" target="_blank" rel="noreferrer">kết nối Metro số 1 tại Bến Thành</a>. Bốn điểm GIS không tên được giữ trong dữ liệu nguồn, không hiển thị như các ga đã duyệt.</li>
           <li>Nền bản đồ: Xám mặc định; có thể chọn Đường phố, Không nền hoặc Vệ tinh khi được cấu hình. Nguồn của nền đang chọn hiển thị trực tiếp trên bản đồ.</li>
           <li>Tên/vị trí ga Metro số 1, Metro số 2 Bến Thành–Thủ Thiêm, B.1 và B.2 bổ sung từ OpenStreetMap (ODbL), có hiệu chỉnh/đối chiếu hồ sơ công bố 2026; tên/vị trí ga Thủ Thiêm–Long Thành từ CAD FEED.</li>
@@ -587,8 +587,8 @@
     <script src="./assets/metro-line1-guide.js?v=4c63bdb4f44f" defer></script>
     <script src="./assets/metro-landmark-art.js?v=46b322bc8c60" defer></script>
     <script src="./assets/metro-destination-reference.js?v=08fced2353b3" defer></script>
-    <script src="./assets/metro-i18n.js?v=3adf0ef962d5" defer></script>
+    <script src="./assets/metro-i18n.js?v=914b9b4ae2a0" defer></script>
     <script src="./assets/metro-favorites.js?v=c2708a9b3172" defer></script>
-    <script src="./assets/app.js?v=28535c10467a" defer onerror="window.showMetroStartupFailure()"></script>
+    <script src="./assets/app.js?v=a6a1169986b9" defer onerror="window.showMetroStartupFailure()"></script>
   </body>
 </html>

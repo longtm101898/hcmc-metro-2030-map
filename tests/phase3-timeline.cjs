@@ -323,8 +323,8 @@ test("TT.LT S04 and S05 are unique reference stations distinct from Metro 6 ST17
   const stations = () => page.evaluate(() => stationsData.features
     .filter(({ properties: p }) => p.project_code === "TT.LT" && ["S04", "S05"].includes(p.station_code))
     .map(({ properties: p, geometry }) => [p.station_code, p.station_name, p.stage, geometry.coordinates, featureVisible(p)]));
-  const s04 = ["S04", "Ga Vành đai 2", "reference", [106.79153, 10.79553]];
-  const s05 = ["S05", "Ga Phú Hữu", "reference", [106.80641, 10.79308]];
+  const s04 = ["S04", "Ga Vành đai 2", "reference", [106.79043, 10.79568]];
+  const s05 = ["S05", "Ga Phú Hữu", "reference", [106.80531, 10.79325]];
   assert.deepEqual(await stations(), [[...s04, false], [...s05, false]]);
   const search = page.locator("#projectSearch");
   const result = page.locator("#searchResults [role=option]").filter({ hasText: "S04" });
@@ -335,16 +335,18 @@ test("TT.LT S04 and S05 are unique reference stations distinct from Metro 6 ST17
   await result.click();
   const popup = page.locator(".leaflet-popup-content");
   await popup.waitFor();
-  assert.match(await popup.innerText(), /Vị trí ước tính/);
-  assert.match(await popup.innerText(), /Hình 1\.51 · PDF 130/);
+  assert.match(await popup.innerText(), /Chỉ dùng để tham khảo/);
+  assert.match(await popup.innerText(), /Tâm quy ước của ga tại Km4\+719,99/);
+  assert.match(await popup.innerText(), /FEED v3 · Tờ 2027 · Trang 44/);
   assert.deepEqual(await stations(), [[...s04, true], [...s05, true]]);
   await page.locator(".leaflet-popup-close-button").click();
   await popup.waitFor({ state: "detached" });
   await search.fill("Phu Huu");
   await page.locator("#searchResults [role=option]").filter({ hasText: "S05" }).click();
-  await popup.getByText(/Đo 1.650 m/).waitFor();
+  await popup.getByText(/FEED v3 · Tờ 2036 · Trang 53/).waitFor();
   assert.match(await popup.innerText(), /Nguyễn Duy Trinh/);
-  assert.match(await popup.innerText(), /Vị trí ước tính/);
-  assert.doesNotMatch(await popup.innerText(), /ST17|Hình 1.51/);
+  assert.match(await popup.innerText(), /Chỉ dùng để tham khảo/);
+  assert.match(await popup.innerText(), /Tâm quy ước của ga tại Km6\+370,00/);
+  assert.doesNotMatch(await popup.innerText(), /ST17|Vị trí ước tính/);
   await quiet(page, errors);
 });

@@ -45,9 +45,14 @@ The generalized GIS geometry for Thủ Thiêm–Long Thành is replaced by the n
 - Source CRS: VN-2000 / TM-3 105-45 (EPSG:9210), converted to WGS84 / EPSG:4326
 - Extractor: `scripts/extract_ttlt_feed.py`
 
-The bundle replaces TT.LT S04 and S05 with the estimates in `data/ttlt-reference-stations.json`. For S04 Vành đai 2 (28 December 2026), the Reference layer uses the midpoint of the station symbol in [Metro 6 Figure 1.51](https://static1.cafeland.vn/cafelandnew/hinh-anh/2026/12/11/191/Bao-cao-DTM-tuyen-6-day-du.pdf#page=130), checked against Figure 1.53 and the [consultant overview published by Tuổi Trẻ](https://tuoitre.vn/quy-mo-tong-the-duong-sat-thu-thiem-long-thanh-14-nha-ga-se-xay-dung-truoc-100260820150836314.htm). S04 remains distinct from Metro 6 ST17. The original CAD extract retains Bà Hiện for auditing. The railway alignment still follows the April files.
+The Reference layer uses the station reference points from the [23 May 2026 FEED v3 consultation drawings](https://drive.google.com/file/d/1oJr9KAfXVGYBN1T_cOlt8Ss5YMXpiWt6/view) for TT.LT S04 and S05. The overrides are in `data/ttlt-reference-stations.json`. For the original files see the [consultation folder](https://drive.google.com/drive/folders/1crId66ujI2RkvVypV1t4Z1zFAyoyqD6W).
 
-S05 Phú Hữu (29 December 2026) is a reference estimate west of Nguyễn Duy Trinh. Project the reviewed S04 position onto the April CAD centreline and follow it 1,650 m towards Long Thành, using the difference between Km4+719.652 and Km6+369.653 in the [station table published by Tuổi Trẻ](https://cdn2.tuoitre.vn/471584752817336320/2026/8/20/base64-1787213904011255979045.png). The current design centreline and the turnout positions remain unverified. Metro 6 ST17 is a separate station.
+| Station | Sheet / PDF page | Chainage | VN-2000 X (north), Y (east) in metres | GeoJSON longitude, latitude |
+| --- | --- | --- | --- | --- |
+| S04 Vành đai 2 | 2027 / 44 | Km4+719.99 | 1194051.151, 613582.465 | 106.79043, 10.79568 |
+| S05 Phú Hữu | 2036 / 53 | Km6+370.00 | 1193787.947, 615210.648 | 106.80531, 10.79325 |
+
+Use EPSG:9210 with transformation EPSG:6960 to WGS84. The alignment and original CAD extract retain the April geometry and the former S04 name Bà Hiện. Metro 6 ST17 remains separate. The connecting tracks stay hidden pending verification of turnout locations.
 
 ### OSM-derived supplement for the newest 2030 projects
 

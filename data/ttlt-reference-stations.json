@@ -1,28 +1,28 @@
 {
   "S04": {
     "coordinates": [
-      106.79153,
-      10.79553
+      106.79043,
+      10.79568
     ],
     "station_name": "Ga Vành đai 2",
     "station_structure": "Trên cao",
     "location_note": "Phía tây Võ Chí Công, gần ST17 của Metro 6. Tên cũ trong hồ sơ tháng 4 là Bà Hiện.",
-    "source": "ĐTM Metro 6 · Hình 1.51 · PDF 130",
-    "source_url": "https://sonnmt.hochiminhcity.gov.vn/draftdocument?item=78eeb187a9e568790f5b3847cbee6946",
-    "position_method": "Ước tính từ giữa ký hiệu ga trong Hình 1.51, kiểm tra với Hình 1.53 và bản đồ tư vấn",
-    "latest_review_date": "2026-12-28"
+    "source": "FEED v3 · Tờ 2027 · Trang 44",
+    "source_url": "https://drive.google.com/file/d/1oJr9KAfXVGYBN1T_cOlt8Ss5YMXpiWt6/view",
+    "position_method": "Tâm quy ước của ga tại Km4+719,99 theo bản vẽ tháng 5/2026.",
+    "latest_review_date": "2026-12-29"
   },
   "S05": {
     "coordinates": [
-      106.80641,
-      10.79308
+      106.80531,
+      10.79325
     ],
     "station_name": "Ga Phú Hữu",
     "station_structure": "Trên cao",
     "location_note": "Phía tây đường Nguyễn Duy Trinh, phường Long Trường.",
-    "source": "Tuổi Trẻ · Bảng lý trình S04–S05 · 20/08/2026",
-    "source_url": "https://cdn2.tuoitre.vn/471584752817336320/2026/8/20/base64-1787213904011255979045.png",
-    "position_method": "Đo 1.650 m từ S04 dọc trục CAD tháng 4/2026. Chưa có tọa độ tâm ga từ bản vẽ mới.",
+    "source": "FEED v3 · Tờ 2036 · Trang 53",
+    "source_url": "https://drive.google.com/file/d/1oJr9KAfXVGYBN1T_cOlt8Ss5YMXpiWt6/view",
+    "position_method": "Tâm quy ước của ga tại Km6+370,00 theo bản vẽ tháng 5/2026.",
     "latest_review_date": "2026-12-29"
   }
 }
