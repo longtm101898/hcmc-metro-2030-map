@@ -159,11 +159,11 @@ def apply_ttlt_references(stations, reviews):
         matches = [f for f in stations if f["properties"]["project_code"] == "TT.LT"
                    and f["properties"].get("station_code") == code]
         if len(matches) != 1 or matches[0]["properties"].get("station_name") != expected[code]:
-            raise ValueError(f"The TT.LT source for {code} changed. Recheck the estimate.")
+            raise ValueError(f"The TT.LT source for {code} changed. Recheck the station reference point.")
         station = matches[0]
         station["geometry"] = {"type": "Point", "coordinates": review["coordinates"]}
         station["properties"].update(
-            stage="reference", station_category="Tham khảo", source_quality="estimated",
+            stage="reference", station_category="Tham khảo", source_quality="drawing",
             **{k: review[k] for k in ("station_name", "station_structure", "location_note",
                                       "source", "source_url", "position_method", "latest_review_date")},
         )
