@@ -496,8 +496,8 @@
         for(let i=1;i<xs.length;i++)for(let j=1;j<ys.length;j++)
           facade(g,xs[i-1],ys[j-1],xs[i],ys[j],z,j===1?'#737f7b':'#d3cdc1',j===1?3:2,
             {cpuBias:.22,cpuVisible:view=>view.z>=z});
-        g.sign(x,1.50,z+.014,'\u00a0',.2,{bg:'#e3c463',width:.52,height:.74,yaw:Math.PI,
-          frontOnly:true,projectPanel:true,minPx:0});
+        g.sign(x,1.50,z+.014,'KHÔNG',.2,{secondary:'MA TÚY',panel:'exit1-poster',
+          bg:'#f3f2e9',width:.52,height:.74,yaw:Math.PI,frontOnly:true,projectPanel:true});
       }
       // Railing on its kerb, along the foot line from the flight's corner.
       {
@@ -1540,11 +1540,16 @@
     // Form follows the station's glass-and-stainless lifts; dimensions are illustrative.
     {
       const {x,z:zm,callZ,shaft:{minZ:z0,maxZ:z1}}=ev1;
-      const wallFace=(y,a,Y,b,d,tone,mat=3)=>{g.yz(y,a,Y,b,x-d,tone);last(g,mat,d>0?{cpuBias:-.05-d*3}:undefined);};
+      const wallFace=(y,a,Y,b,d,tone,mat=3,cpuAnchor)=>{
+        g.yz(y,a,Y,b,x-d,tone);
+        last(g,mat,{cpuAnchor,cpuBias:d>0?-.05-d*3:0});
+      };
       // Wall bays stop either side of the lift surround, so the painter-ordered
       // fallback renderer never draws a wall bay over the doors or the cabinet.
       // Short bays behind the hanging board keep both supports in front in Canvas.
-      for(const [a,b,step] of [[westBay.z,z0-1.28,2.25],[z1+.12,near,.48],[near,westBlock.z,2.25]]){
+      const pierSide=.70,shelfStart=ev1.pierZ+pierSide/2;
+      const bays=3,bayWidth=.54,shelfEnd=shelfStart+bays*bayWidth;
+      for(const [a,b,step] of [[z1+.12,shelfStart,.48],[shelfEnd,near,.48],[near,westBlock.z,2.25]]){
         for(let z=a;z<b-.01;z+=step){
           const zz=Math.min(b,z+step);
           wallFace(.125,z,low,zz,0,'#cfc9bd',2);
@@ -1559,16 +1564,24 @@
       // A real opening in the cladding, with two recessed steel leaves.
       // Keep the threshold on the existing EV1 plan anchor.
       const jamb=.62,head=2.24,recess=.145;
-      const cladding=(a,b,bottom=0)=>{
-        wallFace(bottom||.10,a,low,b,0,'#aab3b1');
+      const cladding=(a,b,bottom=0,cpuAnchor)=>{
+        wallFace(bottom||.10,a,low,b,0,'#aab3b1',3,cpuAnchor);
         if(!bottom)wallFace(0,a,.10,b,0,'#737d7c');
       };
-      cladding(z0-1.28,z0-.66);
-      cladding(z0-.66,z0);
-      cladding(z0,zm-jamb);
+      // A tall backing panel sorts in front of its fittings when looking
+      // down the wall in Canvas. Sort each fitting and its own backing
+      // from the same point, then order the surfaces by their stand-off.
+      const cabinetZ=westBay.z+.075,cabinetEnd=cabinetZ+.44,noticeEnd=cabinetEnd+.49;
+      const cabinetAnchor=[x,1,(cabinetZ+cabinetEnd)/2],noticeAnchor=[x,1.45,(cabinetEnd+noticeEnd)/2];
+      const callAnchor=[x,1.25,callZ],exitAnchor=[x,1.335,z0+.02];
+      const split=callZ-.12;
+      cladding(westBay.z,cabinetEnd,0,cabinetAnchor);
+      cladding(cabinetEnd,noticeEnd,0,noticeAnchor);
+      cladding(noticeEnd,split,0,exitAnchor);
+      cladding(split,zm-jamb,0,callAnchor);
       cladding(zm-jamb,zm+jamb,head);
       cladding(zm+jamb,z1+.12);
-      for(const z of [z0-.66,z0,z1])wallFace(.1,z-.009,low,z+.009,.01,'#858f8d');
+      for(const z of [noticeEnd,z0,z1])wallFace(.1,z-.009,low,z+.009,.01,'#858f8d',3,z===z0?exitAnchor:undefined);
       for(const side of [-1,1]){
         const edge=zm+side*jamb;
         facade(g,x,0,x+recess,head,edge,side<0?'#59605e':'#717873',3,
@@ -1594,20 +1607,64 @@
         strip(.355,jamb,.03,head,steel);
       }
       // The call panel and the tactile stop use the same centreline.
-      wallFace(.84,callZ-.083,1.66,callZ+.083,.021,'#717a7b');
-      wallFace(.87,callZ-.066,1.63,callZ+.066,.027,'#b9c2be');
-      wallFace(1.41,callZ-.06,1.62,callZ+.06,.034,'#39464a');
+      wallFace(.84,callZ-.083,1.66,callZ+.083,.021,'#717a7b',3,callAnchor);
+      wallFace(.87,callZ-.066,1.63,callZ+.066,.027,'#b9c2be',3,callAnchor);
+      wallFace(1.41,callZ-.06,1.62,callZ+.06,.034,'#39464a',3,callAnchor);
       for(const [radius,depth,tone] of [[.053,.036,'#273435'],[.039,.041,'#eceddf']])
         poly(g,Array.from({length:16},(_,i)=>[x-depth,1.10+radius*Math.cos(i*TAU/16),callZ+radius*Math.sin(i*TAU/16)]),
-          tone,3,{cpuBias:-.31-depth*3});
+          tone,3,{cpuAnchor:callAnchor,cpuBias:-.05-depth*3});
       g.sign(x-.04,1.335,z0+.02,'Lối ra',.085,{color:'#25261c',secondary:'Exit',bg:'#ecce43',
-        width:.36,height:.77,yaw:Math.PI/2,frontOnly:true,panel:'lift-exit',projectPanel:true,depthBias:-.38});
-      wallFace(.1,z0-1.18,1.85,z0-.74,.03,'#b5352c',2);
+        width:.36,height:.77,yaw:Math.PI/2,frontOnly:true,panel:'lift-exit',projectPanel:true,cpuAnchor:exitAnchor,depthBias:-.17});
+      // Photo 99: two red compartments close to the corner and separate
+      // orange notices. The small print is represented by bands only.
+      {
+        const panel=(y,a,Y,b,d,color)=>wallFace(y,cabinetZ+a,Y,cabinetZ+b,d,color,3,cabinetAnchor);
+        panel(.10,0,1.85,.44,.022,'#761f24');
+        panel(.12,.015,1.43,.425,.03,'#b5352c');
+        panel(1.45,.015,1.83,.425,.03,'#bc3832');
+        panel(.67,.367,.81,.385,.048,'#c5c6bd');
+        panel(1.56,.105,1.72,.192,.04,'#742328');
+        panel(1.61,.13,1.69,.167,.05,'#dbb99a');
+        panel(1.74,.09,1.76,.235,.04,'#ede1cf');
+        const note=(y,a,Y,b,d,color)=>wallFace(y,cabinetEnd+a,Y,cabinetEnd+b,d,color,2,noticeAnchor);
+        for(const a of [.055,.265]){
+          note(1.40,a,1.85,a+.184,.012,'#b8502c');
+          for(const y of [1.49,1.56,1.63,1.76])note(y,a+.022,y+.012,a+.162,.018,'#e4a067');
+        }
+        note(.98,.038,1.35,.31,.012,'#e4e3dc');
+        note(1.28,.06,1.31,.29,.018,'#97352b');
+      }
       // A stone-clad pier stands out from the wall on the hall side of the doors (B1F plan, photo 99).
       {
-        const side=.70,pz=ev1.pierZ-side/2;
-        box(g,x-side,0,pz,side,low,side,['#d3cdc1','#c6c0b4','#ddd8cd'],2);
-        obstacles.push({minX:x-side-.17,maxX:x,minZ:pz-.17,maxZ:pz+side+.17});
+        const pz=ev1.pierZ-pierSide/2;
+        box(g,x-pierSide,0,pz,pierSide,low,pierSide,['#d3cdc1','#c6c0b4','#ddd8cd'],2);
+        obstacles.push({minX:x-pierSide-.17,maxX:x,minZ:pz-.17,maxZ:shelfStart+.17});
+      }
+      // Photo 245 and B1F: shallow open bays on the hall side of the pier.
+      // Keep their front edge inside the existing .23 wall clearance.
+      for(let i=0;i<bays;i++){
+        const a=shelfStart+i*bayWidth,b=a+bayWidth,front=x-.17;
+        // Sort the whole unit at the wall so trim cannot paint over the
+        // nearer stone pier when looking back towards the hall.
+        const cpuAnchor=[x,1.64,(a+b)/2];
+        const trim=(y,l,Y,r)=>{
+          g.yz(y,l,Y,r,front,'#e4e1d7');
+          last(g,2,{cpuAnchor,cpuBias:-.08});
+        };
+        wallFace(0,a,.125,b,0,'#737f7b');
+        wallFace(.125,a,.72,b,0,'#aaa9a1');
+        wallFace(.72,a,2.63,b,0,'#918f85',2,cpuAnchor);
+        wallFace(2.63,a,low,b,0,'#cfc9bd',2);
+        plate(g,front,a,x,b,.72,'#89877f',2,{cpuAnchor,cpuBias:-.04});
+        plate(g,front,a,x,b,2.63,'#d2cdc1',2,{cpuAnchor,cpuBias:-.04});
+        for(const [y,Y] of [[.755,.99],[1.025,2.595]]){
+          for(const z of [a+.018,b-.018])
+            facade(g,front,y,x,Y,z,'#b4b1a6',2,{cpuAnchor,cpuBias:-.04});
+          for(const h of [y,Y])plate(g,front,a+.018,x,b-.018,h,h===y?'#d2cdc1':'#89877f',2,{cpuAnchor,cpuBias:-.05});
+          for(const z of [a,b-.018])trim(y,z,Y,z+.018);
+        }
+        for(const h of [.72,.99,2.595])trim(h,a,h+.035,b);
+        if(i===bays-1)facade(g,front,.72,x,2.63,b,'#c4c0b3',2,{cpuVisible:view=>view.z>b});
       }
       // Solid housing seen from inside the bay. Only the approach face
       // carries an arrow. The hangers enter the top of the housing.
