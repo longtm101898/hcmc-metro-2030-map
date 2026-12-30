@@ -32,6 +32,32 @@
       ctx.fillRect(x-23,-6,46,12);
       lettering(sign.text,38,-14,43,w-130);
       lettering(sign.secondary,38,22,26,w-130);
+    }else if(sign.panel==='exit1-poster'){
+      // Photo 95: a sunburst, two red prohibition symbols and a pale footer.
+      // Only the legible headline is set in type.
+      ctx.fillStyle='#d7e1e5';
+      ctx.fillRect(-w/2+2,-48,w-4,72);
+      for(let i=0;i<10;i++){
+        ctx.fillStyle=i%2?'#d58837':'#f3c960';
+        ctx.beginPath();
+        ctx.moveTo(0,-27);
+        ctx.lineTo((i/10-.5)*(w-4),-48);
+        ctx.lineTo(((i+1)/10-.5)*(w-4),-48);
+        ctx.fill();
+      }
+      ctx.fillStyle='#354553';
+      ctx.fillRect(-w*.42,-27,w*.84,6);
+      ctx.fillRect(-w*.34,-20,w*.68,4);
+      lettering(sign.text,0,-10,10,w*.72,'#862e26');
+      lettering(sign.secondary,0,0,10,w*.72,'#862e26');
+      ctx.strokeStyle='#9f2830';ctx.lineWidth=2;
+      for(const x of [-10,10]){
+        ctx.beginPath();ctx.arc(x,14,8,0,2*Math.PI);
+        ctx.moveTo(x-6,8);ctx.lineTo(x+6,20);ctx.stroke();
+      }
+      ctx.fillStyle='#356552';ctx.fillRect(-w*.43,28,11,11);
+      ctx.fillStyle='#55636c';
+      for(const y of [28,32,36])ctx.fillRect(-w*.2,y,w*.6,1.6);
     }else if(sign.panel==='scooter'){
       // Original pictogram for the small sign above the Exit 3 bins.
       const disc=(x,y,r,color)=>{

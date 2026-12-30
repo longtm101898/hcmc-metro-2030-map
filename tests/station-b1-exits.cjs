@@ -322,7 +322,7 @@ test('EV1 bay preserves the door axis, pier clearance and paired end doors',asyn
 test('Canvas keeps the Exit 1 notice, rail and EV1 board back visible',async t=>{
   const {page}=await open(t);
   const pixels=await page.evaluate(()=>{
-    const {scene,exitStops,fare}=window.MetroStationWorld.zones.find(z=>z.id==='concourse');
+    const {scene,exitStops,fare,layout:{ev1}}=window.MetroStationWorld.zones.find(z=>z.id==='concourse');
     const canvas=document.createElement('canvas');
     canvas.width=850;canvas.height=512;
     const renderer=window.MetroStationRenderer(canvas),ctx=canvas.getContext('2d');
@@ -334,20 +334,57 @@ test('Canvas keeps the Exit 1 notice, rail and EV1 board back visible',async t=>
         if(colors.includes(data[i]<<16|data[i+1]<<8|data[i+2]))hits++;
       return hits;
     };
-    const notice=scene.signs.find(s=>s.bg==='#e3c463'&&s.z<-31);
+    const notice=scene.signs.find(s=>s.panel==='exit1-poster'&&s.z<-31);
     const sign=scene.signs.find(s=>s.panel==='lift-direction');
     const samples=[];
     for(const [yaw,pitch] of [[2.30,.05],[2.15,-.62]]){
       renderer.render(scene,{...exitStops[1],yaw,pitch});
       // At the downward limit only the bottom strip of the notice is on screen.
-      samples.push(count([notice.x,notice.y-.31,notice.z],[0xe3c463]),
+      samples.push(count([notice.x,notice.y-.31,notice.z],[0xf3f2e9]),
         count([-11.60,.96,-34.31],[0x7b8886,0xd6d9d0]));
     }
     renderer.render(scene,{...fare.ev1Entry,yaw:.62,pitch:.19});
     samples.push(count(sign,[0x334855,0x455760]));
+    renderer.render(scene,{...fare.ev1Entry,z:ev1.pierZ,yaw:Math.PI/2,pitch:-.07});
+    for(const offset of [.62,1.16,1.70])
+      samples.push(count([ev1.x,1.55,ev1.pierZ+offset],[0x918f85]));
     return samples;
   });
-  assert(pixels.every(n=>n>10), 'notice, rail and back panel samples: '+pixels.join(', '));
+  assert(pixels.every(n=>n>10), 'notice, rail, back panel and shelf samples: '+pixels.join(', '));
+});
+
+test('Canvas keeps the EV1 call panel, exit sign and red cabinet ahead of the cladding',async t=>{
+  const {page}=await open(t);
+  const samples=await page.evaluate(()=>{
+    const {scene,fare}=window.MetroStationWorld.zones.find(z=>z.id==='concourse');
+    const result=[];
+    for(const [width,height] of [[850,512],[360,410]]){
+      const canvas=document.createElement('canvas');
+      canvas.width=width;canvas.height=height;
+      const renderer=window.MetroStationRenderer(canvas),ctx=canvas.getContext('2d');
+      for(const [x,z,yaw,pitch] of [[-8.15,-35.50,2.21,-.26],[-7.60,-37.15,2.85,-.30]]){
+        renderer.render(scene,{...fare.ev1Entry,x,z,yaw,pitch});
+        const {data}=ctx.getImageData(0,0,width,height);
+        let cabinet=0,frame=0,display=0;
+        for(let i=0;i<data.length;i+=4){
+          const color=data[i]<<16|data[i+1]<<8|data[i+2];
+          if(color===0xb5352c)cabinet++;
+          if(color===0xb9c2be)frame++;
+          if(color===0x39464a)display++;
+        }
+        const yellow=[-38.40,-38.16].map(u=>{
+          const p=renderer.project([-6.94,1.09,u]);
+          const [r,g,b]=ctx.getImageData(Math.round(p.x),Math.round(p.y),1,1).data;
+          return r>200&&g>170&&b<110;
+        });
+        result.push({width,x,cabinet,frame,display,yellow});
+      }
+    }
+    return result;
+  });
+  for(const {cabinet,frame,display,yellow} of samples){
+    assert(cabinet>400&&frame>20&&display>10&&yellow.every(Boolean),JSON.stringify(samples));
+  }
 });
 
 test('EV1 board clears the Exit 1 column from both corridor approaches', async t => {
