@@ -112,6 +112,36 @@
         lettering('Buýt · Bus',7,30,5.5,30);
         lettering('Bến xe buýt Sài Gòn',7,38,4.6,32);
       }
+    }else if(sign.panel==='wheelchair'||sign.panel==='lift-priority'){
+      const blue=sign.panel==='wheelchair';
+      ctx.strokeStyle=ctx.fillStyle=blue?'#ffffff':'#263c5a';
+      ctx.lineCap=ctx.lineJoin='round';
+      const line=(...points)=>{
+        ctx.beginPath();
+        for(const [x,y] of points)ctx.lineTo(x,y);
+        ctx.stroke();
+      };
+      const head=(x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill();};
+      ctx.save();
+      if(!blue){ctx.translate(-18,-15);ctx.scale(.38,.38);}
+      ctx.lineWidth=7;
+      head(-9,-34,8);
+      line([-10,-19],[-5,7],[18,7],[28,30],[35,27]);
+      line([-7,-8],[12,-8]);
+      ctx.beginPath();ctx.arc(-12,15,21,.21,4.22);ctx.stroke();
+      ctx.restore();
+      if(!blue){
+        for(const y of [-46,6,42])ctx.fillRect(-w*.43,y,w*.86,3);
+        ctx.lineWidth=3.5;
+        for(const [x,y] of [[16,-16],[-15,24],[10,24]]){
+          head(x,y-12,4);
+          line([x,y-5],[x,y+3],[x-5,y+12]);
+          line([x,y+3],[x+5,y+12]);
+        }
+        line([16,-21],[26,-16],[30,-4]);
+        head(25,22,3);
+        line([10,20],[24,28],[24,36]);
+      }
     }else if(sign.panel==='lift-direction'||sign.panel==='lift-exit'){
       const hanging=sign.panel==='lift-direction';
       ctx.save();

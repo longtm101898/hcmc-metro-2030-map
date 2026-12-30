@@ -647,10 +647,26 @@
       // Viewed from the steps, the end face hides this return completely.
       // Its reverse side must not overpaint the last rail section in Canvas.
       const baySide={cpuVisible:view=>view.x>=x0};
-      for(let v=z;v<room1[2]-.01;v+=2.25){
-        const vv=Math.min(room1[2],v+2.25);
-        g.yz(.125,v,low,vv,x0,'#cfc9bd');last(g,2,baySide);
-        g.yz(0,v,.125,vv,x0,'#737f7b');last(g,3,baySide);
+      // B1F locates the single leaf halfway along the return. The view out
+      // of EV1 (MK24, 00:51) shows a closed white door with a right handle.
+      // Its width is illustrative. The wall remains a walking boundary.
+      const singleZ=lerp(z,room1[2],.49),singleHalf=.46;
+      for(const [a,b] of [[z,singleZ-singleHalf],[singleZ+singleHalf,room1[2]]]){
+        g.yz(.125,a,low,b,x0,'#cfc9bd');last(g,2,baySide);
+        g.yz(0,a,.125,b,x0,'#737f7b');last(g,3,baySide);
+      }
+      g.yz(2.16,singleZ-singleHalf,low,singleZ+singleHalf,x0,'#cfc9bd');last(g,2,baySide);
+      {
+        const cpuAnchor=[x0,1.08,singleZ];
+        const detail=(y,a,Y,b,depth,color,mat=3)=>{
+          g.yz(y,singleZ+a,Y,singleZ+b,x0+depth,color);
+          last(g,mat,{...baySide,cpuAnchor,cpuBias:-2*depth});
+        };
+        detail(0,-singleHalf,2.16,singleHalf,0,'#8f9997');
+        detail(.02,-singleHalf+.04,2.12,singleHalf-.04,.012,'#e9ebe6',2);
+        detail(1.43,-.13,1.49,.13,.018,'#495864');
+        detail(.97,.305,1.08,.37,.024,'#818b8c');
+        detail(1.025,.19,1.055,.35,.04,'#4f595c');
       }
       // End wall in stone cladding with a white double door (photos 245, 99).
       // The two leaves together occupy about a quarter of the end wall on B1F.
@@ -1573,24 +1589,40 @@
       // from the same point, then order the surfaces by their stand-off.
       const cabinetZ=westBay.z+.075,cabinetEnd=cabinetZ+.44,noticeEnd=cabinetEnd+.49;
       const cabinetAnchor=[x,1,(cabinetZ+cabinetEnd)/2],noticeAnchor=[x,1.45,(cabinetEnd+noticeEnd)/2];
-      const callAnchor=[x,1.25,callZ],exitAnchor=[x,1.335,z0+.02];
+      const exitZ=z0+.02,exitWidth=.36;
+      const callAnchor=[x,1.25,callZ],exitAnchor=[x,1.335,exitZ];
+      const headAnchor=[x,head,zm],leftAnchor=[x,1.25,(zm+jamb+z1+.12)/2];
       const split=callZ-.12;
       cladding(westBay.z,cabinetEnd,0,cabinetAnchor);
       cladding(cabinetEnd,noticeEnd,0,noticeAnchor);
       cladding(noticeEnd,split,0,exitAnchor);
       cladding(split,zm-jamb,0,callAnchor);
-      cladding(zm-jamb,zm+jamb,head);
-      cladding(zm+jamb,z1+.12);
-      for(const z of [noticeEnd,z0,z1])wallFace(.1,z-.009,low,z+.009,.01,'#858f8d',3,z===z0?exitAnchor:undefined);
+      cladding(zm-jamb,zm+jamb,head,headAnchor);
+      cladding(zm+jamb,z1+.12,0,leftAnchor);
+      // Keep the vertical joints in the exposed strip between the notices
+      // and the yellow exit sign, outside the sign's footprint.
+      const lastJoint=exitZ-exitWidth/2-.025;
+      for(const z of [noticeEnd,(noticeEnd+lastJoint)/2,lastJoint])
+        wallFace(.1,z-.006,low,z+.006,.008,'#858f8d',3,exitAnchor);
+      wallFace(.1,z1-.006,low,z1+.006,.008,'#858f8d',3,leftAnchor);
+      // Photo 99: two white labels to the left of the frame. Indicate
+      // their colored headings and print without reproducing contact data.
+      for(const [a,b,top,ink] of [[zm+.71,zm+.89,1.68,'#864841'],[zm+.92,zm+1.13,1.61,'#2c5079']]){
+        wallFace(1.35,a,top,b,.012,'#f5f5ee',2,leftAnchor);
+        wallFace(top-.063,a+.018,top-.033,b-.018,.018,ink,2,leftAnchor);
+        for(let y=1.39;y<top-.08;y+=.046)
+          wallFace(y,a+.023,y+.012,b-.023,.018,'#788582',2,leftAnchor);
+      }
       for(const side of [-1,1]){
         const edge=zm+side*jamb;
         facade(g,x,0,x+recess,head,edge,side<0?'#59605e':'#717873',3,
           {cpuVisible:view=>(view.z-edge)*side<0});
-        wallFace(.03,Math.min(edge,edge+side*.038),head+.04,Math.max(edge,edge+side*.038),.009,'#646e6d');
+        wallFace(.03,Math.min(edge,edge+side*.038),head+.04,Math.max(edge,edge+side*.038),
+          .009,'#646e6d',3,side<0?callAnchor:leftAnchor);
       }
       plate(g,x,zm-jamb,x+recess,zm+jamb,head,'#424947',3);
       plate(g,x-.035,zm-jamb,x+recess,zm+jamb,.03,'#7b8280',3);
-      wallFace(head,zm-jamb,head+.04,zm+jamb,.009,'#646e6d');
+      wallFace(head,zm-jamb,head+.04,zm+jamb,.009,'#646e6d',3,headAnchor);
       // Split at the windows and seam so the fallback never paints a
       // whole leaf over a window, even at a glancing angle.
       for(const side of [-1,1]){
@@ -1610,11 +1642,21 @@
       wallFace(.84,callZ-.083,1.66,callZ+.083,.021,'#717a7b',3,callAnchor);
       wallFace(.87,callZ-.066,1.63,callZ+.066,.027,'#b9c2be',3,callAnchor);
       wallFace(1.41,callZ-.06,1.62,callZ+.06,.034,'#39464a',3,callAnchor);
-      for(const [radius,depth,tone] of [[.053,.036,'#273435'],[.039,.041,'#eceddf']])
-        poly(g,Array.from({length:16},(_,i)=>[x-depth,1.10+radius*Math.cos(i*TAU/16),callZ+radius*Math.sin(i*TAU/16)]),
-          tone,3,{cpuAnchor:callAnchor,cpuBias:-.05-depth*3});
-      g.sign(x-.04,1.335,z0+.02,'Lối ra',.085,{color:'#25261c',secondary:'Exit',bg:'#ecce43',
-        width:.36,height:.77,yaw:Math.PI/2,frontOnly:true,panel:'lift-exit',projectPanel:true,cpuAnchor:exitAnchor,depthBias:-.17});
+      // Photo 99 and MK24 at 01:42: two call heights, with the blue
+      // wheelchair symbol between them. The display is a static B1 view.
+      for(const y of [1.00,1.30]){
+        for(const [radius,depth,tone] of [[.041,.036,'#273435'],[.031,.041,'#eceddf']]){
+          poly(g,Array.from({length:16},(_,i)=>[x-depth,y+radius*Math.cos(i*TAU/16),callZ+radius*Math.sin(i*TAU/16)]),
+            tone,3,{cpuAnchor:callAnchor,cpuBias:-.05-depth*3});
+        }
+      }
+      const callSign={yaw:Math.PI/2,frontOnly:true,projectPanel:true,squareTexture:true,
+        cpuAnchor:callAnchor,depthBias:-.18,minPx:0};
+      g.sign(x-.04,1.515,callZ,'↑B1',.048,{...callSign,bg:'#293235',color:'#ffc36e',width:.116,height:.08});
+      g.sign(x-.04,1.15,callZ,'Xe lăn',.04,{...callSign,panel:'wheelchair',bg:'#2169a1',width:.087,height:.087});
+      g.sign(x-.025,1.795,callZ,'Ưu tiên',.05,{...callSign,panel:'lift-priority',bg:'#f0f1e9',width:.204,height:.25});
+      g.sign(x-.04,1.335,exitZ,'Lối ra',.085,{color:'#25261c',secondary:'Exit',bg:'#ecce43',
+        width:exitWidth,height:.77,yaw:Math.PI/2,frontOnly:true,panel:'lift-exit',projectPanel:true,cpuAnchor:exitAnchor,depthBias:-.17});
       // Photo 99: two red compartments close to the corner and separate
       // orange notices. The small print is represented by bands only.
       {
@@ -1685,10 +1727,13 @@
       }
       // Photo 99: a dark mat under the leaves, a separate stop at the call panel.
       plate(g,x-.62,zm-.51,x-.03,zm+.51,.012,'#454846',2,{layer:-.55});
-      tactile([tactileX+.30,.013,callZ],[x-.94,.013,callZ]);
-      plate(g,x-.94,callZ-.27,x-.40,callZ+.27,.013,'#d9b347',7,{layer:-.55});
-      for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
-        const u=x-.67+i*.105,v=callZ+j*.105;
+      // The crossbar of the T runs along the wall. It stops short of
+      // the mat and shares its centreline with the approach strip.
+      const padX=x-.67,padDepth=.30,padWidth=.56;
+      tactile([tactileX+.30,.013,callZ],[padX-padDepth/2,.013,callZ]);
+      plate(g,padX-padDepth/2,callZ-padWidth/2,padX+padDepth/2,callZ+padWidth/2,.013,'#d9b347',7,{layer:-.55});
+      for(let i=-1;i<=1;i++)for(let j=-2;j<=2;j++){
+        const u=padX+i*padDepth/3,v=callZ+j*padWidth/5;
         plate(g,u-.025,v-.025,u+.025,v+.025,.017,'#f3ce6c',7,{layer:-.53});
       }
     }

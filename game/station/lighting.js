@@ -405,7 +405,7 @@
       // texture forces an overly coarse mip level for the small lettering.
       // Use power-of-two dimensions for mipmapped WebGL 1 textures.
       const portrait=s.panel==='directory'||s.panel==='scooter'||s.panel==='lift-exit'||s.panel==='exit1-poster';
-      const [tw,th]=portrait?[512,1024]:[1024,256];
+      const [tw,th]=s.squareTexture?[256,256]:portrait?[512,1024]:[1024,256];
       surface.width=tw;surface.height=th;
       const cx=surface.getContext('2d');
       if(!cx)return null;
