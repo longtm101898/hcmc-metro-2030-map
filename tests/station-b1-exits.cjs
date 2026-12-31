@@ -306,17 +306,89 @@ test('EV1 bay preserves the door axis, pier clearance and paired end doors',asyn
     const xs=frame.flatMap(f=>f.p.map(v=>v[0]));
     const pier=obstacles.find(o=>o.maxX===ev1.x&&ev1.pierZ>o.minZ&&ev1.pierZ<o.maxZ);
     const glass=scene.faces.filter(f=>f.fill==='#273436'&&f.p.every(v=>Math.abs(v[2]-ev1.z)<.62));
-    return {ratio:(Math.max(...xs)-Math.min(...xs))/width,leaves:frame.length,
+    const single=scene.faces.find(f=>f.fill==='#8f9997'&&f.p.every(v=>Math.abs(v[0]-west.minX+.23)<.001));
+    const zs=single.p.map(v=>v[2]);
+    return {width,pair:Math.max(...xs)-Math.min(...xs),single:Math.max(...zs)-Math.min(...zs),
+      center:(Math.max(...xs)+Math.min(...xs))/2-(west.minX-.23),leaves:frame.length,
       projection:ev1.x-pier.minX-.17,axis:ev1.z,windows:glass.map(f=>f.p[0][0]-ev1.x),
       panels:scene.signs.filter(s=>s.z<-31&&s.panel).map(s=>s.panel)};
   });
   assert.equal(bay.axis,-37.15);
   assert.equal(bay.leaves,2);
-  assert(bay.ratio>.23&&bay.ratio<.25);
+  // B1F compares the single leaf to the pair. The full bay remains compressed.
+  assert(Math.abs(bay.width-4.442)<.001&&Math.abs(bay.center-1.75)<.001);
+  assert(Math.abs(bay.pair-1.4)<.001&&Math.abs(bay.single/bay.pair-.55)<.001);
   assert(Math.abs(bay.projection-.70)<.001);
   assert.equal(bay.windows.length,2);
   assert(bay.windows.every(d=>d>.10),'both EV1 leaves sit behind the cladding');
   assert(bay.panels.includes('lift-direction')&&bay.panels.includes('lift-exit'));
+});
+
+test('EV1 ceiling meets the hall, supports both hangers and leaves the frame unchanged',async t=>{
+  const {page}=await open(t);
+  const data=await page.evaluate(()=>{
+    const {scene,layout:{ev1,hall}}=window.MetroStationWorld.zones.find(z=>z.id==='concourse');
+    const sign=scene.signs.find(s=>s.panel==='lift-direction');
+    const local=scene.faces.filter(f=>f.p.every(([x,,z])=>x<=ev1.x&&z<=hall.minZ&&z>=ev1.wallZ));
+    const heights=color=>[...new Set(local.filter(f=>f.fill===color).flatMap(f=>f.p.map(v=>+v[1].toFixed(3))))].sort((a,b)=>a-b);
+    const joints=local.filter(f=>f.fill==='#858f8d'&&f.p[0][2]<ev1.z)
+      .map(f=>+(f.p[0][2]+.005-ev1.wallZ).toFixed(3));
+    const frame=scene.faces.find(f=>f.fill==='#424947'&&f.p.every(v=>Math.abs(v[2]-ev1.z)<.63));
+    const supports=new Set(local.filter(f=>f.fill==='#535b60').map(f=>f.p[0][0]));
+    const ceiling=local.filter(f=>f.mat===2&&f.p.every(v=>v[1]===3.05));
+    const area=ceiling.reduce((sum,{p})=>sum+(p[1][0]-p[0][0])*(p[2][2]-p[0][2]),0);
+    return {area,joints,supports:supports.size,top:sign.y+sign.height/2,hangers:heights('#535b60'),
+      front:heights('#c0c2ba'),side:heights('#b6b9b2'),head:frame.p[0][1],
+      width:Math.abs(frame.p[2][2]-frame.p[0][2])};
+  });
+  assert(Math.abs(data.area-4.442*8.60)<.001);
+  assert.deepEqual(data.front,[3.05,4.06]);
+  assert.deepEqual(data.side,[3.05,4.06]);
+  assert.equal(data.supports,2);
+  assert.deepEqual(data.hangers,[2.85,3.05]);
+  assert(Math.abs(data.top-data.hangers[0])<.001);
+  assert.equal(data.head,2.24);
+  assert(Math.abs(data.width-1.24)<.001);
+  assert.deepEqual(data.joints,[.406,.812,1.218,1.624]);
+});
+
+test('Canvas keeps the EV1 ceiling in front of the taller hall wall on both sides of the sign',async t=>{
+  const {page}=await open(t);
+  const samples=await page.evaluate(()=>{
+    const {scene,fare}=window.MetroStationWorld.zones.find(z=>z.id==='concourse');
+    const result=[];
+    for(const [width,height] of [[850,512],[360,410]]){
+      const canvas=document.createElement('canvas');
+      canvas.width=width;canvas.height=height;
+      const renderer=window.MetroStationRenderer(canvas),ctx=canvas.getContext('2d');
+      for(const [x,z,yaw,pitch,u,v] of [[-10.35,-32.20,1.63,.50,-7.97,-31.34],[-8.15,-34.95,.10,.47,-7.39,-32.53]]){
+        renderer.render(scene,{...fare.ev1Entry,x,z,yaw,pitch});
+        const tile=scene.faces.find(f=>f.p.every(p=>p[1]===3.05)&&
+          f.p[0][0]<u&&f.p[2][0]>u&&f.p[0][2]<v&&f.p[2][2]>v);
+        const point=renderer.project([u,3.05,v]);
+        const [r,g,b]=ctx.getImageData(Math.floor(point.x),Math.floor(point.y),1,1).data;
+        result.push({width,yaw,visible:point.visible,actual:r<<16|g<<8|b,expected:parseInt(tile.fill.slice(1),16)});
+      }
+    }
+    return result;
+  });
+  assert(samples.every(s=>s.visible&&s.actual===s.expected),JSON.stringify(samples));
+});
+
+test('all six EV1 downlight rims clear the stone pier',async t=>{
+  const {page}=await open(t);
+  const lights=await page.evaluate(()=>{
+    const {scene,layout:{ev1,hall},obstacles}=window.MetroStationWorld.zones.find(z=>z.id==='concourse');
+    const pier=obstacles.find(o=>o.maxX===ev1.x&&ev1.pierZ>o.minZ&&ev1.pierZ<o.maxZ);
+    // Include the walking clearance around the pier as a margin for the trim.
+    return scene.faces.filter(f=>f.fill==='#737a76'&&f.p.every(([x,,z])=>
+      x<ev1.x&&x>ev1.x-4.45&&z>ev1.wallZ&&z<hall.minZ)).map(({p})=>{
+      const xs=p.map(v=>v[0]),zs=p.map(v=>v[2]);
+      return Math.max(...xs)<pier.minX||Math.min(...zs)>pier.maxZ||Math.max(...zs)<pier.minZ;
+    });
+  });
+  assert.equal(lights.length,6);
+  assert(lights.every(Boolean),'a downlight rim overlaps the EV1 pier clearance');
 });
 
 test('EV1 faces one closed door and has two call heights above a transverse tactile stop',async t=>{

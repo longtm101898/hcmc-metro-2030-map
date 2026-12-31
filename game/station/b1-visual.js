@@ -29,12 +29,12 @@
         for (let rib = z + .18; rib < end - .17; rib += .142) {
           if (rib >= end - .38 && rib <= end - .21 && i % 2 === 0) continue;
           plate(g, insetLeft + .03, rib, insetRight - .03, rib + .015,
-            ceiling - .002, '#aeb5b1', 2);
+            ceiling - .002, '#aeb5b1', 2, {cpuLayer: -.39});
         }
         if (i % 2 === 0) for (const [a,b] of [[-9.8,-6.45],[-3.7,.12],[2.7,5.2]]) {
           if (a < insetLeft || b > insetRight) continue;
-          plate(g, a - .10, end - .371, b + .10, end - .218, ceiling - .007, '#5d6669', 3);
-          plate(g, a, end - .346, b, end - .248, ceiling - .011, '#f3f7f7', 5);
+          plate(g, a - .10, end - .371, b + .10, end - .218, ceiling - .007, '#5d6669', 3, {cpuLayer: -.38});
+          plate(g, a, end - .346, b, end - .248, ceiling - .011, '#f3f7f7', 5, {cpuLayer: -.37});
         }
       }
       const flat = ceiling - .052;
