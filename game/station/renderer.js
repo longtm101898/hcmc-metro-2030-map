@@ -9,6 +9,39 @@
   const numeric = (x, fallback = 0) => Number.isFinite(x) ? x : fallback;
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
+  // Share the same artwork between the flat WebGL texture and Canvas.
+  function metroMural(ctx,w,project){
+    const shape=(tone,...points)=>{
+      ctx.fillStyle=tone;
+      ctx.beginPath();
+      for(const [x,y] of project?project(points):points)ctx.lineTo(x,y);
+      ctx.closePath();ctx.fill();
+    };
+    const rect=(x,y,dx,dy,tone)=>{
+      if(project)return shape(tone,[x,y],[x+dx,y],[x+dx,y+dy],[x,y+dy]);
+      ctx.fillStyle=tone;
+      ctx.fillRect(x,y,dx,dy);
+    };
+    rect(-w/2,-50,w,52,'#7bb8c9');
+    for(let i=0;i<16;i++){
+      const h=10+(i*13)%32;
+      rect(-w/2+i*16,-h,14,h,i%2?'#467687':'#356479');
+    }
+    shape('#95abae',[-123,-7],[124,28],[124,39],[-123,0]);
+    shape('#b2d9da',[-112,-16],[30,-32],[30,20],[-112,-7]);
+    shape('#136eb2',[-112,-11],[30,1],[30,18],[-112,-7]);
+    for(let i=0;i<6;i++){
+      const x=-105+4*i*i,h=4+3*i;
+      rect(x,-13-i*1.7,h*1.2,h,'#1c3547');
+    }
+    shape('#eff5ed',[26,-34],[92,-34],[103,-24],[103,17],[94,25],[22,22],[16,9],[16,-23]);
+    shape('#134d84',[19,-22],[25,-31],[92,-31],[100,-23],[100,8],[19,8]);
+    rect(27,-25,65,24,'#172e40');
+    rect(19,12,81,6,'#147cc2');
+    for(const x of [24,84])rect(x,3,11,5,'#fff3be');
+    for(const x of [18,74])shape('#a2b2b5',[x,26],[x+7,26],[x+41,50],[x+28,50]);
+  }
+
   // One face for decals and projected Canvas panels. Coordinates are relative
   // to the centre, in units of one hundredth of the panel height.
   window.MetroStationPanel = (ctx,sign,width,height) => {
@@ -32,6 +65,8 @@
       ctx.fillRect(x-23,-6,46,12);
       lettering(sign.text,38,-14,43,w-130);
       lettering(sign.secondary,38,22,26,w-130);
+    }else if(sign.panel==='metro-mural'){
+      metroMural(ctx,w);
     }else if(sign.panel==='exit1-poster'){
       // Photo 95: a sunburst, two red prohibition symbols and a pale footer.
       // Only the legible headline is set in type.
@@ -374,6 +409,15 @@
         ctx.clip();
         ctx.fillStyle=sign.bg;
         ctx.fill();
+        if(sign.panel==='metro-mural'){
+          // The mural fills the panel. Project its vertices individually
+          // so the near corners stay covered even in a steep upward view.
+          const unit=sign.height/100;
+          metroMural(ctx,sign.width/unit,points=>
+            clipNear(points.map(([x,y])=>local(x*unit,y*unit))).map(screen));
+          ctx.restore();
+          return;
+        }
         const tangent=point=>[point[0]-center[0]*point[2]/center[2],
           -point[1]+center[1]*point[2]/center[2]];
         ctx.transform(...tangent(local(1,0)),...tangent(local(0,1)),...pos);
