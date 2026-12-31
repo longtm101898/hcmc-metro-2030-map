@@ -471,7 +471,7 @@
         continue;
       }
       if(!branch.end){buildBranch(branch);continue;}
-      const w0=walkRegions.length,n0=navPoints.length;
+      const w0=walkRegions.length,n0=navPoints.length,firstFace=g.out.faces.length;
       turned(stairEnd,exit1Skew-Math.PI/2,()=>buildBranch(branch));
       const turn=p=>{const [x,,z]=stairEnd([p.x,0,p.z]);return {...p,x,z};};
       for(let i=w0;i<walkRegions.length;i++){
@@ -509,6 +509,15 @@
             {cpuBias:.22,cpuVisible:view=>view.z>=z});
         g.sign(x,1.50,z+.014,'KHÔNG',.2,{secondary:'MA TÚY',panel:'exit1-poster',
           bg:'#f3f2e9',width:.52,height:.74,yaw:Math.PI,frontOnly:true,projectPanel:true});
+      }
+      // From below, any part of the taller landing projected onto the
+      // EV1 ceiling lies behind it. Clip just that overlap in Canvas so
+      // the rest of each wall keeps its normal depth against the stairs.
+      const ceiling=[[westBay.x,bayCeiling,westBay.z],[ev1.x,bayCeiling,westBay.z],
+        [ev1.x,bayCeiling,near],[westBay.x,bayCeiling,near]];
+      for(let i=firstFace;i<g.out.faces.length;i++){
+        const face=g.out.faces[i];
+        if(face.p.some(p=>p[1]>bayCeiling))face.cpuOccluder=ceiling;
       }
       // Railing on its kerb, along the foot line from the flight's corner.
       {

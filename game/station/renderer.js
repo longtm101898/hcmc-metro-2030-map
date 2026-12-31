@@ -476,6 +476,7 @@
       }
       queue.sort((a, b) => a.layer - b.layer || b.depth - a.depth || a.order - b.order);
       let clipped=false;
+      let lastOccluder,visibleArea;
       for (const entry of queue) {
         // These faces paint first, behind the existing slab and rails. Keep
         // them in the projected hole wherever depth-sorting is approximate.
@@ -491,6 +492,29 @@
             }
             ctx.clip();
           }else ctx.restore();
+        }
+        const occluder=entry.face?.cpuOccluder;
+        if(occluder&&view.y<occluder[0][1]){
+          // Reuse the projected ceiling outline for the entire landing.
+          // Even-odd clipping leaves the viewport outside the outline.
+          if(occluder!==lastOccluder){
+            lastOccluder=occluder;
+            visibleArea=null;
+            const outline=clipNear(occluder.map(p=>cameraSpace(p))).map(screen);
+            if(outline.length>=3){
+              visibleArea=new Path2D();
+              visibleArea.rect(0,0,width,height);
+              outline.forEach(([x,y],i)=>i?visibleArea.lineTo(x,y):visibleArea.moveTo(x,y));
+              visibleArea.closePath();
+            }
+          }
+          if(visibleArea){
+            ctx.save();
+            ctx.clip(visibleArea,'evenodd');
+            drawFace(entry);
+            ctx.restore();
+            continue;
+          }
         }
         if (entry.face) drawFace(entry);
         else {

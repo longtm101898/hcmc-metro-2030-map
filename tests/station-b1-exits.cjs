@@ -352,7 +352,7 @@ test('EV1 ceiling meets the hall, supports both hangers and leaves the frame unc
   assert.deepEqual(data.joints,[.406,.812,1.218,1.624]);
 });
 
-test('Canvas keeps the EV1 ceiling in front of the taller hall wall on both sides of the sign',async t=>{
+test('Canvas keeps the EV1 ceiling in front of the taller hall wall and Exit 1 landing',async t=>{
   const {page}=await open(t);
   const samples=await page.evaluate(()=>{
     const {scene,fare}=window.MetroStationWorld.zones.find(z=>z.id==='concourse');
@@ -361,7 +361,16 @@ test('Canvas keeps the EV1 ceiling in front of the taller hall wall on both side
       const canvas=document.createElement('canvas');
       canvas.width=width;canvas.height=height;
       const renderer=window.MetroStationRenderer(canvas),ctx=canvas.getContext('2d');
-      for(const [x,z,yaw,pitch,u,v] of [[-10.35,-32.20,1.63,.50,-7.97,-31.34],[-8.15,-34.95,.10,.47,-7.39,-32.53]]){
+      // Sample inside the projected tiles, on both sides of the hanging
+      // sign and looking back at the stair soffit and plant room.
+      for(const [x,z,yaw,pitch,u,v] of [
+        [-10.35,-32.20,1.63,.50,-7.97,-31.34],
+        [-8.15,-34.95,.10,.47,-7.39,-32.53],
+        [-8.15,-34.95,-2.094,.65,-11.176,-34.214],
+        [-8.15,-34.95,-1.57,.52,-11.168,-34.446],
+        [-7.60,-38.80,-1.047,.65,-10.787,-35.775],
+        [-7.60,-32.20,-2.62,.65,-10.817,-33.885]
+      ]){
         renderer.render(scene,{...fare.ev1Entry,x,z,yaw,pitch});
         const tile=scene.faces.find(f=>f.p.every(p=>p[1]===3.05)&&
           f.p[0][0]<u&&f.p[2][0]>u&&f.p[0][2]<v&&f.p[2][2]>v);
