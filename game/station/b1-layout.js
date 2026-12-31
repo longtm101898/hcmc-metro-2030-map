@@ -42,9 +42,11 @@
   // B1F along the west bay: end wall → EV1 door → pier → nearest
   // bottom riser of Exit 1, about 0 : 127 : 203 : 258–271 on plan.
   // The door faces -X. The depth behind the wall is illustrative.
-  const wallZ=hall.minZ-8.60, doorZ=wallZ+2.65, doorX=-6.90;
+  // Expand the bay about the threshold. Door, pier and riser stay fixed.
+  const doorZ=-37.15,doorX=-6.90,bayScale=1.04;
   const ev1=Object.freeze({
-    x:doorX,z:doorZ,wallZ,pierZ:wallZ+4.23,callZ:doorZ-.815,
+    x:doorX,z:doorZ,pierZ:doorZ+1.58,callZ:doorZ-.815,
+    bayScale,wallZ:doorZ-2.65*bayScale,returnZ:doorZ+2.55*bayScale,
     shaft:box(doorX,doorX+2.55,doorZ-1.15,doorZ+1.15),
   });
   const office=box(west.maxX+1.08,paid.maxX,paid.minZ,west.maxZ+.18);

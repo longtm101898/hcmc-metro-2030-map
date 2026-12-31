@@ -646,7 +646,8 @@
     };
     const apronVisible=view=>view.y>=upper||view.z>rim;
     const toPlatform=([x,y,z])=>[x-center,y+upper,z+dz];
-    for(const {p,fill,mat,alpha,tread,riser,nosing,liftPanel,stepCenter,cpuAnchor} of eastAssembly.faces){
+    const leafY=1.18;
+    for(const {p,fill,mat,alpha,tread,riser,nosing,liftPanel,liftAligned,stepCenter,cpuAnchor} of eastAssembly.faces){
       face(p.map(toPlatform),fill,mat);
       const copy=g.out.faces.at(-1);
       if(alpha!=null)copy.alpha=alpha;
@@ -664,13 +665,20 @@
         copy.cpuBias=-.009;
         copy.cpuVisible=view=>view.y>=copy.cpuAnchor[1];
       }
-      // The door reveal and its two leaves form one surface. Sorting
-      // their different centroids separately hides one leaf at an angle.
-      if(liftPanel!=null){
+      if(liftAligned&&copy.p[0][1]!==copy.p[2][1]){
+        // Sort the transom and vertical guide faces at the same height as
+        // the leaves. Pitch must not pull the frame through the near post.
+        const [a,,b]=copy.p;
+        // Anchor each sidelight inside the outer half of its guide
+        // (|x| = .92 to 1.04) so grazing views keep glass over steel.
+        const sidePane=liftPanel!=null&&a[0]*b[0]>0;
+        const x=sidePane?Math.sign(a[0])*1.02:(a[0]+b[0])/2;
+        copy.cpuAnchor=[x,leafY,(a[2]+b[2])/2];
+      }else if(liftPanel!=null){
         // Local groups keep the button label and exit pictogram attached
         // to their own panels in oblique views, independent of the leaves.
         const xs=copy.p.map(v=>v[0]);
-        const anchor=Math.min(...xs)>.62?[.78,1.49]:Math.max(...xs)<-.62?[-.91,1.46]:[0,1.18];
+        const anchor=Math.min(...xs)>.62?[.78,1.49]:Math.max(...xs)<-.62?[-.91,1.46]:[0,leafY];
         copy.cpuAnchor=[...anchor,shaftFront+liftPanel];
       }
     }

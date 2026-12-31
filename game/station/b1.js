@@ -369,7 +369,8 @@
     const {ev1}=layout;
     const westBlock={x:ev1.x,z:-18.4};
     // Photo 99: the door reaches about 73% of the local ceiling height.
-    const westBay={x:exit1End.maxX,z:ev1.wallZ},bayCeiling=3.05;
+    const alcoveWidth=(ev1.x-exit1End.maxX)*ev1.bayScale;
+    const westBay={x:ev1.x-alcoveWidth,z:ev1.wallZ},bayCeiling=3.05;
     // Share the stone courses across the end wall and the pier. A joint
     // at the door head lets the wall stop cleanly at both jambs.
     const stoneCourses=(draw)=>{
@@ -387,7 +388,7 @@
     // face stands a little behind the foot line and its south face is the bay's north wall
     // (B1F plan, grid 5-6; photos 95, 245). A short railing on a stone kerb closes the gap
     // between the foot corner and that face (photo 95, Tuổi Trẻ photograph).
-    const room1=side1(.95/skC);
+    const room1=side1((foot1[2]-ev1.returnZ)/skC);
     const rail1=[westBay.x-.06,0,foot1[2]-(westBay.x-.06-foot1[0])*skS/skC];
     const walkRegions=[
       {minX:left+.18,maxX:westBlock.x-.23,minZ:near+.23,maxZ:far-.23},
@@ -486,7 +487,7 @@
       // Wedge of hall floor between the end-wall line and the skewed foot, carried on to the
       // plant room's east face. The foot itself has no wall on the bay side, so the floor and
       // the tactile line run along it to the lift (photos 245, 95).
-      const A=[exit1End.minX,near],B=[exit1End.maxX,near];
+      const A=[exit1End.minX,near],B=[westBay.x,near];
       const tri=y=>[[A[0],y,A[1]],[B[0],y,B[1]],[foot1[0],y,foot1[2]]];
       const gap=y=>[B,[foot1[0],foot1[2]],[room1[0],room1[2]],[B[0],room1[2]]].map(([x,z])=>[x,y,z]);
       poly(g,tri(0),'#aca9a0',1,{layer:-1});
@@ -651,21 +652,28 @@
       // In Canvas, paint this lower ceiling after the hall ribs and
       // before the hanging sign, including when looking out from EV1.
       // Recessed ceiling modules, with a warm reflection over the yellow board.
-      for(let u=x0;u<x1-.01;u+=.89)for(let v=z;v<near-.01;v+=.86){
-        const du=Math.min(x1,u+.89),dv=Math.min(near,v+.86);
-        const glow=Math.exp(-((u+.445-(x1-.83))**2+(v+.43-(near-1.47))**2)/1.15);
-        plate(g,u,v,du,dv,bayCeiling,rgbMix('#d4d4cd','#f6dc70',glow),2,{cpuLayer:-.30});
+      const col=i=>lerp(x0,x1,i/5),row=j=>lerp(z,near,j/10);
+      for(let i=0;i<5;i++)for(let j=0;j<10;j++){
+        const u=col(i),v=row(j),du=col(i+1),dv=row(j+1);
+        const glow=Math.exp(-((col(i+.5)-(x1-.83))**2+(row(j+.5)-(near-1.47))**2)/1.85);
+        plate(g,u,v,du,dv,bayCeiling,rgbMix('#d4d4cd','#f6e399',glow),2,{cpuLayer:-.30});
         plate(g,u,v,u+.012,dv,bayCeiling-.005,'#989e99',3,{cpuLayer:-.29});
         plate(g,u,v,du,v+.012,bayCeiling-.005,'#989e99',3,{cpuLayer:-.29});
       }
+      // #99 and #245: square diffuser beside the sign, clear of its two hangers.
+      for(const [r,drop,tone,mat] of [[.407,.009,'#959d9b',3],[.385,.014,'#fffff7',5]]){
+        const u=col(2.5),v=row(8.5);
+        plate(g,u-r,v-r,u+r,v+r,bayCeiling-drop,tone,mat,{cpuLayer:-.29+drop});
+      }
       // Move just the downlight beside the pier one ceiling module inward.
-      for(const [v,inset] of [[z+1.29,.445],[z+3.87,1.335],[z+6.45,.445]])for(const u of [x0+1.335,x1-inset]){
+      for(const j of [1.5,4.5,7.5])for(const u of [col(1.5),col(j===4.5?3.5:4.5)]){
+        const v=row(j);
         for(const [r,d,color,mat] of [[.117,.012,'#737a76',3],[.09,.018,'#fffbe9',5]])
           poly(g,Array.from({length:12},(_,i)=>[u+r*Math.cos(i*TAU/12),bayCeiling-d,v+r*Math.sin(i*TAU/12)]),
             color,mat,{cpuLayer:-.28+d});
       }
-      for(const v of [z+2.15,z+6.45]){
-        const u=x0+2.225;
+      for(const v of [row(2.5),row(7.5)]){
+        const u=col(2.5);
         for(let i=0;i<6;i++){
           const r=.31-.046*i;
           plate(g,u-r,v-r,u+r,v+r,bayCeiling-.012-.004*i,i%2?'#545e5e':'#a5aba6',3,{cpuLayer:-.27+i*.004});
@@ -679,8 +687,8 @@
       // of EV1 (MK24, 00:51) shows a closed white door with a right handle.
       // Its width is illustrative. The wall remains a walking boundary.
       // B1F shows the single door about 60/110 as wide as the pair.
-      // Keep both centres and the EV1 frame fixed in this compressed bay.
-      const door=x0+1.75,half=.70;
+      // B1F: the pair centres 167/460 of the way from the plant room.
+      const door=lerp(x0,x1,.365),half=.70;
       const singleZ=lerp(z,room1[2],.49),singleHalf=half*.55;
       for(const [a,b] of [[z,singleZ-singleHalf],[singleZ+singleHalf,room1[2]]]){
         g.yz(.125,a,bayCeiling,b,x0,'#cfc9bd');last(g,2,baySide);
@@ -2396,10 +2404,14 @@
       // One grounded shaft, visible from above and below, with a light
       // frame and modest glass wings; rear panels never expose B1 door
       // trim through the shaft. No lift movement/controls are modeled.
+      const fasciaBottom=-.80;
       const skins=[[vx0,vz0,vx0,vz1],[vx1,vz0,vx1,vz1],[vx0,vz1,vx1,vz1]];
       for(const [ax,az,bx,bz] of skins){
         poly(g,[[ax,.02,az],[bx,.02,bz],[bx,liftTop,bz],[ax,liftTop,az]],'#9bb8bb3c',4);
-        poly(g,[[ax,platformY+.06,az],[bx,platformY+.06,bz],[bx,-.025,bz],[ax,-.025,az]],'#8ca9ae39',4,{layer:-3.84,b2Vista:true});
+        // The rear pane stops at the steel band. A full-height pane would
+        // tint the mural when Canvas sorts the low glass over the high sign.
+        const top=az===vz1&&bz===vz1?fasciaBottom:-.025;
+        poly(g,[[ax,platformY+.06,az],[bx,platformY+.06,bz],[bx,top,bz],[ax,top,az]],'#8ca9ae39',4,{layer:-3.84,b2Vista:true});
       }
       // Both doors face the short well. Leave a real opening in the
       // lower glazing for the recessed pair, including at the plinth.
@@ -2415,8 +2427,8 @@
         box(g,x,platformY+.001,vz0,.065,.115,vz1-vz0,steel,3,plinth);
       box(g,vx0+.065,platformY+.001,vz1-.065,vx1-vx0-.13,.115,.065,steel,3,plinth);
       const door={layer:-3.81,b2Vista:true};
-      const lowerPanel=(a,y,b,top,d,color)=>
-        facade(g,c+a,platformY+y,c+b,platformY+top,vz0+d,color,3,{...door,liftPanel:d});
+      const lowerPanel=(a,y,b,top,d,color,mat=3)=>
+        facade(g,c+a,platformY+y,c+b,platformY+top,vz0+d,color,mat,{...door,liftPanel:d});
       // #153: stainless returns and a shallow sill, with narrow lights
       // visible through the rear glass. Keep the original 1.02 leaf span.
       const tints=['#a5abaa','#b2b7b5','#c5c9c5','#bfc4c0','#aeb6b5','#949f9f'];
@@ -2444,9 +2456,23 @@
       }
       box(g,c-.59,platformY+2.29,vz0-.012,1.18,.10,recess+.04,steel,3,door);
       lowerPanel(-.012,.014,.012,2.29,recess,'#374547');
-      lowerPanel(-.59,2.39,.59,2.65,-.009,'#b0bab8');
-      lowerPanel(-.59,2.39,.59,2.43,-.012,'#747e7d');
-      lowerPanel(-.59,2.62,.59,2.65,-.012,'#d6dad4');
+      // #153: a horizontal cap sets the visible height of the two sidelights
+      // at about 1.55 door heights. The glass shaft continues to the slab.
+      const cap=3.55,span=(vx1-vx0)/2;
+      const transomStart=faces.length;
+      for(const [l,r] of [[-span,-.59],[.59,span]]){
+        lowerPanel(l,2.39,r,2.45,-.01,'#788789');
+        lowerPanel(l,2.45,r,cap,-.008,'#39545866',4);
+        lowerPanel(l,cap-.05,r,cap,-.01,'#4f6162');
+      }
+      // Brushed steel header and reflected light above the recessed pair.
+      lowerPanel(-.59,2.39,.59,2.72,-.009,'#657174');
+      lowerPanel(-.59,2.72,.59,cap,-.009,'#a6adab');
+      lowerPanel(-.59,2.72,.59,2.76,-.012,'#d7dbd6');
+      lowerPanel(-.59,3.03,.59,3.11,-.012,'#c7cfcd');
+      lowerPanel(-.59,3.06,.59,3.09,-.015,'#f0f3ec');
+      lowerPanel(-.59,cap-.05,.59,cap,-.012,'#6b7879');
+      for(const f of faces.slice(transomStart))f.liftAligned=true;
       // The exit panel is on the left wing, opposite the call station.
       lowerPanel(-1.14,1.11,-.68,1.81,-.026,'#f2cc42');
       lowerPanel(-1.038,1.52,-.782,1.78,-.031,'#f4f6ec');
@@ -2480,11 +2506,14 @@
       // Oki #06: a dark inset and two pale squares at the B1 slab line.
       // Wrap the cheeks back to the rim, clear of the B2 sign and B1 door.
       const band={layer:-3.78,b2Vista:true}, fasciaZ=vz1+.042;
-      box(g,vx0,-.80,vz1+.006,vx1-vx0,.76,.036,steel,3,band);
+      box(g,vx0,fasciaBottom,vz1+.006,vx1-vx0,-.04-fasciaBottom,.036,steel,3,band);
       for(const x of [vx0,vx1-.035])
-        box(g,x,-.80,stairPit.minZ,.035,.76,vz1+.006-stairPit.minZ,steel,3,band);
+        box(g,x,fasciaBottom,stairPit.minZ,.035,-.04-fasciaBottom,vz1+.006-stairPit.minZ,steel,3,band);
       facade(g,c-.78,-.77,c+.78,-.07,fasciaZ+.006,'#263439',2,band);
-      facade(g,c-.72,-.71,c+.72,-.13,fasciaZ+.012,'#34464c',4,band);
+      // #298: a landscape train illustration above the rear glass.
+      g.sign(c,-.42,fasciaZ+.015,'Metro',.10,{...band,panel:'metro-mural',
+        bg:'#244457',width:1.44,height:.58,yaw:Math.PI,frontOnly:true,
+        projectPanel:true,depthBias:-.025});
       for(const side of [-1,1]){
         const x=c+side*1.99, z=stairPit.minZ+.012;
         facade(g,side<0?stairPit.minX:vx1,-.80,side<0?vx0:stairPit.maxX,-.002,z,'#919c9f',2,band);
@@ -2536,7 +2565,7 @@
         // The interior uprights sit behind the passenger controls. Short
         // sections keep the far ends out of the sign on a downward tilt.
         for(const [a,b] of [[.06,.8],[.8,2],[2,-platformY-.02]])
-          box(g,bx,platformY+a,vz0+.28,.12,b-a,.12,beamWhite,3,{layer:-3.82,b2Vista:true});
+          box(g,bx,platformY+a,vz0+.28,.12,b-a,.12,beamWhite,3,{layer:-3.82,b2Vista:true,liftAligned:a>=.8});
       }
       box(g,vx0+.38,2.52,vz0+.28,vx1-vx0-.76,.14,.10,beamWhite,3);
       // #132: brushed rectangular plate fixed to the left glazed sidelight.

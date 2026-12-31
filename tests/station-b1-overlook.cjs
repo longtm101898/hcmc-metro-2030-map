@@ -87,6 +87,9 @@ async function checkVistaMesh(page) {
       chord:bounds('#234b96',([,y])=>y>=2.84),
       divider:bounds('#d0d4d0',([x,y,z])=>x>.05&&x<.11&&y<.9&&z>escalatorFootZ-.50&&z<escalatorFootZ+1.5),
       panes:bounds('#8ca9ae39'),
+      transoms:bounds('#39545866'),
+      mural:island.signs.find(s=>s.panel==='metro-mural'),
+      muralB1:room.signs.find(s=>s.panel==='metro-mural'),
       leaves:bounds('#9ca9a9',([,y,z])=>y<2.4&&z>shaftMinZ&&z<shaftMinZ+.2),
       call:island.signs.find(s=>s.text==='B2'&&s.z<shaftMinZ),
       exits:island.signs.filter(s=>s.text.includes('Lối ra')),
@@ -225,6 +228,14 @@ async function checkVistaMesh(page) {
   assert(close(span(lift),3)&&close(playable.shaftMaxZ,4.524)&&close(playable.shaftMinZ,1.524));
   assert(mesh.openShaft&&close(east.minZ-lift.minZ,1.86)&&close(lift.minZ-mesh.ev2Entry.z,2.77));
   assert.equal(mesh.panes.length,6);
+  assert.equal(mesh.transoms.length,2);
+  for(const [a,b,y,top,z] of mesh.transoms){
+    assert(close(Math.min(Math.abs(a),Math.abs(b)),.59)&&close(Math.max(Math.abs(a),Math.abs(b)),1.30));
+    assert(a*b>0&&y>2.39&&close(top,3.55)&&close(z,playable.shaftMinZ-.008));
+  }
+  assert(mesh.mural.frontOnly&&mesh.mural.yaw===Math.PI&&mesh.muralB1.b2Vista);
+  assert(close(mesh.mural.x,0)&&close(mesh.mural.z-playable.shaftMaxZ,mesh.muralB1.z-lift.maxZ));
+  assert(close(mesh.mural.y+platformY,mesh.muralB1.y));
   assert(mesh.panes.every(([a,b,y,,z])=>z>playable.shaftMinZ+.01||y>2.3||b<-.51||a>.51),
     'glass leaves the opening clear');
   assert(mesh.panes.some(([a,b,,,z,t])=>close(a,-1.30)&&close(b,1.30)&&
@@ -840,6 +851,10 @@ test('Canvas keeps the two EV2 displays, call indicator and stair edges visible'
       return n;
     };
     const displays=[],backs=[];
+    render(0,10,Math.PI,.40);
+    const mural=scene.signs.find(s=>s.panel==='metro-mural');
+    const sky=count(mural,112,58,(r,g,b)=>r===123&&g===184&&b===201);
+    const train=count(mural,112,58,(r,g,b)=>r===19&&g===77&&b===132);
     for(const x of [2.06,-1.99]){
       const side=Math.sign(x);
       render(x,9.244,Math.PI,-.13);
@@ -852,10 +867,11 @@ test('Canvas keeps the two EV2 displays, call indicator and stair edges visible'
     const label=count([.78,1.49,1.489],48,34,(r,g,b)=>r>210&&g>145&&b<160);
     render(1.16,16.394,0,.24);
     const edges=count([1.38,3.1,21.2],36,120,(r,g,b)=>r===63&&g===71&&b===73);
-    return {displays,backs,label,edges};
+    return {displays,backs,label,edges,sky,train};
   });
   assert(samples.displays.every(n=>n>150),'column hides the lit display');
   assert(samples.backs.every(n=>n>120),'bench spine hides a steel back');
+  assert(samples.sky>20&&samples.train>20,'EV2 mural lost behind the fascia');
   assert(samples.label>25,'B2 call panel text lost against its backing');
   assert(samples.edges>30,'upper risers merge when viewed from below');
 });
@@ -920,4 +936,53 @@ test('B2 tactile junctions stop at EV2 and match the landing seen from B1',async
   assert(aed&&aed.z< -6.65&&doors.length===2&&bins.length);
   assert(aed.x-aed.width/2>Math.max(...doors.map(d=>d[1]))&&aed.x+aed.width/2<bins[0][0],
     'AED stands between the service doors and the yellow bin');
+});
+
+test('Canvas preserves EV2 post occlusion and mural perspective from either side',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||undefined,args:['--disable-webgl']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(url);
+  const samples=await page.evaluate(()=>{
+    const {scene,camera}=window.MetroStationWorld.zones.find(z=>z.id==='platform');
+    const header=scene.faces.find(f=>f.fill==='#a6adab');
+    const withoutHeader={...scene,faces:scene.faces.filter(f=>f!==header)};
+    const withoutFrame={...scene,faces:scene.faces.filter(f=>!f.p.every(([x,y,z])=>
+      Math.abs(x)<.6&&y<=2.40&&Math.abs(z-header.p[0][2])<.19))};
+    const mural=scene.signs.find(s=>s.panel==='metro-mural');
+    const samples=[];
+    for(const [width,height] of [[850,512],[360,410]]){
+      const canvas=document.createElement('canvas');
+      canvas.width=width;canvas.height=height;
+      const renderer=window.MetroStationRenderer(canvas),ctx=canvas.getContext('2d');
+      const pixel=(world,view,point)=>{
+        renderer.render(world,{...camera,...view});
+        const {x,y}=renderer.project(point);
+        return Array.from(ctx.getImageData(x,y,1,1).data);
+      };
+      for(const side of [0,-1,1]){
+        // The ray to the steel passes through the near post only from the sides.
+        const view=side?{x:side*1.61,z:2.094,yaw:-side*1.918769,pitch:.67113}
+          :{x:0,z:-1.476,yaw:0,pitch:.4};
+        const point=[side*.31,2.94,header.p[0][2]];
+        const steel=pixel(scene,view,point),behind=pixel(withoutHeader,view,point);
+        // Sky just inside the near edge, above the tallest building.
+        const sky=side&&pixel(scene,{x:side*1.61,z:5.394,yaw:-side*2.03841,pitch:.83},
+          [mural.x+side*1.16*mural.height,mural.y+.38*mural.height,mural.z]);
+        const edge=[side*.59,2.34,header.p[0][2]+.12];
+        const frame=pixel(scene,view,edge),bare=pixel(withoutFrame,view,edge);
+        samples.push({width,side,steel,behind,sky,frame,bare});
+      }
+    }
+    return samples;
+  });
+  for(const {width,side,steel,behind,sky,frame,bare} of samples){
+    const pose='width '+width+', side '+side;
+    if(!side)assert.notDeepEqual(steel,behind,'header visible from front, '+pose);
+    else{
+      assert.deepEqual(steel,behind,'post hides header, '+pose);
+      assert.deepEqual(frame,bare,'post hides jamb, '+pose);
+      assert.deepEqual(sky,[123,184,201,255],'sky reaches the near edge, '+pose);
+    }
+  }
 });

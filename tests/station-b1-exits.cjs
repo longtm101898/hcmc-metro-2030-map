@@ -308,15 +308,22 @@ test('EV1 bay preserves the door axis, pier clearance and paired end doors',asyn
     const glass=scene.faces.filter(f=>f.fill==='#273436'&&f.p.every(v=>Math.abs(v[2]-ev1.z)<.62));
     const single=scene.faces.find(f=>f.fill==='#8f9997'&&f.p.every(v=>Math.abs(v[0]-west.minX+.23)<.001));
     const zs=single.p.map(v=>v[2]);
-    return {width,pair:Math.max(...xs)-Math.min(...xs),single:Math.max(...zs)-Math.min(...zs),
+    const notice=scene.signs.find(s=>s.panel==='exit1-poster'&&s.z<-31);
+    const side=scene.faces.find(f=>f.fill==='#b6b9b2'&&f.p.every(v=>Math.abs(v[0]-west.minX+.23)<.001));
+    const corner=Math.min(...side.p.map(v=>v[2]));
+    return {width,depth:corner-ev1.wallZ,wall:ev1.wallZ,doorX:ev1.x,pierZ:ev1.pierZ,
+      clearance:west.minX-.23-notice.x-notice.width/2,pair:Math.max(...xs)-Math.min(...xs),single:Math.max(...zs)-Math.min(...zs),
       center:(Math.max(...xs)+Math.min(...xs))/2-(west.minX-.23),leaves:frame.length,
       projection:ev1.x-pier.minX-.17,axis:ev1.z,windows:glass.map(f=>f.p[0][0]-ev1.x),
       panels:scene.signs.filter(s=>s.z<-31&&s.panel).map(s=>s.panel)};
   });
   assert.equal(bay.axis,-37.15);
   assert.equal(bay.leaves,2);
-  // B1F compares the single leaf to the pair. The full bay remains compressed.
-  assert(Math.abs(bay.width-4.442)<.001&&Math.abs(bay.center-1.75)<.001);
+  assert.equal(bay.doorX,-6.9);
+  assert(Math.abs(bay.pierZ+35.57)<.001&&Math.abs(bay.wall+39.906)<.001);
+  assert(Math.abs(bay.width-4.442*1.04)<.001&&Math.abs(bay.depth-5.20*1.04)<.001);
+  assert(bay.center/bay.width>=.36&&bay.center/bay.width<=.37);
+  assert(bay.clearance>.35,'the rail-side notice must remain on its backing');
   assert(Math.abs(bay.pair-1.4)<.001&&Math.abs(bay.single/bay.pair-.55)<.001);
   assert(Math.abs(bay.projection-.70)<.001);
   assert.equal(bay.windows.length,2);
@@ -334,22 +341,29 @@ test('EV1 ceiling meets the hall, supports both hangers and leaves the frame unc
     const joints=local.filter(f=>f.fill==='#858f8d'&&f.p[0][2]<ev1.z)
       .map(f=>+(f.p[0][2]+.005-ev1.wallZ).toFixed(3));
     const frame=scene.faces.find(f=>f.fill==='#424947'&&f.p.every(v=>Math.abs(v[2]-ev1.z)<.63));
-    const supports=new Set(local.filter(f=>f.fill==='#535b60').map(f=>f.p[0][0]));
+    const rods=local.filter(f=>f.fill==='#535b60');
+    const supports=new Set(rods.map(f=>f.p[0][0]));
+    const panel=local.find(f=>f.fill==='#fffff7'&&f.mat===5);
+    const span=i=>Math.max(...panel.p.map(v=>v[i]))-Math.min(...panel.p.map(v=>v[i]));
+    const lamp={size:[span(0),span(2)],height:panel.p[0][1],
+      clear:Math.max(...panel.p.map(p=>p[0]))<Math.min(...rods.flatMap(f=>f.p.map(p=>p[0])))};
     const ceiling=local.filter(f=>f.mat===2&&f.p.every(v=>v[1]===3.05));
     const area=ceiling.reduce((sum,{p})=>sum+(p[1][0]-p[0][0])*(p[2][2]-p[0][2]),0);
-    return {area,joints,supports:supports.size,top:sign.y+sign.height/2,hangers:heights('#535b60'),
+    return {area,joints,lamp,supports:supports.size,top:sign.y+sign.height/2,hangers:heights('#535b60'),
       front:heights('#c0c2ba'),side:heights('#b6b9b2'),head:frame.p[0][1],
       width:Math.abs(frame.p[2][2]-frame.p[0][2])};
   });
-  assert(Math.abs(data.area-4.442*8.60)<.001);
+  assert(Math.abs(data.area-4.442*1.04*8.706)<.001);
   assert.deepEqual(data.front,[3.05,4.06]);
   assert.deepEqual(data.side,[3.05,4.06]);
   assert.equal(data.supports,2);
+  assert(data.lamp.size.every(n=>Math.abs(n-.77)<.001)&&data.lamp.clear);
+  assert(data.lamp.height>3.03&&data.lamp.height<3.05);
   assert.deepEqual(data.hangers,[2.85,3.05]);
   assert(Math.abs(data.top-data.hangers[0])<.001);
   assert.equal(data.head,2.24);
   assert(Math.abs(data.width-1.24)<.001);
-  assert.deepEqual(data.joints,[.406,.812,1.218,1.624]);
+  assert.deepEqual(data.joints,[.427,.854,1.282,1.709]);
 });
 
 test('Canvas keeps the EV1 ceiling in front of the taller hall wall and Exit 1 landing',async t=>{
@@ -391,7 +405,7 @@ test('all six EV1 downlight rims clear the stone pier',async t=>{
     const pier=obstacles.find(o=>o.maxX===ev1.x&&ev1.pierZ>o.minZ&&ev1.pierZ<o.maxZ);
     // Include the walking clearance around the pier as a margin for the trim.
     return scene.faces.filter(f=>f.fill==='#737a76'&&f.p.every(([x,,z])=>
-      x<ev1.x&&x>ev1.x-4.45&&z>ev1.wallZ&&z<hall.minZ)).map(({p})=>{
+      x<ev1.x&&x>ev1.x-4.62&&z>ev1.wallZ&&z<hall.minZ)).map(({p})=>{
       const xs=p.map(v=>v[0]),zs=p.map(v=>v[2]);
       return Math.max(...xs)<pier.minX||Math.min(...zs)>pier.maxZ||Math.max(...zs)<pier.minZ;
     });
@@ -420,7 +434,7 @@ test('EV1 faces one closed door and has two call heights above a transverse tact
       crossbar:span(2)/span(0)};
   });
   assert.equal(data.leaves,1);
-  assert(Math.abs(data.center+37.25)<.02&&data.handle>data.center);
+  assert(Math.abs(data.center+39.906-5.408*.49)<.001&&data.handle>data.center);
   assert.equal(data.heights.length,2);
   assert(data.priority&&data.heights[0]<data.icon&&data.icon<data.heights[1]);
   assert(data.crossbar>1.5,'the tactile stop extends along the wall');
