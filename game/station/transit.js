@@ -646,13 +646,19 @@
     };
     const apronVisible=view=>view.y>=upper||view.z>rim;
     const toPlatform=([x,y,z])=>[x-center,y+upper,z+dz];
-    const leafY=1.18;
-    for(const {p,fill,mat,alpha,tread,riser,nosing,liftPanel,liftAligned,stepCenter,cpuAnchor} of eastAssembly.faces){
+    const leafY=1.18,callAnchor=[.78,1.49];
+    // The near slab has a notch at the lift. Use the same outline for
+    // the shaft and the slab edges so Canvas clips only the hidden parts.
+    const liftCeiling=[[-halfWidth,z0],[halfWidth,z0],[halfWidth,rim],
+      [shaftR,rim],[shaftR,shaftFront],[shaftL,shaftFront],[shaftL,rim],[-halfWidth,rim]]
+      .map(([x,z])=>[x,underside,z]);
+    for(const {p,fill,mat,alpha,tread,riser,nosing,liftPanel,liftAligned,liftBacking,stepCenter,cpuAnchor} of eastAssembly.faces){
       face(p.map(toPlatform),fill,mat);
       const copy=g.out.faces.at(-1);
       if(alpha!=null)copy.alpha=alpha;
-      // Looking up from the low lobby, the slab hides the B1 lift apron.
-      if(copy.p.every(v=>v[1]>=upper&&v[2]<liftZ+.1))
+      // The B1 apron is hidden from below, but the solid back of the
+      // shaft remains visible through the notch, in front of the lights.
+      if(!liftBacking&&copy.p.every(v=>v[1]>=upper&&v[2]<liftZ+.1))
         copy.cpuVisible=apronVisible;
       // The closed stair has one-sided treads and risers. A negative
       // nosing bias otherwise pulls their stripes through the soffit.
@@ -678,13 +684,16 @@
         // Local groups keep the button label and exit pictogram attached
         // to their own panels in oblique views, independent of the leaves.
         const xs=copy.p.map(v=>v[0]);
-        const anchor=Math.min(...xs)>.62?[.78,1.49]:Math.max(...xs)<-.62?[-.91,1.46]:[0,leafY];
+        const anchor=Math.min(...xs)>.62?callAnchor:Math.max(...xs)<-.62?[-.91,1.46]:[0,leafY];
         copy.cpuAnchor=[...anchor,shaftFront+liftPanel];
       }
     }
     for(const {x,y,z,layer,b2Vista,...style} of eastAssembly.signs){
       const sign={...style,x:x-center,y:y+upper,z:z+dz};
       if(y>=0&&z<=lift.maxZ)sign.cpuVisible=apronVisible;
+      // The card sits to the right of its sorting anchor. From the left
+      // aisle its own backing would otherwise paint over the pictograms.
+      if(y<0&&sign.panel==='lift-instructions')sign.cpuAnchor=[...callAnchor,sign.z];
       g.out.signs.push(sign);
     }
     // Carry the B1 slab up to the door, then only along the two wings.
@@ -898,6 +907,12 @@
       }
     }
     for(const [x,z,r] of columns)cylinder(x,z,r,ceil-.026);
+    // The far columns and balustrades also project onto the ceiling when
+    // looking up from the lift. The roof and floor already paint behind it.
+    for(const f of g.out.faces){
+      if((f.cpuLayer??f.layer??0)>=0&&f.p.some(([,y,z])=>y>underside&&z<flightStart))
+        f.cpuOccluder=liftCeiling;
+    }
     const {extinguisherBounds,displayBounds}=platformFixtures(g,0,0,dz);
 
     // Approach deck stands over the lower island, correctly open on the

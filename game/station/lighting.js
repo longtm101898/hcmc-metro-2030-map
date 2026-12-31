@@ -404,7 +404,8 @@
       // Match the portrait directories to their physical aspect. A wide
       // texture forces an overly coarse mip level for the small lettering.
       // Use power-of-two dimensions for mipmapped WebGL 1 textures.
-      const portrait=s.panel==='directory'||s.panel==='scooter'||s.panel==='lift-exit'||s.panel==='exit1-poster';
+      const portrait=s.panel==='directory'||s.panel==='scooter'||s.panel==='lift-exit'||
+        s.panel==='lift-instructions'||s.panel==='exit1-poster';
       const [tw,th]=s.squareTexture?[256,256]:portrait?[512,1024]:[1024,256];
       surface.width=tw;surface.height=th;
       const cx=surface.getContext('2d');

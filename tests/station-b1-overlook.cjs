@@ -90,6 +90,11 @@ async function checkVistaMesh(page) {
       transoms:bounds('#637c7a4d'),
       crosspieces:bounds('#c9cec2'),
       card:bounds('#eef3f5'),
+      cards:[room,island].map(s=>s.signs.find(f=>f.panel==='lift-instructions'&&f.y<2&&f.y>1)),
+      b1Call:room.signs.find(f=>f.text==='B1'&&f.z<shared.lift.minZ&&f.z>shared.lift.minZ-.1),
+      upperBars:room.faces.filter(f=>f.fill==='#b8c4c1').map(f=>f.p),
+      slashes:bounds('#8b3b38'),
+      stripe:bounds('#ddb94e'),
       symbols:bounds('#994e4a'),
       mural:island.signs.find(s=>s.panel==='metro-mural'),
       muralB1:room.signs.find(s=>s.panel==='metro-mural'),
@@ -245,6 +250,24 @@ async function checkVistaMesh(page) {
   const [left,right,bottom,top]=mesh.card[0];
   assert(left>mesh.call.x+.09&&right<playable.shaftMaxX&&bottom<mesh.call.y&&top>mesh.call.y,
     'instruction card beside the B2 indicator');
+  assert(mesh.call.squareTexture&&mesh.b1Call.squareTexture,'near-square floor labels use square textures');
+  for(const [i,indicator] of [mesh.b1Call,mesh.call].entries()){
+    const card=mesh.cards[i];
+    assert(card.height>card.width&&card.x-card.width/2>indicator.x+indicator.width/2);
+    assert(Math.abs(card.y-indicator.y)<.06&&Math.abs(card.z-indicator.z)<.01);
+  }
+  assert.equal(mesh.upperBars.length,2);
+  for(const bar of mesh.upperBars){
+    const xs=bar.map(([x])=>Math.abs(x-(lift.minX+lift.maxX)/2));
+    assert(close(Math.max(...xs),transverse(lift)/2-.38)&&close(Math.min(...xs),.615));
+    assert(bar.every(([,,z])=>z>lift.minZ&&z<lift.minZ+.28),'bar between glass and guide');
+  }
+  assert.equal(mesh.slashes.length,8);
+  assert.equal(mesh.stripe.length,1);
+  for(const [i,[a,b,y,h,z]] of mesh.slashes.entries()){
+    const [l,r,bottom,top,ring]=mesh.symbols[i];
+    assert(l<a&&b<r&&bottom<y&&h<top&&z<ring&&bottom>mesh.stripe[0][3]);
+  }
   assert.equal(mesh.symbols.length,8);
   assert.equal(new Set(mesh.symbols.map(([x])=>x)).size,4);
   assert.equal(new Set(mesh.symbols.map(([,,y])=>y)).size,2);
@@ -873,6 +896,11 @@ test('Canvas keeps the two EV2 displays, call indicator and stair edges visible'
       for(let i=0;i<data.length;i+=4)if(match(data[i],data[i+1],data[i+2]))n++;
       return n;
     };
+    const card=scene.signs.find(s=>s.panel==='lift-instructions'&&s.y<2);
+    const instructions=[-1.61,0,1.61].map(x=>{
+      render(x,.49,Math.atan2(card.x-x,card.z-.49),-.06);
+      return count(card,20,32,(r,g,b)=>r<105&&g<125&&b>r+30);
+    });
     const displays=[],backs=[];
     render(0,10,Math.PI,.40);
     const mural=scene.signs.find(s=>s.panel==='metro-mural');
@@ -890,11 +918,12 @@ test('Canvas keeps the two EV2 displays, call indicator and stair edges visible'
     const label=count([.78,1.49,1.489],48,34,(r,g,b)=>r>210&&g>145&&b<160);
     render(1.16,16.394,0,.24);
     const edges=count([1.38,3.1,21.2],36,120,(r,g,b)=>r===63&&g===71&&b===73);
-    return {displays,backs,label,edges,sky,train};
+    return {displays,backs,label,edges,sky,train,instructions};
   });
   assert(samples.displays.every(n=>n>150),'column hides the lit display');
   assert(samples.backs.every(n=>n>120),'bench spine hides a steel back');
   assert(samples.sky>20&&samples.train>20,'EV2 mural lost behind the fascia');
+  assert(samples.instructions.every(n=>n>10),'B2 card covered at an angle '+samples.instructions);
   assert(samples.label>25,'B2 call panel text lost against its backing');
   assert(samples.edges>30,'upper risers merge when viewed from below');
 });
@@ -1007,5 +1036,44 @@ test('Canvas preserves EV2 post occlusion and mural perspective from either side
       assert.deepEqual(frame,bare,'post hides jamb, '+pose);
       assert.deepEqual(sky,[123,184,201,255],'sky reaches the near edge, '+pose);
     }
+  }
+});
+
+test('Canvas clips the top of EV2 to the B2 ceiling but keeps the back plate in the opening',async t=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||undefined,args:['--disable-webgl']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  await page.goto(url);
+  const samples=await page.evaluate(()=>{
+    const {scene,camera}=window.MetroStationWorld.zones.find(z=>z.id==='platform');
+    const back=scene.faces.find(f=>f.fill==='#a8b3b4');
+    const samples=[];
+    for(const [width,height] of [[880,528],[360,410]]){
+      const canvas=document.createElement('canvas');
+      canvas.width=width;canvas.height=height;
+      const r=window.MetroStationRenderer(canvas),ctx=canvas.getContext('2d');
+      const view={...camera,x:0,z:-1.66,yaw:0,pitch:.36};
+      const read=(world,points)=>{
+        r.render(world,view);
+        return points.map(at=>{
+          const {x,y}=r.project(at);
+          return Array.from(ctx.getImageData(x,y,1,1).data);
+        });
+      };
+      // The two posts are beyond the near ceiling edge. The back plate is
+      // seen through the notch between the wings, below the projected edge.
+      const roof=[[-1.15,4.298,1.225],[1.15,4.298,1.225],[-1.05,4.298,1.33]];
+      const plate=[[0,6.2,back.p[0][2]]];
+      const ceiling=read({...scene,faces:scene.faces.filter(f=>f.cpuBelow),signs:[]},roof);
+      const under=read(scene,roof);
+      const steel=read(scene,plate);
+      const bare=read({...scene,faces:scene.faces.filter(f=>f!==back&&f.fill!=='#929e9f')},plate);
+      samples.push({width,ceiling,under,steel,bare});
+    }
+    return samples;
+  });
+  for(const {width,ceiling,under,steel,bare} of samples){
+    assert.deepEqual(under,ceiling,'EV2 overlaps the ceiling at '+width);
+    assert.notDeepEqual(steel,bare,'lamp shows through the EV2 back plate at '+width);
   }
 });

@@ -48,10 +48,10 @@
     const w=100*width/height;
     ctx.save();
     ctx.scale(height/100,height/100);
-    const lettering=(text,x,y,px,max,color=sign.color)=>{
+    const lettering=(text,x,y,px,max,color=sign.color,align='center',weight=700)=>{
       ctx.fillStyle=color;
-      ctx.font='700 '+px+'px Arial, sans-serif';
-      ctx.textAlign='center';
+      ctx.font=weight+' '+px+'px Arial, sans-serif';
+      ctx.textAlign=align;
       ctx.textBaseline='middle';
       ctx.fillText(text,x,y,max);
     };
@@ -147,8 +147,8 @@
         lettering('Buýt · Bus',7,30,5.5,30);
         lettering('Bến xe buýt Sài Gòn',7,38,4.6,32);
       }
-    }else if(sign.panel==='wheelchair'||sign.panel==='lift-priority'){
-      const blue=sign.panel==='wheelchair';
+    }else if(sign.panel==='wheelchair'||sign.panel==='lift-priority'||sign.panel==='lift-instructions'){
+      const blue=sign.panel==='wheelchair',card=sign.panel==='lift-instructions';
       ctx.strokeStyle=ctx.fillStyle=blue?'#ffffff':'#263c5a';
       ctx.lineCap=ctx.lineJoin='round';
       const line=(...points)=>{
@@ -158,14 +158,35 @@
       };
       const head=(x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill();};
       ctx.save();
-      if(!blue){ctx.translate(-18,-15);ctx.scale(.38,.38);}
+      if(card){ctx.translate(-21,-22);ctx.scale(.17,.17);}
+      else if(!blue){ctx.translate(-18,-15);ctx.scale(.38,.38);}
       ctx.lineWidth=7;
       head(-9,-34,8);
       line([-10,-19],[-5,7],[18,7],[28,30],[35,27]);
       line([-7,-8],[12,-8]);
       ctx.beginPath();ctx.arc(-12,15,21,.21,4.22);ctx.stroke();
       ctx.restore();
-      if(!blue){
+      if(card){
+        // Shared EV2 card (#132, #153). Keep the three rows legible
+        // without reproducing small print at platform scale.
+        for(const y of [-13,13,39])ctx.fillRect(-w*.45,y,w*.9,4);
+        ctx.fillRect(-w*.35,-41,w*.70,1.5);
+        ctx.fillRect(-w*.30,-36,w*.60,1.5);
+        ctx.lineWidth=2;
+        // Hearing and vision symbols beside the wheelchair.
+        line([-4,-25],[-2,-29],[3,-28],[4,-24],[0,-17],[-3,-18],[-1,-24],[1,-24]);
+        line([12,-23],[20,-27],[28,-23],[20,-19],[12,-23]);
+        head(20,-23,2);line([14,-29],[26,-17]);
+        // Passengers with a cane, a priority user and children.
+        for(const [x,y] of [[-21,1],[-15,1],[18,1],[-20,27],[-10,27],[17,27]]){
+          head(x,y-6,2.3);
+          ctx.fillRect(x-2,y-3,4,8);
+          line([x-2,y+7],[x,y+2],[x+2,y+7]);
+          if(y===27&&x<0)line([x-5,y-6],[x,y],[x+5,y-6]);
+        }
+        line([-15,-2],[-9,0],[-9,8]);head(20,2,2.8);
+        line([13,34],[13,31],[21,31],[21,34]);
+      }else if(!blue){
         for(const y of [-46,6,42])ctx.fillRect(-w*.43,y,w*.86,3);
         ctx.lineWidth=3.5;
         for(const [x,y] of [[16,-16],[-15,24],[10,24]]){
@@ -182,12 +203,12 @@
       ctx.save();
       if(projection)projection.place(-w*.21,30);
       else ctx.translate(hanging?-w*.21:0,hanging?0:-20);
-      const scale=hanging?1:.51;
+      const scale=hanging?1:Math.min(.60,w/90);
       ctx.scale(scale,scale);
       ctx.fillStyle='#fffef2';ctx.fillRect(-30,-35,60,70);
       ctx.strokeStyle=ctx.fillStyle=sign.color;
       ctx.lineWidth=3;ctx.strokeRect(-23,-8,46,36);
-      lettering('↑↓',0,-21,23,40);
+      lettering('↓↑',0,-21,23,40);
       for(const x of [-12,0,12]){
         ctx.beginPath();ctx.arc(x,0,3.4,0,Math.PI*2);ctx.fill();
         ctx.fillRect(x-3,5,6,17);
@@ -203,11 +224,11 @@
         ctx.closePath();ctx.fill();
         if(projection)projection.place(w*.17,w*.255);
         else ctx.translate(w*.17,0);
-        lettering(sign.text.replace(/^← /,''),0,-15,38,w*.51);
-        lettering(sign.secondary,0,23,25,w*.50);
+        lettering(sign.text.replace(/^← /,''),-w*.255,-15,38,w*.51,sign.color,'left');
+        lettering(sign.secondary,-w*.255,23,25,w*.50,sign.color,'left',400);
       }else{
-        lettering(sign.text,0,10,12,w*.87);
-        lettering(sign.secondary,0,24,9,w*.8);
+        lettering(sign.text,0,11,Math.min(15,w*.25),w*.87);
+        lettering(sign.secondary,0,27,9,w*.8);
       }
     }else if(sign.panel==='exit-arrow'){
       const x=-w*.19;
@@ -239,21 +260,44 @@
     let width = 0, height = 0, ratio = 1;
     let view = null;
     const queue = [];
-    let lastFaces = null;
+    let lastFaces = null, sourceFaces = null;
     let lastSigns = null;
     let points = [], byFace = [], localPoints = [];
     let lastBoxWidth = 0, lastBoxHeight = 0, motion = false;
     const wantedRatio = () => clamp(numeric(window.devicePixelRatio, 1), 1, motion ? 1 : DPR_LIMIT);
 
+    // A near post can project onto a ceiling behind it. Only clip the
+    // part above that plane, keeping both parts at the original sort depth.
+    function splitAtCeiling(face) {
+      if(!face.cpuOccluder)return face;
+      const h=face.cpuOccluder[0][1],p=face.p;
+      if(!p.some(q=>q[1]<h)||!p.some(q=>q[1]>h))return face;
+      const low=[],high=[];
+      let a=p.at(-1);
+      for(const b of p){
+        if((a[1]-h)*(b[1]-h)<0){
+          const t=(h-a[1])/(b[1]-a[1]);
+          const cut=[a[0]+t*(b[0]-a[0]),h,a[2]+t*(b[2]-a[2])];
+          low.push(cut);high.push(cut);
+        }
+        if(b[1]<=h)low.push(b);
+        if(b[1]>=h)high.push(b);
+        a=b;
+      }
+      const cpuAnchor=face.cpuAnchor||[0,1,2].map(i=>p.reduce((s,q)=>s+q[i],0)/p.length);
+      return [{...face,p:low,cpuAnchor,cpuOccluder:null},{...face,p:high,cpuAnchor}];
+    }
+
     // Cache shared world vertices for static meshes. A floor change swaps the arrays.
     function prepare(scene) {
       const faces = scene.faces || [];
       const signs = scene.signs || [];
-      if (faces === lastFaces && signs === lastSigns) return;
-      lastFaces = faces; lastSigns = signs;
+      if (faces === sourceFaces && signs === lastSigns) return;
+      sourceFaces = faces; lastSigns = signs;
+      lastFaces = faces.flatMap(splitAtCeiling);
       points = [];
       const seen = new Map();
-      byFace = faces.map(face => {
+      byFace = lastFaces.map(face => {
         const verts = face.p || [];
         return verts.map(point => {
           const id = point.join(',');
@@ -441,7 +485,7 @@
           return;
         }
         ctx.transform(...tangent(local(1,0)),...tangent(local(0,1)),...pos);
-        if(sign.panel==='directory'){
+        if(['directory','lift-instructions','lift-exit'].includes(sign.panel)){
           // At oblique angles the far edge is smaller than the centre
           // tangent. Fit the lettering inside that edge before clipping.
           const far=Math.max(...[-w,w].flatMap(u=>[-h,h].map(v=>local(u,v)[2])));
