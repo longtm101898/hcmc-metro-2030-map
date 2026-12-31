@@ -1612,13 +1612,16 @@
       };
       // Wall bays stop either side of the lift surround, so the painter-ordered
       // fallback renderer never draws a wall bay over the doors or the cabinet.
-      // Short bays behind the hanging board keep both supports in front in Canvas.
+      // Sort the backing wall with the suspended sign. At steep angles
+      // the wall's low centroid would otherwise cover one end of the box.
+      const boardHeight=.40,boardTop=bayCeiling-.20;
+      const boardFace=[x-.74,boardTop-boardHeight/2,near-1.482];
       const pierSide=.70,shelfStart=ev1.pierZ+pierSide/2;
       const bays=3,bayWidth=.54,shelfEnd=shelfStart+bays*bayWidth;
       for(const [a,b,step] of [[z1+.12,shelfStart,.48],[shelfEnd,near,.48],[near,westBlock.z,2.25]]){
         for(let z=a;z<b-.01;z+=step){
           const zz=Math.min(b,z+step);
-          wallFace(.125,z,bayCeiling,zz,0,'#cfc9bd',2);
+          wallFace(.125,z,bayCeiling,zz,0,'#cfc9bd',2,a===shelfEnd?boardFace:undefined);
           if(z>=near){
             // Only the upper strip can project behind the dropped ceiling.
             // Paint it after the hall soffit but before the EV1 tiles.
@@ -1727,12 +1730,14 @@
         panel(1.61,.13,1.69,.167,.05,'#dbb99a');
         panel(1.74,.09,1.76,.235,.04,'#ede1cf');
         const note=(y,a,Y,b,d,color)=>wallFace(y,cabinetEnd+a,Y,cabinetEnd+b,d,color,2,noticeAnchor);
-        for(const a of [.055,.265]){
-          note(1.40,a,1.85,a+.184,.012,'#b8502c');
-          for(const y of [1.49,1.56,1.63,1.76])note(y,a+.022,y+.012,a+.162,.018,'#e4a067');
+        // Cluster the notices against the cabinet, leaving bare cladding
+        // between the orange pair and the yellow lift exit sign (#99).
+        for(const a of [.025,.175]){
+          note(1.42,a,1.85,a+.13,.012,'#b8502c');
+          for(const y of [1.49,1.56,1.63,1.76])note(y,a+.015,y+.012,a+.115,.018,'#e4a067');
         }
-        note(.98,.038,1.35,.31,.012,'#e4e3dc');
-        note(1.28,.06,1.31,.29,.018,'#97352b');
+        note(1.05,.032,1.36,.255,.012,'#e4e3dc');
+        note(1.29,.05,1.30,.237,.018,'#97352b');
       }
       // A stone-clad pier stands out from the wall on the hall side of the doors (B1F plan, photo 99).
       {
@@ -1778,15 +1783,22 @@
       // Solid housing seen from inside the bay. Only the approach face
       // carries an arrow. The hangers enter the top of the housing.
       {
-        const yaw=Math.PI-.55,width=1.40,height=.40,depth=.075;
-        const top=bayCeiling-.20,face=[x-.74,top-height/2,near-1.482];
+        const yaw=Math.PI-.55,width=1.40,height=boardHeight,depth=.075;
+        const top=boardTop,face=boardFace;
         const offset=depth/2+.005;
         const at=(u,y)=>[face[0]+u*Math.cos(yaw)+offset*Math.sin(yaw),y,
           face[2]-u*Math.sin(yaw)+offset*Math.cos(yaw)];
+        const housing=faces.length;
         rod(g,at(-width/2,top),at(width/2,top),depth,height,['#37434b','#334855','#455760']);
         for(const u of [-.45,.45]){
           const [a,,b]=at(u,top);
-          box(g,a-.012,top,b-.012,.024,bayCeiling-top,.024,['#535b60','#747c7e','#949b99'],3,{cpuBias:-.22});
+          box(g,a-.012,top,b-.012,.024,bayCeiling-top,.024,['#535b60','#747c7e','#949b99'],3);
+        }
+        // Keep box, hangers and decal ahead of the wall as one group.
+        // Retain a small depth difference to order its front, back and ends.
+        for(const f of faces.slice(housing)){
+          f.cpuAnchor=vec(face,avg(f.p),.06);
+          f.cpuBias=-.42;
         }
         g.sign(...face,'← Thang máy',.18,{panel:'lift-direction',secondary:'Elevator',bg:'#ecce43',color:'#25261c',
           width,height,yaw,projectPanel:true,depthBias:-.48,frontOnly:true,maxPx:16,minPx:2});
@@ -2462,8 +2474,14 @@
       const transomStart=faces.length;
       for(const [l,r] of [[-span,-.59],[.59,span]]){
         lowerPanel(l,2.39,r,2.45,-.01,'#788789');
-        lowerPanel(l,2.45,r,cap,-.008,'#39545866',4);
+        // #153: light crosspieces behind the tinted glass end at the
+        // white guides. Keep the upper panes and the shaft above clear.
+        const a=Math.max(l,-span+.38),b=Math.min(r,span-.38);
+        lowerPanel(a,2.45,b,2.72,.12,'#c9cec2');
+        lowerPanel(a,2.68,b,2.72,.115,'#e4e7dd');
+        lowerPanel(l,2.45,r,cap,-.008,'#637c7a4d',4);
         lowerPanel(l,cap-.05,r,cap,-.01,'#4f6162');
+        lowerPanel(l,cap-.065,r,cap-.05,-.01,'#cbd4d0');
       }
       // Brushed steel header and reflected light above the recessed pair.
       lowerPanel(-.59,2.39,.59,2.72,-.009,'#657174');
@@ -2497,11 +2515,20 @@
         lowerDisc(.78,h,.031,-.035,'#e0e6e1');
         lowerDisc(.78,h,.022,-.039,'#849596');
       }
+      // #153: two rows above the display and a separate blue/white
+      // instruction card to its right. Small print is schematic.
       lowerPanel(.67,1.68,1.14,1.89,-.023,'#edf1ec');
-      for(const x of [.74,.85,.96,1.07]){
-        lowerDisc(x,1.81,.036,-.030,'#994e4a');
-        lowerDisc(x,1.81,.025,-.034,'#edf1ec');
-        lowerPanel(x-.028,1.725,x+.028,1.746,-.030,'#42555c');
+      for(const x of [.74,.85,.96,1.07])for(const y of [1.74,1.84]){
+        lowerDisc(x,y,.033,-.030,'#994e4a');
+        lowerDisc(x,y,.023,-.034,'#edf1ec');
+        lowerPanel(x-.025,y-.043,x+.025,y-.035,-.030,'#42555c');
+      }
+      lowerPanel(.90,1.30,1.12,1.61,-.024,'#eef3f5');
+      for(const y of [1.32,1.41,1.50,1.58])
+        lowerPanel(.91,y,1.11,y+.014,-.029,'#315381');
+      for(const y of [1.37,1.46,1.545]){
+        lowerDisc(.94,y,.018,-.030,'#244875');
+        lowerPanel(.98,y-.009,1.08,y+.009,-.030,'#526b89');
       }
       // Oki #06: a dark inset and two pale squares at the B1 slab line.
       // Wrap the cheeks back to the rim, clear of the B2 sign and B1 door.
@@ -2557,6 +2584,12 @@
       // Keep the inset, leaves and their vertical windows in the same
       // depth order when the passenger looks down at the B1 call pad.
       for(const f of faces.slice(leafStart))f.cpuAnchor=[c,1.18,f.p[0][2]];
+      // #132: stainless steel continues up to the underside of the
+      // frame, behind the blue blade. Leave the side glazing open.
+      const headerZ=vz0-.027;
+      for(const [y,top,tone] of [[2.78,2.84,'#909c9c'],[2.84,3.13,'#adb6b3'],
+        [3.13,3.18,'#e2e5dc'],[3.18,3.25,'#cbd1ca'],[3.25,liftTop-.06,'#a6b0ad']])
+        facade(g,c-frame,y,c+frame,top,headerZ,tone,3,{cpuAnchor:[c,3.25,headerZ]});
       // White vertical interior steel guide beams + call-button strip with glowing
       // red B1 floor indicator inside the glass wings of EV2 (photo 132).
       const beamWhite=['#c9d4d1','#a4b3b0','#dee4de'];

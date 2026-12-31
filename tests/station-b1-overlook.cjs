@@ -87,7 +87,10 @@ async function checkVistaMesh(page) {
       chord:bounds('#234b96',([,y])=>y>=2.84),
       divider:bounds('#d0d4d0',([x,y,z])=>x>.05&&x<.11&&y<.9&&z>escalatorFootZ-.50&&z<escalatorFootZ+1.5),
       panes:bounds('#8ca9ae39'),
-      transoms:bounds('#39545866'),
+      transoms:bounds('#637c7a4d'),
+      crosspieces:bounds('#c9cec2'),
+      card:bounds('#eef3f5'),
+      symbols:bounds('#994e4a'),
       mural:island.signs.find(s=>s.panel==='metro-mural'),
       muralB1:room.signs.find(s=>s.panel==='metro-mural'),
       leaves:bounds('#9ca9a9',([,y,z])=>y<2.4&&z>shaftMinZ&&z<shaftMinZ+.2),
@@ -233,6 +236,19 @@ async function checkVistaMesh(page) {
     assert(close(Math.min(Math.abs(a),Math.abs(b)),.59)&&close(Math.max(Math.abs(a),Math.abs(b)),1.30));
     assert(a*b>0&&y>2.39&&close(top,3.55)&&close(z,playable.shaftMinZ-.008));
   }
+  assert.equal(mesh.crosspieces.length,2);
+  for(const [i,[a,b,y,top,z]] of mesh.crosspieces.entries()){
+    const [l,r,bottom,cap,glassZ]=mesh.transoms[i];
+    assert(a>=l&&b<=r&&y>=bottom&&top<cap&&z>glassZ,'crosspiece inside its glass wing');
+  }
+  assert.equal(mesh.card.length,1);
+  const [left,right,bottom,top]=mesh.card[0];
+  assert(left>mesh.call.x+.09&&right<playable.shaftMaxX&&bottom<mesh.call.y&&top>mesh.call.y,
+    'instruction card beside the B2 indicator');
+  assert.equal(mesh.symbols.length,8);
+  assert.equal(new Set(mesh.symbols.map(([x])=>x)).size,4);
+  assert.equal(new Set(mesh.symbols.map(([,,y])=>y)).size,2);
+  assert(mesh.symbols.every(([,,y])=>y>top),'both symbol rows above the card');
   assert(mesh.mural.frontOnly&&mesh.mural.yaw===Math.PI&&mesh.muralB1.b2Vista);
   assert(close(mesh.mural.x,0)&&close(mesh.mural.z-playable.shaftMaxZ,mesh.muralB1.z-lift.maxZ));
   assert(close(mesh.mural.y+platformY,mesh.muralB1.y));
@@ -778,20 +794,27 @@ test('Canvas retains the two brushed EV2 leaves when looking down at the B1 call
   t.after(()=>browser.close());
   const page=await browser.newPage();
   await page.goto(url);
-  const leaves=await page.evaluate(()=>{
+  const {leaves,header}=await page.evaluate(()=>{
     const {scene,fare,layout:{lift}}=window.MetroStationWorld.zones[0];
     const canvas=document.createElement('canvas');
     canvas.width=850;canvas.height=512;
     const renderer=window.MetroStationRenderer(canvas),ctx=canvas.getContext('2d');
     renderer.render(scene,{...fare.ev2Entry,pitch:-.43});
-    return [-1,1].map(side=>{
+    const leaves=[-1,1].map(side=>{
       const p=renderer.project([fare.ev2Entry.x+side*.30,.65,lift.minZ-.033]);
       const pixels=ctx.getImageData(p.x-15,p.y-3,30,6).data;
       const tones=new Set();
       for(let i=0;i<pixels.length;i+=4)if(pixels[i]>140)tones.add(pixels[i]);
       return tones.size;
     });
+    renderer.render(scene,{...fare.ev2Entry,pitch:.52});
+    const header=[-1,1].map(side=>{
+      const {x,y}=renderer.project([fare.ev2Entry.x+side*.30,3.52,lift.minZ-.027]);
+      return Array.from(ctx.getImageData(x,y,1,1).data);
+    });
+    return {leaves,header};
   });
+  assert.deepEqual(header,[[166,176,173,255],[166,176,173,255]],'steel visible either side of the blade');
   assert(leaves.every(n=>n>=2),'steel bands on both leaves remain in front of the reveal');
 });
 

@@ -44,7 +44,7 @@
 
   // One face for decals and projected Canvas panels. Coordinates are relative
   // to the centre, in units of one hundredth of the panel height.
-  window.MetroStationPanel = (ctx,sign,width,height) => {
+  window.MetroStationPanel = (ctx,sign,width,height,projection) => {
     const w=100*width/height;
     ctx.save();
     ctx.scale(height/100,height/100);
@@ -180,7 +180,8 @@
     }else if(sign.panel==='lift-direction'||sign.panel==='lift-exit'){
       const hanging=sign.panel==='lift-direction';
       ctx.save();
-      ctx.translate(hanging?-w*.21:0,hanging?0:-20);
+      if(projection)projection.place(-w*.21,30);
+      else ctx.translate(hanging?-w*.21:0,hanging?0:-20);
       const scale=hanging?1:.51;
       ctx.scale(scale,scale);
       ctx.fillStyle='#fffef2';ctx.fillRect(-30,-35,60,70);
@@ -193,9 +194,17 @@
       }
       ctx.restore();
       if(hanging){
-        lettering('←',-w*.39,0,65,48);
-        lettering(sign.text.replace(/^← /,''),w*.17,-15,38,w*.51);
-        lettering(sign.secondary,w*.17,23,25,w*.50);
+        // Both renderers use the same arrow, including the tips of the head.
+        const arrow=[[-24,0],[-5,-20],[1,-14],[-9,-4],[23,-4],[23,4],[-9,4],[1,14],[-5,20]]
+          .map(([u,v])=>[u-w*.39,v]);
+        ctx.fillStyle=sign.color;
+        ctx.beginPath();
+        for(const [u,v] of projection?projection.polygon(arrow):arrow)ctx.lineTo(u,v);
+        ctx.closePath();ctx.fill();
+        if(projection)projection.place(w*.17,w*.255);
+        else ctx.translate(w*.17,0);
+        lettering(sign.text.replace(/^← /,''),0,-15,38,w*.51);
+        lettering(sign.secondary,0,23,25,w*.50);
       }else{
         lettering(sign.text,0,10,12,w*.87);
         lettering(sign.secondary,0,24,9,w*.8);
@@ -409,17 +418,28 @@
         ctx.clip();
         ctx.fillStyle=sign.bg;
         ctx.fill();
-        if(sign.panel==='metro-mural'){
-          // The mural fills the panel. Project its vertices individually
-          // so the near corners stay covered even in a steep upward view.
+        const tangent=(q,p=center)=>[q[0]-p[0]*q[2]/p[2],p[1]*q[2]/p[2]-q[1]];
+        if(sign.panel==='metro-mural'||sign.panel==='lift-direction'){
           const unit=sign.height/100;
-          metroMural(ctx,sign.width/unit,points=>
-            clipNear(points.map(([x,y])=>local(x*unit,y*unit))).map(screen));
+          const at=(x,y)=>local(x*unit,y*unit);
+          const polygon=points=>clipNear(points.map(([x,y])=>at(x,y))).map(screen);
+          if(sign.panel==='metro-mural')metroMural(ctx,sign.width/unit,polygon);
+          else{
+            // Use a separate tangent for each block. Its farthest corner
+            // sets the scale so the icon and text stay inside the sign.
+            const place=(x,half)=>{
+              const p=at(x,0);
+              if(p[2]<NEAR){ctx.scale(0,0);return;}
+              const far=Math.max(...[x-half,x+half].flatMap(u=>[at(u,-40)[2],at(u,40)[2]]));
+              const scale=view.focal/far;
+              ctx.transform(...tangent(at(x+1,0),p),...tangent(at(x,1),p),...screen(p));
+              ctx.scale(scale,scale);
+            };
+            window.MetroStationPanel(ctx,sign,sign.width/unit,100,{polygon,place});
+          }
           ctx.restore();
           return;
         }
-        const tangent=point=>[point[0]-center[0]*point[2]/center[2],
-          -point[1]+center[1]*point[2]/center[2]];
         ctx.transform(...tangent(local(1,0)),...tangent(local(0,1)),...pos);
         if(sign.panel==='directory'){
           // At oblique angles the far edge is smaller than the centre

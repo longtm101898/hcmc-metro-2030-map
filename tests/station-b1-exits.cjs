@@ -311,13 +311,18 @@ test('EV1 bay preserves the door axis, pier clearance and paired end doors',asyn
     const notice=scene.signs.find(s=>s.panel==='exit1-poster'&&s.z<-31);
     const side=scene.faces.find(f=>f.fill==='#b6b9b2'&&f.p.every(v=>Math.abs(v[0]-west.minX+.23)<.001));
     const corner=Math.min(...side.p.map(v=>v[2]));
-    return {width,depth:corner-ev1.wallZ,wall:ev1.wallZ,doorX:ev1.x,pierZ:ev1.pierZ,
+    const exit=scene.signs.find(s=>s.panel==='lift-exit'&&s.z<-31);
+    const labels=scene.faces.filter(f=>f.fill==='#b8502c');
+    const gap=exit.z-exit.width/2-Math.max(...labels.flatMap(f=>f.p.map(v=>v[2])));
+    return {labelCount:labels.length,gap,width,depth:corner-ev1.wallZ,wall:ev1.wallZ,doorX:ev1.x,pierZ:ev1.pierZ,
       clearance:west.minX-.23-notice.x-notice.width/2,pair:Math.max(...xs)-Math.min(...xs),single:Math.max(...zs)-Math.min(...zs),
       center:(Math.max(...xs)+Math.min(...xs))/2-(west.minX-.23),leaves:frame.length,
       projection:ev1.x-pier.minX-.17,axis:ev1.z,windows:glass.map(f=>f.p[0][0]-ev1.x),
       panels:scene.signs.filter(s=>s.z<-31&&s.panel).map(s=>s.panel)};
   });
   assert.equal(bay.axis,-37.15);
+  assert.equal(bay.labelCount,2);
+  assert(bay.gap>.60,'keep the orange notices near the cabinet and clear of the yellow sign');
   assert.equal(bay.leaves,2);
   assert.equal(bay.doorX,-6.9);
   assert(Math.abs(bay.pierZ+35.57)<.001&&Math.abs(bay.wall+39.906)<.001);
@@ -472,6 +477,44 @@ test('Canvas keeps the Exit 1 notice, rail and EV1 board back visible',async t=>
     return samples;
   });
   assert(pixels.every(n=>n>10), 'notice, rail, back panel and shelf samples: '+pixels.join(', '));
+});
+
+test('Canvas keeps the EV1 arrowhead and underside intact on the approach',async t=>{
+  const {page}=await open(t);
+  const samples=await page.evaluate(()=>{
+    const {scene,fare}=window.MetroStationWorld.zones.find(z=>z.id==='concourse');
+    const board=scene.signs.find(s=>s.panel==='lift-direction');
+    const {x,y,z,yaw,width:w,height:h}=board;
+    const point=(u,v,d=0)=>[x+u*Math.cos(yaw)+d*Math.sin(yaw),y-v,z-u*Math.sin(yaw)+d*Math.cos(yaw)];
+    const result=[];
+    for(const [width,height] of [[850,512],[360,410]]){
+      const canvas=document.createElement('canvas');
+      canvas.width=width;canvas.height=height;
+      const renderer=window.MetroStationRenderer(canvas),ctx=canvas.getContext('2d');
+      const hits=(at,[r,g,b])=>{
+        const {x,y}=renderer.project(at);
+        const {data}=ctx.getImageData(Math.floor(x)-2,Math.floor(y)-2,5,5);
+        // On mobile the diagonal can be thinner than one solid pixel.
+        let n=0;
+        for(let i=0;i<data.length;i+=4)
+          if(Math.abs(data[i]-r)+Math.abs(data[i+1]-g)+Math.abs(data[i+2]-b)<24)n++;
+        return n;
+      };
+      for(const [x,z,yaw,pitch] of [[-8.70,-32.20,1.99757,.71449],[-8.70,-32.75,1.50673,.76022],
+        [-8.15,-32.20,2.32798,.82],[-8.15,-31.65,2.652,.71],[-8.70,-32.75,1.86673,.76022]]){
+        renderer.render(scene,{...fare.ev1Entry,x,z,yaw,pitch});
+        // Sample both diagonal strokes, away from the horizontal shaft.
+        const arrow=[-.14,.14].map(v=>hits(point(-.39*w-.09*h,v*h),[37,38,28]));
+        const underside=[-.40,0,.40].map(u=>hits(point(u,h/2,.0425),[55,67,75]));
+        result.push({width,x,z,arrow,underside});
+      }
+    }
+    return result;
+  });
+  for(const s of samples){
+    assert(s.arrow.every(n=>n>0),'clipped arrowhead '+JSON.stringify(s));
+    assert(s.underside.every(n=>n>0),'wall covers board '+JSON.stringify(s));
+  }
 });
 
 test('Canvas keeps the EV1 call panel, exit sign and red cabinet ahead of the cladding',async t=>{
