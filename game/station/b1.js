@@ -2493,23 +2493,13 @@
       for(const f of faces.slice(transomStart))f.liftAligned=true;
       // The exit panel is on the left wing, opposite the call station.
       lowerPanel(-1.14,1.11,-.68,1.81,-.026,'#f2cc42');
-      lowerPanel(-1.038,1.52,-.782,1.78,-.031,'#f4f6ec');
-      // Cabin pictogram and direction arrows share the sign's face.
-      lowerPanel(-1.002,1.535,-.818,1.696,-.034,'#233137');
-      lowerPanel(-.985,1.55,-.835,1.68,-.037,'#f4f6ec');
-      for(const x of [-.95,-.87]){
-        lowerDisc(x,1.64,.018,-.041,'#233137');
-        lowerPanel(x-.019,1.56,x+.019,1.615,-.041,'#233137');
-      }
-      g.sign(c-.91,platformY+1.738,vz0-.043,'↑↓',.064,{bg:'#f4f6ec',color:'#242d31',
-        width:.16,height:.078,yaw:0,frontOnly:true,projectPanel:true,b2Vista:true,layer:-3.79,minPx:1,depthBias:-.12});
-      g.sign(c-.91,platformY+1.31,vz0-.033,'Lối ra',.106,{secondary:'Exit',
-        bg:'#f2cc42',color:'#242d31',width:.46,height:.39,yaw:0,frontOnly:true,
+      g.sign(c-.91,platformY+1.46,vz0-.033,'Lối ra',.106,{secondary:'Exit',
+        panel:'lift-exit',bg:'#f2cc42',color:'#242d31',width:.46,height:.70,yaw:0,frontOnly:true,
         projectPanel:true,b2Vista:true,layer:-3.79,minPx:1,depthBias:-.12});
       lowerPanel(.69,.82,.87,1.61,-.021,'#bcc6c5');
       lowerPanel(.71,1.40,.85,1.58,-.027,'#202b30');
       g.sign(c+.78,platformY+1.49,vz0-.035,'B2',.072,{bg:'#202b30',color:'#ffc472',
-        width:.13,height:.14,yaw:0,frontOnly:true,projectPanel:true,b2Vista:true,layer:-3.79,minPx:1,depthBias:-.12});
+        width:.13,height:.14,squareTexture:true,yaw:0,frontOnly:true,projectPanel:true,b2Vista:true,layer:-3.79,minPx:1,depthBias:-.12});
       for(const h of [.99,1.16,1.33]){
         lowerDisc(.78,h,.043,-.031,'#33454a');
         lowerDisc(.78,h,.031,-.035,'#e0e6e1');
@@ -2518,18 +2508,20 @@
       // #153: two rows above the display and a separate blue/white
       // instruction card to its right. Small print is schematic.
       lowerPanel(.67,1.68,1.14,1.89,-.023,'#edf1ec');
-      for(const x of [.74,.85,.96,1.07])for(const y of [1.74,1.84]){
+      lowerPanel(.68,1.683,1.13,1.696,-.030,'#ddb94e');
+      for(const x of [.74,.85,.96,1.07])for(const y of [1.748,1.84]){
         lowerDisc(x,y,.033,-.030,'#994e4a');
         lowerDisc(x,y,.023,-.034,'#edf1ec');
+        poly(g,[[-.024,.015],[-.015,.024],[.024,-.015],[.015,-.024]]
+          .map(([u,v])=>[c+x+u,platformY+y+v,vz0-.038]),'#8b3b38',3,{...door,liftPanel:-.038});
         lowerPanel(x-.025,y-.043,x+.025,y-.035,-.030,'#42555c');
       }
-      lowerPanel(.90,1.30,1.12,1.61,-.024,'#eef3f5');
-      for(const y of [1.32,1.41,1.50,1.58])
-        lowerPanel(.91,y,1.11,y+.014,-.029,'#315381');
-      for(const y of [1.37,1.46,1.545]){
-        lowerDisc(.94,y,.018,-.030,'#244875');
-        lowerPanel(.98,y-.009,1.08,y+.009,-.030,'#526b89');
-      }
+      // Photos 132 and 153 show the same portrait card beside both displays.
+      const instructions={panel:'lift-instructions',bg:'#eef3f5',color:'#263c5a',
+        width:.22,height:.31,yaw:0,frontOnly:true,projectPanel:true,minPx:1};
+      lowerPanel(.90,1.30,1.12,1.61,-.024,instructions.bg);
+      g.sign(c+1.01,platformY+1.455,vz0-.029,'Ưu tiên',.05,
+        {...instructions,b2Vista:true,layer:-3.79,depthBias:-.12});
       // Oki #06: a dark inset and two pale squares at the B1 slab line.
       // Wrap the cheeks back to the rim, clear of the B2 sign and B1 door.
       const band={layer:-3.78,b2Vista:true}, fasciaZ=vz1+.042;
@@ -2554,15 +2546,16 @@
         for(const z of [vz0+.016,vz1-.067])box(g,vx0,y,z,vx1-vx0,.053,.051,steel,3);
         for(const x of [vx0,vx1-.049])box(g,x,y,vz0+.067,.049,.053,vz1-vz0-.134,steel,3);
       }
-      facade(g,c-.56,.02,c+.56,2.61,vz1-.095,'#a8b3b4',3);
-      facade(g,c-.48,.24,c+.48,2.26,vz1-.078,'#929e9f',3);
+      facade(g,c-.56,.02,c+.56,2.61,vz1-.095,'#a8b3b4',3,{liftBacking:true});
+      facade(g,c-.48,.24,c+.48,2.26,vz1-.078,'#929e9f',3,{liftBacking:true});
       // Photo #132: the pair of leaves is about half as wide as it is
       // high. Keep the door dimensions independent of the wider sidelights.
       for(const side of [-1,1]){
         const edge=c+side*jamb;
         const a=side<0?edge:c+frame, b=side<0?c-frame:edge;
         facade(g,a,.067,b,liftTop,vz0-.006,'#849e9f40',4);
-        facade(g,a,2.78,b,3.03,vz0-.014,'#b8c4c1',3);
+        // End the pale crosspiece at the inner edge of the guide, behind the glass.
+        facade(g,Math.max(a,vx0+.38),2.78,Math.min(b,vx1-.38),3.03,vz0+.12,'#b8c4c1',3);
         box(g,edge-.026,.01,vz0-.028,.052,liftTop-.01,.06,steel,3);
         box(g,a,.014,vz0-.026,b-a,.065,.048,steel,3);
         const outer=side<0?vx0:vx1;
@@ -2612,15 +2605,14 @@
       facade(g,callX-.09,.84,callX+.09,1.72,vz0-.021,'#bcc2c0',3,{cpuBias:-.12});
       facade(g,callX-.07,1.44,callX+.07,1.68,vz0-.03,'#1c2226',6,{cpuBias:-.19});
       g.sign(callX,1.56,vz0-.04,'B1',.075,{bg:'#1c2226',color:'#ff844e',
-        width:.13,height:.13,yaw:0,projectPanel:true,frontOnly:true,minPx:1,depthBias:-.25});
+        width:.13,height:.13,squareTexture:true,yaw:0,projectPanel:true,frontOnly:true,minPx:1,depthBias:-.25});
       for(const y of [1.29,1.10,.93]){
         for(const [r,d,tone] of [[.039,.033,'#485556'],[.03,.039,'#e2e6de'],[.021,.045,'#859293']]){
           poly(g,Array.from({length:16},(_,i)=>[callX+r*Math.cos(i*TAU/16),
             y+r*Math.sin(i*TAU/16),vz0-d]),tone,3,{cpuBias:-.2-d*2});
         }
       }
-      g.sign(c+1.035,1.51,vz0-.036,'EV2',.082,{bg:'#eef3eb',color:'#173656',
-        secondary:'Thang máy',width:.30,height:.21,yaw:0,projectPanel:true,frontOnly:true,minPx:2,depthBias:-.25});
+      g.sign(c+1.035,1.51,vz0-.036,'Ưu tiên',.05,{...instructions,depthBias:-.25});
       plate(g,c-.58,vz0-.38,c+.58,vz0-.009,.012,'#485253',3);
       // UTH #132: raised bars terminate at a separate dotted call pad.
       tactile([c+.89,.015,vz0-1.49],[c+.89,.015,vz0-.47]);

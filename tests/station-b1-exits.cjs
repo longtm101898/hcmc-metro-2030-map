@@ -479,6 +479,33 @@ test('Canvas keeps the Exit 1 notice, rail and EV1 board back visible',async t=>
   assert(pixels.every(n=>n>10), 'notice, rail, back panel and shelf samples: '+pixels.join(', '));
 });
 
+test('EV1 lettering shares a left edge and both lifts use the same exit pictogram',async t=>{
+  const {page}=await open(t);
+  const panels=await page.evaluate(()=>{
+    const zones=window.MetroStationWorld.zones;
+    const room=zones.find(z=>z.id==='concourse').scene;
+    const platform=zones.find(z=>z.id==='platform').scene;
+    return [room.signs.find(s=>s.panel==='lift-direction'),
+      room.signs.find(s=>s.panel==='lift-exit'&&s.z<-31),
+      platform.signs.find(s=>s.text==='Lối ra'&&s.x<0&&s.width<1)].map(sign=>{
+      const ctx=document.createElement('canvas').getContext('2d');
+      const lines={};
+      ctx.fillText=(text,x,y)=>{
+        lines[text]={x:ctx.getTransform().transformPoint({x,y}).x,align:ctx.textAlign,font:ctx.font};
+      };
+      window.MetroStationPanel(ctx,sign,sign.width,sign.height);
+      return lines;
+    });
+  });
+  assert(panels.every(panel=>panel['↓↑']));
+  const vn=panels[0]['Thang máy'],en=panels[0].Elevator;
+  assert.equal(vn.align,'left');
+  assert.equal(en.align,'left');
+  assert.equal(vn.x,en.x);
+  assert.match(vn.font,/bold|700/);
+  assert.doesNotMatch(en.font,/bold|700/);
+});
+
 test('Canvas keeps the EV1 arrowhead and underside intact on the approach',async t=>{
   const {page}=await open(t);
   const samples=await page.evaluate(()=>{
